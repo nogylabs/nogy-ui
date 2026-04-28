@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
-import CreateBoardModal from '../CreateBoardModal';
+import CreateBoardModal from '../../domains/boards/shared/components/CreateBoardModal';
 
 type Workspace = { id: string; name: string; slug: string; type: string };
 
