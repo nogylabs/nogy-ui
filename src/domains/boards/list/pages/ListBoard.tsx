@@ -1,1 +1,1 @@
-export { default } from '../../../../pages/ActivityList';
+export { default } from '../../../activities/pages/ActivityList';
