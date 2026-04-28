@@ -26,6 +26,7 @@ import ActivityFlows from './domains/activity-flows/pages/ActivityFlows';
 import FlowEditor from './domains/activity-flows/pages/FlowEditor';
 import ActivityFlowSchemes from './domains/activity-flows/pages/ActivityFlowSchemes';
 import FlowSchemeBuilder from './domains/activity-flows/pages/FlowSchemeBuilder';
+import ActivityStatuses from './domains/activity-flows/pages/ActivityStatuses';
 import ActivityFields from './domains/activity-fields/pages/ActivityFields';
 import ActivityFieldSchemes from './domains/activity-fields/pages/ActivityFieldSchemes';
 import FieldSchemeBuilder from './domains/activity-fields/pages/FieldSchemeBuilder';
@@ -36,7 +37,6 @@ import ScreenSchemeBuilder from './domains/activity-screens/pages/ScreenSchemeBu
 import ActivityScreenSchemes from './domains/activity-screens/pages/ActivityScreenSchemes';
 import NotificationTemplates from './domains/notifications/pages/NotificationTemplates';
 import NotificationSchemes from './domains/notifications/pages/NotificationSchemes';
-import ActivityStatuses from './pages/ActivityStatuses';
 import PermissionSchemes from './domains/access-control/pages/PermissionSchemes';
 import Login from './domains/identity/pages/Login';
 import Register from './domains/identity/pages/Register';
