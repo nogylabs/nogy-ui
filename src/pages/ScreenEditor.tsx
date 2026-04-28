@@ -4,8 +4,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, X, Plus, ChevronDown } from 'lucide-react';
 import { DndContext, closestCenter, DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import SortableScreenField, { FieldDefinition, ScreenField, FieldConfiguration } from '../components/ScreenField/SortableScreenField';
-import AvailableFieldItem from '../components/ScreenField/AvailableFieldItem';
+import SortableScreenField, { FieldDefinition, ScreenField, FieldConfiguration } from '../domains/activity-screens/components/ScreenField/SortableScreenField';
+import AvailableFieldItem from '../domains/activity-screens/components/ScreenField/AvailableFieldItem';
 
 
 // Field Configuration Modal Component

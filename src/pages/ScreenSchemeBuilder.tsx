@@ -3,7 +3,7 @@ const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, X, Plus, Save } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
-import LayoutSettingsModal from '../components/ScreenField/LayoutSettingsModal';
+import LayoutSettingsModal from '../domains/activity-screens/components/ScreenField/LayoutSettingsModal';
 
 type ScreenAssignment = {
   activityTypeId: string;
