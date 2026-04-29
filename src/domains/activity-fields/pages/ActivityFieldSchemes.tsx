@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type FieldScheme = {
   id: string;
@@ -157,28 +158,8 @@ export default function ActivityFieldSchemes() {
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button
-                        onClick={() => navigate(`/settings/activity-field-schemes/${scheme.id}`)}
-                        style={iconBtnStyle}
-                        title="Edit"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        onClick={() => setDeleteModal(scheme)}
-                        style={{
-                          ...deleteIconBtnStyle,
-                          opacity: scheme._count.screens > 0 ? 0.5 : 1,
-                        }}
-                        title={
-                          scheme._count.screens > 0
-                            ? 'In use by screens'
-                            : 'Delete'
-                        }
-                        disabled={scheme._count.screens > 0}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-field-schemes/${scheme.id}`)} title="Edit" />
+                      <ActionIconButton icon={Trash2} onClick={() => setDeleteModal(scheme)} title={scheme._count.screens > 0 ? 'In use by screens' : 'Delete'} color="#B42318" disabled={scheme._count.screens > 0} />
                     </div>
                   </td>
                 </tr>
@@ -282,27 +263,6 @@ const tdStyle: React.CSSProperties = {
   color: '#344054',
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
-
-const deleteIconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#B42318',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
 
 const overlayStyle: React.CSSProperties = {
   position: 'fixed',

@@ -41,7 +41,8 @@ export default function AccessRequests() {
       const url = statusFilter === 'ALL' 
         ? `${base}/api/access-requests/admin`
         : `${base}/api/access-requests/admin?status=${statusFilter}`;
-      const response = await fetch(url, { credentials: 'include' });
+      const token = localStorage.getItem('token');
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       const data = await response.json();
       setRequests(data.requests || []);
     } catch (error) {
@@ -70,10 +71,10 @@ export default function AccessRequests() {
     setActionLoading(selectedRequest.id);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
       const response = await fetch(`${base}/api/access-requests/admin/${selectedRequest.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           status: decisionStatus,
           notes: decisionNotes.trim() || null,
@@ -108,9 +109,10 @@ export default function AccessRequests() {
     setActionLoading(request.id);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
       const response = await fetch(`${base}/api/access-requests/admin/${request.id}`, {
         method: 'DELETE',
-        credentials: 'include',
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!response.ok) {

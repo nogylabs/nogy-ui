@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type ActivityType = {
   id: string;
@@ -181,12 +182,8 @@ export default function ActivityTypeSchemes() {
                   <td style={cellStyle}>{scheme._count?.workspaces || 0}</td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleEdit(scheme)} style={iconBtnStyle} title="Edit scheme">
-                        <Edit size={16} />
-                      </button>
-                      <button onClick={() => handleDelete(scheme)} style={deleteBtnStyle} title="Delete scheme">
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Edit} onClick={() => handleEdit(scheme)} title="Edit scheme" />
+                      <ActionIconButton icon={Trash2} onClick={() => handleDelete(scheme)} title="Delete scheme" color="#B42318" />
                     </div>
                   </td>
                 </tr>
@@ -270,25 +267,4 @@ const defaultBadgeStyle: React.CSSProperties = {
   fontWeight: 500,
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#B42318',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
 

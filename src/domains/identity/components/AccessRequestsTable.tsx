@@ -1,4 +1,5 @@
 import { CheckCircle, XCircle, Trash2, ExternalLink } from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type AccessRequest = {
   id: string;
@@ -75,7 +76,7 @@ export default function AccessRequestsTable({
             <th style={th}>Reason</th>
             <th style={th}>Status</th>
             <th style={th}>Requested</th>
-            <th style={th}>Actions</th>
+            <th style={{ ...th, textAlign: 'right' }}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -101,38 +102,15 @@ export default function AccessRequestsTable({
               </td>
               <td style={td}>{formatDate(request.requestedAt)}</td>
               <td style={td}>
-                <div style={actionButtons}>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                   {request.status === 'PENDING' && (
                     <>
-                      <button
-                        onClick={() => onApprove(request)}
-                        style={{ ...actionButton, ...approveButton }}
-                        disabled={actionLoading !== null}
-                      >
-                        <CheckCircle size={16} />
-                      </button>
-                      <button
-                        onClick={() => onDeny(request)}
-                        style={{ ...actionButton, ...denyButton }}
-                        disabled={actionLoading !== null}
-                      >
-                        <XCircle size={16} />
-                      </button>
+                      <ActionIconButton icon={CheckCircle} onClick={() => onApprove(request)} title="Approve" color="#10B981" disabled={actionLoading !== null} />
+                      <ActionIconButton icon={XCircle} onClick={() => onDeny(request)} title="Deny" color="#F04438" disabled={actionLoading !== null} />
                     </>
                   )}
-                  <button
-                    onClick={() => onDelete(request)}
-                    style={{ ...actionButton, ...deleteButton }}
-                    disabled={actionLoading !== null}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                  <button
-                    onClick={() => onViewDetail(request)}
-                    style={{ ...actionButton, ...viewButton }}
-                  >
-                    <ExternalLink size={16} />
-                  </button>
+                  <ActionIconButton icon={Trash2} onClick={() => onDelete(request)} title="Delete" color="#B42318" disabled={actionLoading !== null} />
+                  <ActionIconButton icon={ExternalLink} onClick={() => onViewDetail(request)} title="View detail" />
                 </div>
               </td>
             </tr>
@@ -180,37 +158,3 @@ const statusBadge: React.CSSProperties = {
   textTransform: 'uppercase',
 };
 
-const actionButtons: React.CSSProperties = {
-  display: 'flex',
-  gap: 8,
-};
-
-const actionButton: React.CSSProperties = {
-  padding: '6px',
-  border: 'none',
-  borderRadius: 6,
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
-const approveButton: React.CSSProperties = {
-  background: '#d1fae5',
-  color: '#10b981',
-};
-
-const denyButton: React.CSSProperties = {
-  background: '#fee2e2',
-  color: '#ef4444',
-};
-
-const deleteButton: React.CSSProperties = {
-  background: '#fee2e2',
-  color: '#991b1b',
-};
-
-const viewButton: React.CSSProperties = {
-  background: '#dbeafe',
-  color: '#2563eb',
-};

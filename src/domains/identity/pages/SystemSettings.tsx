@@ -4,6 +4,7 @@ import SMTPConfigModal from '../components/SMTPConfigModal';
 import BrandingSection from '../components/BrandingSection';
 import RegistrationSection from '../components/RegistrationSection';
 import { getCurrentUser } from '../../../shared/lib/auth';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type InstanceSettings = {
   id: string;
@@ -285,18 +286,14 @@ export default function SystemSettings() {
                 style={inputStyle}
                 autoFocus
               />
-              <button onClick={handleSaveAppName} style={iconBtnStyle}>
-                <Save size={18} color="#10B981" />
-              </button>
+              <ActionIconButton icon={Save} onClick={handleSaveAppName} title="Save" color="#10B981" size={18} />
               <button onClick={() => setEditingName(false)} style={cancelTextStyle}>Cancel</button>
             </>
           ) : (
             <>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{applicationName}</span>
               {!isReadOnly && (
-                <button onClick={() => setEditingName(true)} style={iconBtnStyle}>
-                  <Edit size={16} />
-                </button>
+                <ActionIconButton icon={Edit} onClick={() => setEditingName(true)} title="Edit" />
               )}
             </>
           )}
@@ -322,18 +319,14 @@ export default function SystemSettings() {
                 autoFocus
               />
               <span style={{ fontSize: 14, color: '#667085' }}>hours</span>
-              <button onClick={handleSaveTokenTTL} style={iconBtnStyle}>
-                <Save size={18} color="#10B981" />
-              </button>
+              <ActionIconButton icon={Save} onClick={handleSaveTokenTTL} title="Save" color="#10B981" size={18} />
               <button onClick={() => { setEditingTokenTTL(false); setTokenTTL(settings?.passwordTokenTTLHours || 48); }} style={cancelTextStyle}>Cancel</button>
             </>
           ) : (
             <>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{tokenTTL} hours</span>
               {!isReadOnly && (
-                <button onClick={() => setEditingTokenTTL(true)} style={iconBtnStyle}>
-                  <Edit size={16} />
-                </button>
+                <ActionIconButton icon={Edit} onClick={() => setEditingTokenTTL(true)} title="Edit" />
               )}
             </>
           )}
@@ -366,18 +359,14 @@ export default function SystemSettings() {
                 <option value="Asia/Shanghai">Asia/Shanghai (CST)</option>
                 <option value="Australia/Sydney">Australia/Sydney (AEST)</option>
               </select>
-              <button onClick={handleSaveTimezone} style={iconBtnStyle}>
-                <Save size={18} color="#10B981" />
-              </button>
+              <ActionIconButton icon={Save} onClick={handleSaveTimezone} title="Save" color="#10B981" size={18} />
               <button onClick={() => { setEditingTimezone(false); setDefaultTimezone(settings?.defaultTimezone || 'UTC'); }} style={cancelTextStyle}>Cancel</button>
             </>
           ) : (
             <>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{defaultTimezone}</span>
               {!isReadOnly && (
-                <button onClick={() => setEditingTimezone(true)} style={iconBtnStyle}>
-                  <Edit size={16} />
-                </button>
+                <ActionIconButton icon={Edit} onClick={() => setEditingTimezone(true)} title="Edit" />
               )}
             </>
           )}
@@ -408,14 +397,10 @@ export default function SystemSettings() {
           <h3 style={sectionTitleStyle}>SMTP Configuration</h3>
           <div style={{ display: 'flex', gap: 8 }}>
             {!isReadOnly && (
-              <button onClick={() => setSmtpModalOpen(true)} style={iconBtnStyle} title="Edit SMTP">
-                <Edit size={16} />
-              </button>
+              <ActionIconButton icon={Edit} onClick={() => setSmtpModalOpen(true)} title="Edit SMTP" />
             )}
             {settings?.smtpEnabled && !isReadOnly && (
-              <button onClick={handleDeleteSMTP} style={deleteBtnStyle} title="Delete SMTP">
-                <Trash2 size={16} />
-              </button>
+              <ActionIconButton icon={Trash2} onClick={handleDeleteSMTP} title="Delete SMTP" color="#F04438" />
             )}
           </div>
         </div>
@@ -487,5 +472,3 @@ const badgeStyle: React.CSSProperties = { padding: '6px 12px', borderRadius: 6, 
 const emptyStateStyle: React.CSSProperties = { padding: 32, textAlign: 'center', color: '#667085', background: '#F9FAFB', borderRadius: 8, display: 'grid', gap: 16, justifyItems: 'center' };
 const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
 const cancelTextStyle: React.CSSProperties = { background: 'none', border: 'none', color: '#667085', cursor: 'pointer', fontSize: 14 };
-const deleteBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer', color: '#F04438' };
-const iconBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer', color: '#667085' };
