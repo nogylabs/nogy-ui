@@ -1,0 +1,580 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  DragOverlay,
+} from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import ActivityCard from '../components/ActivityCard';
+import VirtualizedColumn from '../components/VirtualizedColumn';
+import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
+import ColumnConfigModal from '../components/ColumnConfigModal';
+import BoardSettingsModal from '../components/BoardSettingsModal';
+import KanbanToolbar from '../components/KanbanToolbar';
+import { getToken } from '../../../../shared/lib/auth';
+import {
+  SortOption,
+  getActivitiesForColumn,
+  isColumnExceeded,
+  isLastColumn,
+  createDndHandlers,
+} from '../lib/kanban-dnd';
+
+type ActivityStatus = {
+  id: string;
+  key: string;
+  name: string;
+  category: string;
+  color?: string;
+};
+
+type Activity = {
+  id: string;
+  key: string;
+  summary: string;
+  rank?: string | null;
+  activityType: { key: string; name: string; icon?: string; color?: string };
+  currentStatus: { id: string; key: string; name: string; color?: string; category: string };
+  assignee?: { id: string; email: string; fullName?: string } | null;
+  reporter: { id: string; email: string; fullName?: string };
+  priority?: number | null;
+  updatedAt: string;
+  createdAt: string;
+};
+
+type BoardColumn = {
+  id: string;
+  name: string;
+  orderIndex: number;
+  statusMapping: string[];
+  wipLimit?: number | null;
+  maxLimit?: number | null;
+  color?: string | null;
+};
+
+type Board = {
+  id: string;
+  name: string;
+  type: string;
+  workspaceId: string;
+  configuration: any;
+  columns: BoardColumn[];
+};
+
+export default function KanbanBoard() {
+  const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [board, setBoard] = useState<Board | null>(null);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [validStatuses, setValidStatuses] = useState<Record<string, ActivityStatus[]>>({});
+  const [workspaceStatuses, setWorkspaceStatuses] = useState<ActivityStatus[]>([]);
+  const [sortBy, setSortBy] = useState<SortOption>('rank');
+  const [showSortMenu, setShowSortMenu] = useState(false);
+  const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
+  const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState<string | false | { type: 'column'; column: BoardColumn }>(false);
+  const [users, setUsers] = useState<any[]>([]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  );
+
+  useEffect(() => {
+    if (workspaceId && boardId) {
+      fetchBoard();
+      fetchActivities();
+      fetchUsers();
+      fetchWorkspaceStatuses();
+    }
+  }, [workspaceId, boardId]);
+
+  const fetchWorkspaceStatuses = async () => {
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/workspaces/${workspaceId}/workflow-statuses`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setWorkspaceStatuses(Array.isArray(data) ? data : (data.statuses || []));
+      }
+    } catch (error) {
+      console.error('Failed to fetch workspace statuses:', error);
+    }
+  };
+
+  const fetchUsers = async () => {
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/system/users`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      setUsers(Array.isArray(data) ? data : (data.users || []));
+    } catch (_) {
+      // noop
+    }
+  };
+
+  const fetchBoard = async () => {
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/boards/${boardId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setBoard(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch board:', error);
+    }
+  };
+
+  const fetchActivities = async () => {
+    setLoading(true);
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=1000`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        let sortedActivities = data.activities || [];
+
+        switch (sortBy) {
+          case 'rank':
+            sortedActivities.sort((a: Activity, b: Activity) => {
+              if (!a.rank && !b.rank) return 0;
+              if (!a.rank) return 1;
+              if (!b.rank) return -1;
+              return a.rank.localeCompare(b.rank);
+            });
+            break;
+          case 'priority':
+            sortedActivities.sort((a: Activity, b: Activity) => (a.priority ?? 999) - (b.priority ?? 999));
+            break;
+          case 'updated':
+            sortedActivities.sort((a: Activity, b: Activity) =>
+              new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+            );
+            break;
+          case 'created':
+            sortedActivities.sort((a: Activity, b: Activity) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            break;
+          case 'assignee':
+            sortedActivities.sort((a: Activity, b: Activity) =>
+              (a.assignee?.email || '').localeCompare(b.assignee?.email || '')
+            );
+            break;
+        }
+
+        setActivities(sortedActivities);
+      }
+    } catch (error) {
+      console.error('Failed to fetch activities:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchActivities();
+  }, [sortBy]);
+
+  const getValidTransitions = async (activityId: string) => {
+    const token = getToken();
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+    try {
+      const response = await fetch(`${base}/api/activities/${activityId}/valid-transitions`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setValidStatuses((prev) => ({ ...prev, [activityId]: data.validStatuses || [] }));
+        return data.validStatuses || [];
+      }
+    } catch (error) {
+      console.error('Failed to fetch valid transitions:', error);
+    }
+    return [];
+  };
+
+  const dndHandlers = createDndHandlers({
+    activities,
+    board,
+    workspaceStatuses,
+    validStatuses,
+    sortBy,
+    setDraggedActivity,
+    setActivities,
+    getValidTransitions,
+    fetchActivities,
+  });
+
+  if (loading && !board) {
+    return (
+      <div style={{ padding: '24px', textAlign: 'center' }}>
+        <p>Loading board...</p>
+      </div>
+    );
+  }
+
+  if (!board) {
+    return (
+      <div style={{ padding: '24px' }}>
+        <p>Board not found</p>
+      </div>
+    );
+  }
+
+  if (board.type !== 'KANBAN') {
+    return (
+      <div style={{ padding: '24px 32px' }}>
+        <div style={{ maxWidth: 600, margin: '0 auto', textAlign: 'center', padding: 60, background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 12 }}>
+          <h2 style={{ fontSize: 24, fontWeight: 600, marginBottom: 12, color: '#111827' }}>Coming Soon</h2>
+          <p style={{ fontSize: 14, lineHeight: 1.6, color: '#344054' }}>
+            This board type is coming soon. You can already create it and access it from the sidebar.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const sortedColumns = [...board.columns].sort((a, b) => a.orderIndex - b.orderIndex);
+
+  return (
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#F9FAFB' }}>
+      <KanbanToolbar
+        boardName={board.name}
+        sortBy={sortBy}
+        showSortMenu={showSortMenu}
+        onBack={() => navigate(`/workspaces/${workspaceId}`)}
+        onSortChange={(sort) => {
+          setSortBy(sort);
+          setShowSortMenu(false);
+        }}
+        onToggleSortMenu={() => setShowSortMenu(!showSortMenu)}
+        onCloseSortMenu={() => setShowSortMenu(false)}
+        onSettings={() => setShowSettings('settings')}
+        onShare={() => setShowSettings('share')}
+      />
+
+      <div style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden', padding: '24px' }}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={dndHandlers.onDragStart}
+          onDragOver={dndHandlers.onDragOver}
+          onDragEnd={dndHandlers.onDragEnd}
+        >
+          <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
+            {sortedColumns.map((column) => {
+              const columnActivities = getActivitiesForColumn(column, activities, workspaceStatuses);
+              const exceeded = isColumnExceeded(column, activities, workspaceStatuses);
+              const isDone = isLastColumn(column, board);
+              const bgColor = exceeded ? '#FEE2E2' : isDone ? '#D5E8D4' : '#fff';
+
+              return (
+                <Column
+                  key={column.id}
+                  column={column}
+                  activities={columnActivities}
+                  background={bgColor}
+                  validStatuses={validStatuses}
+                  draggedActivity={draggedActivity}
+                  onActivityClick={(activityId) => setExpandedActivityId(activityId)}
+                  workspaceStatuses={workspaceStatuses}
+                />
+              );
+            })}
+          </div>
+          <DragOverlay>
+            {draggedActivity ? (
+              <div style={{ opacity: 0.5 }}>
+                <ActivityCard activity={draggedActivity} />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      </div>
+
+      {expandedActivityId && (
+        <ActivityDetailModal
+          activityId={expandedActivityId}
+          onClose={() => setExpandedActivityId(null)}
+        />
+      )}
+
+      {showSettings === 'share' && (
+        <ShareModal
+          boardId={boardId!}
+          boardName={board.name}
+          users={users}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showSettings === 'settings' && board && (
+        <BoardSettingsModal
+          board={board}
+          workspaceStatuses={workspaceStatuses}
+          workspaceId={workspaceId!}
+          onClose={() => setShowSettings(false)}
+          onBoardUpdated={() => {
+            fetchBoard();
+            setShowSettings(false);
+          }}
+        />
+      )}
+
+      {showSettings && typeof showSettings === 'object' && showSettings.type === 'column' && board && (
+        <ColumnConfigModal
+          column={showSettings.column}
+          workspaceStatuses={workspaceStatuses}
+          boardId={boardId!}
+          onClose={() => setShowSettings(false)}
+          onColumnUpdated={() => {
+            fetchBoard();
+            setShowSettings(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ShareModal({
+  boardId,
+  boardName,
+  users,
+  onClose,
+}: {
+  boardId: string;
+  boardName: string;
+  users: any[];
+  onClose: () => void;
+}) {
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [sharing, setSharing] = useState(false);
+
+  const handleShare = async () => {
+    if (!selectedUserId) {
+      alert('Please select a user');
+      return;
+    }
+
+    setSharing(true);
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/boards/${boardId}/share`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: selectedUserId }),
+      });
+
+      if (response.ok) {
+        alert('Board shared successfully!');
+        onClose();
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Failed to share board');
+      }
+    } catch (error) {
+      console.error('Failed to share board:', error);
+      alert('Failed to share board');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <div
+      style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}
+      onClick={onClose}
+    >
+      <div
+        style={{ background: '#fff', borderRadius: '8px', padding: '24px', maxWidth: '500px', width: '90%' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 style={{ marginTop: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>Share Board</h2>
+        <p style={{ color: '#667085', fontSize: '14px', marginBottom: '16px' }}>Share "{boardName}" with a user</p>
+        <div style={{ marginBottom: '16px' }}>
+          <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 500, color: '#344054' }}>Select User</label>
+          <select
+            value={selectedUserId}
+            onChange={(e) => setSelectedUserId(e.target.value)}
+            style={{ width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: '6px', fontSize: '14px' }}
+          >
+            <option value="">Choose a user...</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>{user.fullName || user.email}</option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+          <button onClick={onClose} style={{ padding: '8px 16px', background: '#fff', border: '1px solid #EAECF0', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', color: '#344054' }}>Cancel</button>
+          <button
+            onClick={handleShare}
+            disabled={sharing || !selectedUserId}
+            style={{ padding: '8px 16px', background: selectedUserId && !sharing ? '#3B82F6' : '#9CA3AF', border: 'none', borderRadius: '6px', cursor: selectedUserId && !sharing ? 'pointer' : 'not-allowed', fontSize: '14px', color: '#fff' }}
+          >
+            {sharing ? 'Sharing...' : 'Share'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Column({
+  column,
+  activities,
+  background,
+  validStatuses,
+  draggedActivity,
+  onActivityClick,
+  workspaceStatuses,
+}: {
+  column: BoardColumn;
+  activities: Activity[];
+  background: string;
+  validStatuses: Record<string, ActivityStatus[]>;
+  draggedActivity: Activity | null;
+  onActivityClick: (activityId: string) => void;
+  workspaceStatuses: ActivityStatus[];
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: column.id,
+    data: { type: 'column', columnId: column.id },
+  });
+
+  const canDrop = draggedActivity
+    ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
+    : false;
+
+  const columnStatuses = workspaceStatuses.filter((status) => column.statusMapping.includes(status.id));
+  const hasMultipleStatuses = column.statusMapping.length > 1;
+  const isDragFromThisColumn = draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id);
+  const shouldShowZones = hasMultipleStatuses && draggedActivity && !isDragFromThisColumn;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        width: '280px',
+        minWidth: '280px',
+        background,
+        border: '1px solid #EAECF0',
+        borderRadius: '8px',
+        display: 'flex',
+        flexDirection: 'column',
+        opacity: isOver && canDrop ? 0.8 : 1,
+        borderColor: isOver && canDrop ? '#3B82F6' : '#EAECF0',
+      }}
+    >
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ flex: 1 }}>
+          <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#111827' }}>{column.name}</h3>
+          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#667085' }}>
+            {activities.length} {activities.length === 1 ? 'item' : 'items'}
+            {column.wipLimit && ` / ${column.wipLimit} WIP`}
+          </p>
+        </div>
+      </div>
+
+      <div style={{ flex: 1, overflowY: 'auto', padding: '8px', position: 'relative' }}>
+        {shouldShowZones ? (
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '2px' }}>
+            {columnStatuses.slice(0, 3).map((status) => {
+              const zoneId = `${column.id}-${status.id}`;
+              const zoneActivities = activities.filter((a) => a.currentStatus.key === status.key);
+              const canDropInZone = draggedActivity
+                ? (validStatuses[draggedActivity.id] || []).some((s) => s.id === status.id)
+                : false;
+              return (
+                <StatusZone
+                  key={status.id}
+                  zoneId={zoneId}
+                  columnId={column.id}
+                  status={status}
+                  activities={zoneActivities}
+                  canDrop={canDropInZone}
+                  onActivityClick={onActivityClick}
+                  height={`${100 / Math.min(columnStatuses.length, 3)}%`}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <VirtualizedColumn activities={activities} onActivityClick={onActivityClick} showZones={false} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatusZone({
+  zoneId,
+  columnId,
+  status,
+  activities,
+  canDrop,
+  onActivityClick,
+  height,
+}: {
+  zoneId: string;
+  columnId: string;
+  status: ActivityStatus;
+  activities: Activity[];
+  canDrop: boolean;
+  onActivityClick: (activityId: string) => void;
+  height: string;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: zoneId, data: { type: 'zone', columnId, statusId: status.id } });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        flex: `0 0 ${height}`,
+        minHeight: '100px',
+        background: isOver && canDrop ? '#EFF6FF' : '#F9FAFB',
+        border: isOver && canDrop ? '2px solid #3B82F6' : '1px dashed #D1D5DB',
+        borderRadius: '4px',
+        padding: '8px',
+        overflowY: 'auto',
+        transition: 'all 0.2s',
+      }}
+    >
+      <div style={{ fontSize: '12px', fontWeight: 500, color: '#667085', marginBottom: '8px', paddingBottom: '4px', borderBottom: '1px solid #EAECF0' }}>
+        {status.name}
+      </div>
+      <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+        {activities.map((activity) => (
+          <div key={activity.id} style={{ marginBottom: '8px' }}>
+            <ActivityCard activity={activity} onClick={() => onActivityClick(activity.id)} />
+          </div>
+        ))}
+      </SortableContext>
+      {activities.length === 0 && (
+        <div style={{ padding: '16px', textAlign: 'center', color: '#9CA3AF', fontSize: '12px' }}>
+          Drop here
+        </div>
+      )}
+    </div>
+  );
+}

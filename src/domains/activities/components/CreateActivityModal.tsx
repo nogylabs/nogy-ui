@@ -1,0 +1,373 @@
+import { X } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
+import { useActivityForm } from '../hooks/useActivityForm';
+import type { ScreenField, User } from '../hooks/useActivityForm';
+import ActivityTypeSelector from './ActivityTypeSelector';
+
+type CreateActivityModalProps = {
+  open: boolean;
+  onClose: () => void;
+  onSuccess: (activityId?: string) => void;
+  defaultWorkspaceId?: string;
+};
+
+export default function CreateActivityModal({ open, onClose, onSuccess, defaultWorkspaceId }: CreateActivityModalProps) {
+  const form = useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose });
+
+  const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
+    if (!iconName) return null;
+    const IconComponent = (LucideIcons as any)[iconName];
+    if (!IconComponent) return <span>{iconName}</span>;
+    return <IconComponent size={16} style={{ color: color || 'currentColor' }} />;
+  };
+
+  const getUserLabel = (user: User): string => {
+    const displayName = user.fullName || 'Unknown';
+    const isSysAdmin = form.currentUser?.globalRole === 'SYSTEM_ADMIN';
+    const isAdmin = form.currentUser?.globalRole === 'ADMIN';
+    const currentDomain = form.currentUser?.email?.split('@')[1]?.toLowerCase();
+    const userDomain = user.email?.split('@')[1]?.toLowerCase();
+    const sameDomain = currentDomain && userDomain && currentDomain === userDomain;
+
+    if (isSysAdmin && user.email) return `${displayName} (${user.email})`;
+    if (isAdmin && sameDomain && user.email) return `${displayName} (${user.email})`;
+    return displayName;
+  };
+
+  const renderField = (sf: ScreenField) => {
+    const field = sf.field;
+    const value = form.customFieldValues[sf.fieldId] || '';
+
+    if (field.isSystem) return null;
+
+    switch (field.type) {
+      case 'TEXT':
+      case 'URL':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+              style={inputStyle}
+            />
+          </div>
+        );
+
+      case 'TEXTAREA':
+      case 'MARKDOWN':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <textarea
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+              style={textareaStyle}
+              rows={4}
+            />
+          </div>
+        );
+
+      case 'NUMBER':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <input
+              type="number"
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+              style={inputStyle}
+              step={field.settings?.allowDecimal ? '0.01' : '1'}
+            />
+          </div>
+        );
+
+      case 'TOGGLE':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={value === true}
+                onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.checked)}
+              />
+              <span style={{ fontSize: 14, color: '#344054' }}>
+                {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+              </span>
+            </label>
+          </div>
+        );
+
+      case 'DATE':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <input
+              type="date"
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+        );
+
+      case 'DATETIME':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <input
+              type="datetime-local"
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+        );
+
+      case 'SINGLE_SELECT':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <select
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              style={selectStyle}
+            >
+              <option value="">Select {field.name}</option>
+              {field.options?.map(option => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+
+      case 'MULTI_SELECT':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <select
+              multiple
+              value={value || []}
+              onChange={(e) => {
+                const selected = Array.from(e.target.selectedOptions, option => option.value);
+                form.handleCustomFieldChange(sf.fieldId, selected);
+              }}
+              style={{ ...selectStyle, height: 100 }}
+            >
+              {field.options?.map(option => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
+              Hold Ctrl/Cmd to select multiple
+            </div>
+          </div>
+        );
+
+      case 'USER_SINGLE':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <select
+              value={value}
+              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
+              style={selectStyle}
+            >
+              <option value="">Select user</option>
+              {form.users.map(user => (
+                <option key={user.id} value={user.id}>
+                  {getUserLabel(user)}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+
+      case 'USER_MULTI':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <select
+              multiple
+              value={value || []}
+              onChange={(e) => {
+                const selected = Array.from(e.target.selectedOptions, option => option.value);
+                form.handleCustomFieldChange(sf.fieldId, selected);
+              }}
+              style={{ ...selectStyle, height: 100 }}
+            >
+              {form.users.map(user => (
+                <option key={user.id} value={user.id}>
+                  {getUserLabel(user)}
+                </option>
+              ))}
+            </select>
+            <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
+              Hold Ctrl/Cmd to select multiple
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div style={overlayStyle} onClick={onClose}>
+      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+        <div style={modalHeaderStyle}>
+          <h3 style={{ fontSize: 18, fontWeight: 600 }}>Create Activity</h3>
+          <button onClick={onClose} style={closeBtnStyle}>
+            <X size={20} />
+          </button>
+        </div>
+
+        <div style={modalBodyStyle}>
+          {form.loading ? (
+            <div style={{ textAlign: 'center', padding: 40, color: '#667085' }}>
+              Loading...
+            </div>
+          ) : (
+            <>
+              <ActivityTypeSelector
+                workspaces={form.workspaces}
+                selectedWorkspaceId={form.selectedWorkspaceId}
+                onWorkspaceChange={form.setSelectedWorkspaceId}
+                activityTypes={form.activityTypes}
+                selectedTypeId={form.selectedTypeId}
+                onTypeChange={form.setSelectedTypeId}
+              />
+
+              {/* Dynamic Form Fields */}
+              {form.selectedTypeId && form.screenFields.length > 0 && (
+                <>
+                  <div style={dividerStyle} />
+
+                  {/* Summary (System Field) */}
+                  <div style={fieldStyle}>
+                    <label style={labelStyle}>
+                      Summary <span style={{ color: '#B42318' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.summary}
+                      onChange={(e) => form.setSummary(e.target.value)}
+                      placeholder="Brief description of the activity"
+                      style={inputStyle}
+                    />
+                  </div>
+
+                  {/* Description (System Field) */}
+                  <div style={fieldStyle}>
+                    <label style={labelStyle}>Description</label>
+                    <textarea
+                      value={form.description}
+                      onChange={(e) => form.setDescription(e.target.value)}
+                      placeholder="Detailed description (optional)"
+                      style={textareaStyle}
+                      rows={4}
+                    />
+                  </div>
+
+                  {/* Reporter (System Field - Read Only) */}
+                  <div style={fieldStyle}>
+                    <label style={labelStyle}>Reporter</label>
+                    <input
+                      type="text"
+                      value={form.currentUser?.fullName || 'Unknown'}
+                      disabled
+                      style={{ ...inputStyle, background: '#F9FAFB', color: '#667085' }}
+                    />
+                  </div>
+
+                  {/* Assignee (System Field) */}
+                  <div style={fieldStyle}>
+                    <label style={labelStyle}>Assignee</label>
+                    <select
+                      value={form.assigneeId}
+                      onChange={(e) => form.setAssigneeId(e.target.value)}
+                      style={selectStyle}
+                    >
+                      <option value="">Unassigned</option>
+                      {form.users.map(user => (
+                        <option key={user.id} value={user.id}>
+                          {getUserLabel(user)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Custom Fields */}
+                  {form.screenFields
+                    .filter(sf => !sf.field.isSystem)
+                    .map(sf => renderField(sf))}
+                </>
+              )}
+            </>
+          )}
+        </div>
+
+        <div style={modalFooterStyle}>
+          <button onClick={onClose} style={cancelBtnStyle}>
+            Cancel
+          </button>
+          <button
+            onClick={form.handleSave}
+            disabled={form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()}
+            style={{
+              ...saveBtnStyle,
+              opacity: (form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()) ? 0.5 : 1,
+              cursor: (form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()) ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {form.saving ? 'Creating...' : 'Create Activity'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, width: '90%', maxWidth: 600, maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' };
+const modalHeaderStyle: React.CSSProperties = { padding: '20px 24px', borderBottom: '1px solid #EAECF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
+const modalBodyStyle: React.CSSProperties = { padding: '24px', overflowY: 'auto', flex: 1 };
+const modalFooterStyle: React.CSSProperties = { padding: '16px 24px', borderTop: '1px solid #EAECF0', display: 'flex', gap: 12, justifyContent: 'flex-end' };
+const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center', color: '#667085' };
+const fieldStyle: React.CSSProperties = { marginBottom: 16 };
+const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 6 };
+const inputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
+const textareaStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'vertical' };
+const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const dividerStyle: React.CSSProperties = { height: 1, background: '#EAECF0', margin: '20px 0' };
+const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', fontSize: 14, cursor: 'pointer' };
+const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

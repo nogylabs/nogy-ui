@@ -1,0 +1,120 @@
+import { Route, Routes } from 'react-router-dom';
+import Layout from '../../shared/components/Layout/Layout';
+import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
+
+import Home from '../../domains/workspaces/pages/Home';
+import MyWork from '../../domains/activities/pages/MyWork';
+import Workspaces from '../../domains/workspaces/pages/Workspaces';
+import Dashboards from '../../domains/activities/pages/Dashboards';
+import Favorites from '../../domains/activities/pages/Favorites';
+import Filters from '../../domains/activities/pages/Filters';
+import WorkspacePicker from '../../domains/workspaces/pages/WorkspacePicker';
+import ActivityList from '../../domains/boards/list/pages/ListBoard';
+import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
+import Browse from '../../domains/activities/pages/Browse';
+import Report from '../../domains/activities/pages/Report';
+import Settings from '../../domains/workspaces/pages/Settings';
+import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
+import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
+import SystemSettings from '../../domains/identity/pages/SystemSettings';
+import ManageUsers from '../../domains/identity/pages/ManageUsers';
+import ManageApps from '../../domains/workspaces/pages/ManageApps';
+import ManageAccount from '../../domains/identity/pages/ManageAccount';
+import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
+import ActivityTypeSchemes from '../../domains/activity-types/pages/ActivityTypeSchemes';
+import SchemeBuilderLevels from '../../domains/activity-types/pages/SchemeBuilderLevels';
+import ActivityFlows from '../../domains/activity-flows/pages/ActivityFlows';
+import FlowEditor from '../../domains/activity-flows/pages/FlowEditor';
+import ActivityFlowSchemes from '../../domains/activity-flows/pages/ActivityFlowSchemes';
+import FlowSchemeBuilder from '../../domains/activity-flows/pages/FlowSchemeBuilder';
+import ActivityStatuses from '../../domains/activity-flows/pages/ActivityStatuses';
+import ActivityFields from '../../domains/activity-fields/pages/ActivityFields';
+import ActivityFieldSchemes from '../../domains/activity-fields/pages/ActivityFieldSchemes';
+import FieldSchemeBuilder from '../../domains/activity-fields/pages/FieldSchemeBuilder';
+import ActivityScreens from '../../domains/activity-screens/pages/ActivityScreens';
+import ScreenEditor from '../../domains/activity-screens/pages/ScreenEditor';
+import ScreenSchemes from '../../domains/activity-screens/pages/ScreenSchemes';
+import ScreenSchemeBuilder from '../../domains/activity-screens/pages/ScreenSchemeBuilder';
+import ActivityScreenSchemes from '../../domains/activity-screens/pages/ActivityScreenSchemes';
+import NotificationTemplates from '../../domains/notifications/pages/NotificationTemplates';
+import NotificationSchemes from '../../domains/notifications/pages/NotificationSchemes';
+import PermissionSchemes from '../../domains/access-control/pages/PermissionSchemes';
+import Login from '../../domains/identity/pages/Login';
+import Register from '../../domains/identity/pages/Register';
+import AccessRequest from '../../domains/identity/pages/AccessRequest';
+import ForgotPassword from '../../domains/identity/pages/ForgotPassword';
+import ResetPassword from '../../domains/identity/pages/ResetPassword';
+import Activate from '../../domains/identity/pages/Activate';
+import Forbidden from '../../domains/identity/pages/Forbidden';
+import AccessRequests from '../../domains/identity/pages/AccessRequests';
+import PrivateRoute from '../../domains/identity/components/PrivateRoute';
+import AdminRoute from '../../domains/identity/components/AdminRoute';
+import RootRedirect from '../../domains/identity/components/RootRedirect';
+
+export default function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public routes */}
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/access-request" element={<AccessRequest />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      <Route path="/activate/:token" element={<Activate />} />
+      <Route path="/forbidden" element={<Forbidden />} />
+
+      {/* Protected routes (any authenticated user) */}
+      <Route element={<PrivateRoute />}>
+        <Route path="/" element={<RootRedirect />} />
+        <Route element={<Layout />}>
+          <Route path="/browse/:key" element={<Browse />} />
+          <Route path="/home" element={<Home />} />
+          <Route path="/home/my-work" element={<MyWork />} />
+          <Route path="/home/workspaces" element={<Workspaces />} />
+          <Route path="/home/dashboards" element={<Dashboards />} />
+          <Route path="/home/favorites" element={<Favorites />} />
+          <Route path="/home/filters" element={<Filters />} />
+          <Route path="/workspaces" element={<WorkspacePicker />} />
+          <Route path="/workspaces/:workspaceId/activities" element={<ActivityList />} />
+          <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
+          <Route path="/workspaces/:id/report" element={<Report />} />
+          <Route path="/workspaces/:id/settings" element={<WorkspaceSettings />} />
+          <Route path="/settings/workspaces" element={<ManageWorkspaces />} />
+          <Route path="/account" element={<ManageAccount />} />
+        </Route>
+      </Route>
+
+      {/* Admin-only routes (System Admin) */}
+      <Route element={<AdminRoute />}>
+        <Route element={<SettingsLayout />}>
+          <Route path="/settings/system" element={<SystemSettings />} />
+          <Route path="/settings/users" element={<ManageUsers />} />
+          <Route path="/settings/access-requests" element={<AccessRequests />} />
+          <Route path="/settings/apps" element={<ManageApps />} />
+          <Route path="/settings/activity-types" element={<ActivityTypes />} />
+          <Route path="/settings/activity-schemes" element={<ActivityTypeSchemes />} />
+          <Route path="/settings/activity-schemes/new" element={<SchemeBuilderLevels />} />
+          <Route path="/settings/activity-schemes/:id" element={<SchemeBuilderLevels />} />
+          <Route path="/settings/activity-flows" element={<ActivityFlows />} />
+          <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
+          <Route path="/settings/activity-fields" element={<ActivityFields />} />
+          <Route path="/settings/activity-field-schemes" element={<ActivityFieldSchemes />} />
+          <Route path="/settings/activity-field-schemes/:id" element={<FieldSchemeBuilder />} />
+          <Route path="/settings/activity-screens" element={<ActivityScreens />} />
+          <Route path="/settings/activity-screens/:id" element={<ScreenEditor />} />
+          <Route path="/settings/activity-screen-schemes" element={<ScreenSchemes />} />
+          <Route path="/settings/activity-screen-schemes/new" element={<ScreenSchemeBuilder />} />
+          <Route path="/settings/activity-screen-schemes/:id" element={<ScreenSchemeBuilder />} />
+          <Route path="/settings/notification-templates" element={<NotificationTemplates />} />
+          <Route path="/settings/notification-schemes" element={<NotificationSchemes />} />
+          <Route path="/settings/activity-statuses" element={<ActivityStatuses />} />
+          <Route path="/settings/activity-flows" element={<ActivityFlows />} />
+          <Route path="/settings/activity-flows/:id" element={<FlowEditor />} />
+          <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
+          <Route path="/settings/activity-flow-schemes/:id" element={<FlowSchemeBuilder />} />
+          <Route path="/settings/permission-schemes" element={<PermissionSchemes />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
