@@ -1,4 +1,9 @@
 import { X, Plus } from 'lucide-react';
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import SortableScreenField from './ScreenField/SortableScreenField';
+import type { ScreenField, FieldConfiguration } from './ScreenField/SortableScreenField';
 
 export interface ScreenConfigPanelProps {
   selectedTypeId: string;
@@ -7,8 +12,8 @@ export interface ScreenConfigPanelProps {
   selectedScreenId: string | null;
   screenSearchQuery: string;
   screens: any[];
-  hasUnsavedChanges: boolean;
-  currentScreenFields: any[];
+  screenFields: ScreenField[];
+  fieldConfigurations: Record<string, FieldConfiguration>;
   fieldSchemes: any[];
   fieldSchemeFilter: string;
   selectedFieldSchemeId: string;
@@ -21,9 +26,9 @@ export interface ScreenConfigPanelProps {
   onScreenClear: () => void;
   onScreenSearchChange: (query: string) => void;
   onCreateScreenClick: () => void;
-  onSaveScreen: () => void;
+  onDragEnd: (event: DragEndEvent) => void;
   onToggleRequired: (fieldId: string) => void;
-  onOpenLayoutSettings: (fieldId: string, fieldName: string) => void;
+  onConfigure: (screenField: ScreenField) => void;
   onRemoveField: (fieldId: string) => void;
   onFieldSchemeFilterChange: (value: string) => void;
   onFieldSchemeSelect: (schemeId: string) => void;
@@ -36,25 +41,24 @@ export default function ScreenConfigPanel({
   selectedTypeId,
   activityTypes,
   selectedScreen,
-  selectedScreenId,
   screenSearchQuery,
   screens,
-  hasUnsavedChanges,
-  currentScreenFields,
-  fieldSchemes,
+  screenFields,
+  fieldConfigurations,
   fieldSchemeFilter,
   selectedFieldSchemeId,
   showSchemeDropdown,
   filteredSchemes,
   fieldSearchQuery,
+  fieldSchemes,
   availableFieldsForSelection,
   onScreenSelect,
   onScreenClear,
   onScreenSearchChange,
   onCreateScreenClick,
-  onSaveScreen,
+  onDragEnd,
   onToggleRequired,
-  onOpenLayoutSettings,
+  onConfigure,
   onRemoveField,
   onFieldSchemeFilterChange,
   onFieldSchemeSelect,
@@ -62,6 +66,8 @@ export default function ScreenConfigPanel({
   onFieldSearchChange,
   onAddField,
 }: ScreenConfigPanelProps) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
   return (
     <div style={screenConfigStyle}>
       <div style={screenConfigHeaderStyle}>
@@ -77,9 +83,7 @@ export default function ScreenConfigPanel({
             {selectedScreen && (
               <div style={screenTagStyle}>
                 <span>{selectedScreen.name}</span>
-                <button onClick={onScreenClear} style={tagCloseButtonStyle}>
-                  ×
-                </button>
+                <button onClick={onScreenClear} style={tagCloseButtonStyle}>×</button>
               </div>
             )}
             {!selectedScreen && (
@@ -94,26 +98,15 @@ export default function ScreenConfigPanel({
                 {screenSearchQuery && (
                   <div style={screenSearchResultsStyle}>
                     {screens
-                      .filter(screen =>
-                        screen.name.toLowerCase().includes(screenSearchQuery.toLowerCase())
-                      )
+                      .filter(screen => screen.name.toLowerCase().includes(screenSearchQuery.toLowerCase()))
                       .slice(0, 5)
                       .map(screen => (
-                        <div
-                          key={screen.id}
-                          onClick={() => onScreenSelect(screen)}
-                          style={screenSearchResultItemStyle}
-                        >
+                        <div key={screen.id} onClick={() => onScreenSelect(screen)} style={screenSearchResultItemStyle}>
                           {screen.name}
                         </div>
                       ))}
-                    {screens.filter(screen =>
-                      screen.name.toLowerCase().includes(screenSearchQuery.toLowerCase())
-                    ).length === 0 && (
-                      <div
-                        onClick={onCreateScreenClick}
-                        style={createScreenOptionStyle}
-                      >
+                    {screens.filter(screen => screen.name.toLowerCase().includes(screenSearchQuery.toLowerCase())).length === 0 && (
+                      <div onClick={onCreateScreenClick} style={createScreenOptionStyle}>
                         + Create "{screenSearchQuery}" (Standard Screen)
                       </div>
                     )}
@@ -125,66 +118,31 @@ export default function ScreenConfigPanel({
         </div>
       </div>
 
-      {/* Two-Panel Layout */}
       <div style={twoPanelLayoutStyle}>
-        {/* Left Panel: Screen Fields */}
+        {/* Left Panel: Screen Fields with drag-to-reorder */}
         <div style={leftPanelStyle}>
           <div style={panelHeaderStyle}>
-            <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Screen Fields</h4>
-            <button
-              onClick={onSaveScreen}
-              disabled={!hasUnsavedChanges}
-              style={{
-                ...saveScreenButtonStyle,
-                opacity: hasUnsavedChanges ? 1 : 0.5,
-                cursor: hasUnsavedChanges ? 'pointer' : 'not-allowed',
-              }}
-            >
-              Save Screen
-            </button>
+            <div>
+              <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Screen Fields ({screenFields.length})</h4>
+              <p style={{ fontSize: 11, color: '#667085', margin: '4px 0 0' }}>Drag to reorder. Locked fields can't be removed.</p>
+            </div>
           </div>
-          <div style={fieldsListStyle}>
-            {currentScreenFields.map((field: any) => (
-              <div key={field.id} style={selectedFieldItemStyle}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
-                  <div>
-                    <div style={{ fontWeight: 500, fontSize: 14, color: '#111827' }}>
-                      {field.name}
-                      {field.isSystem && (
-                        <span style={{ marginLeft: 6, color: '#10B981' }}>
-                          🔒
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 12, color: '#667085' }}>{field.type}</div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={field.required}
-                    onChange={() => onToggleRequired(field.id)}
-                    disabled={field.key === 'SUMMARY'}
-                    style={{ marginRight: 8 }}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={screenFields.map(f => f.fieldId)} strategy={verticalListSortingStrategy}>
+              <div style={fieldsListStyle}>
+                {screenFields.map(screenField => (
+                  <SortableScreenField
+                    key={screenField.fieldId}
+                    screenField={screenField}
+                    onRemove={onRemoveField}
+                    onToggleRequired={onToggleRequired}
+                    onConfigure={onConfigure}
+                    fieldConfigurations={fieldConfigurations}
                   />
-                  <button
-                    onClick={() => onOpenLayoutSettings(field.id, field.name)}
-                    style={settingsButtonStyle}
-                  >
-                    ⚙️
-                  </button>
-                  {!field.isSystem && (
-                    <button
-                      onClick={() => onRemoveField(field.id)}
-                      style={removeButtonStyle}
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </SortableContext>
+          </DndContext>
         </div>
 
         {/* Right Panel: Available Fields */}
@@ -193,7 +151,6 @@ export default function ScreenConfigPanel({
             <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Available Fields</h4>
           </div>
 
-          {/* Field Scheme Filter */}
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0' }}>
             <label style={labelStyle}>Filter by Field Scheme</label>
             <div style={{ position: 'relative' }}>
@@ -207,11 +164,7 @@ export default function ScreenConfigPanel({
               {showSchemeDropdown && (
                 <div style={dropdownStyle}>
                   {filteredSchemes.map(scheme => (
-                    <div
-                      key={scheme.id}
-                      onClick={() => onFieldSchemeSelect(scheme.id)}
-                      style={dropdownItemStyle}
-                    >
+                    <div key={scheme.id} onClick={() => onFieldSchemeSelect(scheme.id)} style={dropdownItemStyle}>
                       {scheme.name}
                     </div>
                   ))}
@@ -226,18 +179,13 @@ export default function ScreenConfigPanel({
                 <span style={{ fontSize: 12, color: '#667085' }}>
                   Selected: {fieldSchemes.find(s => s.id === selectedFieldSchemeId)?.name}
                 </span>
-                <button
-                  onClick={onClearFieldSchemeFilter}
-                  style={clearFilterBtnStyle}
-                  title="Clear filter"
-                >
+                <button onClick={onClearFieldSchemeFilter} style={clearFilterBtnStyle} title="Clear filter">
                   <X size={14} />
                 </button>
               </div>
             )}
           </div>
 
-          {/* Field Search */}
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0' }}>
             <input
               type="text"
@@ -250,10 +198,7 @@ export default function ScreenConfigPanel({
 
           <div style={fieldsListStyle}>
             {availableFieldsForSelection
-              .filter(field =>
-                !fieldSearchQuery ||
-                field.name.toLowerCase().includes(fieldSearchQuery.toLowerCase())
-              )
+              .filter(field => !fieldSearchQuery || field.name.toLowerCase().includes(fieldSearchQuery.toLowerCase()))
               .map(field => (
                 <div key={field.id} style={availableFieldItemStyle}>
                   <div>
@@ -275,121 +220,16 @@ export default function ScreenConfigPanel({
 const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 };
 const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 500, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
-
-const screenConfigStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
-  flex: 1,
-};
-
-const screenConfigHeaderStyle: React.CSSProperties = {
-  padding: '16px 0',
-  borderBottom: '1px solid #EAECF0',
-};
-
-const screenSelectorStyle: React.CSSProperties = {
-  padding: '16px',
-  background: '#F9FAFB',
-  borderRadius: 8,
-};
-
-const twoPanelLayoutStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '66% 33%',
-  gap: 16,
-  height: 600,
-};
-
-const leftPanelStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const rightPanelStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const panelHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  padding: '12px 16px',
-  background: '#F9FAFB',
-  borderBottom: '1px solid #EAECF0',
-  borderRadius: '8px 8px 0 0',
-};
-
-const saveScreenButtonStyle: React.CSSProperties = {
-  padding: '6px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const fieldsListStyle: React.CSSProperties = {
-  maxHeight: 400,
-  overflowY: 'auto',
-  padding: '8px',
-};
-
-const settingsButtonStyle: React.CSSProperties = {
-  padding: '4px 8px',
-  border: '1px solid #EAECF0',
-  borderRadius: 4,
-  background: '#fff',
-  color: '#667085',
-  fontSize: 12,
-  cursor: 'pointer',
-};
-
-const removeButtonStyle: React.CSSProperties = {
-  padding: '4px 8px',
-  border: '1px solid #EAECF0',
-  borderRadius: 4,
-  background: '#fff',
-  color: '#DC2626',
-  fontSize: 12,
-  cursor: 'pointer',
-};
-
-const selectedFieldItemStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: 12,
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  marginBottom: 8,
-  background: '#fff',
-};
-
-const availableFieldItemStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: 12,
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  background: '#fff',
-};
-
-const addBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  padding: 6,
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  color: '#667085',
-};
-
+const screenConfigStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16, flex: 1 };
+const screenConfigHeaderStyle: React.CSSProperties = { padding: '16px 0', borderBottom: '1px solid #EAECF0' };
+const screenSelectorStyle: React.CSSProperties = { padding: '16px', background: '#F9FAFB', borderRadius: 8 };
+const twoPanelLayoutStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '66% 33%', gap: 16, minHeight: 400 };
+const leftPanelStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column' };
+const rightPanelStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column' };
+const panelHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: '#F9FAFB', borderBottom: '1px solid #EAECF0', borderRadius: '8px 8px 0 0' };
+const fieldsListStyle: React.CSSProperties = { maxHeight: 600, overflowY: 'auto', padding: '8px' };
+const availableFieldItemStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #EAECF0', borderRadius: 6, background: '#fff' };
+const addBtnStyle: React.CSSProperties = { background: 'none', border: '1px solid #EAECF0', borderRadius: 6, padding: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#667085' };
 const screenSearchContainerStyle: React.CSSProperties = { position: 'relative', width: '100%' };
 const screenTagStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: '#F0F9FF', border: '1px solid #6C8EBF', borderRadius: 6, fontSize: 14, color: '#111827' };
 const tagCloseButtonStyle: React.CSSProperties = { background: 'none', border: 'none', color: '#667085', cursor: 'pointer', fontSize: 16, padding: 0, width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' };
