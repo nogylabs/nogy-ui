@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Paperclip, GitBranch } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
-import ActivityFieldRenderer from '../components/ActivityFieldRenderer';
+import ActivityDetailView from '../components/ActivityDetailView';
 
 interface ActivityDetails {
   id: string;
@@ -80,7 +80,6 @@ export default function Browse() {
       setLoading(true);
       const token = localStorage.getItem('token');
       
-      // First, get activity ID from key by searching workspace activities
       const response = await fetch(`${base}/api/workspaces`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -88,7 +87,6 @@ export default function Browse() {
       if (response.ok) {
         const workspaces = await response.json();
         
-        // Find the activity by iterating through workspaces
         for (const workspace of workspaces) {
           const activitiesRes = await fetch(`${base}/api/workspaces/${workspace.id}/activities?limit=1000`, {
             headers: { Authorization: `Bearer ${token}` }
@@ -96,7 +94,6 @@ export default function Browse() {
           
           if (activitiesRes.ok) {
             const data = await activitiesRes.json();
-            // Check if data is an array or has activities property
             const activities = Array.isArray(data) ? data : (data.activities || []);
             const foundActivity = activities.find((a: any) => a.key === key);
             
@@ -128,7 +125,6 @@ export default function Browse() {
         console.error('Failed to fetch activity details');
       }
 
-      // Fetch users for user picker fields
       const usersRes = await fetch(`${base}/api/system/users`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -178,11 +174,6 @@ export default function Browse() {
         setTimeout(() => setSaveStatus(''), 2000);
       }
     }, 500);
-  };
-
-  const handleFieldClick = (fieldId: string, currentValue: any) => {
-    setEditingField(fieldId);
-    setEditValue(currentValue || '');
   };
 
   const handleFieldChange = (fieldId: string, value: any) => {
@@ -267,161 +258,28 @@ export default function Browse() {
           </h1>
         </div>
 
-        {/* Content */}
-        <div style={contentStyle}>
-          {/* Row: Two Columns */}
-          <div style={rowStyle}>
-            {/* Column 1 (66%) - Description, Attachments, Comments */}
-            <div style={column1Style}>
-              {/* Description */}
-              <div style={sectionStyle}>
-                <label style={labelStyle}>Description</label>
-                {isEditingDescription ? (
-                  <textarea
-                    value={activity.description || ''}
-                    onChange={(e) => handleDescriptionChange(e.target.value)}
-                    style={{
-                      ...descriptionStyle,
-                      minHeight: 100,
-                      border: '1px solid #EAECF0',
-                      background: '#fff',
-                      resize: 'vertical'
-                    }}
-                    placeholder="Enter description..."
-                    onBlur={() => setIsEditingDescription(false)}
-                  />
-                ) : (
-                  <div
-                    onClick={() => setIsEditingDescription(true)}
-                    style={{
-                      ...descriptionStyle,
-                      minHeight: 100,
-                      border: '1px solid #EAECF0',
-                      background: activity.description ? '#F9FAFB' : '#fff',
-                      cursor: 'pointer',
-                      color: activity.description ? '#344054' : '#98A2B3'
-                    }}
-                  >
-                    {activity.description || 'Click to add description...'}
-                  </div>
-                )}
-              </div>
-
-              {/* Attachments */}
-              <div style={sectionStyle}>
-                <label style={labelStyle}>Attachments</label>
-                <div style={placeholderStyle}>
-                  <Paperclip size={48} style={{ color: '#D0D5DD', marginBottom: 8 }} />
-                  <p style={{ fontSize: 13, color: '#667085' }}>No attachments yet</p>
-                </div>
-              </div>
-
-              {/* Comments */}
-              <div style={sectionStyle}>
-                <label style={labelStyle}>Comments</label>
-                {activity.comments && activity.comments.length > 0 ? (
-                  <div style={commentsListStyle}>
-                    {activity.comments.map((comment) => (
-                      <div key={comment.id} style={commentItemStyle}>
-                        <div style={commentHeaderStyle}>
-                          <strong>{comment.author.fullName || comment.author.email}</strong>
-                          <span style={{ fontSize: 12, color: '#667085' }}>
-                            {new Date(comment.createdAt).toLocaleString()}
-                          </span>
-                        </div>
-                        <p style={{ fontSize: 14, color: '#344054', marginTop: 4 }}>
-                          {comment.text}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={placeholderStyle}>
-                    <p style={{ fontSize: 13, color: '#667085' }}>No comments yet</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Column 2 (33%) - Workflow, Details */}
-            <div style={column2Style}>
-              {/* Workflow - Moved to Top */}
-              {activity.flow && (
-                <div style={sectionStyle}>
-                  <label style={labelStyle}>Workflow</label>
-                  <div style={flowSectionStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{
-                        ...statusBadgeStyle,
-                        background: activity.currentStatus.color || '#E5E7EB'
-                      }}>
-                        {activity.currentStatus.name}
-                      </div>
-                    </div>
-                    <button 
-                      onClick={() => setShowWorkflow(true)}
-                      style={workflowButtonStyle}
-                    >
-                      <GitBranch size={16} style={{ marginRight: 4 }} />
-                      View Flow
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Details */}
-              <div style={sectionStyle}>
-                <label style={labelStyle}>
-                  Details
-                  {saveStatus && (
-                    <span style={{ fontSize: 12, color: saveStatus === 'Saved' ? '#10B981' : '#EF4444', marginLeft: 8 }}>
-                      {saveStatus}
-                    </span>
-                  )}
-                </label>
-                <div style={fieldsListStyle}>
-                  {activity.fields
-                    .filter(field => field.fieldName !== 'Summary' && field.fieldName !== 'Description')
-                    .map((field) => (
-                      <div key={field.fieldId} style={fieldItemStyle}>
-                      <div style={fieldNameStyle}>{field.fieldName}</div>
-                      <div style={fieldValueStyle}>
-                        <ActivityFieldRenderer
-                          field={field}
-                          editingField={editingField}
-                          editValue={editValue}
-                          users={users}
-                          onChange={(value) => setEditValue(value)}
-                          onBlur={() => {
-                            if (editValue !== null) {
-                              handleFieldChange(field.fieldId, editValue);
-                            }
-                            setEditingField(null);
-                            setEditValue(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              if (editValue !== null) {
-                                handleFieldChange(field.fieldId, editValue);
-                              }
-                              setEditingField(null);
-                              setEditValue(null);
-                            }
-                          }}
-                          onStartEdit={(fieldId, currentValue) => {
-                            setEditingField(fieldId);
-                            setEditValue(currentValue);
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
+        <ActivityDetailView
+          activity={activity}
+          users={users}
+          editingField={editingField}
+          editValue={editValue}
+          saveStatus={saveStatus}
+          isEditingDescription={isEditingDescription}
+          onDescriptionChange={handleDescriptionChange}
+          onStartEditDescription={() => setIsEditingDescription(true)}
+          onStopEditDescription={() => setIsEditingDescription(false)}
+          onStartEditField={(fieldId, currentValue) => {
+            setEditingField(fieldId);
+            setEditValue(currentValue);
+          }}
+          onChangeFieldValue={(value) => setEditValue(value)}
+          onFieldSave={handleFieldChange}
+          onCancelEditField={() => {
+            setEditingField(null);
+            setEditValue(null);
+          }}
+          onShowWorkflow={() => setShowWorkflow(true)}
+        />
       </div>
 
       {/* Workflow Modal */}
@@ -475,133 +333,6 @@ const titleStyle: React.CSSProperties = {
   margin: 0
 };
 
-const contentStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 24
-};
-
-const rowStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: 24,
-  alignItems: 'flex-start'
-};
-
-const column1Style: React.CSSProperties = {
-  flex: '0 0 66.666%'
-};
-
-const column2Style: React.CSSProperties = {
-  flex: '0 0 33.333%'
-};
-
-const sectionStyle: React.CSSProperties = {
-  marginBottom: 24
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 500,
-  color: '#344054',
-  marginBottom: 8
-};
-
-const descriptionStyle: React.CSSProperties = {
-  padding: 16,
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  minHeight: 150,
-  fontSize: 14,
-  color: '#344054',
-  whiteSpace: 'pre-wrap',
-  lineHeight: 1.6
-};
-
-const placeholderStyle: React.CSSProperties = {
-  padding: 40,
-  background: '#F9FAFB',
-  border: '1px dashed #D0D5DD',
-  borderRadius: 6,
-  textAlign: 'center'
-};
-
-const fieldsListStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8
-};
-
-const fieldItemStyle: React.CSSProperties = {
-  padding: 12,
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6
-};
-
-const fieldNameStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: '#667085',
-  marginBottom: 4
-};
-
-const fieldValueStyle: React.CSSProperties = {
-  fontSize: 14,
-  fontWeight: 500,
-  color: '#111827'
-};
-
-const flowSectionStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  padding: 16,
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6
-};
-
-const statusBadgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '6px 12px',
-  borderRadius: 6,
-  fontSize: 12,
-  fontWeight: 500,
-  color: '#fff'
-};
-
-const workflowButtonStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: '#000',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 6,
-  fontSize: 13,
-  cursor: 'pointer'
-};
-
-const commentsListStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12
-};
-
-const commentItemStyle: React.CSSProperties = {
-  padding: 16,
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6
-};
-
-const commentHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  fontSize: 12
-};
-
 const loadingStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -628,4 +359,3 @@ const emptyStyle: React.CSSProperties = {
   padding: 100,
   gap: 16
 };
-

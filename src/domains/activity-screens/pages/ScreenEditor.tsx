@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, X, Plus, ChevronDown } from 'lucide-react';
-import { DndContext, closestCenter, DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import SortableScreenField, { FieldDefinition, ScreenField, FieldConfiguration } from '../components/ScreenField/SortableScreenField';
-import AvailableFieldItem from '../components/ScreenField/AvailableFieldItem';
+import { ArrowLeft, X } from 'lucide-react';
+import type { DragEndEvent } from '@dnd-kit/core';
+import type { FieldDefinition, ScreenField, FieldConfiguration } from '../components/ScreenField/SortableScreenField';
+import AvailableFieldsPanel from '../components/AvailableFieldsPanel';
+import ScreenFieldsPanel from '../components/ScreenFieldsPanel';
 
 
-// Field Configuration Modal Component
 function FieldConfigurationModal({ 
   field, 
   configuration, 
@@ -201,7 +200,6 @@ export default function ScreenEditor() {
     }
   }, [id]);
 
-  // Auto-add all system fields for Standard screens
   useEffect(() => {
     if (screenType === 'STANDARD' && allFields.length > 0 && screenFields.length === 0 && !isEditMode) {
       const systemFieldKeys = [
@@ -217,7 +215,7 @@ export default function ScreenEditor() {
           newFields.push({
             fieldId: field.id,
             field: field,
-            required: key === 'SUMMARY', // Only SUMMARY is required
+            required: key === 'SUMMARY',
             isLocked: true,
             orderIndex: index
           });
@@ -282,7 +280,6 @@ export default function ScreenEditor() {
     setScreenType(newType);
     
     if (newType === 'STANDARD') {
-      // Auto-add all system fields for Standard screens
       const systemFieldKeys = [
         'SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 
         'PRIORITY', 'LABELS', 'DUE_DATE', 'START_DATE', 'RESOLUTION'
@@ -297,7 +294,7 @@ export default function ScreenEditor() {
           newFields.push({
             fieldId: field.id,
             field: field,
-            required: key === 'SUMMARY', // Only SUMMARY is required
+            required: key === 'SUMMARY',
             isLocked: true,
             orderIndex: orderIndex++
           });
@@ -308,7 +305,6 @@ export default function ScreenEditor() {
         setScreenFields(prev => [...prev, ...newFields]);
       }
     } else if (newType === 'TRANSITION') {
-      // For transition screens, remove all system fields
       setScreenFields(prev => prev.filter(sf => 
         !['SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 
           'PRIORITY', 'LABELS', 'DUE_DATE', 'START_DATE', 'RESOLUTION'].includes(sf.field.key)
@@ -396,34 +392,31 @@ export default function ScreenEditor() {
       const screenData = await metaResponse.json();
       const screenId = screenData.id;
 
-      // Save fields - for STANDARD screens, we need to include all system fields
       let fieldsPayload = screenFields.map(f => ({
         fieldId: f.fieldId,
         orderIndex: f.orderIndex,
         required: f.required,
       }));
 
-      // For STANDARD screens, ensure we include all required system fields
       if (screenType === 'STANDARD') {
         const systemFieldIds = [
-          'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5', // SUMMARY
-          '6178d366-5383-43b3-92d4-712719cfb4b4', // DESCRIPTION
-          'cd9ee0fe-036e-4195-a382-bff896c40698', // REPORTER
-          '5de793ef-6dba-4d94-9394-8c1ac34e213c', // ASSIGNEE
-          '77cd3aac-5f3c-4230-ab3a-9ad1bd364310', // PRIORITY
-          '6cf7273b-cfa2-4379-842d-198c1880e27f', // LABELS
-          '54d10b68-f15f-4317-a26c-3e0b5553146b', // DUE_DATE
-          '345ae279-25ac-4c6e-8880-d015123cbb0d', // START_DATE
-          'fece8d5a-d28c-4689-ab44-b8d34ddbc8e4'  // RESOLUTION
+          'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5',
+          '6178d366-5383-43b3-92d4-712719cfb4b4',
+          'cd9ee0fe-036e-4195-a382-bff896c40698',
+          '5de793ef-6dba-4d94-9394-8c1ac34e213c',
+          '77cd3aac-5f3c-4230-ab3a-9ad1bd364310',
+          '6cf7273b-cfa2-4379-842d-198c1880e27f',
+          '54d10b68-f15f-4317-a26c-3e0b5553146b',
+          '345ae279-25ac-4c6e-8880-d015123cbb0d',
+          'fece8d5a-d28c-4689-ab44-b8d34ddbc8e4'
         ];
 
-        // Add any missing system fields
         systemFieldIds.forEach((fieldId, index) => {
           if (!fieldsPayload.find(f => f.fieldId === fieldId)) {
             fieldsPayload.push({
               fieldId: fieldId,
               orderIndex: index,
-              required: fieldId === 'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5' // SUMMARY is required
+              required: fieldId === 'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5'
             });
           }
         });
@@ -446,7 +439,6 @@ export default function ScreenEditor() {
         throw new Error(`Failed to save fields: ${error.error || 'Unknown error'}`);
       }
 
-      // Save field configurations
       const configPayload = Object.entries(fieldConfigurations).map(([fieldId, config]) => ({
         fieldId,
         configuration: config
@@ -525,16 +517,12 @@ export default function ScreenEditor() {
     setScreenFields(updated);
   };
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
-
   const getAvailableForSelection = () => {
     if (!selectedFieldSchemeId) {
-      // Show all fields from all schemes when no scheme selected
       return allFields.filter(field => 
         !screenFields.find(sf => sf.fieldId === field.id)
       );
     }
-    // Show fields from selected scheme only - use availableFields which is populated by fetchFieldsForScheme
     return availableFields.filter(field => 
       !screenFields.find(sf => sf.fieldId === field.id)
     );
@@ -562,6 +550,18 @@ export default function ScreenEditor() {
       ...prev,
       [fieldId]: config
     }));
+  };
+
+  const handleSchemeSelect = (schemeId: string) => {
+    setSelectedFieldSchemeId(schemeId);
+    setFieldSchemeFilter('');
+    setShowSchemeDropdown(false);
+  };
+
+  const handleClearFilter = () => {
+    setSelectedFieldSchemeId('');
+    setFieldSchemeFilter('');
+    setShowSchemeDropdown(false);
   };
 
   if (loading) {
@@ -632,124 +632,32 @@ export default function ScreenEditor() {
 
       {(availableFields.length > 0 || allFields.length > 0) && (
         <div style={columnsContainerStyle}>
-          <div style={columnStyle}>
-            <h3 style={columnHeaderStyle}>Available Fields</h3>
-            
-            {/* Field Scheme Filter */}
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelStyle}>Filter by Field Scheme</label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type="text"
-                  value={fieldSchemeFilter}
-                  onChange={(e) => setFieldSchemeFilter(e.target.value)}
-                  placeholder="Type to search field schemes..."
-                  style={{...inputStyle, width: '100%'}}
-                />
-                {showSchemeDropdown && (
-                  <div style={dropdownStyle}>
-                    {filteredSchemes.map(scheme => (
-                      <div
-                        key={scheme.id}
-                        onClick={() => {
-                          setSelectedFieldSchemeId(scheme.id);
-                          setFieldSchemeFilter('');
-                          setShowSchemeDropdown(false);
-                        }}
-                        style={dropdownItemStyle}
-                      >
-                        {scheme.name}
-                      </div>
-                    ))}
-                    {filteredSchemes.length === 0 && (
-                      <div style={dropdownItemStyle}>No schemes found</div>
-                    )}
-                  </div>
-                )}
-              </div>
-              {selectedFieldSchemeId && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                  <span style={{ fontSize: 12, color: '#667085' }}>
-                    Selected: {fieldSchemes.find(s => s.id === selectedFieldSchemeId)?.name}
-                  </span>
-                  <button 
-                    onClick={() => {
-                      setSelectedFieldSchemeId('');
-                      setFieldSchemeFilter('');
-                      setShowSchemeDropdown(false);
-                    }}
-                    style={clearFilterBtnStyle}
-                    title="Clear filter"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-            </div>
+          <AvailableFieldsPanel
+            fieldSchemeFilter={fieldSchemeFilter}
+            onFilterChange={setFieldSchemeFilter}
+            showSchemeDropdown={showSchemeDropdown}
+            filteredSchemes={filteredSchemes}
+            selectedFieldSchemeId={selectedFieldSchemeId}
+            fieldSchemes={fieldSchemes}
+            onSchemeSelect={handleSchemeSelect}
+            onClearFilter={handleClearFilter}
+            availableForSelection={getAvailableForSelection()}
+            onAddField={addField}
+            onIncludeAll={handleIncludeAll}
+          />
 
-            <div style={fieldListStyle}>
-              {getAvailableForSelection().map(field => (
-                <AvailableFieldItem
-                  key={field.id}
-                  field={field}
-                  onAdd={addField}
-                />
-              ))}
-            </div>
-            {getAvailableForSelection().length > 0 && (
-              <button onClick={handleIncludeAll} style={includeAllBtnStyle}>
-                Include All ({getAvailableForSelection().length})
-              </button>
-            )}
-          </div>
-
-          <div style={columnStyle}>
-            {/* First row: Header and buttons (50% - 50%) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-              {/* Left column: Screen Fields header */}
-              <div>
-                <h3 style={columnHeaderStyle}>Screen Fields ({screenFields.length})</h3>
-                <p style={{ fontSize: 12, color: '#667085' }}>
-                  Drag to reorder. Locked fields can't be removed.
-                </p>
-              </div>
-
-              {/* Right column: Action buttons */}
-              <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', alignItems: 'flex-start' }}>
-                <button onClick={() => navigate('/settings/activity-screens')} style={cancelBtnStyle}>
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={saving || !name.trim()}
-                  style={{
-                    ...saveBtnStyle,
-                    opacity: !name.trim() ? 0.5 : 1,
-                  }}
-                >
-                  {saving ? 'Saving...' : 'Save Screen'}
-                </button>
-              </div>
-            </div>
-
-            {/* Second row: Fields list (100%) */}
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={screenFields.map(f => f.fieldId)} strategy={verticalListSortingStrategy}>
-                <div style={fieldListStyle}>
-                  {screenFields.map(screenField => (
-                    <SortableScreenField
-                      key={screenField.fieldId}
-                      screenField={screenField}
-                      onRemove={removeField}
-                      onToggleRequired={toggleRequired}
-                      onConfigure={handleConfigureField}
-                      fieldConfigurations={fieldConfigurations}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
-          </div>
+          <ScreenFieldsPanel
+            screenFields={screenFields}
+            fieldConfigurations={fieldConfigurations}
+            onDragEnd={handleDragEnd}
+            onRemove={removeField}
+            onToggleRequired={toggleRequired}
+            onConfigure={handleConfigureField}
+            onCancel={() => navigate('/settings/activity-screens')}
+            onSave={handleSave}
+            saving={saving}
+            nameValid={!!name.trim()}
+          />
         </div>
       )}
 
@@ -786,18 +694,9 @@ const labelStyle: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: 
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
 const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
 const columnsContainerStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 24, marginBottom: 32 };
-const columnStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 16, background: '#fff' };
-const columnHeaderStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 12, color: '#111827' };
-const fieldListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 900, overflowY: 'auto' };
-const includeAllBtnStyle: React.CSSProperties = { width: '100%', padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#F9FAFB', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer', marginTop: 12 };
-const clearFilterBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center', color: '#667085', borderRadius: 4 };
-const dropdownStyle: React.CSSProperties = { position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', zIndex: 1000, maxHeight: 200, overflowY: 'auto' };
-const dropdownItemStyle: React.CSSProperties = { padding: '8px 12px', cursor: 'pointer', fontSize: 14, color: '#344054', borderBottom: '1px solid #F3F4F6' };
-const actionsStyle: React.CSSProperties = { display: 'flex', gap: 12, justifyContent: 'flex-end', paddingTop: 24, borderTop: '1px solid #EAECF0' };
 const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
 const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 600, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 };
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085', display: 'flex', alignItems: 'center' };
-

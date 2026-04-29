@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceCreationProgress from './WorkspaceCreationProgress';
+import WorkspaceForm from './WorkspaceForm';
 
 interface CreateWorkspaceModalProps {
   isOpen: boolean;
@@ -124,20 +125,16 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
   const handleUserSearch = (query: string) => {
     setUserSearchQuery(query);
     
-    // Clear existing timeout
     if (searchTimeoutRef.current) {
       window.clearTimeout(searchTimeoutRef.current);
     }
     
-    // Show dropdown if query is not empty
     setShowUserDropdown(query.length > 0);
     
-    // Don't search if query is empty
     if (!query) {
       return;
     }
     
-    // Debounce: wait 300ms before searching
     searchTimeoutRef.current = window.setTimeout(() => {
       // Search is already handled by filteredUsers
     }, 300);
@@ -155,7 +152,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
     })
     .slice(0, 5);
 
-  // Handle user selection
   const handleSelectUser = (user: User) => {
     setSelectedUser(user);
     setAdministratorId(user.id);
@@ -163,7 +159,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
     setShowUserDropdown(false);
   };
 
-  // Handle clear selection
   const handleClearUser = () => {
     setSelectedUser(null);
     setAdministratorId('');
@@ -171,14 +166,11 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
     setShowUserDropdown(false);
   };
 
-  // Filter workspaces for parent selector (only Portfolio/Program based on type)
   const availableParents = workspaces.filter(w => {
     if (type === 'DEVELOPMENT') {
-      // Development can be under Portfolio or Program
       return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
     }
     if (type === 'PROGRAM') {
-      // Program can only be under Portfolio
       return w.type === 'PORTFOLIO';
     }
     return false;
@@ -205,11 +197,10 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
 
     setLoading(true);
 
-    // Show progress modal if workspace type has a template (not CUSTOM)
     const hasTemplate = type !== 'CUSTOM';
     if (hasTemplate) {
       setShowProgress(true);
-      setProgressStage(1); // Start with "Creating workspace..."
+      setProgressStage(1);
     }
 
     try {
@@ -230,23 +221,21 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         administratorId,
       };
       
-      // Add parent if type is DEVELOPMENT or PROGRAM and a parent is selected
       if ((type === 'DEVELOPMENT' || type === 'PROGRAM') && parentId) {
         payload.parentId = parentId;
       }
       
-      // Simulate progress updates during creation
       if (hasTemplate) {
-        setProgressStage(2); // "Cloning Activity Type Scheme..."
+        setProgressStage(2);
         await new Promise(resolve => setTimeout(resolve, 500));
         
-        setProgressStage(3); // "Cloning Field Scheme..."
+        setProgressStage(3);
         await new Promise(resolve => setTimeout(resolve, 500));
         
-        setProgressStage(4); // "Cloning Screen Scheme & Screens..."
+        setProgressStage(4);
         await new Promise(resolve => setTimeout(resolve, 800));
         
-        setProgressStage(5); // "Cloning Flow Schema..."
+        setProgressStage(5);
         await new Promise(resolve => setTimeout(resolve, 500));
       }
       
@@ -266,11 +255,9 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         return;
       }
 
-      // Get the created workspace data
       createdWorkspace = await response.json();
       console.log('Created workspace:', createdWorkspace);
       
-      // Extract workspace ID (could be in different locations in response)
       const workspaceId = createdWorkspace.id || createdWorkspace.workspace?.id || createdWorkspace.data?.id;
       console.log('Workspace ID:', workspaceId);
       
@@ -282,18 +269,14 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         return;
       }
 
-      // Check if schemes were cloned
       const schemesCloned = createdWorkspace.schemesCloned || createdWorkspace.hasTemplate;
 
-      // Update progress to completion
       if (hasTemplate) {
-        setProgressStage(6); // Show final "Congratulations!" message
+        setProgressStage(6);
         setProgressComplete(true);
       }
 
-      // Wait a moment to show success message, then redirect
       setTimeout(() => {
-        // Success - reset form
         setName('');
         setKey('');
         setType('DEVELOPMENT');
@@ -306,7 +289,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         setLoading(false);
         onCreated?.();
         
-        // Navigate to workspace settings
         navigate(`/workspaces/${workspaceId}/settings`);
       }, hasTemplate ? 2000 : 500);
     } catch (err) {
@@ -344,180 +326,31 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
-          {error && <div style={errorStyle}>{error}</div>}
-
-          <div>
-            <label style={labelStyle}>Workspace Name *</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Engineering Team"
-              style={inputStyle}
-              required
-            />
-          </div>
-
-          <div>
-            <label style={labelStyle}>Workspace Key *</label>
-            <input
-              type="text"
-              value={key}
-              onChange={(e) => setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))}
-              placeholder="e.g., ENG"
-              style={inputStyle}
-              maxLength={12}
-              required
-            />
-            <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-              Uppercase letters and numbers only, max 12 characters
-            </div>
-          </div>
-
-          <div>
-            <label style={labelStyle}>Workspace Type *</label>
-            <select value={type} onChange={(e) => setType(e.target.value)} style={selectStyle} required>
-              <option value="PORTFOLIO">Portfolio</option>
-              <option value="PROGRAM">Program</option>
-              <option value="DEVELOPMENT">Development</option>
-              <option value="SERVICE_DESK">Service Management</option>
-              <option value="CUSTOM">Custom</option>
-            </select>
-          </div>
-
-          {/* Parent Workspace Selector for DEVELOPMENT and PROGRAM */}
-          {(type === 'DEVELOPMENT' || type === 'PROGRAM') && (
-            <div>
-              <label style={labelStyle}>
-                Parent Workspace {type === 'DEVELOPMENT' ? '(Optional)' : '(Optional)'}
-              </label>
-              <select 
-                value={parentId} 
-                onChange={(e) => setParentId(e.target.value)} 
-                style={selectStyle}
-              >
-                <option value="">-- None --</option>
-                {availableParents.map(w => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.type})
-                  </option>
-                ))}
-              </select>
-              <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-                {type === 'DEVELOPMENT' 
-                  ? 'Select a Portfolio or Program workspace as parent'
-                  : 'Select a Portfolio workspace as parent'}
-              </div>
-            </div>
-          )}
-
-          {/* Administrator User Picker */}
-          <div style={{ position: 'relative' }}>
-            <label style={labelStyle}>Administrator *</label>
-            
-            {selectedUser ? (
-              // Show selected user with avatar and clear button
-              <div style={selectedUserStyle}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-                  <img
-                    src={`https://api.dicebear.com/9.x/identicon/svg?seed=${selectedUser.email}`}
-                    alt="avatar"
-                    width={32}
-                    height={32}
-                    style={{ borderRadius: '50%' }}
-                  />
-                  <div>
-                    <div style={{ fontWeight: 500, fontSize: 14 }}>
-                      {selectedUser.fullName || selectedUser.email}
-                    </div>
-                    {selectedUser.fullName && (
-                      <div style={{ fontSize: 12, color: '#667085' }}>{selectedUser.email}</div>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleClearUser}
-                  style={clearButtonStyle}
-                  title="Clear selection"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            ) : (
-              // Show search input
-              <div>
-                <input
-                  type="text"
-                  value={userSearchQuery}
-                  onChange={(e) => handleUserSearch(e.target.value)}
-                  onFocus={() => userSearchQuery && setShowUserDropdown(true)}
-                  placeholder="Search by name or email..."
-                  style={inputStyle}
-                />
-                
-                {showUserDropdown && filteredUsers.length > 0 && (
-                  <div style={dropdownStyle}>
-                    {filteredUsers.map(user => (
-                      <div
-                        key={user.id}
-                        style={dropdownItemStyle}
-                        onClick={() => handleSelectUser(user)}
-                      >
-                        <img
-                          src={`https://api.dicebear.com/9.x/identicon/svg?seed=${user.email}`}
-                          alt="avatar"
-                          width={32}
-                          height={32}
-                          style={{ borderRadius: '50%' }}
-                        />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 500, fontSize: 14 }}>{user.fullName || user.email}</div>
-                          {user.fullName && <div style={{ fontSize: 12, color: '#667085' }}>{user.email}</div>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                {showUserDropdown && userSearchQuery && filteredUsers.length === 0 && (
-                  <div style={dropdownStyle}>
-                    <div style={{ padding: '12px', textAlign: 'center', color: '#667085', fontSize: 13 }}>
-                      No users found
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            
-            <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-              {selectedUser 
-                ? 'This user will be the workspace administrator with full permissions'
-                : 'Search by name or email from internal directory'}
-            </div>
-          </div>
-
-          <div>
-            <label style={labelStyle}>Description</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe this workspace..."
-              style={textareaStyle}
-              rows={3}
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-            <button type="button" onClick={onClose} style={cancelBtnStyle} disabled={loading}>
-              Cancel
-            </button>
-            <button type="submit" style={submitBtnStyle} disabled={loading}>
-              {loading ? 'Creating...' : 'Create Workspace'}
-            </button>
-          </div>
-        </form>
+        <WorkspaceForm
+          name={name}
+          onNameChange={setName}
+          workspaceKey={key}
+          onKeyChange={setKey}
+          type={type}
+          onTypeChange={setType}
+          description={description}
+          onDescriptionChange={setDescription}
+          parentId={parentId}
+          onParentIdChange={setParentId}
+          availableParents={availableParents}
+          selectedUser={selectedUser}
+          userSearchQuery={userSearchQuery}
+          showUserDropdown={showUserDropdown}
+          filteredUsers={filteredUsers}
+          onUserSearch={handleUserSearch}
+          onUserSearchFocus={() => setShowUserDropdown(true)}
+          onSelectUser={handleSelectUser}
+          onClearUser={handleClearUser}
+          error={error}
+          loading={loading}
+          onSubmit={handleSubmit}
+          onCancel={onClose}
+        />
       </div>
     </div>
     </>
@@ -560,119 +393,3 @@ const closeBtnStyle: React.CSSProperties = {
   padding: 4,
   color: '#667085',
 };
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 14,
-  fontWeight: 500,
-  marginBottom: 6,
-  color: '#344054',
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-};
-
-const selectStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  cursor: 'pointer',
-};
-
-const textareaStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  fontFamily: 'inherit',
-  resize: 'vertical',
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const submitBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: 'none',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const errorStyle: React.CSSProperties = {
-  background: '#FEF3F2',
-  color: '#B42318',
-  padding: '10px 12px',
-  borderRadius: 8,
-  fontSize: 13,
-};
-
-const dropdownStyle: React.CSSProperties = {
-  position: 'absolute',
-  top: '100%',
-  left: 0,
-  right: 0,
-  marginTop: 4,
-  background: '#fff',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-  maxHeight: 200,
-  overflowY: 'auto',
-  zIndex: 1000,
-};
-
-const dropdownItemStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '10px 12px',
-  cursor: 'pointer',
-  borderBottom: '1px solid #F2F4F7',
-  transition: 'background 0.15s',
-};
-
-const selectedUserStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#F9FAFB',
-};
-
-const clearButtonStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 4,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 4,
-  transition: 'background 0.15s',
-};
-

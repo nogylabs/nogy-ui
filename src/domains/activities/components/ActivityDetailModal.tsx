@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { X, ExternalLink, GitBranch, Paperclip } from 'lucide-react';
+import { X, ExternalLink, Paperclip } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
-import ActivityFieldRenderer from './ActivityFieldRenderer';
+import ActivityFieldEditor from './ActivityFieldEditor';
+import ActivityFlowSection from './ActivityFlowSection';
 
 interface ActivityDetailModalProps {
   activityId: string;
@@ -91,7 +92,6 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
         console.error('Failed to fetch activity details');
       }
 
-      // Fetch users for user picker fields
       const usersRes = await fetch(`${base}/api/system/users`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -104,11 +104,6 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleFieldEdit = (fieldId: string, currentValue: any) => {
-    setEditingField(fieldId);
-    setEditValue(currentValue);
   };
 
   const handleFieldSave = async (fieldId: string, value: any) => {
@@ -162,11 +157,6 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     }, 500);
   }, [activity]);
 
-  const handleFieldClick = (fieldId: string, currentValue: any) => {
-    setEditingField(fieldId);
-    setEditValue(currentValue || '');
-  };
-
   const handleFieldChange = (fieldId: string, value: any) => {
     setEditValue(value);
     debouncedSave(fieldId, value);
@@ -175,7 +165,6 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
   const handleDescriptionChange = (value: string) => {
     if (!activity) return;
     
-    // Update local state immediately
     setActivity({
       ...activity,
       description: value
@@ -313,81 +302,33 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
             </div>
 
             {/* Fields */}
-            <div style={sectionStyle}>
-              <label style={labelStyle}>
-                Details
-                {saveStatus && (
-                  <span style={{ fontSize: 12, color: saveStatus === 'Saved' ? '#10B981' : '#EF4444', marginLeft: 8 }}>
-                    {saveStatus}
-                  </span>
-                )}
-              </label>
-              <div style={fieldsTableStyle}>
-                {activity.fields
-                  .filter(field => field.fieldName !== 'Summary' && field.fieldName !== 'Description')
-                  .map((field) => (
-                  <div key={field.fieldId} style={fieldRowStyle}>
-                    <div style={fieldNameStyle}>{field.fieldName}</div>
-                    <div style={fieldValueStyle}>
-                      <ActivityFieldRenderer
-                        field={field}
-                        editingField={editingField}
-                        editValue={editValue}
-                        users={users}
-                        onChange={(value) => setEditValue(value)}
-                        onBlur={() => {
-                          if (editValue !== null) {
-                            handleFieldChange(field.fieldId, editValue);
-                          }
-                          setEditingField(null);
-                          setEditValue(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            if (editValue !== null) {
-                              handleFieldChange(field.fieldId, editValue);
-                            }
-                            setEditingField(null);
-                            setEditValue(null);
-                          }
-                        }}
-                        onStartEdit={(fieldId, currentValue) => {
-                          setEditingField(fieldId);
-                          setEditValue(currentValue);
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ActivityFieldEditor
+              fields={activity.fields}
+              editingField={editingField}
+              editValue={editValue}
+              users={users}
+              saveStatus={saveStatus}
+              variant="modal"
+              onStartEdit={(fieldId, currentValue) => {
+                setEditingField(fieldId);
+                setEditValue(currentValue);
+              }}
+              onChangeValue={(value) => setEditValue(value)}
+              onFieldSave={handleFieldChange}
+              onCancelEdit={() => {
+                setEditingField(null);
+                setEditValue(null);
+              }}
+            />
 
             {/* Flow Status */}
             {activity.flow && (
-              <div style={sectionStyle}>
-                <label style={labelStyle}>Workflow</label>
-                <div style={flowSectionStyle}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{
-                      ...statusBadgeStyle,
-                      background: activity.currentStatus.color || '#E5E7EB'
-                    }}>
-                      {activity.currentStatus.name}
-                    </div>
-                    <span style={{ fontSize: 13, color: '#667085' }}>
-                      {activity.flow.name} v{activity.flow.currentVersion}
-                    </span>
-                  </div>
-                  <button 
-                    onClick={() => setShowWorkflow(true)}
-                    style={workflowButtonStyle}
-                    title="View full workflow"
-                  >
-                    <GitBranch size={16} />
-                    View Flow
-                  </button>
-                </div>
-              </div>
+              <ActivityFlowSection
+                flow={activity.flow}
+                currentStatus={activity.currentStatus}
+                variant="modal"
+                onViewFlow={() => setShowWorkflow(true)}
+              />
             )}
 
             {/* Comments */}
@@ -530,63 +471,6 @@ const placeholderStyle: React.CSSProperties = {
   textAlign: 'center'
 };
 
-const fieldsTableStyle: React.CSSProperties = {
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  overflow: 'hidden'
-};
-
-const fieldRowStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '1fr 2fr',
-  padding: 12,
-  borderBottom: '1px solid #EAECF0',
-  fontSize: 14
-};
-
-const fieldNameStyle: React.CSSProperties = {
-  fontWeight: 500,
-  color: '#344054'
-};
-
-const fieldValueStyle: React.CSSProperties = {
-  color: '#344054'
-};
-
-const flowSectionStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 16,
-  padding: 12,
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
-  borderRadius: 6
-};
-
-const statusBadgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '4px 8px',
-  borderRadius: 4,
-  fontSize: 12,
-  fontWeight: 500,
-  color: '#fff'
-};
-
-const workflowButtonStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '6px 12px',
-  background: '#000',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 6,
-  fontSize: 13,
-  cursor: 'pointer'
-};
-
 const commentsListStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -624,4 +508,3 @@ const spinnerStyle: React.CSSProperties = {
   borderRadius: '50%',
   animation: 'spin 1s linear infinite'
 };
-

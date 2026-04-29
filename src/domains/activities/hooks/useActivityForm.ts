@@ -1,0 +1,362 @@
+import { useEffect, useState } from 'react';
+import { saveLastActivity, getLastActivity } from '../lib/activity-history';
+
+export type ActivityType = {
+  id: string;
+  key: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  description?: string;
+};
+
+export type ScreenField = {
+  id: string;
+  fieldId: string;
+  orderIndex: number;
+  required: boolean;
+  isLocked: boolean;
+  field: {
+    id: string;
+    key: string;
+    name: string;
+    type: string;
+    uiHint: string;
+    isSystem: boolean;
+    settings: any;
+    options?: Array<{
+      id: string;
+      key: string;
+      label: string;
+      color?: string;
+      orderIndex: number;
+    }>;
+  };
+};
+
+export type User = {
+  id: string;
+  email: string;
+  fullName?: string;
+  globalRole?: string;
+};
+
+type UseActivityFormOptions = {
+  open: boolean;
+  defaultWorkspaceId?: string;
+  onSuccess: (activityId?: string) => void;
+  onClose: () => void;
+};
+
+export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }: UseActivityFormOptions) {
+  const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+  const [workspaces, setWorkspaces] = useState<any[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState('');
+  const [activityTypes, setActivityTypes] = useState<ActivityType[]>([]);
+  const [selectedTypeId, setSelectedTypeId] = useState('');
+  const [screenFields, setScreenFields] = useState<ScreenField[]>([]);
+  const [summary, setSummary] = useState('');
+  const [description, setDescription] = useState('');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, any>>({});
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      fetchInitialData();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (selectedWorkspaceId) {
+      fetchActivityTypes();
+    } else {
+      setActivityTypes([]);
+      setSelectedTypeId('');
+      setScreenFields([]);
+    }
+  }, [selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (selectedTypeId && selectedWorkspaceId) {
+      fetchScreenFields();
+    } else {
+      setScreenFields([]);
+    }
+  }, [selectedTypeId, selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (activityTypes.length > 0 && selectedWorkspaceId && !selectedTypeId) {
+      const prefilledType = determinePrefilledType(selectedWorkspaceId, activityTypes);
+      if (prefilledType) {
+        setSelectedTypeId(prefilledType);
+      }
+    }
+  }, [activityTypes, selectedWorkspaceId, selectedTypeId]);
+
+  const determinePrefilledWorkspace = (workspacesList: any[]): string => {
+    if (defaultWorkspaceId) {
+      return defaultWorkspaceId;
+    }
+
+    const lastActivity = getLastActivity();
+    if (lastActivity?.workspaceId) {
+      const workspaceExists = workspacesList.some(w => w.id === lastActivity.workspaceId);
+      if (workspaceExists) {
+        return lastActivity.workspaceId;
+      }
+    }
+
+    if (workspacesList.length > 0) {
+      const sorted = [...workspacesList].sort((a, b) => 
+        a.name.localeCompare(b.name)
+      );
+      return sorted[0].id;
+    }
+
+    return '';
+  };
+
+  const determinePrefilledType = (workspaceId: string, types: ActivityType[]): string => {
+    const lastActivity = getLastActivity();
+    if (lastActivity?.activityTypeId && lastActivity?.workspaceId === workspaceId) {
+      return lastActivity.activityTypeId;
+    }
+
+    const lowestTypeKey = types.length > 0 ? types[0].id : '';
+    return lowestTypeKey;
+  };
+
+  const fetchInitialData = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+
+      const userRes = await fetch(`${base}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (userRes.ok) {
+        const userData = await userRes.json();
+        setCurrentUser(userData);
+      }
+
+      const workspacesRes = await fetch(`${base}/api/workspaces`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (workspacesRes.ok) {
+        const data = await workspacesRes.json();
+        setWorkspaces(data);
+
+        const prefilledWorkspace = determinePrefilledWorkspace(data);
+        setSelectedWorkspaceId(prefilledWorkspace);
+      }
+
+      const usersRes = await fetch(`${base}/api/system/users`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (usersRes.ok) {
+        const data = await usersRes.json();
+        setUsers(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch initial data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchActivityTypes = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/workspaces/${selectedWorkspaceId}/activity-type-options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setActivityTypes(data);
+      } else {
+        console.error('Failed to fetch activity types');
+        setActivityTypes([]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch activity types:', error);
+      setActivityTypes([]);
+    }
+  };
+
+  const fetchScreenFields = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${base}/api/workspaces/${selectedWorkspaceId}/screens/for-type/${selectedTypeId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      
+      if (response.ok) {
+        const data = await response.json();
+        setScreenFields(data.fields || []);
+      } else {
+        console.error('Failed to fetch screen fields');
+        setScreenFields([]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch screen fields:', error);
+      setScreenFields([]);
+    }
+  };
+
+  const handleCustomFieldChange = (fieldId: string, value: any) => {
+    setCustomFieldValues(prev => ({
+      ...prev,
+      [fieldId]: value,
+    }));
+  };
+
+  const handleSave = async () => {
+    if (!selectedWorkspaceId || !selectedTypeId || !summary.trim()) {
+      alert('Please fill in all required fields');
+      return;
+    }
+
+    for (const sf of screenFields) {
+      if (sf.required) {
+        const fieldKey = sf.field.key;
+        
+        if (fieldKey === 'SUMMARY' && !summary.trim()) {
+          alert('Summary is required');
+          return;
+        }
+        
+        if (!sf.field.isSystem) {
+          const value = customFieldValues[sf.fieldId];
+          if (!value || (typeof value === 'string' && !value.trim())) {
+            alert(`${sf.field.name} is required`);
+            return;
+          }
+        }
+      }
+    }
+
+    setSaving(true);
+    try {
+      const token = localStorage.getItem('token');
+      
+      const customFields = Object.entries(customFieldValues).map(([fieldId, value]) => {
+        const field = screenFields.find(sf => sf.fieldId === fieldId)?.field;
+        if (!field) return null;
+
+        const payload: any = { fieldId };
+
+        switch (field.type) {
+          case 'TEXT':
+          case 'URL':
+            payload.stringValue = value;
+            break;
+          case 'TEXTAREA':
+          case 'MARKDOWN':
+            payload.textValue = value;
+            break;
+          case 'NUMBER':
+            payload.numberValue = parseFloat(value);
+            break;
+          case 'TOGGLE':
+            payload.boolValue = value === true || value === 'true';
+            break;
+          case 'DATE':
+            payload.dateValue = value;
+            break;
+          case 'DATETIME':
+            payload.dateTimeValue = value;
+            break;
+          case 'SINGLE_SELECT':
+            payload.optionId = value;
+            break;
+          case 'MULTI_SELECT':
+            payload.multiOptionIds = Array.isArray(value) ? value : [value];
+            break;
+          case 'USER_SINGLE':
+            payload.userId = value;
+            break;
+          case 'USER_MULTI':
+            payload.multiUserIds = Array.isArray(value) ? value : [value];
+            break;
+        }
+
+        return payload;
+      }).filter(Boolean);
+
+      const response = await fetch(`${base}/api/activities`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          workspaceId: selectedWorkspaceId,
+          activityTypeId: selectedTypeId,
+          summary,
+          description,
+          assigneeId: assigneeId || null,
+          customFields,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to create activity');
+      }
+
+      const createdData = await response.json();
+      const activityId = createdData.activity?.id;
+
+      saveLastActivity(selectedWorkspaceId, selectedTypeId);
+      
+      setCreatedActivityId(activityId);
+
+      setSummary('');
+      setDescription('');
+      setAssigneeId('');
+      setSelectedTypeId('');
+      setCustomFieldValues({});
+      
+      onSuccess(activityId);
+      onClose();
+    } catch (error: any) {
+      console.error('Failed to create activity:', error);
+      alert(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return {
+    workspaces,
+    users,
+    selectedWorkspaceId,
+    setSelectedWorkspaceId,
+    activityTypes,
+    selectedTypeId,
+    setSelectedTypeId,
+    screenFields,
+    summary,
+    setSummary,
+    description,
+    setDescription,
+    assigneeId,
+    setAssigneeId,
+    customFieldValues,
+    handleCustomFieldChange,
+    loading,
+    saving,
+    currentUser,
+    createdActivityId,
+    handleSave,
+  };
+}

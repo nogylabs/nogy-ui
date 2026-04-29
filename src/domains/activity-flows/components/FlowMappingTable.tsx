@@ -1,0 +1,144 @@
+import { ExternalLink } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
+
+type ActivityType = {
+  id: string;
+  key: string;
+  name: string;
+  icon: string;
+  color: string;
+};
+
+type ActivityFlow = {
+  id: string;
+  name: string;
+  version: number;
+  isDraft: boolean;
+  updatedAt: string;
+};
+
+type FlowMapping = {
+  activityTypeId: string;
+  flowId: string;
+};
+
+type FlowMappingTableProps = {
+  activityTypes: ActivityType[];
+  flows: ActivityFlow[];
+  mappings: FlowMapping[];
+  onUpdateMapping: (activityTypeId: string, flowId: string) => void;
+  onPreviewFlow: (flowId: string) => void;
+};
+
+const renderIcon = (iconName: string, size: number = 16) => {
+  if (!iconName) return null;
+  const IconComponent = (LucideIcons as any)[iconName];
+  if (IconComponent) return <IconComponent size={size} />;
+  return <span>{iconName}</span>;
+};
+
+export default function FlowMappingTable({
+  activityTypes,
+  flows,
+  mappings,
+  onUpdateMapping,
+  onPreviewFlow,
+}: FlowMappingTableProps) {
+  return (
+    <div style={mappingsContainerStyle}>
+      <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>
+        Map Activity Types to Flows
+      </h3>
+      <p style={{ fontSize: 13, color: '#667085', marginBottom: 16 }}>
+        All types must be mapped to a published flow
+      </p>
+
+      <div style={tableContainerStyle}>
+        <table style={tableStyle}>
+          <thead>
+            <tr style={theadRowStyle}>
+              <th style={thStyle}>Activity Type</th>
+              <th style={thStyle}>Flow (Published)</th>
+              <th style={{ ...thStyle, width: 80, textAlign: 'center' }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {activityTypes.map(type => {
+              const mapping = mappings.find(m => m.activityTypeId === type.id);
+              const selectedFlow = mapping ? flows.find(f => f.id === mapping.flowId) : null;
+
+              return (
+                <tr key={type.id} style={tbodyRowStyle}>
+                  <td style={tdStyle}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: 24,
+                        height: 24,
+                        borderRadius: 4,
+                        background: type.color || '#6C8EBF',
+                        color: '#fff',
+                        fontSize: 12,
+                      }}>
+                        {renderIcon(type.icon)}
+                      </span>
+                      <span style={{ fontWeight: 500 }}>{type.name}</span>
+                    </div>
+                  </td>
+                  <td style={tdStyle}>
+                    <select
+                      value={mapping?.flowId || ''}
+                      onChange={(e) => onUpdateMapping(type.id, e.target.value)}
+                      style={selectStyle}
+                    >
+                      <option value="">Select flow...</option>
+                      {flows.map(flow => (
+                        <option key={flow.id} value={flow.id}>
+                          {flow.name} v{flow.version}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td style={{ ...tdStyle, textAlign: 'center' }}>
+                    {selectedFlow && (
+                      <button
+                        onClick={() => onPreviewFlow(selectedFlow.id)}
+                        style={iconBtnStyle}
+                        title="Preview Flow"
+                      >
+                        <ExternalLink size={16} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ 
+        marginTop: 16, 
+        padding: 12, 
+        background: '#F9FAFB', 
+        borderRadius: 6,
+        fontSize: 13,
+        color: '#667085',
+      }}>
+        {mappings.length} of {activityTypes.length} types mapped
+      </div>
+    </div>
+  );
+}
+
+const mappingsContainerStyle: React.CSSProperties = { marginBottom: 32 };
+const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflow: 'hidden' };
+const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse' };
+const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
+const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
+const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
+const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
+const selectStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const iconBtnStyle: React.CSSProperties = { background: 'none', border: '1px solid #EAECF0', borderRadius: 6, padding: 8, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', color: '#667085' };

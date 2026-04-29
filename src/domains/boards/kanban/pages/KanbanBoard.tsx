@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -6,21 +6,24 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  DragStartEvent,
-  DragEndEvent,
-  DragOverEvent,
   useDroppable,
   DragOverlay,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { ArrowLeft, Settings, Share2, ChevronDown, GripVertical, ArrowUpDown, X, Check, Plus, Trash2 } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
 import ActivityCard from '../components/ActivityCard';
 import VirtualizedColumn from '../components/VirtualizedColumn';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
+import KanbanToolbar from '../components/KanbanToolbar';
 import { getToken } from '../../../../shared/lib/auth';
+import {
+  SortOption,
+  getActivitiesForColumn,
+  isColumnExceeded,
+  isLastColumn,
+  createDndHandlers,
+} from '../lib/kanban-dnd';
 
 type ActivityStatus = {
   id: string;
@@ -35,29 +38,10 @@ type Activity = {
   key: string;
   summary: string;
   rank?: string | null;
-  activityType: {
-    key: string;
-    name: string;
-    icon?: string;
-    color?: string;
-  };
-  currentStatus: {
-    id: string;
-    key: string;
-    name: string;
-    color?: string;
-    category: string;
-  };
-  assignee?: {
-    id: string;
-    email: string;
-    fullName?: string;
-  } | null;
-  reporter: {
-    id: string;
-    email: string;
-    fullName?: string;
-  };
+  activityType: { key: string; name: string; icon?: string; color?: string };
+  currentStatus: { id: string; key: string; name: string; color?: string; category: string };
+  assignee?: { id: string; email: string; fullName?: string } | null;
+  reporter: { id: string; email: string; fullName?: string };
   priority?: number | null;
   updatedAt: string;
   createdAt: string;
@@ -67,7 +51,7 @@ type BoardColumn = {
   id: string;
   name: string;
   orderIndex: number;
-  statusMapping: string[]; // Array of status IDs
+  statusMapping: string[];
   wipLimit?: number | null;
   maxLimit?: number | null;
   color?: string | null;
@@ -80,16 +64,6 @@ type Board = {
   workspaceId: string;
   configuration: any;
   columns: BoardColumn[];
-};
-
-type SortOption = 'rank' | 'priority' | 'updated' | 'created' | 'assignee';
-
-const SORT_LABELS: Record<SortOption, string> = {
-  rank: 'Rank',
-  priority: 'Priority',
-  updated: 'Updated',
-  created: 'Created',
-  assignee: 'Assignee',
 };
 
 export default function KanbanBoard() {
@@ -108,11 +82,7 @@ export default function KanbanBoard() {
   const [users, setUsers] = useState<any[]>([]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
 
   useEffect(() => {
@@ -129,9 +99,7 @@ export default function KanbanBoard() {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       const response = await fetch(`${base}/api/workspaces/${workspaceId}/workflow-statuses`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
@@ -146,7 +114,6 @@ export default function KanbanBoard() {
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      // Use system endpoint; ignore if not available
       const response = await fetch(`${base}/api/system/users`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -163,9 +130,7 @@ export default function KanbanBoard() {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       const response = await fetch(`${base}/api/boards/${boardId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
@@ -182,15 +147,12 @@ export default function KanbanBoard() {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=1000`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
         let sortedActivities = data.activities || [];
-        
-        // Apply sorting
+
         switch (sortBy) {
           case 'rank':
             sortedActivities.sort((a: Activity, b: Activity) => {
@@ -201,31 +163,25 @@ export default function KanbanBoard() {
             });
             break;
           case 'priority':
-            sortedActivities.sort((a: Activity, b: Activity) => {
-              const prioA = a.priority ?? 999;
-              const prioB = b.priority ?? 999;
-              return prioA - prioB;
-            });
+            sortedActivities.sort((a: Activity, b: Activity) => (a.priority ?? 999) - (b.priority ?? 999));
             break;
           case 'updated':
-            sortedActivities.sort((a: Activity, b: Activity) => 
+            sortedActivities.sort((a: Activity, b: Activity) =>
               new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
             );
             break;
           case 'created':
-            sortedActivities.sort((a: Activity, b: Activity) => 
+            sortedActivities.sort((a: Activity, b: Activity) =>
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
             );
             break;
           case 'assignee':
-            sortedActivities.sort((a: Activity, b: Activity) => {
-              const assigneeA = a.assignee?.email || '';
-              const assigneeB = b.assignee?.email || '';
-              return assigneeA.localeCompare(assigneeB);
-            });
+            sortedActivities.sort((a: Activity, b: Activity) =>
+              (a.assignee?.email || '').localeCompare(b.assignee?.email || '')
+            );
             break;
         }
-        
+
         setActivities(sortedActivities);
       }
     } catch (error) {
@@ -244,16 +200,11 @@ export default function KanbanBoard() {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
     try {
       const response = await fetch(`${base}/api/activities/${activityId}/valid-transitions`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
-        setValidStatuses((prev) => ({
-          ...prev,
-          [activityId]: data.validStatuses || [],
-        }));
+        setValidStatuses((prev) => ({ ...prev, [activityId]: data.validStatuses || [] }));
         return data.validStatuses || [];
       }
     } catch (error) {
@@ -262,239 +213,17 @@ export default function KanbanBoard() {
     return [];
   };
 
-  const handleDragStart = async (event: DragStartEvent) => {
-    const { active } = event;
-    const activity = activities.find((a) => a.id === active.id);
-    if (activity) {
-      // Clean prior logs for a focused debug session
-      try { console.clear(); } catch {}
-      console.log('[KANBAN][DRAG] start', { activityId: activity.id, currentStatus: activity.currentStatus });
-      setDraggedActivity(activity);
-      await getValidTransitions(activity.id);
-    }
-  };
-
-  const handleDragOver = (event: DragOverEvent) => {
-    // Visual feedback could be added here
-  };
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    setDraggedActivity(null);
-
-    if (!over || !board) {
-      console.log('[KANBAN][DRAG] drop ignored (missing over/board)', { hasOver: !!over, hasBoard: !!board });
-      return;
-    }
-
-    // If dropped onto itself, no-op
-    if (over.id === active.id) {
-      console.log('[KANBAN][DRAG] no-op drop (same item)');
-      return;
-    }
-
-    const activity = activities.find((a) => a.id === active.id);
-    if (!activity) {
-      console.log('[KANBAN][DRAG] drop ignored (activity not found)', { activeId: active.id });
-      return;
-    }
-
-    // Determine source column (based on current status)
-    const sourceColumn = board.columns.find((c) => c.statusMapping.includes(activity.currentStatus.id));
-
-    // Check if drop target is a status zone (format: "columnId-statusId")
-    let targetColumnId: string;
-    let targetStatusId: string | null = null;
-
-    const overData: any = (over as any).data?.current || null;
-    console.log('[KANBAN][DRAG] over payload', { overId: over.id, overData });
-    if (overData && overData.type === 'zone') {
-      targetColumnId = overData.columnId;
-      targetStatusId = overData.statusId;
-    } else if (overData && overData.type === 'column') {
-      targetColumnId = overData.columnId;
-    } else if (typeof over.id === 'string' && over.id.includes('-')) {
-      // Multi-status zone drop
-      const [colId, statusId] = over.id.split('-');
-      targetColumnId = colId;
-      targetStatusId = statusId;
-    } else {
-      // Column drop (single status or use first valid)
-      targetColumnId = over.id as string;
-      // Fallback: if over.id is an activity card id, infer its column from its status
-      if (!board.columns.some((c) => c.id === targetColumnId)) {
-        const overActivity = activities.find((a) => a.id === String(over.id));
-        if (overActivity) {
-          const statusKey = overActivity.currentStatus?.key;
-          const status = workspaceStatuses.find((s) => s.key === statusKey);
-          const inferred = status
-            ? board.columns.find((c) => c.statusMapping.includes(status.id))
-            : undefined;
-          if (inferred) {
-            console.log('[KANBAN][DRAG] inferred column from over activity', { overId: over.id, inferredColumnId: inferred.id, statusKey });
-            targetColumnId = inferred.id;
-            // If we dropped exactly over a card (no zone), keep targetStatusId null → first valid transition in that column
-          }
-        }
-      }
-    }
-
-    // Find target column
-    const targetColumn = board.columns.find((col) => col.id === targetColumnId);
-    if (!targetColumn) {
-      console.log('[KANBAN][DRAG] drop ignored (target column not found)', { targetColumnId });
-      return;
-    }
-    console.log('[KANBAN][DRAG] drop', { overId: over.id, targetColumnId, targetStatusId, targetColumn });
-
-    // If dropping within the same column and either no explicit status target or the target is the same status
-    if (
-      sourceColumn &&
-      sourceColumn.id === targetColumn.id &&
-      (!targetStatusId || targetStatusId === activity.currentStatus.id)
-    ) {
-      // --- RANK REORDER SUPPORT ---
-      if (sortBy === 'rank') {
-        const columnActivities = getActivitiesForColumn(targetColumn);
-        const oldIndex = columnActivities.findIndex((a) => a.id === activity.id);
-        // Resolve newIndex: if over is a card id in same column
-        let newIndex = oldIndex;
-        if (
-          typeof over.id === 'string' &&
-          over.id !== activity.id &&
-          columnActivities.some(a => a.id === over.id)
-        ) {
-          newIndex = columnActivities.findIndex(a => a.id === over.id);
-          if (oldIndex < newIndex) newIndex++;
-        }
-        if (newIndex !== oldIndex && newIndex >= 0) {
-          const updated = [...columnActivities];
-          const [moved] = updated.splice(oldIndex, 1);
-          updated.splice(newIndex, 0, moved);
-
-          // Optimistically update local state for items in this column only
-          setActivities(prev => {
-            const updatedIds = new Set(updated.map(a => a.id));
-            const reordered: Record<string, Activity> = {};
-            updated.forEach((a, i) => { reordered[a.id] = updated[i]; });
-            return prev.map(a => (updatedIds.has(a.id) ? reordered[a.id] : a));
-          });
-
-          // Persist reorder by rank
-          const token = getToken();
-          const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-          fetch(`${base}/api/activities/reorder-bulk`, {
-            method: 'PATCH',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ activityIds: updated.map(a => a.id) }),
-          }).finally(() => setTimeout(fetchActivities, 100));
-        }
-      }
-      // No-op otherwise
-      return;
-    }
-
-    // Check if activity is already in this column (same status) — guard for non-zone column drops
-    const targetStatusIds = targetColumn.statusMapping;
-    console.log('[KANBAN][DRAG] target column mapping', { targetStatusIds });
-    if (!targetStatusId && targetStatusIds.includes(activity.currentStatus.id)) {
-      console.log('[KANBAN][DRAG] already in column, abort');
-      return; // Already in correct column
-    }
-
-    // Determine target status (for real status changes)
-    let targetStatus: ActivityStatus | undefined;
-    const validStatusesForActivity = validStatuses[activity.id] || [];
-    console.log('[KANBAN][DRAG] valid transitions for activity', { activityId: activity.id, valid: validStatusesForActivity });
-
-    if (targetStatusId) {
-      // Dropped on specific status zone
-      targetStatus = validStatusesForActivity.find((s) => s.id === targetStatusId);
-    } else {
-      // Dropped on column - use first valid transition status
-      targetStatus = validStatusesForActivity.find((status) =>
-        targetStatusIds.includes(status.id)
-      );
-    }
-
-    if (!targetStatus) {
-      // Do not alert for same-place drops; only alert when changing to different column/status is invalid
-      console.log('[KANBAN][DRAG] invalid transition, ignoring silently when no effective change');
-      return;
-    }
-    console.log('[KANBAN][DRAG] resolved target status', { targetStatus, validStatusesForActivity });
-
-    // Update activity status
-    try {
-      const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      console.log('[KANBAN][DRAG] PATCH move-to-status →', { activityId: activity.id, statusId: targetStatus.id });
-      const response = await fetch(`${base}/api/activities/${activity.id}/move-to-status`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ statusId: targetStatus.id }),
-      });
-
-      if (response.ok) {
-        let payload: any = null;
-        try { payload = await response.json(); } catch {}
-        console.log('[KANBAN][DRAG] PATCH success', payload);
-        // Find the canonical status object (with key) for consistent rendering
-        const canonicalStatus = workspaceStatuses.find((s) => s.id === targetStatus!.id) || (targetStatus as any);
-        // Optimistically update local state
-        setActivities((prev) =>
-          prev.map((a) =>
-            a.id === activity.id
-              ? { ...a, currentStatus: canonicalStatus as any }
-              : a
-          )
-        );
-        // Refresh to get updated data
-        setTimeout(() => {
-          console.log('[KANBAN][DRAG] refreshing activities...');
-          fetchActivities();
-        }, 100);
-      } else {
-        let error: any = null;
-        try { error = await response.json(); } catch {}
-        console.error('[KANBAN][DRAG] PATCH failed', { status: response.status, error });
-        alert((error && error.error) || 'Failed to move activity');
-      }
-    } catch (error) {
-      console.error('[KANBAN][DRAG] network error', error);
-      alert('Failed to move activity');
-    }
-  };
-
-  const getActivitiesForColumn = (column: BoardColumn): Activity[] => {
-    // Column stores status IDs; activities have currentStatus.key. Map IDs -> keys.
-    const statusKeysInColumn = new Set(
-      workspaceStatuses
-        .filter((s) => column.statusMapping.includes(s.id))
-        .map((s) => s.key)
-    );
-    return activities.filter((activity) => statusKeysInColumn.has(activity.currentStatus.key));
-  };
-
-  const getColumnActivityCount = (column: BoardColumn): number => {
-    return getActivitiesForColumn(column).length;
-  };
-
-  const isColumnExceeded = (column: BoardColumn): boolean => {
-    const count = getColumnActivityCount(column);
-    if (column.wipLimit && count > column.wipLimit) return true;
-    if (column.maxLimit && count > column.maxLimit) return true;
-    return false;
-  };
-
-  const isLastColumn = (column: BoardColumn): boolean => {
-    if (!board) return false;
-    const sortedColumns = [...board.columns].sort((a, b) => a.orderIndex - b.orderIndex);
-    return sortedColumns[sortedColumns.length - 1]?.id === column.id;
-  };
+  const dndHandlers = createDndHandlers({
+    activities,
+    board,
+    workspaceStatuses,
+    validStatuses,
+    sortBy,
+    setDraggedActivity,
+    setActivities,
+    getValidTransitions,
+    fetchActivities,
+  });
 
   if (loading && !board) {
     return (
@@ -512,7 +241,6 @@ export default function KanbanBoard() {
     );
   }
 
-  // If this board isn't a Kanban, show Coming Soon (temporary placeholder for other types)
   if (board.type !== 'KANBAN') {
     return (
       <div style={{ padding: '24px 32px' }}>
@@ -530,155 +258,35 @@ export default function KanbanBoard() {
 
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#F9FAFB' }}>
-      {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #EAECF0', padding: '16px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <button
-              onClick={() => navigate(`/workspaces/${workspaceId}`)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                color: '#667085',
-              }}
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>
-              {board.name}
-            </h1>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            {/* Sort Button */}
-            <div style={{ position: 'relative' }}>
-              <button
-                onClick={() => setShowSortMenu(!showSortMenu)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '8px 12px',
-                  background: '#fff',
-                  border: '1px solid #EAECF0',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  color: '#344054',
-                }}
-              >
-                <ArrowUpDown size={16} />
-                Sort: {SORT_LABELS[sortBy]}
-                <ChevronDown size={16} />
-              </button>
-              {showSortMenu && (
-                <>
-                  <div
-                    style={{
-                      position: 'fixed',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      zIndex: 1000,
-                    }}
-                    onClick={() => setShowSortMenu(false)}
-                  />
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      right: 0,
-                      marginTop: '8px',
-                      background: '#fff',
-                      border: '1px solid #EAECF0',
-                      borderRadius: '6px',
-                      boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-                      zIndex: 1001,
-                      minWidth: '160px',
-                    }}
-                  >
-                    {Object.entries(SORT_LABELS).map(([key, label]) => (
-                      <button
-                        key={key}
-                        onClick={() => {
-                          setSortBy(key as SortOption);
-                          setShowSortMenu(false);
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          background: sortBy === key ? '#F3F4F6' : 'transparent',
-                          border: 'none',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          fontSize: '14px',
-                          color: '#344054',
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-            <button
-              onClick={() => setShowSettings('settings')}
-              style={{
-                padding: '8px',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#667085',
-              }}
-            >
-              <Settings size={20} />
-            </button>
-            <button
-              onClick={() => setShowSettings('share')}
-              style={{
-                padding: '8px',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#667085',
-              }}
-            >
-              <Share2 size={20} />
-            </button>
-          </div>
-        </div>
-      </div>
+      <KanbanToolbar
+        boardName={board.name}
+        sortBy={sortBy}
+        showSortMenu={showSortMenu}
+        onBack={() => navigate(`/workspaces/${workspaceId}`)}
+        onSortChange={(sort) => {
+          setSortBy(sort);
+          setShowSortMenu(false);
+        }}
+        onToggleSortMenu={() => setShowSortMenu(!showSortMenu)}
+        onCloseSortMenu={() => setShowSortMenu(false)}
+        onSettings={() => setShowSettings('settings')}
+        onShare={() => setShowSettings('share')}
+      />
 
-      {/* Board Content */}
       <div style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden', padding: '24px' }}>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDragEnd={handleDragEnd}
+          onDragStart={dndHandlers.onDragStart}
+          onDragOver={dndHandlers.onDragOver}
+          onDragEnd={dndHandlers.onDragEnd}
         >
-          <div
-            style={{
-              display: 'flex',
-              gap: '16px',
-              height: '100%',
-              minWidth: 'max-content',
-            }}
-          >
-              {sortedColumns.map((column) => {
-              const columnActivities = getActivitiesForColumn(column);
-              const exceeded = isColumnExceeded(column);
-              const isDone = isLastColumn(column);
-              const bgColor = exceeded
-                ? '#FEE2E2' // red background
-                : isDone
-                ? '#D5E8D4' // green background for Done
-                : '#fff'; // default
+          <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
+            {sortedColumns.map((column) => {
+              const columnActivities = getActivitiesForColumn(column, activities, workspaceStatuses);
+              const exceeded = isColumnExceeded(column, activities, workspaceStatuses);
+              const isDone = isLastColumn(column, board);
+              const bgColor = exceeded ? '#FEE2E2' : isDone ? '#D5E8D4' : '#fff';
 
               return (
                 <Column
@@ -711,7 +319,6 @@ export default function KanbanBoard() {
         />
       )}
 
-      {/* Share Modal */}
       {showSettings === 'share' && (
         <ShareModal
           boardId={boardId!}
@@ -721,7 +328,6 @@ export default function KanbanBoard() {
         />
       )}
 
-      {/* Settings Modal */}
       {showSettings === 'settings' && board && (
         <BoardSettingsModal
           board={board}
@@ -735,7 +341,6 @@ export default function KanbanBoard() {
         />
       )}
 
-      {/* Column Configuration Modal */}
       {showSettings && typeof showSettings === 'object' && showSettings.type === 'column' && board && (
         <ColumnConfigModal
           column={showSettings.column}
@@ -752,7 +357,6 @@ export default function KanbanBoard() {
   );
 }
 
-// Share Modal Component
 function ShareModal({
   boardId,
   boardName,
@@ -764,7 +368,7 @@ function ShareModal({
   users: any[];
   onClose: () => void;
 }) {
-  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [selectedUserId, setSelectedUserId] = useState('');
   const [sharing, setSharing] = useState(false);
 
   const handleShare = async () => {
@@ -779,10 +383,7 @@ function ShareModal({
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       const response = await fetch(`${base}/api/boards/${boardId}/share`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: selectedUserId }),
       });
 
@@ -803,88 +404,34 @@ function ShareModal({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2000,
-      }}
+      style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}
       onClick={onClose}
     >
       <div
-        style={{
-          background: '#fff',
-          borderRadius: '8px',
-          padding: '24px',
-          maxWidth: '500px',
-          width: '90%',
-        }}
+        style={{ background: '#fff', borderRadius: '8px', padding: '24px', maxWidth: '500px', width: '90%' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 style={{ marginTop: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>
-          Share Board
-        </h2>
-        <p style={{ color: '#667085', fontSize: '14px', marginBottom: '16px' }}>
-          Share "{boardName}" with a user
-        </p>
-
+        <h2 style={{ marginTop: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>Share Board</h2>
+        <p style={{ color: '#667085', fontSize: '14px', marginBottom: '16px' }}>Share "{boardName}" with a user</p>
         <div style={{ marginBottom: '16px' }}>
-          <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 500, color: '#344054' }}>
-            Select User
-          </label>
+          <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 500, color: '#344054' }}>Select User</label>
           <select
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 12px',
-              border: '1px solid #EAECF0',
-              borderRadius: '6px',
-              fontSize: '14px',
-            }}
+            style={{ width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: '6px', fontSize: '14px' }}
           >
             <option value="">Choose a user...</option>
             {users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.fullName || user.email}
-              </option>
+              <option key={user.id} value={user.id}>{user.fullName || user.email}</option>
             ))}
           </select>
         </div>
-
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-          <button
-            onClick={onClose}
-            style={{
-              padding: '8px 16px',
-              background: '#fff',
-              border: '1px solid #EAECF0',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              color: '#344054',
-            }}
-          >
-            Cancel
-          </button>
+          <button onClick={onClose} style={{ padding: '8px 16px', background: '#fff', border: '1px solid #EAECF0', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', color: '#344054' }}>Cancel</button>
           <button
             onClick={handleShare}
             disabled={sharing || !selectedUserId}
-            style={{
-              padding: '8px 16px',
-              background: selectedUserId && !sharing ? '#3B82F6' : '#9CA3AF',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: selectedUserId && !sharing ? 'pointer' : 'not-allowed',
-              fontSize: '14px',
-              color: '#fff',
-            }}
+            style={{ padding: '8px 16px', background: selectedUserId && !sharing ? '#3B82F6' : '#9CA3AF', border: 'none', borderRadius: '6px', cursor: selectedUserId && !sharing ? 'pointer' : 'not-allowed', fontSize: '14px', color: '#fff' }}
           >
             {sharing ? 'Sharing...' : 'Share'}
           </button>
@@ -894,7 +441,6 @@ function ShareModal({
   );
 }
 
-// Column Component
 function Column({
   column,
   activities,
@@ -912,28 +458,18 @@ function Column({
   onActivityClick: (activityId: string) => void;
   workspaceStatuses: ActivityStatus[];
 }) {
-    const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: 'column', columnId: column.id },
   });
 
   const canDrop = draggedActivity
-    ? (validStatuses[draggedActivity.id] || []).some((status) =>
-        column.statusMapping.includes(status.id)
-      )
+    ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
     : false;
 
-  // Get status details for this column
-  const columnStatuses = workspaceStatuses.filter((status) =>
-    column.statusMapping.includes(status.id)
-  );
-
-  // If column has multiple statuses and we're dragging, split into zones
+  const columnStatuses = workspaceStatuses.filter((status) => column.statusMapping.includes(status.id));
   const hasMultipleStatuses = column.statusMapping.length > 1;
-  // Check if drag is from this column (strict: draggedActivity in this column by status key)
   const isDragFromThisColumn = draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id);
-
-  // showZones only if actual column-to-column move (draggedActivity not from here)
   const shouldShowZones = hasMultipleStatuses && draggedActivity && !isDragFromThisColumn;
 
   return (
@@ -951,20 +487,9 @@ function Column({
         borderColor: isOver && canDrop ? '#3B82F6' : '#EAECF0',
       }}
     >
-      {/* Column Header */}
-      <div
-        style={{
-          padding: '12px 16px',
-          borderBottom: '1px solid #EAECF0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ flex: 1 }}>
-          <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#111827' }}>
-            {column.name}
-          </h3>
+          <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#111827' }}>{column.name}</h3>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#667085' }}>
             {activities.length} {activities.length === 1 ? 'item' : 'items'}
             {column.wipLimit && ` / ${column.wipLimit} WIP`}
@@ -972,17 +497,8 @@ function Column({
         </div>
       </div>
 
-      {/* Column Content */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '8px',
-          position: 'relative',
-        }}
-      >
+      <div style={{ flex: 1, overflowY: 'auto', padding: '8px', position: 'relative' }}>
         {shouldShowZones ? (
-          // Multi-status drop zones for genuine column change
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '2px' }}>
             {columnStatuses.slice(0, 3).map((status) => {
               const zoneId = `${column.id}-${status.id}`;
@@ -1005,7 +521,6 @@ function Column({
             })}
           </div>
         ) : (
-          // Otherwise: always single vertical drop (e.g. for reordering)
           <VirtualizedColumn activities={activities} onActivityClick={onActivityClick} showZones={false} />
         )}
       </div>
@@ -1013,7 +528,6 @@ function Column({
   );
 }
 
-// Status Zone Component (for multi-status columns)
 function StatusZone({
   zoneId,
   columnId,
@@ -1046,37 +560,18 @@ function StatusZone({
         transition: 'all 0.2s',
       }}
     >
-      <div
-        style={{
-          fontSize: '12px',
-          fontWeight: 500,
-          color: '#667085',
-          marginBottom: '8px',
-          paddingBottom: '4px',
-          borderBottom: '1px solid #EAECF0',
-        }}
-      >
+      <div style={{ fontSize: '12px', fontWeight: 500, color: '#667085', marginBottom: '8px', paddingBottom: '4px', borderBottom: '1px solid #EAECF0' }}>
         {status.name}
       </div>
       <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
         {activities.map((activity) => (
           <div key={activity.id} style={{ marginBottom: '8px' }}>
-            <ActivityCard
-              activity={activity}
-              onClick={() => onActivityClick(activity.id)}
-            />
+            <ActivityCard activity={activity} onClick={() => onActivityClick(activity.id)} />
           </div>
         ))}
       </SortableContext>
       {activities.length === 0 && (
-        <div
-          style={{
-            padding: '16px',
-            textAlign: 'center',
-            color: '#9CA3AF',
-            fontSize: '12px',
-          }}
-        >
+        <div style={{ padding: '16px', textAlign: 'center', color: '#9CA3AF', fontSize: '12px' }}>
           Drop here
         </div>
       )}
