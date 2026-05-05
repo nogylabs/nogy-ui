@@ -1,20 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceCreationProgress from './WorkspaceCreationProgress';
 import WorkspaceForm from './WorkspaceForm';
+import { type UserSelectorOption } from '../../../shared/components/UserSelector';
 
 interface CreateWorkspaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated?: () => void;
 }
-
-type User = {
-  id: string;
-  email: string;
-  fullName?: string;
-};
 
 type Workspace = {
   id: string;
@@ -38,13 +33,8 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
   const [progressComplete, setProgressComplete] = useState(false);
   
   // Data fetching
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<UserSelectorOption[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [userSearchQuery, setUserSearchQuery] = useState('');
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
-  const searchTimeoutRef = useRef<number | null>(null);
 
   // Fetch current user and set as default administrator
   useEffect(() => {
@@ -69,8 +59,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         })
         .then(user => {
           if (user && user.id) {
-            setCurrentUser(user);
-            setSelectedUser(user);
             setAdministratorId(user.id);
           }
         })
@@ -120,51 +108,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
       setKey(generatedKey);
     }
   }, [name]);
-
-  // Debounced user search
-  const handleUserSearch = (query: string) => {
-    setUserSearchQuery(query);
-    
-    if (searchTimeoutRef.current) {
-      window.clearTimeout(searchTimeoutRef.current);
-    }
-    
-    setShowUserDropdown(query.length > 0);
-    
-    if (!query) {
-      return;
-    }
-    
-    searchTimeoutRef.current = window.setTimeout(() => {
-      // Search is already handled by filteredUsers
-    }, 300);
-  };
-
-  // Filter users based on search query - show top 5, ordered by created date
-  const filteredUsers = users
-    .filter(user => {
-      if (!userSearchQuery) return false;
-      const query = userSearchQuery.toLowerCase();
-      return (
-        (user.email && user.email.toLowerCase().includes(query)) ||
-        (user.fullName && user.fullName.toLowerCase().includes(query))
-      );
-    })
-    .slice(0, 5);
-
-  const handleSelectUser = (user: User) => {
-    setSelectedUser(user);
-    setAdministratorId(user.id);
-    setUserSearchQuery('');
-    setShowUserDropdown(false);
-  };
-
-  const handleClearUser = () => {
-    setSelectedUser(null);
-    setAdministratorId('');
-    setUserSearchQuery('');
-    setShowUserDropdown(false);
-  };
 
   const availableParents = workspaces.filter(w => {
     if (type === 'DEVELOPMENT') {
@@ -283,9 +226,6 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         setDescription('');
         setAdministratorId('');
         setParentId('');
-        setSelectedUser(null);
-        setUserSearchQuery('');
-        setShowUserDropdown(false);
         setLoading(false);
         onCreated?.();
         
@@ -338,14 +278,9 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
           parentId={parentId}
           onParentIdChange={setParentId}
           availableParents={availableParents}
-          selectedUser={selectedUser}
-          userSearchQuery={userSearchQuery}
-          showUserDropdown={showUserDropdown}
-          filteredUsers={filteredUsers}
-          onUserSearch={handleUserSearch}
-          onUserSearchFocus={() => setShowUserDropdown(true)}
-          onSelectUser={handleSelectUser}
-          onClearUser={handleClearUser}
+          users={users}
+          selectedUserId={administratorId || null}
+          onSelectUserId={(value) => setAdministratorId(value || '')}
           error={error}
           loading={loading}
           onSubmit={handleSubmit}

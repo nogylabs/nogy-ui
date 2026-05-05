@@ -68,6 +68,7 @@ export default function AppRoutes() {
         <Route path="/" element={<RootRedirect />} />
         <Route element={<Layout />}>
           <Route path="/browse/:key" element={<Browse />} />
+          <Route path="/activities/:key" element={<Browse />} />
           <Route path="/home" element={<Home />} />
           <Route path="/home/my-work" element={<MyWork />} />
           <Route path="/home/workspaces" element={<Workspaces />} />

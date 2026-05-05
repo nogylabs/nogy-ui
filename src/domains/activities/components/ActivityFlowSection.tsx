@@ -15,34 +15,48 @@ interface StatusInfo {
 interface ActivityFlowSectionProps {
   flow: FlowInfo;
   currentStatus: StatusInfo;
+  validStatuses?: StatusInfo[];
+  movingStatus?: boolean;
   variant?: 'page' | 'modal';
+  onMoveStatus?: (statusId: string) => void;
   onViewFlow: () => void;
 }
 
 export default function ActivityFlowSection({
   flow,
   currentStatus,
+  validStatuses = [],
+  movingStatus = false,
   variant = 'modal',
+  onMoveStatus,
   onViewFlow,
 }: ActivityFlowSectionProps) {
   const isPage = variant === 'page';
+  const statusOptions = [
+    currentStatus,
+    ...validStatuses.filter((status) => status.id !== currentStatus.id),
+  ];
 
   return (
     <div style={sectionStyle}>
       <label style={labelStyle}>Workflow</label>
       <div style={isPage ? pageFlowContainerStyle : modalFlowContainerStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div
-            style={{
-              ...(isPage ? pageStatusBadgeStyle : modalStatusBadgeStyle),
-              background: currentStatus.color || '#E5E7EB',
-            }}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+          <select
+            value={currentStatus.id}
+            disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
+            onChange={(event) => onMoveStatus?.(event.target.value)}
+            style={statusSelectStyle}
           >
-            {currentStatus.name}
-          </div>
+            {statusOptions.map((status) => (
+              <option key={status.id} value={status.id}>
+                {status.name}
+              </option>
+            ))}
+          </select>
           {!isPage && (
             <span style={{ fontSize: 13, color: '#667085' }}>
-              {flow.name} v{flow.currentVersion}
+              {movingStatus ? 'Moving...' : `${flow.name} v${flow.currentVersion}`}
             </span>
           )}
         </div>
@@ -92,22 +106,16 @@ const modalFlowContainerStyle: React.CSSProperties = {
   borderRadius: 6,
 };
 
-const pageStatusBadgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '6px 12px',
+const statusSelectStyle: React.CSSProperties = {
+  width: '100%',
+  minWidth: 180,
+  padding: '8px 10px',
+  border: '1px solid #EAECF0',
   borderRadius: 6,
-  fontSize: 12,
-  fontWeight: 500,
-  color: '#fff',
-};
-
-const modalStatusBadgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '4px 8px',
-  borderRadius: 4,
-  fontSize: 12,
-  fontWeight: 500,
-  color: '#fff',
+  background: '#fff',
+  color: '#344054',
+  fontSize: 13,
+  outline: 'none',
 };
 
 const pageButtonStyle: React.CSSProperties = {

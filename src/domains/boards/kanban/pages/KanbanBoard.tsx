@@ -13,6 +13,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import ActivityCard from '../components/ActivityCard';
 import VirtualizedColumn from '../components/VirtualizedColumn';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
+import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
@@ -66,6 +67,8 @@ type Board = {
   columns: BoardColumn[];
 };
 
+const SPLIT_PANEL_MIN_WIDTH_PX = 960;
+
 export default function KanbanBoard() {
   const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
   const navigate = useNavigate();
@@ -80,6 +83,17 @@ export default function KanbanBoard() {
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<string | false | { type: 'column'; column: BoardColumn }>(false);
   const [users, setUsers] = useState<any[]>([]);
+  const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
+    const onChange = () => setUseSplitDetailPanel(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -273,49 +287,82 @@ export default function KanbanBoard() {
         onShare={() => setShowSettings('share')}
       />
 
-      <div style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden', padding: '24px' }}>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={dndHandlers.onDragStart}
-          onDragOver={dndHandlers.onDragOver}
-          onDragEnd={dndHandlers.onDragEnd}
-        >
-          <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
-            {sortedColumns.map((column) => {
-              const columnActivities = getActivitiesForColumn(column, activities, workspaceStatuses);
-              const exceeded = isColumnExceeded(column, activities, workspaceStatuses);
-              const isDone = isLastColumn(column, board);
-              const bgColor = exceeded ? '#FEE2E2' : isDone ? '#D5E8D4' : '#fff';
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'stretch',
+          overflow: 'hidden',
+          padding: '24px',
+          gap: 0,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden' }}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={dndHandlers.onDragStart}
+            onDragOver={dndHandlers.onDragOver}
+            onDragEnd={dndHandlers.onDragEnd}
+          >
+            <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
+              {sortedColumns.map((column) => {
+                const columnActivities = getActivitiesForColumn(column, activities, workspaceStatuses);
+                const exceeded = isColumnExceeded(column, activities, workspaceStatuses);
+                const isDone = isLastColumn(column, board);
+                const bgColor = exceeded ? '#FEE2E2' : isDone ? '#D5E8D4' : '#fff';
 
-              return (
-                <Column
-                  key={column.id}
-                  column={column}
-                  activities={columnActivities}
-                  background={bgColor}
-                  validStatuses={validStatuses}
-                  draggedActivity={draggedActivity}
-                  onActivityClick={(activityId) => setExpandedActivityId(activityId)}
-                  workspaceStatuses={workspaceStatuses}
-                />
-              );
-            })}
+                return (
+                  <Column
+                    key={column.id}
+                    column={column}
+                    activities={columnActivities}
+                    background={bgColor}
+                    validStatuses={validStatuses}
+                    draggedActivity={draggedActivity}
+                    onActivityClick={(activityId) => setExpandedActivityId(activityId)}
+                    workspaceStatuses={workspaceStatuses}
+                    selectedActivityId={expandedActivityId}
+                  />
+                );
+              })}
+            </div>
+            <DragOverlay>
+              {draggedActivity ? (
+                <div style={{ opacity: 0.5 }}>
+                  <ActivityCard activity={draggedActivity} />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        </div>
+
+        {useSplitDetailPanel && expandedActivityId && (
+          <div
+            style={{
+              width: '50%',
+              flexShrink: 0,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <ActivityDetailPanel
+              activityId={expandedActivityId}
+              onClose={() => setExpandedActivityId(null)}
+              onExpand={(key) => navigate(`/browse/${key}`)}
+            />
           </div>
-          <DragOverlay>
-            {draggedActivity ? (
-              <div style={{ opacity: 0.5 }}>
-                <ActivityCard activity={draggedActivity} />
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
+        )}
       </div>
 
-      {expandedActivityId && (
+      {expandedActivityId && !useSplitDetailPanel && (
         <ActivityDetailModal
           activityId={expandedActivityId}
           onClose={() => setExpandedActivityId(null)}
+          onExpand={(key) => navigate(`/browse/${key}`)}
         />
       )}
 
@@ -449,6 +496,7 @@ function Column({
   draggedActivity,
   onActivityClick,
   workspaceStatuses,
+  selectedActivityId,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -457,6 +505,7 @@ function Column({
   draggedActivity: Activity | null;
   onActivityClick: (activityId: string) => void;
   workspaceStatuses: ActivityStatus[];
+  selectedActivityId: string | null;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -515,13 +564,19 @@ function Column({
                   activities={zoneActivities}
                   canDrop={canDropInZone}
                   onActivityClick={onActivityClick}
+                  selectedActivityId={selectedActivityId}
                   height={`${100 / Math.min(columnStatuses.length, 3)}%`}
                 />
               );
             })}
           </div>
         ) : (
-          <VirtualizedColumn activities={activities} onActivityClick={onActivityClick} showZones={false} />
+          <VirtualizedColumn
+            activities={activities}
+            onActivityClick={onActivityClick}
+            showZones={false}
+            selectedActivityId={selectedActivityId}
+          />
         )}
       </div>
     </div>
@@ -535,6 +590,7 @@ function StatusZone({
   activities,
   canDrop,
   onActivityClick,
+  selectedActivityId,
   height,
 }: {
   zoneId: string;
@@ -543,6 +599,7 @@ function StatusZone({
   activities: Activity[];
   canDrop: boolean;
   onActivityClick: (activityId: string) => void;
+  selectedActivityId: string | null;
   height: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: zoneId, data: { type: 'zone', columnId, statusId: status.id } });
@@ -566,7 +623,11 @@ function StatusZone({
       <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
         {activities.map((activity) => (
           <div key={activity.id} style={{ marginBottom: '8px' }}>
-            <ActivityCard activity={activity} onClick={() => onActivityClick(activity.id)} />
+            <ActivityCard
+              activity={activity}
+              onClick={() => onActivityClick(activity.id)}
+              isSelected={selectedActivityId === activity.id}
+            />
           </div>
         ))}
       </SortableContext>

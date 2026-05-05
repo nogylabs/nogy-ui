@@ -1,0 +1,75 @@
+import type { LucideIcon } from 'lucide-react';
+
+type ActionButtonColor = 'black' | 'gray';
+
+type ActionButtonProps = {
+  text: string;
+  icon?: LucideIcon;
+  color?: ActionButtonColor;
+  enabled?: boolean;
+  onClick?: () => void;
+  type?: 'button' | 'submit' | 'reset';
+  title?: string;
+};
+
+export default function ActionButton({
+  text,
+  icon: Icon,
+  color = 'gray',
+  enabled = true,
+  onClick,
+  type = 'button',
+  title,
+}: ActionButtonProps) {
+  const isDisabled = !enabled;
+  const variant = colorStyles[color];
+
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={isDisabled}
+      title={title}
+      style={{
+        ...baseStyle,
+        ...variant,
+        ...(isDisabled ? disabledStyle : null),
+      }}
+    >
+      {Icon ? <Icon size={16} /> : null}
+      <span>{text}</span>
+    </button>
+  );
+}
+
+const baseStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 6,
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: '1px solid transparent',
+  fontSize: 13,
+  fontWeight: 500,
+  cursor: 'pointer',
+  transition: 'all 0.15s ease',
+};
+
+const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {
+  black: {
+    background: '#111827',
+    color: '#FFFFFF',
+    borderColor: '#111827',
+  },
+  gray: {
+    background: '#FFFFFF',
+    color: '#344054',
+    borderColor: '#EAECF0',
+  },
+};
+
+const disabledStyle: React.CSSProperties = {
+  opacity: 0.5,
+  cursor: 'not-allowed',
+};

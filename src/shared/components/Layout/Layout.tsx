@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban, Briefcase, ClipboardList } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
@@ -30,7 +30,7 @@ const getWorkspaceIcon = (type: string, size = 16) => {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 16 }}>
-      <div style={{ fontSize: 12, color: '#667085', padding: '8px 12px' }}>{title}</div>
+      <div style={sectionTitleStyle}>{title}</div>
       <div>{children}</div>
     </div>
   );
@@ -42,6 +42,7 @@ export default function Layout() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
   const [workspaceDropdownOpen, setWorkspaceDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
@@ -119,28 +120,29 @@ export default function Layout() {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: sidebarCollapsed ? '60px 1fr' : '260px 1fr', height: '100vh', transition: 'grid-template-columns 0.2s' }}>
-      <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto' }}>
-        <div style={{ padding: 12, borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
-            <Menu size={20} />
-          </button>
+    <div style={{ display: 'grid', gridTemplateColumns: sidebarCollapsed ? '64px 1fr' : '256px 1fr', height: '100vh', transition: 'grid-template-columns 0.2s', background: '#fff' }}>
+      <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto', background: '#fff' }}>
+        <div style={sidebarHeaderStyle}>
           {!sidebarCollapsed && (
             <button 
               onClick={() => navigate('/home/workspaces')}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0, fontSize: 14 }}
+              style={brandButtonStyle}
             >
-              NoGira
+              <span style={brandMarkStyle}>N</span>
+              <span>NoGira</span>
             </button>
           )}
+          <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} style={sidebarToggleStyle}>
+            <Menu size={20} />
+          </button>
         </div>
 
         {!sidebarCollapsed && (
           <>
             <Section title="Home">
               <NavLink to="/home" style={({ isActive }) => linkStyle(isActive)}><Home size={16} /> Home</NavLink>
-              <NavLink to="/home/my-work" style={({ isActive }) => linkStyle(isActive)}><User size={16} /> My work</NavLink>
-              <NavLink to="/home/workspaces" style={({ isActive }) => linkStyle(isActive)}><Folders size={16} /> Workspaces</NavLink>
+              <NavLink to="/home/my-work" style={({ isActive }) => linkStyle(isActive)}><ClipboardList size={16} /> My work</NavLink>
+              <NavLink to="/home/workspaces" style={({ isActive }) => linkStyle(isActive)}><Briefcase size={16} /> Workspaces</NavLink>
               <NavLink to="/home/dashboards" style={({ isActive }) => linkStyle(isActive)}><LayoutDashboard size={16} /> Dashboards</NavLink>
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
               <NavLink to="/home/filters" style={({ isActive }) => linkStyle(isActive)}><Filter size={16} /> Filters</NavLink>
@@ -149,8 +151,13 @@ export default function Layout() {
             <Section title="Workspaces">
               <div style={{ padding: '0 8px 8px 8px', position: 'relative' }}>
                 <button onClick={() => setWorkspaceDropdownOpen(!workspaceDropdownOpen)} style={selectBtnStyle}>
-                  <span>{selected?.name || 'Select workspace'}</span>
-                  <ChevronDown size={14} style={{ transform: workspaceDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    {selected ? getWorkspaceIcon(selected.type, 14) : <Folders size={14} />}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {selected?.name || 'Select workspace'}
+                    </span>
+                  </span>
+                  <ChevronDown size={14} style={{ transform: workspaceDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
                 </button>
                 
                 {workspaceDropdownOpen && (
@@ -194,21 +201,29 @@ export default function Layout() {
               </div>
               {selected && (
                 <>
-                  <NavLink to={`/workspaces/${selected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
-                  <NavLink to={`/workspaces/${selected.id}/report`} style={({ isActive }) => linkStyle(isActive)}><ChartBar size={16} /> report</NavLink>
-                  {boards.map((board) => {
-                    const IconComponent = getBoardIcon(board.type);
-                    return (
-                      <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
-                        <IconComponent size={16} /> {board.name}
-                      </NavLink>
-                    );
-                  })}
-                  <button onClick={() => setShowCreateBoardModal(true)} style={{ ...linkStyle(false), width: 'calc(100% - 16px)', textAlign: 'left', cursor: 'pointer' }}>
-                    <CopyPlus size={16} /> Create Board
+                  <button onClick={() => setWorkspaceExpanded(!workspaceExpanded)} style={workspaceHeaderStyle}>
+                    <ChevronDown size={14} style={{ transform: workspaceExpanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{selected.name}</span>
                   </button>
-                  <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
-                  <NavLink to={`/workspaces/${selected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}><SettingsIcon size={16} /> Settings</NavLink>
+                  {workspaceExpanded && (
+                    <div style={{ marginLeft: 12 }}>
+                      <NavLink to={`/workspaces/${selected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
+                      <NavLink to={`/workspaces/${selected.id}/report`} style={({ isActive }) => linkStyle(isActive)}><ChartBar size={16} /> report</NavLink>
+                      {boards.map((board) => {
+                        const IconComponent = getBoardIcon(board.type);
+                        return (
+                          <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
+                            <IconComponent size={16} /> {board.name}
+                          </NavLink>
+                        );
+                      })}
+                      <button onClick={() => setShowCreateBoardModal(true)} style={{ ...linkStyle(false), width: 'calc(100% - 16px)', textAlign: 'left', cursor: 'pointer' }}>
+                        <CopyPlus size={16} /> Create Board
+                      </button>
+                      <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
+                      <NavLink to={`/workspaces/${selected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}><SettingsIcon size={16} /> Settings</NavLink>
+                    </div>
+                  )}
                 </>
               )}
             </Section>
@@ -216,16 +231,24 @@ export default function Layout() {
         )}
         
         {sidebarCollapsed && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 8px' }}>
             <NavLink to="/home" style={iconOnlyStyle}><Home size={20} /></NavLink>
-            <NavLink to="/home/my-work" style={iconOnlyStyle}><User size={20} /></NavLink>
+            <NavLink to="/home/my-work" style={iconOnlyStyle}><ClipboardList size={20} /></NavLink>
+            <NavLink to="/home/workspaces" style={iconOnlyStyle}><Briefcase size={20} /></NavLink>
             <NavLink to="/home/dashboards" style={iconOnlyStyle}><LayoutDashboard size={20} /></NavLink>
+            {selected && (
+              <>
+                <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
+                <NavLink to={`/workspaces/${selected.id}/activities`} style={iconOnlyStyle}><ListTodo size={20} /></NavLink>
+                <NavLink to={`/workspaces/${selected.id}/settings`} style={iconOnlyStyle}><SettingsIcon size={20} /></NavLink>
+              </>
+            )}
           </div>
         )}
       </aside>
       <div style={{ display: 'grid', gridTemplateRows: '56px 1fr' }}>
         <Topbar sidebarCollapsed={sidebarCollapsed} />
-        <main style={{ padding: 16, overflow: 'auto' }}>
+        <main style={{ overflow: 'auto', background: '#fff' }}>
           <Outlet />
         </main>
       </div>
@@ -254,12 +277,68 @@ export default function Layout() {
   );
 }
 
+const sidebarHeaderStyle: React.CSSProperties = {
+  height: 56,
+  padding: '0 12px',
+  borderBottom: '1px solid #EAECF0',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 8,
+};
+
+const brandButtonStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  fontWeight: 600,
+  padding: 0,
+  fontSize: 14,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  color: '#111827',
+};
+
+const brandMarkStyle: React.CSSProperties = {
+  width: 24,
+  height: 24,
+  borderRadius: 6,
+  background: '#111827',
+  color: '#fff',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: 12,
+  fontWeight: 700,
+};
+
+const sidebarToggleStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  padding: 6,
+  borderRadius: 6,
+  color: '#344054',
+  display: 'flex',
+  alignItems: 'center',
+};
+
+const sectionTitleStyle: React.CSSProperties = {
+  fontSize: 11,
+  color: '#667085',
+  padding: '12px 12px 8px',
+  fontWeight: 600,
+  textTransform: 'uppercase',
+  letterSpacing: 0.4,
+};
+
 function linkStyle(active: boolean): React.CSSProperties {
   return {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    padding: '8px 12px',
+    padding: '8px 10px',
     margin: '0 8px',
     borderRadius: 6,
     fontSize: 13,
@@ -291,6 +370,21 @@ const selectBtnStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 6,
   background: '#fff',
+  color: '#344054',
+  fontSize: 13,
+  cursor: 'pointer',
+};
+
+const workspaceHeaderStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  width: 'calc(100% - 16px)',
+  padding: '7px 8px',
+  margin: '0 8px 2px',
+  borderRadius: 6,
+  border: 'none',
+  background: 'transparent',
   color: '#344054',
   fontSize: 13,
   cursor: 'pointer',

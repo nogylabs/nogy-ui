@@ -35,6 +35,8 @@ type ActivityTableProps = {
   activities: Activity[];
   displayColumns: string[];
   highlightedActivityId: string | null;
+  /** Row opened in split detail panel (visual ring) */
+  selectedActivityId?: string | null;
   selectedActivities: Set<string>;
   draggedActivityId: string | null;
   onSelectAll: (checked: boolean) => void;
@@ -69,6 +71,7 @@ export default function ActivityTable({
   activities,
   displayColumns,
   highlightedActivityId,
+  selectedActivityId = null,
   selectedActivities,
   draggedActivityId,
   onSelectAll,
@@ -104,7 +107,8 @@ export default function ActivityTable({
             const isHighlighted = highlightedActivityId === activity.id;
             const isSelected = selectedActivities.has(activity.id);
             const isDragging = draggedActivityId === activity.id;
-            
+            const isDetailOpen = selectedActivityId === activity.id;
+
             return (
               <tr 
                 key={activity.id}
@@ -123,6 +127,10 @@ export default function ActivityTable({
                   } : {}),
                   ...(isSelected ? {
                     background: '#EFF6FF',
+                  } : {}),
+                  ...(isDetailOpen ? {
+                    outline: '2px solid #111827',
+                    outlineOffset: '-2px',
                   } : {}),
                   cursor: 'pointer'
                 }}

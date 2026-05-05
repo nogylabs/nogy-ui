@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
 
@@ -64,6 +64,8 @@ export default function Browse() {
   const [users, setUsers] = useState<Array<{ id: string; email: string; fullName?: string }>>([]);
   const [showWorkflow, setShowWorkflow] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string>('');
+  const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
+  const [movingStatus, setMovingStatus] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
@@ -95,7 +97,7 @@ export default function Browse() {
           if (activitiesRes.ok) {
             const data = await activitiesRes.json();
             const activities = Array.isArray(data) ? data : (data.activities || []);
-            const foundActivity = activities.find((a: any) => a.key === key);
+            const foundActivity = activities.find((a: any) => a.key === key || a.id === key);
             
             if (foundActivity) {
               setActivityId(foundActivity.id);
@@ -121,6 +123,7 @@ export default function Browse() {
       if (response.ok) {
         const data = await response.json();
         setActivity(data);
+        fetchValidTransitions(id);
       } else {
         console.error('Failed to fetch activity details');
       }
@@ -136,6 +139,59 @@ export default function Browse() {
       console.error('Failed to fetch activity details:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchValidTransitions = async (id: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${id}/valid-transitions`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setValidStatuses(data.validStatuses || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch valid transitions:', error);
+    }
+  };
+
+  const handleMoveStatus = async (statusId: string) => {
+    if (!activity || !activityId || statusId === activity.currentStatus.id) return;
+
+    try {
+      setMovingStatus(true);
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ statusId })
+      });
+
+      if (response.ok) {
+        const selectedStatus = validStatuses.find((status) => status.id === statusId);
+        const updatedActivity = await response.json().catch(() => null);
+        setActivity(updatedActivity?.id
+          ? { ...activity, ...updatedActivity }
+          : { ...activity, currentStatus: selectedStatus || activity.currentStatus });
+        setSaveStatus('Saved');
+        fetchValidTransitions(activityId);
+        setTimeout(() => setSaveStatus(''), 2000);
+      } else {
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+      }
+    } catch (error) {
+      console.error('Failed to move activity:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+    } finally {
+      setMovingStatus(false);
     }
   };
 
@@ -189,17 +245,22 @@ export default function Browse() {
       try {
         setSaveStatus('Saving...');
         const token = localStorage.getItem('token');
+        const payload = fieldId === 'assigneeId'
+          ? { assigneeId: value || null }
+          : fieldId === 'reporterId'
+            ? { reporterId: value || null }
+            : {
+                fieldUpdates: {
+                  [fieldId]: value,
+                },
+              };
         const response = await fetch(`${base}/api/activities/${activityId}`, {
           method: 'PATCH',
           headers: { 
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            fieldUpdates: {
-              [fieldId]: value
-            }
-          })
+          body: JSON.stringify(payload)
         });
 
         if (response.ok) {
@@ -242,22 +303,6 @@ export default function Browse() {
   return (
     <>
       <div style={containerStyle}>
-        {/* Header */}
-        <div style={headerStyle}>
-          <button onClick={() => navigate(-1)} style={backButtonStyle}>
-            <ChevronLeft size={20} />
-            Back
-          </button>
-          <h1 style={titleStyle}>
-            {activity.key} - {activity.summary}
-            {saveStatus && (
-              <span style={{ fontSize: 14, color: saveStatus === 'Saved' ? '#10B981' : saveStatus === 'Saving...' ? '#667085' : '#EF4444', marginLeft: 12, fontWeight: 400 }}>
-                {saveStatus}
-              </span>
-            )}
-          </h1>
-        </div>
-
         <ActivityDetailView
           activity={activity}
           users={users}
@@ -278,6 +323,19 @@ export default function Browse() {
             setEditingField(null);
             setEditValue(null);
           }}
+          validStatuses={validStatuses}
+          movingStatus={movingStatus}
+          onMoveStatus={handleMoveStatus}
+          headerActions={(
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Back">
+                <ChevronLeft size={20} />
+              </button>
+              <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Close">
+                <X size={20} />
+              </button>
+            </div>
+          )}
           onShowWorkflow={() => setShowWorkflow(true)}
         />
       </div>
@@ -301,16 +359,8 @@ export default function Browse() {
 }
 
 const containerStyle: React.CSSProperties = {
-  padding: '24px 32px',
-  maxWidth: 1400,
-  margin: '0 auto'
-};
-
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 16,
-  marginBottom: 32
+  minHeight: 'calc(100vh - 56px)',
+  background: '#fff'
 };
 
 const backButtonStyle: React.CSSProperties = {
@@ -326,11 +376,15 @@ const backButtonStyle: React.CSSProperties = {
   cursor: 'pointer'
 };
 
-const titleStyle: React.CSSProperties = {
-  fontSize: 24,
-  fontWeight: 600,
-  color: '#111827',
-  margin: 0
+const iconButtonStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  padding: 4,
+  color: '#667085',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center'
 };
 
 const loadingStyle: React.CSSProperties = {
