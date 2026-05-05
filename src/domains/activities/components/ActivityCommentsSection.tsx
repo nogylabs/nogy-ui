@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
+import { formatLocalDateYmd } from '../lib/format-activity-date';
 import { useActivityComments } from '../comments/useActivityComments';
 
 export default function ActivityCommentsSection({ activityId }: { activityId?: string }) {
@@ -58,10 +59,12 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
             style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
             disabled={!activityId}
           />
-          <button style={primaryButtonStyle} type="button" onClick={handleCreate} disabled={disabled || !draft.trim()}>
-            <Send size={15} />
-            Add Comment
-          </button>
+          <div style={composerActionsStyle}>
+            <button style={primaryButtonStyle} type="button" onClick={handleCreate} disabled={disabled || !draft.trim()}>
+              <Send size={15} />
+              Add Comment
+            </button>
+          </div>
         </div>
       </div>
 
@@ -131,7 +134,7 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
                 )}
               </div>
               <p style={mutedSmallStyle}>
-                {comment.isEdited ? 'edited' : 'created'} · {formatCommentTimestamp(comment.createdAt)}
+                {comment.isEdited ? 'edited' : 'created'} · {formatLocalDateYmd(comment.isEdited ? comment.updatedAt : comment.createdAt)}
               </p>
             </div>
           </div>
@@ -151,26 +154,7 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
   );
 }
 
-function formatCommentTimestamp(value: string) {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-
-  const now = Date.now();
-  const deltaMs = now - parsed.getTime();
-  const twelveHoursMs = 12 * 60 * 60 * 1000;
-
-  if (deltaMs < twelveHoursMs) {
-    const hours = Math.floor(deltaMs / (60 * 60 * 1000));
-    const minutes = Math.floor((deltaMs % (60 * 60 * 1000)) / (60 * 1000));
-    if (hours <= 0) {
-      return `${Math.max(minutes, 1)}m ago`;
-    }
-    return `${hours}h ${Math.max(minutes, 0)}m ago`;
-  }
-
-  return parsed.toLocaleString();
-}
-
+const composerActionsStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end' };
 const commentListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16 };
 const commentRowStyle: React.CSSProperties = { display: 'flex', gap: 12 };
 const avatarStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: '50%', background: '#F2F4F7', color: '#344054', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
