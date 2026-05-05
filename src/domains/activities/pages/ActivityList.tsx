@@ -441,7 +441,7 @@ export default function ActivityList() {
                   setSelectedActivityId(null);
                   setExpandedActivityId(null);
                 }}
-                onExpand={(key: string) => navigate(`/browse/${key}`)}
+                onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
               />
             )}
           </div>
@@ -458,7 +458,7 @@ export default function ActivityList() {
             setSelectedActivityId(null);
             setExpandedActivityId(null);
           }}
-          onExpand={(key: string) => navigate(`/browse/${key}`)}
+          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
         />
       )}
 

@@ -12,6 +12,7 @@ import WorkspacePicker from '../../domains/workspaces/pages/WorkspacePicker';
 import ActivityList from '../../domains/boards/list/pages/ListBoard';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
+import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
 import Report from '../../domains/activities/pages/Report';
 import Settings from '../../domains/workspaces/pages/Settings';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
@@ -67,8 +68,8 @@ export default function AppRoutes() {
       <Route element={<PrivateRoute />}>
         <Route path="/" element={<RootRedirect />} />
         <Route element={<Layout />}>
-          <Route path="/browse/:key" element={<Browse />} />
-          <Route path="/activities/:key" element={<Browse />} />
+          <Route path="/browse/:key" element={<LegacyActivityRedirect />} />
+          <Route path="/activities/:key" element={<LegacyActivityRedirect />} />
           <Route path="/home" element={<Home />} />
           <Route path="/home/my-work" element={<MyWork />} />
           <Route path="/home/workspaces" element={<Workspaces />} />
@@ -77,6 +78,7 @@ export default function AppRoutes() {
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/workspaces" element={<WorkspacePicker />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivityList />} />
+          <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
           <Route path="/workspaces/:id/report" element={<Report />} />
           <Route path="/workspaces/:id/settings" element={<WorkspaceSettings />} />

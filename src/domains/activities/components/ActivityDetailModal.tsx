@@ -50,13 +50,6 @@ interface ActivityDetails {
     settings?: any;
     uiHint?: string;
   }>;
-  comments: Array<{
-    id: string;
-    text: string;
-    author: { id: string; email: string; fullName?: string };
-    createdAt: string;
-    updatedAt: string;
-  }>;
   reporter: { id: string; email: string; fullName?: string };
   assignee: { id: string; email: string; fullName?: string } | null;
   createdAt: string;
@@ -70,7 +63,6 @@ export default function ActivityDetailModal({
   presentation = 'modal',
 }: ActivityDetailModalProps) {
   const isPanel = presentation === 'panel';
-  const fieldVariant = isPanel ? 'page' : 'modal';
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Paperclip, Send, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Paperclip, User } from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ActivityFieldEditor from './ActivityFieldEditor';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
+import ActivityCommentsSection from './ActivityCommentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
 
@@ -106,7 +107,6 @@ export default function ActivityDetailExperience({
   onShowWorkflow,
 }: ActivityDetailExperienceProps) {
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(3);
-  const [commentDraft, setCommentDraft] = useState('');
   const [localPlanningDates, setLocalPlanningDates] = useState({ startDate: '', dueDate: '' });
   const [statusHistoryItems, setStatusHistoryItems] = useState<StatusHistoryItem[]>([]);
   const [activityHistoryItems, setActivityHistoryItems] = useState<ActivityHistoryItem[]>([]);
@@ -214,7 +214,10 @@ export default function ActivityDetailExperience({
             type="button"
             style={{ ...breadcrumbButtonStyle, color: '#111827', fontWeight: 500 }}
             onClick={() => {
-              window.location.href = `/activities/${activity.key || activity.id}`;
+              const workspaceId = activity.workspaceId || activity.workspace?.id;
+              if (workspaceId) {
+                window.location.href = `/workspaces/${workspaceId}/activities/${activity.key || activity.id}`;
+              }
             }}
           >
             {activity.key}
@@ -284,35 +287,7 @@ export default function ActivityDetailExperience({
 
       <section style={detailSectionStyle}>
         <label style={detailLabelStyle}>Comments</label>
-        <div style={commentListStyle}>
-          {(activity.comments || []).map((comment: any) => (
-            <div key={comment.id} style={commentRowStyle}>
-              <div style={avatarStyle}><User size={15} /></div>
-              <div style={{ flex: 1 }}>
-                <div style={commentBubbleStyle}>
-                  <p style={commentAuthorStyle}>{comment.author?.fullName || comment.author?.email || 'Unknown'}</p>
-                  <p style={commentTextStyle}>{comment.text}</p>
-                </div>
-                <p style={mutedSmallStyle}>{formatDate(comment.createdAt)}</p>
-              </div>
-            </div>
-          ))}
-          <div style={commentRowStyle}>
-            <div style={avatarStyle}><User size={15} /></div>
-            <div style={{ flex: 1 }}>
-              <textarea
-                value={commentDraft}
-                onChange={(event) => setCommentDraft(event.target.value)}
-                placeholder="Add a comment..."
-                style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-              />
-              <button style={primaryButtonStyle} type="button">
-                <Send size={15} />
-                Add Comment
-              </button>
-            </div>
-          </div>
-        </div>
+        <ActivityCommentsSection activityId={activity.id} />
       </section>
     </>
   );
@@ -628,7 +603,6 @@ function getActivityHistory(activity: any, assignee: string, reporter: string, a
     return [
       ...base,
       { id: 'field-1', kind: 'field_changed', user: 'Alice Johnson', text: 'updated story points', timestamp: '2026-04-24' },
-      { id: 'comment-1', kind: 'comment', user: 'Mike Chen', text: 'added a comment', timestamp: '2026-04-23' },
       { id: 'field-2', kind: 'field_changed', user: 'Sarah Williams', text: 'updated due date', timestamp: '2026-04-22' },
       { id: 'status-2', kind: 'status_changed', user: 'John Smith', text: 'moved status to In Progress', timestamp: '2026-04-18' },
     ];
@@ -678,13 +652,6 @@ const historyIconStyle: React.CSSProperties = { width: 32, height: 32, borderRad
 const historyTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054' };
 const mutedSmallStyle: React.CSSProperties = { margin: 0, fontSize: 12, color: '#667085' };
 const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', color: '#344054', cursor: 'pointer', fontSize: 13 };
-const commentListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16 };
-const commentRowStyle: React.CSSProperties = { display: 'flex', gap: 12 };
-const avatarStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: '50%', background: '#F2F4F7', color: '#344054', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
-const commentBubbleStyle: React.CSSProperties = { padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: '#fff' };
-const commentAuthorStyle: React.CSSProperties = { margin: '0 0 4px', fontSize: 13, color: '#111827', fontWeight: 600 };
-const commentTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054', lineHeight: 1.5 };
-const primaryButtonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px', border: 'none', borderRadius: 8, background: '#111827', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 500 };
 const railStackStyle: React.CSSProperties = { ...detailCardStyle, display: 'flex', flexDirection: 'column', gap: 18 };
 const railSectionStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
 const railGroupTitleStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#667085' };

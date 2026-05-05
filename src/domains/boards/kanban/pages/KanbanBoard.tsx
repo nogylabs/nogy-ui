@@ -352,7 +352,7 @@ export default function KanbanBoard() {
             <ActivityDetailPanel
               activityId={expandedActivityId}
               onClose={() => setExpandedActivityId(null)}
-              onExpand={(key) => navigate(`/browse/${key}`)}
+              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
             />
           </div>
         )}
@@ -362,7 +362,7 @@ export default function KanbanBoard() {
         <ActivityDetailModal
           activityId={expandedActivityId}
           onClose={() => setExpandedActivityId(null)}
-          onExpand={(key) => navigate(`/browse/${key}`)}
+          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
         />
       )}
 
