@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { useParams, Navigate } from 'react-router-dom';
+
+type ResolveState =
+  | { status: 'loading' }
+  | { status: 'ready'; workspaceId: string; key: string }
+  | { status: 'not-found' };
+
+export default function LegacyActivityRedirect() {
+  const { key } = useParams<{ key: string }>();
+  const [state, setState] = useState<ResolveState>({ status: 'loading' });
+  const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const resolve = async () => {
+      if (!key) {
+        if (!cancelled) setState({ status: 'not-found' });
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem('token');
+        const response = await fetch(`${base}/api/activities/${key}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (!response.ok) {
+          if (!cancelled) setState({ status: 'not-found' });
+          return;
+        }
+
+        const activity = await response.json();
+        if (!cancelled && activity?.workspaceId && activity?.key) {
+          setState({ status: 'ready', workspaceId: activity.workspaceId, key: activity.key });
+          return;
+        }
+
+        if (!cancelled) setState({ status: 'not-found' });
+      } catch (error) {
+        if (!cancelled) setState({ status: 'not-found' });
+      }
+    };
+
+    resolve();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [base, key]);
+
+  if (state.status === 'ready') {
+    return <Navigate to={`/workspaces/${state.workspaceId}/activities/${state.key}`} replace />;
+  }
+
+  if (state.status === 'not-found') {
+    return <Navigate to="/workspaces" replace />;
+  }
+
+  return (
+    <div style={loadingStyle}>
+      <p>Redirecting activity...</p>
+    </div>
+  );
+}
+
+const loadingStyle: CSSProperties = {
+  minHeight: 'calc(100vh - 56px)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+};

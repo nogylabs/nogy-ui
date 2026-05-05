@@ -1,0 +1,187 @@
+import { useMemo, useState } from 'react';
+import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
+import { getCurrentUser } from '../../../shared/lib/auth';
+import { useActivityComments } from '../comments/useActivityComments';
+
+export default function ActivityCommentsSection({ activityId }: { activityId?: string }) {
+  const currentUser = getCurrentUser();
+  const currentUserId = currentUser?.id || null;
+  const { comments, loading, mutating, error, hasMore, loadMore, createComment, updateComment, deleteComment } = useActivityComments(activityId);
+  const [draft, setDraft] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+
+  const disabled = !activityId || loading || mutating;
+
+  const emptyState = useMemo(() => !loading && comments.length === 0, [loading, comments.length]);
+
+  const handleCreate = async () => {
+    const value = draft.trim();
+    if (!value || !activityId) return;
+    try {
+      await createComment(value);
+      setDraft('');
+    } catch (err) {
+      console.error('Create comment failed:', err);
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    const value = editDraft.trim();
+    if (!editingId || !value) return;
+    try {
+      await updateComment(editingId, value);
+      setEditingId(null);
+      setEditDraft('');
+    } catch (err) {
+      console.error('Update comment failed:', err);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteComment(id);
+    } catch (err) {
+      console.error('Delete comment failed:', err);
+    }
+  };
+
+  return (
+    <div style={commentListStyle}>
+      <div style={commentRowStyle}>
+        <div style={avatarStyle}><User size={15} /></div>
+        <div style={{ flex: 1 }}>
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Add a comment..."
+            style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+            disabled={!activityId}
+          />
+          <button style={primaryButtonStyle} type="button" onClick={handleCreate} disabled={disabled || !draft.trim()}>
+            <Send size={15} />
+            Add Comment
+          </button>
+        </div>
+      </div>
+
+      {comments.map((comment) => {
+        const isOwnComment = Boolean(currentUserId && comment.author.id === currentUserId);
+        const isEditing = editingId === comment.id;
+
+        return (
+          <div key={comment.id} style={commentRowStyle}>
+            <div style={avatarStyle}><User size={15} /></div>
+            <div style={{ flex: 1 }}>
+              <div style={commentBubbleStyle}>
+                <div style={commentHeaderStyle}>
+                  <p style={commentAuthorStyle}>{comment.author.name || 'Unknown'}</p>
+                  {isOwnComment && (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        style={iconButtonStyle}
+                        onClick={() => {
+                          setEditingId(comment.id);
+                          setEditDraft(comment.body);
+                        }}
+                      >
+                        <Pencil size={14} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        style={iconButtonStyle}
+                        onClick={() => handleDelete(comment.id)}
+                        disabled={disabled}
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {isEditing ? (
+                  <div>
+                    <textarea
+                      value={editDraft}
+                      onChange={(event) => setEditDraft(event.target.value)}
+                      style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                    />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button style={primaryButtonStyle} type="button" onClick={handleSaveEdit} disabled={disabled || !editDraft.trim()}>
+                        Save
+                      </button>
+                      <button
+                        style={secondaryButtonStyle}
+                        type="button"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditDraft('');
+                        }}
+                        disabled={disabled}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p style={commentTextStyle}>{comment.body}</p>
+                )}
+              </div>
+              <p style={mutedSmallStyle}>
+                {comment.isEdited ? 'edited' : 'created'} · {formatCommentTimestamp(comment.createdAt)}
+              </p>
+            </div>
+          </div>
+        );
+      })}
+
+      {emptyState && <p style={mutedSmallStyle}>No comments yet.</p>}
+      {error && <p style={errorTextStyle}>{error}</p>}
+
+      {hasMore && (
+        <button style={loadMoreButtonStyle} onClick={loadMore} disabled={disabled}>
+          <ChevronDown size={16} />
+          See More
+        </button>
+      )}
+    </div>
+  );
+}
+
+function formatCommentTimestamp(value: string) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+
+  const now = Date.now();
+  const deltaMs = now - parsed.getTime();
+  const twelveHoursMs = 12 * 60 * 60 * 1000;
+
+  if (deltaMs < twelveHoursMs) {
+    const hours = Math.floor(deltaMs / (60 * 60 * 1000));
+    const minutes = Math.floor((deltaMs % (60 * 60 * 1000)) / (60 * 1000));
+    if (hours <= 0) {
+      return `${Math.max(minutes, 1)}m ago`;
+    }
+    return `${hours}h ${Math.max(minutes, 0)}m ago`;
+  }
+
+  return parsed.toLocaleString();
+}
+
+const commentListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16 };
+const commentRowStyle: React.CSSProperties = { display: 'flex', gap: 12 };
+const avatarStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: '50%', background: '#F2F4F7', color: '#344054', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+const commentBubbleStyle: React.CSSProperties = { padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: '#fff' };
+const commentHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 };
+const commentAuthorStyle: React.CSSProperties = { margin: 0, fontSize: 13, color: '#111827', fontWeight: 600 };
+const commentTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054', lineHeight: 1.5, whiteSpace: 'pre-wrap' };
+const mutedSmallStyle: React.CSSProperties = { margin: '6px 0 0', fontSize: 12, color: '#667085' };
+const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 100, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
+const primaryButtonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px', border: 'none', borderRadius: 8, background: '#111827', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 500 };
+const secondaryButtonStyle: React.CSSProperties = { ...primaryButtonStyle, background: '#fff', border: '1px solid #D0D5DD', color: '#344054' };
+const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', color: '#344054', cursor: 'pointer', fontSize: 13 };
+const iconButtonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', background: 'transparent', color: '#667085', fontSize: 12, cursor: 'pointer', padding: 0 };
+const errorTextStyle: React.CSSProperties = { margin: 0, color: '#b42318', fontSize: 12 };

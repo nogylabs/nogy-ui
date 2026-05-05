@@ -7,6 +7,7 @@ import ActivityDetailView from '../components/ActivityDetailView';
 interface ActivityDetails {
   id: string;
   key: string;
+  workspaceId: string;
   summary: string;
   description: string | null;
   activityType: {
@@ -55,7 +56,7 @@ interface ActivityDetails {
 }
 
 export default function Browse() {
-  const { key } = useParams<{ key: string }>();
+  const { key } = useParams<{ workspaceId: string; key: string }>();
   const navigate = useNavigate();
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
@@ -81,52 +82,21 @@ export default function Browse() {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      
-      const response = await fetch(`${base}/api/workspaces`, {
+      const response = await fetch(`${base}/api/activities/${key}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      if (response.ok) {
-        const workspaces = await response.json();
-        
-        for (const workspace of workspaces) {
-          const activitiesRes = await fetch(`${base}/api/workspaces/${workspace.id}/activities?limit=1000`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          
-          if (activitiesRes.ok) {
-            const data = await activitiesRes.json();
-            const activities = Array.isArray(data) ? data : (data.activities || []);
-            const foundActivity = activities.find((a: any) => a.key === key || a.id === key);
-            
-            if (foundActivity) {
-              setActivityId(foundActivity.id);
-              fetchActivityDetails(foundActivity.id);
-              break;
-            }
-          }
-        }
+      if (!response.ok) {
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch activity:', error);
-      setLoading(false);
-    }
-  };
 
-  const fetchActivityDetails = async (id: string) => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
+      const data = await response.json();
+      setActivity({
+        ...data,
+        comments: Array.isArray(data.comments) ? data.comments : [],
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        setActivity(data);
-        fetchValidTransitions(id);
-      } else {
-        console.error('Failed to fetch activity details');
-      }
+      setActivityId(data.id);
+      fetchValidTransitions(data.id);
 
       const usersRes = await fetch(`${base}/api/system/users`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -136,7 +106,7 @@ export default function Browse() {
         setUsers(usersData);
       }
     } catch (error) {
-      console.error('Failed to fetch activity details:', error);
+      console.error('Failed to fetch activity:', error);
     } finally {
       setLoading(false);
     }
