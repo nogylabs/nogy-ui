@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import StatusFormModal from '../components/StatusFormModal';
 import StatusDeleteModal from '../components/StatusDeleteModal';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type ActivityStatus = {
   id: string;
@@ -292,12 +293,8 @@ export default function ActivityStatuses() {
                   </td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleEdit(status)} style={iconBtnStyle} title="Edit status">
-                        <Edit size={16} />
-                      </button>
-                      <button onClick={() => handleDeleteClick(status)} style={deleteBtnStyle} title="Delete status">
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Edit} onClick={() => handleEdit(status)} title="Edit status" />
+                      <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(status)} title="Delete status" color="#B42318" />
                     </div>
                   </td>
                 </tr>
@@ -353,5 +350,3 @@ const rowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', trans
 const cellStyle: React.CSSProperties = { padding: '12px 16px', fontSize: 14, color: '#344054' };
 const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 12px', borderRadius: 6, fontSize: 13, fontWeight: 500 };
 const categoryBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '2px 8px', borderRadius: 12, background: '#F2F4F7', color: '#344054', fontSize: 12, fontWeight: 500 };
-const iconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#667085', display: 'flex', alignItems: 'center', borderRadius: 6 };
-const deleteBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#B42318', display: 'flex', alignItems: 'center', borderRadius: 6 };

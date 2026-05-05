@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Edit, Save } from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type UserProfile = {
   id: string;
@@ -142,17 +143,13 @@ export default function ManageAccount() {
                 style={inputStyle}
                 autoFocus
               />
-              <button onClick={handleSaveName} style={iconBtnStyle}>
-                <Save size={18} color="#10B981" />
-              </button>
+              <ActionIconButton icon={Save} onClick={handleSaveName} title="Save" color="#10B981" size={18} />
               <button onClick={() => setEditingName(false)} style={cancelTextStyle}>Cancel</button>
             </>
           ) : (
             <>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{fullName || 'Not set'}</span>
-              <button onClick={() => setEditingName(true)} style={iconBtnStyle}>
-                <Edit size={16} />
-              </button>
+              <ActionIconButton icon={Edit} onClick={() => setEditingName(true)} title="Edit" />
             </>
           )}
         </div>
@@ -172,17 +169,13 @@ export default function ManageAccount() {
                   style={inputStyle}
                   autoFocus
                 />
-                <button onClick={handleSaveEmail} style={iconBtnStyle}>
-                  <Save size={18} color="#10B981" />
-                </button>
+                <ActionIconButton icon={Save} onClick={handleSaveEmail} title="Save" color="#10B981" size={18} />
                 <button onClick={() => setEditingEmail(false)} style={cancelTextStyle}>Cancel</button>
               </>
             ) : (
               <>
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{email}</span>
-                <button onClick={() => setEditingEmail(true)} style={iconBtnStyle}>
-                  <Edit size={16} />
-                </button>
+                <ActionIconButton icon={Edit} onClick={() => setEditingEmail(true)} title="Edit" />
               </>
             )}
           </div>
@@ -222,17 +215,13 @@ export default function ManageAccount() {
                 <option value="Asia/Shanghai">Asia/Shanghai (CST)</option>
                 <option value="Australia/Sydney">Australia/Sydney (AEST)</option>
               </select>
-              <button onClick={handleSaveTimezone} style={iconBtnStyle}>
-                <Save size={18} color="#10B981" />
-              </button>
+              <ActionIconButton icon={Save} onClick={handleSaveTimezone} title="Save" color="#10B981" size={18} />
               <button onClick={() => { setEditingTimezone(false); setTimezone(profile.timezone || 'UTC'); }} style={cancelTextStyle}>Cancel</button>
             </>
           ) : (
             <>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{timezone}</span>
-              <button onClick={() => setEditingTimezone(true)} style={iconBtnStyle}>
-                <Edit size={16} />
-              </button>
+              <ActionIconButton icon={Edit} onClick={() => setEditingTimezone(true)} title="Edit" />
             </>
           )}
         </div>
@@ -282,16 +271,6 @@ const inputStyle: React.CSSProperties = {
   fontSize: 14,
   outline: 'none',
   minWidth: 200,
-};
-
-const iconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 4,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
 };
 
 const cancelTextStyle: React.CSSProperties = {

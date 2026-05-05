@@ -1,4 +1,5 @@
 import { Upload, X } from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type BrandingSectionProps = {
   logo: string | null;
@@ -52,9 +53,7 @@ export default function BrandingSection({
               </div>
             </div>
             {!isReadOnly && (
-              <button onClick={onDeleteLogo} style={deleteBtnStyle} title="Remove logo">
-                <X size={16} />
-              </button>
+              <ActionIconButton icon={X} onClick={onDeleteLogo} title="Remove logo" color="#F04438" />
             )}
           </div>
         </div>
@@ -106,4 +105,3 @@ export default function BrandingSection({
 const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 16, color: '#344054' };
 const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
-const deleteBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer', color: '#F04438' };

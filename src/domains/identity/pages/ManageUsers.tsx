@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Edit, Trash2, Plus, ShieldCheck } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type User = {
   id: string;
@@ -129,12 +130,8 @@ export default function ManageUsers() {
                   <td style={cellStyle}>{new Date(user.createdAt).toLocaleDateString()}</td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleEdit(user)} style={iconBtnStyle} title="Edit user">
-                        <Edit size={16} />
-                      </button>
-                      <button onClick={() => handleDeleteClick(user)} style={deleteBtnStyle} title="Delete user">
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Edit} onClick={() => handleEdit(user)} title="Edit user" />
+                      <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(user)} title="Delete user" color="#F04438" />
                     </div>
                   </td>
                 </tr>
@@ -264,29 +261,6 @@ const badgeStyle: React.CSSProperties = {
   display: 'inline-block',
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 6,
-  borderRadius: 6,
-  background: 'transparent',
-  border: 'none',
-  cursor: 'pointer',
-  color: '#667085',
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 6,
-  borderRadius: 6,
-  background: 'transparent',
-  border: 'none',
-  cursor: 'pointer',
-  color: '#F04438',
-};
 
 const overlayStyle: React.CSSProperties = {
   position: 'fixed',

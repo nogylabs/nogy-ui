@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Settings, Trash2, Plus, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock } from 'lucide-react';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 // Helper function to get workspace type icon
 const getWorkspaceIcon = (type: string) => {
@@ -139,12 +140,8 @@ export default function ManageWorkspaces() {
                   <td style={cellStyle}>{new Date(workspace.createdAt).toLocaleDateString()}</td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleEdit(workspace)} style={iconBtnStyle} title="Edit workspace">
-                        <Settings size={16} />
-                      </button>
-                      <button onClick={() => handleDeleteClick(workspace)} style={deleteBtnStyle} title="Delete workspace">
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Settings} onClick={() => handleEdit(workspace)} title="Edit workspace" />
+                      <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(workspace)} title="Delete workspace" color="#F04438" />
                     </div>
                   </td>
                 </tr>
@@ -286,29 +283,6 @@ const keyBadgeStyle: React.CSSProperties = {
   fontFamily: 'monospace',
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 6,
-  borderRadius: 6,
-  background: 'transparent',
-  border: 'none',
-  cursor: 'pointer',
-  color: '#667085',
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 6,
-  borderRadius: 6,
-  background: 'transparent',
-  border: 'none',
-  cursor: 'pointer',
-  color: '#F04438',
-};
 
 const overlayStyle: React.CSSProperties = {
   position: 'fixed',

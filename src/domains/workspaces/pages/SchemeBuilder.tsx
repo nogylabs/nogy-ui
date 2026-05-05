@@ -362,25 +362,4 @@ const cellStyle: React.CSSProperties = {
   color: '#344054',
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#B42318',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
 

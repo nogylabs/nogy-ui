@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type ActivityFlow = {
   id: string;
@@ -210,16 +211,8 @@ export default function ActivityFlows() {
                   </td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleEdit(flow)} style={iconBtnStyle} title="Edit flow">
-                        <Edit size={16} />
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteClick(flow)} 
-                        style={deleteBtnStyle} 
-                        title="Delete flow"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Edit} onClick={() => handleEdit(flow)} title="Edit flow" />
+                      <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(flow)} title="Delete flow" color="#B42318" />
                     </div>
                   </td>
                 </tr>
@@ -367,27 +360,6 @@ const publishedBadgeStyle: React.CSSProperties = {
   fontWeight: 500,
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 6,
-  color: '#B42318',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 6,
-};
 
 // Modal styles
 const overlayStyle: React.CSSProperties = {

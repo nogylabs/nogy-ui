@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Trash2, Workflow, SquareChartGantt, X } from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type Screen = {
   id: string;
@@ -155,24 +156,8 @@ export default function ActivityScreens() {
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button
-                        onClick={() => navigate(`/settings/activity-screens/${screen.id}`)}
-                        style={iconBtnStyle}
-                        title="Edit"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        onClick={() => setDeleteModal(screen)}
-                        style={{
-                          ...deleteIconBtnStyle,
-                          opacity: screen._count.assignments > 0 ? 0.5 : 1,
-                        }}
-                        title={screen._count.assignments > 0 ? 'In use' : 'Delete'}
-                        disabled={screen._count.assignments > 0}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-screens/${screen.id}`)} title="Edit" />
+                      <ActionIconButton icon={Trash2} onClick={() => setDeleteModal(screen)} title={screen._count.assignments > 0 ? 'In use' : 'Delete'} color="#B42318" disabled={screen._count.assignments > 0} />
                     </div>
                   </td>
                 </tr>
@@ -220,8 +205,6 @@ const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom
 const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
 const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
 const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
-const iconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#667085', display: 'flex', alignItems: 'center', borderRadius: 6 };
-const deleteIconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#B42318', display: 'flex', alignItems: 'center', borderRadius: 6 };
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
 const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 480, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 };

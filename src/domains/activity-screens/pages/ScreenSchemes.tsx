@@ -3,6 +3,7 @@ const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Trash2, X } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type ScreenScheme = {
   id: string;
@@ -147,12 +148,8 @@ export default function ScreenSchemes() {
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button onClick={() => navigate(`/settings/activity-screen-schemes/${scheme.id}`)} style={iconBtnStyle}>
-                        <Pencil size={16} />
-                      </button>
-                      <button onClick={() => setDeleteModal(scheme)} style={deleteIconBtnStyle}>
-                        <Trash2 size={16} />
-                      </button>
+                      <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-screen-schemes/${scheme.id}`)} title="Edit" />
+                      <ActionIconButton icon={Trash2} onClick={() => setDeleteModal(scheme)} title="Delete" color="#B42318" />
                     </div>
                   </td>
                 </tr>
@@ -190,8 +187,6 @@ const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom
 const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
 const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
 const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
-const iconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#667085', display: 'flex', alignItems: 'center', borderRadius: 6 };
-const deleteIconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#B42318', display: 'flex', alignItems: 'center', borderRadius: 6 };
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
 const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 480, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

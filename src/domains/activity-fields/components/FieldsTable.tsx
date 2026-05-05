@@ -1,5 +1,6 @@
 import { Pencil, Settings, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import type { FieldDefinition } from './FieldFormModal';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 export interface FieldsTableProps {
   fields: FieldDefinition[];
@@ -69,34 +70,19 @@ export default function FieldsTable({
                 <td style={{ ...tdStyle, textAlign: 'right' }}>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                     {hasOptions && (
-                      <button onClick={() => onManageOptions(field)} style={iconBtnStyle} title="Manage Options">
-                        <Settings size={16} />
-                      </button>
+                      <ActionIconButton icon={Settings} onClick={() => onManageOptions(field)} title="Manage Options" />
                     )}
                     {!field.isSystem && (
-                      <button onClick={() => onEdit(field)} style={iconBtnStyle} title="Edit">
-                        <Pencil size={16} />
-                      </button>
+                      <ActionIconButton icon={Pencil} onClick={() => onEdit(field)} title="Edit" />
                     )}
                     {!field.isSystem && (
                       <>
                         {isActive ? (
-                          <button onClick={() => onDeactivate(field)} style={iconBtnStyle} title="Deactivate">
-                            <ToggleRight size={16} style={{ color: '#10B981' }} />
-                          </button>
+                          <ActionIconButton icon={ToggleRight} onClick={() => onDeactivate(field)} title="Deactivate" color="#10B981" />
                         ) : (
-                          <button onClick={() => onActivate(field.id)} style={iconBtnStyle} title="Activate">
-                            <ToggleLeft size={16} style={{ color: '#667085' }} />
-                          </button>
+                          <ActionIconButton icon={ToggleLeft} onClick={() => onActivate(field.id)} title="Activate" />
                         )}
-                        <button
-                          onClick={() => onDelete(field)}
-                          style={{ ...deleteIconBtnStyle, opacity: field._count && field._count.values > 0 ? 0.5 : 1 }}
-                          title="Delete"
-                          disabled={!!(field._count && field._count.values > 0)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        <ActionIconButton icon={Trash2} onClick={() => onDelete(field)} title="Delete" color="#B42318" disabled={!!(field._count && field._count.values > 0)} />
                       </>
                     )}
                   </div>
@@ -116,5 +102,3 @@ const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom
 const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
 const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
 const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
-const iconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#667085', display: 'flex', alignItems: 'center', borderRadius: 6 };
-const deleteIconBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: '#B42318', display: 'flex', alignItems: 'center', borderRadius: 6 };
