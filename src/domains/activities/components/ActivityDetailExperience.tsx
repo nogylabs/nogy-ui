@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Paperclip, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, User } from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ActivityFieldEditor from './ActivityFieldEditor';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
 import ActivityCommentsSection from './ActivityCommentsSection';
+import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import { formatLocalDateYmd } from '../lib/format-activity-date';
 
 type UserOption = { id: string; email: string; fullName?: string };
 
@@ -28,9 +30,11 @@ type StatusHistoryItem = {
   status: any;
   actor?: any;
   enteredAt?: string;
+  exitedAt?: string | null;
   createdAt?: string;
   changedAt?: string;
   date?: string;
+  durationMs?: number;
 };
 
 type ActivityHistoryItem = {
@@ -262,7 +266,7 @@ export default function ActivityDetailExperience({
       </section>
 
       <StatusHistorySection items={statusHistory} />
-      <AttachmentsSection />
+      <ActivityAttachmentsSection activityId={activity.id} />
 
       <section style={detailSectionStyle}>
         <label style={detailLabelStyle}>Activity History</label>
@@ -435,23 +439,10 @@ function StatusHistorySection({ items }: { items: Array<{ status: string; date: 
         {items.map((item, index) => (
           <div key={`${item.status}-${index}`} style={statusHistoryRowStyle}>
             <span style={{ ...statusBadgeStyle, borderColor: item.color || '#D0D5DD', color: item.color || '#344054', background: item.color ? `${item.color}1A` : '#F9FAFB' }}>{item.status}</span>
-            <span style={{ flex: 1, fontSize: 13, color: '#344054' }}>{item.date}</span>
+            <span style={{ flex: 1, fontSize: 13, color: '#344054', fontVariantNumeric: 'tabular-nums' }}>{item.date}</span>
             <span style={mutedSmallStyle}>by {item.by}</span>
           </div>
         ))}
-      </div>
-    </section>
-  );
-}
-
-function AttachmentsSection() {
-  return (
-    <section style={detailSectionStyle}>
-      <label style={detailLabelStyle}>Attachments</label>
-      <div style={attachmentEmptyStyle}>
-        <Paperclip size={30} style={{ color: '#98A2B3', marginBottom: 8 }} />
-        <p style={{ fontSize: 13, color: '#667085' }}>No attachments</p>
-        <p style={{ fontSize: 12, color: '#98A2B3', marginTop: 4 }}>Click to add</p>
       </div>
     </section>
   );
@@ -555,27 +546,82 @@ function getTags(fields: DetailField[], fallback?: string[], activityTags?: unkn
   return fallback || [];
 }
 
+function statusPayloadLabel(status: unknown): string {
+  if (status === null || status === undefined) return 'Status';
+  if (typeof status === 'string') return status || 'Status';
+  if (typeof status === 'number' || typeof status === 'boolean') return String(status);
+  if (typeof status === 'object') {
+    const record = status as Record<string, unknown>;
+    return String(record.name || record.label || record.key || record.id || 'Status');
+  }
+  return 'Status';
+}
+
+function statusPayloadColor(status: unknown): string | undefined {
+  if (status && typeof status === 'object' && 'color' in status) {
+    const c = (status as { color?: unknown }).color;
+    return typeof c === 'string' ? c : undefined;
+  }
+  return undefined;
+}
+
+function formatDurationInStatus(ms: number): string {
+  const safe = Math.max(0, ms);
+  const totalMinutes = Math.floor(safe / 60000);
+  if (totalMinutes < 1) return '0m';
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 48) {
+    const m = totalMinutes % 60;
+    return m > 0 ? `${totalHours}h${m}m` : `${totalHours}h`;
+  }
+  const days = Math.floor(totalHours / 24);
+  const h = totalHours % 24;
+  return h > 0 ? `${days}d${h}h` : `${days}d`;
+}
+
+function formatStatusEnteredWithDuration(enteredAt: string | undefined, durationMs?: number): string {
+  if (!enteredAt) return '-';
+  const d = new Date(enteredAt);
+  if (Number.isNaN(d.getTime())) return enteredAt;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const datePart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const timePart = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (durationMs === undefined || durationMs === null || !Number.isFinite(durationMs)) {
+    return `${datePart} ${timePart}`;
+  }
+  return `${datePart} ${timePart}(${formatDurationInStatus(durationMs)})`;
+}
+
 function getStatusHistory(activity: any, apiHistory: StatusHistoryItem[]) {
   const history = apiHistory.length > 0 ? apiHistory : activity.statusHistory || activity.statusTransitions || activity.statusEvents;
   if (Array.isArray(history) && history.length > 0) {
     return history.map((item: any) => ({
-      status: item.status?.name || item.statusName || item.name || 'Status',
-      date: formatDate(item.enteredAt || item.changedAt || item.createdAt || item.date),
-      by: userLabel(item.changedBy || item.user || item.actor) || 'System',
-      color: item.status?.color || item.color,
+      status: item.status?.name || statusPayloadLabel(item.status) || item.statusName || item.name || 'Status',
+      date: formatStatusEnteredWithDuration(
+        item.enteredAt || item.changedAt || item.createdAt || item.date,
+        typeof item.durationMs === 'number' ? item.durationMs : undefined,
+      ),
+      by: userLabel(item.actor || item.changedBy || item.user) || 'System',
+      color: item.status?.color || statusPayloadColor(item.status) || item.color,
     }));
   }
 
+  const created = activity.createdAt;
+  const updated = activity.updatedAt || activity.createdAt;
   return [
     {
       status: 'Created',
-      date: formatDate(activity.createdAt),
+      date: formatStatusEnteredWithDuration(created, undefined),
       by: userLabel(activity.reporter) || 'System',
       color: '#667085',
     },
     {
       status: activity.currentStatus?.name || 'Current',
-      date: formatDate(activity.updatedAt || activity.createdAt),
+      date: formatStatusEnteredWithDuration(
+        updated,
+        created && updated ? new Date(updated).getTime() - new Date(created).getTime() : undefined,
+      ),
       by: userLabel(activity.assignee) || userLabel(activity.reporter) || 'System',
       color: activity.currentStatus?.color,
     },
@@ -589,14 +635,14 @@ function getActivityHistory(activity: any, assignee: string, reporter: string, a
       kind: event.kind || event.type || 'activity',
       user: event.message ? '' : userLabel(event.actor) || event.user || 'Someone',
       text: event.message || event.text || 'updated this activity',
-      timestamp: formatDate(event.createdAt || event.timestamp),
+      timestamp: formatLocalDateYmd(event.createdAt || event.timestamp),
     }));
   }
 
   const base = [
-    { id: 'created', kind: 'created', user: reporter, text: 'created this activity', timestamp: formatDate(activity.createdAt) },
-    { id: 'assigned', kind: 'assigned', user: reporter, text: `assigned this to ${assignee}`, timestamp: formatDate(activity.createdAt) },
-    { id: 'status', kind: 'status_changed', user: assignee, text: `moved status to ${activity.currentStatus?.name || 'current status'}`, timestamp: formatDate(activity.updatedAt || activity.createdAt) },
+    { id: 'created', kind: 'created', user: reporter, text: 'created this activity', timestamp: formatLocalDateYmd(activity.createdAt) },
+    { id: 'assigned', kind: 'assigned', user: reporter, text: `assigned this to ${assignee}`, timestamp: formatLocalDateYmd(activity.createdAt) },
+    { id: 'status', kind: 'status_changed', user: assignee, text: `moved status to ${activity.currentStatus?.name || 'current status'}`, timestamp: formatLocalDateYmd(activity.updatedAt || activity.createdAt) },
   ];
 
   if (activity.key === 'SCOE-1') {
@@ -645,7 +691,6 @@ const saveStatusStyle: React.CSSProperties = { fontSize: 12, marginLeft: 8 };
 const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 100, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
 const statusHistoryRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: '#fff' };
 const statusBadgeStyle: React.CSSProperties = { minWidth: 100, textAlign: 'center', padding: '4px 10px', border: '1px solid #EAECF0', borderRadius: 999, fontSize: 12, fontWeight: 500 };
-const attachmentEmptyStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32, border: '1px dashed #D0D5DD', borderRadius: 8, background: '#F9FAFB' };
 const historyListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 12 };
 const historyItemStyle: React.CSSProperties = { display: 'flex', gap: 12 };
 const historyIconStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: '50%', background: '#F2F4F7', color: '#344054', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
