@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
 import { logout, getCurrentUser } from '../../lib/auth';
+import ActionButton from '../ActionButton';
 
 export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -38,10 +39,13 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
     <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 16px', borderBottom: '1px solid #EAECF0' }}>
       {/* Right side: Create + Search + Settings + Avatar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button style={createBtnStyle} onClick={() => setCreateActivityModalOpen(true)}>
-          <Plus size={16} />
-          <span>Create</span>
-        </button>
+        <ActionButton
+          text="Create"
+          icon={Plus}
+          color="black"
+          enabled
+          onClick={() => setCreateActivityModalOpen(true)}
+        />
 
         <div style={searchWrapStyle}>
           <Search size={16} style={{ color: '#667085' }} />
@@ -165,20 +169,6 @@ const searchInputStyle: React.CSSProperties = {
   fontSize: 14,
   width: '100%',
   background: 'transparent',
-};
-
-const createBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '8px 16px',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  border: 'none',
-  cursor: 'pointer',
 };
 
 const iconBtnStyle: React.CSSProperties = {

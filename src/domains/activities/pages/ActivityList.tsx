@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
+import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import { exportCSV, reorderActivities } from '../lib/activity-list-actions';
@@ -44,6 +45,8 @@ type FieldDefinition = {
   isSystem: boolean;
 };
 
+const SPLIT_PANEL_MIN_WIDTH_PX = 960;
+
 export default function ActivityList() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
@@ -64,6 +67,17 @@ export default function ActivityList() {
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
+  const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
+    const onChange = () => setUseSplitDetailPanel(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (workspaceId) {
@@ -324,8 +338,12 @@ export default function ActivityList() {
   const startIndex = offset + 1;
   const endIndex = Math.min(offset + limit, total);
 
-  return (
-    <div style={containerStyle}>
+  const detailActivityId = selectedActivityId || expandedActivityId;
+  const showDetail = Boolean(detailActivityId);
+  const showSplitPanel = useSplitDetailPanel && showDetail;
+
+  const listMain = (
+    <>
       {/* Header with actions */}
       <div style={headerStyle}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
@@ -387,28 +405,55 @@ export default function ActivityList() {
         </div>
       </div>
 
-      <ActivityTable
-        activities={activities}
-        displayColumns={displayColumns}
-        highlightedActivityId={highlightedActivityId}
-        selectedActivities={selectedActivities}
-        draggedActivityId={draggedActivityId}
-        onSelectAll={handleSelectAll}
-        onToggleSelection={toggleActivitySelection}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-        onActivityClick={(id) => setSelectedActivityId(id)}
-        onExpandClick={(id) => {
-          setExpandedActivityId(id);
-          setSelectedActivityId(id);
-        }}
-      />
+      <div style={tableWrapStyle}>
+        <ActivityTable
+          activities={activities}
+          displayColumns={displayColumns}
+          highlightedActivityId={highlightedActivityId}
+          selectedActivityId={detailActivityId}
+          selectedActivities={selectedActivities}
+          draggedActivityId={draggedActivityId}
+          onSelectAll={handleSelectAll}
+          onToggleSelection={toggleActivitySelection}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+          onActivityClick={(id) => setSelectedActivityId(id)}
+          onExpandClick={(id) => {
+            setExpandedActivityId(id);
+            setSelectedActivityId(id);
+          }}
+        />
+      </div>
+    </>
+  );
 
-      {/* Activity Detail Modal */}
-      {(selectedActivityId || expandedActivityId) && (
+  return (
+    <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
+      {showSplitPanel ? (
+        <div style={splitRowStyle}>
+          <div style={splitLeftStyle}>{listMain}</div>
+          <div style={splitRightStyle}>
+            {detailActivityId && (
+              <ActivityDetailPanel
+                activityId={detailActivityId}
+                onClose={() => {
+                  setSelectedActivityId(null);
+                  setExpandedActivityId(null);
+                }}
+                onExpand={(key: string) => navigate(`/browse/${key}`)}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        listMain
+      )}
+
+      {/* Activity detail — modal on narrow viewports (NG-059 Q2-B) */}
+      {showDetail && !showSplitPanel && (
         <ActivityDetailModal
-          activityId={selectedActivityId || expandedActivityId || ''}
+          activityId={detailActivityId || ''}
           onClose={() => {
             setSelectedActivityId(null);
             setExpandedActivityId(null);
@@ -430,8 +475,39 @@ export default function ActivityList() {
   );
 }
 
-const containerStyle: React.CSSProperties = { padding: '24px 32px' };
-const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 };
+const containerStyle: React.CSSProperties = { padding: 0 };
+const splitOuterStyle: React.CSSProperties = {
+  ...containerStyle,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 'calc(100vh - 56px)',
+  padding: 0,
+};
+const splitRowStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'row',
+  flex: 1,
+  minHeight: 0,
+  gap: 0,
+  alignItems: 'stretch',
+};
+const splitLeftStyle: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  overflow: 'auto',
+};
+const splitRightStyle: React.CSSProperties = {
+  width: '50%',
+  flexShrink: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+};
+const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0, padding: 24, borderBottom: '1px solid #EAECF0' };
+const tableWrapStyle: React.CSSProperties = { padding: 24, overflow: 'auto', minHeight: 0 };
 const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 16 };
 const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
 const actionButtonStyle: React.CSSProperties = { padding: '8px 12px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#344054' };

@@ -1,10 +1,4 @@
-import { X } from 'lucide-react';
-
-type User = {
-  id: string;
-  email: string;
-  fullName?: string;
-};
+import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
 
 type Workspace = {
   id: string;
@@ -25,14 +19,9 @@ interface WorkspaceFormProps {
   parentId: string;
   onParentIdChange: (value: string) => void;
   availableParents: Workspace[];
-  selectedUser: User | null;
-  userSearchQuery: string;
-  showUserDropdown: boolean;
-  filteredUsers: User[];
-  onUserSearch: (query: string) => void;
-  onUserSearchFocus: () => void;
-  onSelectUser: (user: User) => void;
-  onClearUser: () => void;
+  users: UserSelectorOption[];
+  selectedUserId: string | null;
+  onSelectUserId: (userId: string | null) => void;
   error: string;
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
@@ -51,14 +40,9 @@ export default function WorkspaceForm({
   parentId,
   onParentIdChange,
   availableParents,
-  selectedUser,
-  userSearchQuery,
-  showUserDropdown,
-  filteredUsers,
-  onUserSearch,
-  onUserSearchFocus,
-  onSelectUser,
-  onClearUser,
+  users,
+  selectedUserId,
+  onSelectUserId,
   error,
   loading,
   onSubmit,
@@ -134,86 +118,18 @@ export default function WorkspaceForm({
       )}
 
       {/* Administrator User Picker */}
-      <div style={{ position: 'relative' }}>
+      <div>
         <label style={labelStyle}>Administrator *</label>
-
-        {selectedUser ? (
-          <div style={selectedUserStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-              <img
-                src={`https://api.dicebear.com/9.x/identicon/svg?seed=${selectedUser.email}`}
-                alt="avatar"
-                width={32}
-                height={32}
-                style={{ borderRadius: '50%' }}
-              />
-              <div>
-                <div style={{ fontWeight: 500, fontSize: 14 }}>
-                  {selectedUser.fullName || selectedUser.email}
-                </div>
-                {selectedUser.fullName && (
-                  <div style={{ fontSize: 12, color: '#667085' }}>{selectedUser.email}</div>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClearUser}
-              style={clearButtonStyle}
-              title="Clear selection"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ) : (
-          <div>
-            <input
-              type="text"
-              value={userSearchQuery}
-              onChange={(e) => onUserSearch(e.target.value)}
-              onFocus={() => {
-                if (userSearchQuery) onUserSearchFocus();
-              }}
-              placeholder="Search by name or email..."
-              style={inputStyle}
-            />
-
-            {showUserDropdown && filteredUsers.length > 0 && (
-              <div style={dropdownStyle}>
-                {filteredUsers.map(user => (
-                  <div
-                    key={user.id}
-                    style={dropdownItemStyle}
-                    onClick={() => onSelectUser(user)}
-                  >
-                    <img
-                      src={`https://api.dicebear.com/9.x/identicon/svg?seed=${user.email}`}
-                      alt="avatar"
-                      width={32}
-                      height={32}
-                      style={{ borderRadius: '50%' }}
-                    />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 500, fontSize: 14 }}>{user.fullName || user.email}</div>
-                      {user.fullName && <div style={{ fontSize: 12, color: '#667085' }}>{user.email}</div>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {showUserDropdown && userSearchQuery && filteredUsers.length === 0 && (
-              <div style={dropdownStyle}>
-                <div style={{ padding: '12px', textAlign: 'center', color: '#667085', fontSize: 13 }}>
-                  No users found
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        <UserSelector
+          users={users}
+          value={selectedUserId}
+          onChange={(value) => onSelectUserId(typeof value === 'string' ? value : null)}
+          placeholder="Search by name or email..."
+          disabled={loading}
+        />
 
         <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-          {selectedUser
+          {selectedUserId
             ? 'This user will be the workspace administrator with full permissions'
             : 'Search by name or email from internal directory'}
         </div>
@@ -310,49 +226,3 @@ const errorStyle: React.CSSProperties = {
   fontSize: 13,
 };
 
-const dropdownStyle: React.CSSProperties = {
-  position: 'absolute',
-  top: '100%',
-  left: 0,
-  right: 0,
-  marginTop: 4,
-  background: '#fff',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-  maxHeight: 200,
-  overflowY: 'auto',
-  zIndex: 1000,
-};
-
-const dropdownItemStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '10px 12px',
-  cursor: 'pointer',
-  borderBottom: '1px solid #F2F4F7',
-  transition: 'background 0.15s',
-};
-
-const selectedUserStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#F9FAFB',
-};
-
-const clearButtonStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 4,
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-  borderRadius: 4,
-  transition: 'background 0.15s',
-};

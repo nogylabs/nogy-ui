@@ -1,8 +1,9 @@
 import { X } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { useActivityForm } from '../hooks/useActivityForm';
-import type { ScreenField, User } from '../hooks/useActivityForm';
+import type { ScreenField } from '../hooks/useActivityForm';
 import ActivityTypeSelector from './ActivityTypeSelector';
+import UserSelector from '../../../shared/components/UserSelector';
 
 type CreateActivityModalProps = {
   open: boolean;
@@ -19,19 +20,6 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
     const IconComponent = (LucideIcons as any)[iconName];
     if (!IconComponent) return <span>{iconName}</span>;
     return <IconComponent size={16} style={{ color: color || 'currentColor' }} />;
-  };
-
-  const getUserLabel = (user: User): string => {
-    const displayName = user.fullName || 'Unknown';
-    const isSysAdmin = form.currentUser?.globalRole === 'SYSTEM_ADMIN';
-    const isAdmin = form.currentUser?.globalRole === 'ADMIN';
-    const currentDomain = form.currentUser?.email?.split('@')[1]?.toLowerCase();
-    const userDomain = user.email?.split('@')[1]?.toLowerCase();
-    const sameDomain = currentDomain && userDomain && currentDomain === userDomain;
-
-    if (isSysAdmin && user.email) return `${displayName} (${user.email})`;
-    if (isAdmin && sameDomain && user.email) return `${displayName} (${user.email})`;
-    return displayName;
   };
 
   const renderField = (sf: ScreenField) => {
@@ -192,18 +180,12 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
             <label style={labelStyle}>
               {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
             </label>
-            <select
-              value={value}
-              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
-              style={selectStyle}
-            >
-              <option value="">Select user</option>
-              {form.users.map(user => (
-                <option key={user.id} value={user.id}>
-                  {getUserLabel(user)}
-                </option>
-              ))}
-            </select>
+            <UserSelector
+              users={form.users}
+              value={typeof value === 'string' ? value : null}
+              onChange={(nextValue) => form.handleCustomFieldChange(sf.fieldId, typeof nextValue === 'string' ? nextValue : '')}
+              placeholder="Select user"
+            />
           </div>
         );
 
@@ -213,24 +195,13 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
             <label style={labelStyle}>
               {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
             </label>
-            <select
+            <UserSelector
+              users={form.users}
+              value={Array.isArray(value) ? value : []}
+              onChange={(nextValue) => form.handleCustomFieldChange(sf.fieldId, Array.isArray(nextValue) ? nextValue : [])}
+              placeholder="Select one or more users"
               multiple
-              value={value || []}
-              onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, option => option.value);
-                form.handleCustomFieldChange(sf.fieldId, selected);
-              }}
-              style={{ ...selectStyle, height: 100 }}
-            >
-              {form.users.map(user => (
-                <option key={user.id} value={user.id}>
-                  {getUserLabel(user)}
-                </option>
-              ))}
-            </select>
-            <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
-              Hold Ctrl/Cmd to select multiple
-            </div>
+            />
           </div>
         );
 
@@ -298,32 +269,27 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                     />
                   </div>
 
-                  {/* Reporter (System Field - Read Only) */}
+                  {/* Reporter (System Field) */}
                   <div style={fieldStyle}>
                     <label style={labelStyle}>Reporter</label>
-                    <input
-                      type="text"
-                      value={form.currentUser?.fullName || 'Unknown'}
-                      disabled
-                      style={{ ...inputStyle, background: '#F9FAFB', color: '#667085' }}
+                    <UserSelector
+                      users={form.users}
+                      value={form.reporterId || null}
+                      onChange={(value) => form.setReporterId(typeof value === 'string' ? value : '')}
+                      placeholder="Select reporter"
+                      allowClear={false}
                     />
                   </div>
 
                   {/* Assignee (System Field) */}
                   <div style={fieldStyle}>
                     <label style={labelStyle}>Assignee</label>
-                    <select
-                      value={form.assigneeId}
-                      onChange={(e) => form.setAssigneeId(e.target.value)}
-                      style={selectStyle}
-                    >
-                      <option value="">Unassigned</option>
-                      {form.users.map(user => (
-                        <option key={user.id} value={user.id}>
-                          {getUserLabel(user)}
-                        </option>
-                      ))}
-                    </select>
+                    <UserSelector
+                      users={form.users}
+                      value={form.assigneeId || null}
+                      onChange={(value) => form.setAssigneeId(typeof value === 'string' ? value : '')}
+                      placeholder="Unassigned"
+                    />
                   </div>
 
                   {/* Custom Fields */}

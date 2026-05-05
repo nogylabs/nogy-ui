@@ -1,13 +1,16 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { X, ExternalLink, Paperclip } from 'lucide-react';
+import { X, ExternalLink } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
-import ActivityFieldEditor from './ActivityFieldEditor';
-import ActivityFlowSection from './ActivityFlowSection';
+import ActivityDetailExperience from './ActivityDetailExperience';
+
+export type ActivityDetailPresentation = 'modal' | 'panel';
 
 interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  /** `panel` = embedded right rail (no overlay); default full-screen modal */
+  presentation?: ActivityDetailPresentation;
 }
 
 interface ActivityDetails {
@@ -60,7 +63,14 @@ interface ActivityDetails {
   updatedAt: string;
 }
 
-export default function ActivityDetailModal({ activityId, onClose, onExpand }: ActivityDetailModalProps) {
+export default function ActivityDetailModal({
+  activityId,
+  onClose,
+  onExpand,
+  presentation = 'modal',
+}: ActivityDetailModalProps) {
+  const isPanel = presentation === 'panel';
+  const fieldVariant = isPanel ? 'page' : 'modal';
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
@@ -70,6 +80,8 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
   const [saving, setSaving] = useState(false);
   const [showWorkflow, setShowWorkflow] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string>('');
+  const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
+  const [movingStatus, setMovingStatus] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -88,6 +100,7 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
       if (response.ok) {
         const data = await response.json();
         setActivity(data);
+        fetchValidTransitions();
       } else {
         console.error('Failed to fetch activity details');
       }
@@ -106,6 +119,61 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     }
   };
 
+  const fetchValidTransitions = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}/valid-transitions`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setValidStatuses(data.validStatuses || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch valid transitions:', error);
+    }
+  };
+
+  const handleMoveStatus = async (statusId: string) => {
+    if (!activity || statusId === activity.currentStatus.id) return;
+
+    try {
+      setMovingStatus(true);
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ statusId }),
+      });
+
+      if (response.ok) {
+        const selectedStatus = validStatuses.find((status) => status.id === statusId);
+        const updatedActivity = await response.json().catch(() => null);
+        setActivity(updatedActivity?.id ? { ...activity, ...updatedActivity } : {
+          ...activity,
+          currentStatus: selectedStatus || activity.currentStatus,
+        });
+        setSaveStatus('Saved');
+        fetchValidTransitions();
+        setTimeout(() => setSaveStatus(''), 2000);
+      } else {
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+      }
+    } catch (error) {
+      console.error('Failed to move activity:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+    } finally {
+      setMovingStatus(false);
+    }
+  };
+
   const handleFieldSave = async (fieldId: string, value: any) => {
     if (!activity) return;
 
@@ -114,17 +182,22 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
       setSaveStatus('Saving...');
       
       const token = localStorage.getItem('token');
+      const payload = fieldId === 'assigneeId'
+        ? { assigneeId: value || null }
+        : fieldId === 'reporterId'
+          ? { reporterId: value || null }
+          : {
+              fieldUpdates: {
+                [fieldId]: value,
+              },
+            };
       const response = await fetch(`${base}/api/activities/${activityId}`, {
         method: 'PATCH',
         headers: { 
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          fieldUpdates: {
-            [fieldId]: value
-          }
-        })
+        body: JSON.stringify(payload)
       });
 
       if (response.ok) {
@@ -209,16 +282,89 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     }
   };
 
+  const loadingBlock = (
+    <div style={loadingStyle}>
+      <div style={spinnerStyle}></div>
+      <p>Loading activity details...</p>
+    </div>
+  );
+
   if (loading || !activity) {
+    if (isPanel) {
+      return (
+        <div style={{ ...panelShellStyle, justifyContent: 'center', alignItems: 'center' }}>
+          {loadingBlock}
+        </div>
+      );
+    }
     return (
       <div style={overlayStyle} onClick={onClose}>
         <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-          <div style={loadingStyle}>
-            <div style={spinnerStyle}></div>
-            <p>Loading activity details...</p>
-          </div>
+          {loadingBlock}
         </div>
       </div>
+    );
+  }
+
+  const body = (
+    <ActivityDetailExperience
+      surface={isPanel ? 'panel' : 'modal'}
+      activity={activity}
+      users={users}
+      editingField={editingField}
+      editValue={editValue}
+      saveStatus={saveStatus}
+      isEditingDescription={isEditingDescription}
+      validStatuses={validStatuses}
+      movingStatus={movingStatus}
+      headerActions={(
+        <div style={headerActionsStyle}>
+          {onExpand && (
+            <button onClick={handleExpand} style={iconButtonStyle} title="Expand to full view">
+              <ExternalLink size={20} />
+            </button>
+          )}
+          <button onClick={onClose} style={iconButtonStyle} title="Close">
+            <X size={20} />
+          </button>
+        </div>
+      )}
+      onDescriptionChange={handleDescriptionChange}
+      onStartEditDescription={() => setIsEditingDescription(true)}
+      onStopEditDescription={() => setIsEditingDescription(false)}
+      onStartEditField={(fieldId, currentValue) => {
+        setEditingField(fieldId);
+        setEditValue(currentValue);
+      }}
+      onChangeFieldValue={(value) => setEditValue(value)}
+      onFieldSave={handleFieldChange}
+      onCancelEditField={() => {
+        setEditingField(null);
+        setEditValue(null);
+      }}
+      onMoveStatus={handleMoveStatus}
+      onShowWorkflow={() => setShowWorkflow(true)}
+    />
+  );
+
+  if (isPanel) {
+    return (
+      <>
+        {body}
+        {showWorkflow && activity.flow && (
+          <WorkflowModal
+            flowId={activity.flow.id}
+            currentStatus={activity.currentStatus}
+            flowNodes={activity.flow.nodes}
+            flowTransitions={activity.flow.transitions}
+            flowName={activity.flow.name}
+            flowVersion={activity.flow.currentVersion}
+            flowStatus="PUBLISHED"
+            activityKey={activity.key}
+            onClose={() => setShowWorkflow(false)}
+          />
+        )}
+      </>
     );
   }
 
@@ -226,137 +372,7 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     <>
       <div style={overlayStyle} onClick={onClose}>
         <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-          {/* Header */}
-          <div style={headerStyle}>
-            <div style={{ flex: 1 }}>
-              <h2 style={titleStyle}>
-                {activity.key} - {activity.summary}
-              </h2>
-            </div>
-            <div style={headerActionsStyle}>
-              {onExpand && (
-                <button 
-                  onClick={handleExpand} 
-                  style={iconButtonStyle}
-                  title="Expand to full view"
-                >
-                  <ExternalLink size={20} />
-                </button>
-              )}
-              <button onClick={onClose} style={iconButtonStyle} title="Close">
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-
-          {/* Content */}
-          <div style={contentStyle}>
-            {/* Description */}
-            <div style={sectionStyle}>
-              <label style={labelStyle}>
-                Description
-                {saveStatus && (
-                  <span style={{ fontSize: 12, color: saveStatus === 'Saved' ? '#10B981' : '#EF4444', marginLeft: 8 }}>
-                    {saveStatus}
-                  </span>
-                )}
-              </label>
-              {isEditingDescription ? (
-                <textarea
-                  value={activity.description || ''}
-                  onChange={(e) => handleDescriptionChange(e.target.value)}
-                  style={{
-                    ...descriptionStyle,
-                    minHeight: 100,
-                    border: '1px solid #EAECF0',
-                    background: '#fff',
-                    resize: 'vertical'
-                  }}
-                  placeholder="Enter description..."
-                  onBlur={() => setIsEditingDescription(false)}
-                />
-              ) : (
-                <div
-                  onClick={() => setIsEditingDescription(true)}
-                  style={{
-                    ...descriptionStyle,
-                    minHeight: 100,
-                    border: '1px solid #EAECF0',
-                    background: activity.description ? '#F9FAFB' : '#fff',
-                    cursor: 'pointer',
-                    color: activity.description ? '#344054' : '#98A2B3'
-                  }}
-                >
-                  {activity.description || 'Click to add description...'}
-                </div>
-              )}
-            </div>
-
-            {/* Attachments Placeholder */}
-            <div style={sectionStyle}>
-              <label style={labelStyle}>Attachments</label>
-              <div style={placeholderStyle}>
-                <Paperclip size={48} style={{ color: '#D0D5DD', marginBottom: 8 }} />
-                <p style={{ fontSize: 13, color: '#667085' }}>No attachments yet</p>
-              </div>
-            </div>
-
-            {/* Fields */}
-            <ActivityFieldEditor
-              fields={activity.fields}
-              editingField={editingField}
-              editValue={editValue}
-              users={users}
-              saveStatus={saveStatus}
-              variant="modal"
-              onStartEdit={(fieldId, currentValue) => {
-                setEditingField(fieldId);
-                setEditValue(currentValue);
-              }}
-              onChangeValue={(value) => setEditValue(value)}
-              onFieldSave={handleFieldChange}
-              onCancelEdit={() => {
-                setEditingField(null);
-                setEditValue(null);
-              }}
-            />
-
-            {/* Flow Status */}
-            {activity.flow && (
-              <ActivityFlowSection
-                flow={activity.flow}
-                currentStatus={activity.currentStatus}
-                variant="modal"
-                onViewFlow={() => setShowWorkflow(true)}
-              />
-            )}
-
-            {/* Comments */}
-            <div style={sectionStyle}>
-              <label style={labelStyle}>Comments</label>
-              {activity.comments && activity.comments.length > 0 ? (
-                <div style={commentsListStyle}>
-                  {activity.comments.map((comment) => (
-                    <div key={comment.id} style={commentItemStyle}>
-                      <div style={commentHeaderStyle}>
-                        <strong>{comment.author.fullName || comment.author.email}</strong>
-                        <span style={{ fontSize: 12, color: '#667085' }}>
-                          {new Date(comment.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                      <p style={{ fontSize: 14, color: '#344054', marginTop: 4 }}>
-                        {comment.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={placeholderStyle}>
-                  <p style={{ fontSize: 13, color: '#667085' }}>No comments yet</p>
-                </div>
-              )}
-            </div>
-          </div>
+          {body}
         </div>
       </div>
 
@@ -377,6 +393,16 @@ export default function ActivityDetailModal({ activityId, onClose, onExpand }: A
     </>
   );
 }
+
+const panelShellStyle: React.CSSProperties = {
+  height: '100%',
+  minHeight: 0,
+  width: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  background: '#fff',
+  borderLeft: '1px solid #EAECF0',
+};
 
 const overlayStyle: React.CSSProperties = {
   position: 'fixed',
@@ -399,15 +425,14 @@ const modalStyle: React.CSSProperties = {
   maxHeight: '90vh',
   display: 'flex',
   flexDirection: 'column',
+  minHeight: 0,
   boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
 };
 
-const headerStyle: React.CSSProperties = {
+const headerInnerStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  padding: 24,
-  borderBottom: '1px solid #EAECF0',
-  gap: 16
+  gap: 16,
 };
 
 const titleStyle: React.CSSProperties = {
@@ -415,6 +440,27 @@ const titleStyle: React.CSSProperties = {
   fontWeight: 600,
   color: '#111827',
   margin: 0
+};
+
+const eyebrowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  marginBottom: 8,
+  color: '#667085',
+  fontSize: 13,
+};
+
+const typeBadgeStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '2px 8px',
+  borderRadius: 999,
+  border: '1px solid #EAECF0',
+  color: '#344054',
+  background: '#F9FAFB',
+  fontSize: 12,
+  fontWeight: 500,
 };
 
 const headerActionsStyle: React.CSSProperties = {
@@ -433,29 +479,12 @@ const iconButtonStyle: React.CSSProperties = {
   justifyContent: 'center'
 };
 
-const contentStyle: React.CSSProperties = {
-  padding: 24,
-  overflow: 'auto',
-  flex: 1
-};
-
-const sectionStyle: React.CSSProperties = {
-  marginBottom: 24
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 500,
-  color: '#344054',
-  marginBottom: 8
-};
-
 const descriptionStyle: React.CSSProperties = {
-  padding: 12,
+  width: '100%',
+  padding: 16,
   background: '#F9FAFB',
   border: '1px solid #EAECF0',
-  borderRadius: 6,
+  borderRadius: 8,
   minHeight: 100,
   fontSize: 14,
   color: '#344054',

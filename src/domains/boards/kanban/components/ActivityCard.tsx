@@ -52,9 +52,12 @@ const getPriorityLabel = (priority?: number | null): string => {
 export default function ActivityCard({
   activity,
   onClick,
+  isSelected,
 }: {
   activity: Activity;
   onClick?: () => void;
+  /** Detail panel open for this card (split view) */
+  isSelected?: boolean;
 }) {
   const {
     attributes,
@@ -85,14 +88,14 @@ export default function ActivityCard({
   const cardStyle: React.CSSProperties = {
     ...style,
     background: '#fff',
-    border: '1px solid #EAECF0',
+    border: isSelected ? '2px solid #111827' : '1px solid #EAECF0',
     borderRadius: '6px',
     padding: '12px',
     height: '120px', // Fixed height
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-    transition: 'box-shadow 0.2s',
+    boxShadow: isSelected ? '0 0 0 1px #111827' : '0 1px 2px rgba(0,0,0,0.05)',
+    transition: 'box-shadow 0.2s, border-color 0.2s',
   };
 
   return (

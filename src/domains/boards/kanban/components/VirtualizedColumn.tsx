@@ -33,10 +33,12 @@ export default function VirtualizedColumn({
   activities,
   onActivityClick,
   showZones,
+  selectedActivityId,
 }: {
   activities: Activity[];
   onActivityClick: (activityId: string) => void;
   showZones: boolean;
+  selectedActivityId?: string | null;
 }) {
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
@@ -132,7 +134,11 @@ export default function VirtualizedColumn({
             height: CARD_HEIGHT - 16,
           }}
         >
-          <ActivityCard activity={activity} onClick={() => onActivityClick(activity.id)} />
+          <ActivityCard
+            activity={activity}
+            onClick={() => onActivityClick(activity.id)}
+            isSelected={selectedActivityId === activity.id}
+          />
         </div>
       ))}
 

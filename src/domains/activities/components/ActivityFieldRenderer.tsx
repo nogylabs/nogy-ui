@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCurrentUser } from '../../../shared/lib/auth';
+import UserSelector from '../../../shared/components/UserSelector';
 
 interface Field {
   fieldId: string;
@@ -21,8 +21,8 @@ interface ActivityFieldRendererProps {
   editValue: any;
   users: Array<{ id: string; email: string; fullName?: string; }>;
   onChange: (value: any) => void;
-  onBlur: () => void;
-  onKeyDown: (e: React.KeyboardEvent) => void;
+  onCommit: (value: any) => void;
+  onKeyDown: (e: React.KeyboardEvent, value: any) => void;
   onStartEdit: (fieldId: string, currentValue: any) => void;
 }
 
@@ -62,23 +62,19 @@ export default function ActivityFieldRenderer({
   editValue,
   users,
   onChange,
-  onBlur,
+  onCommit,
   onKeyDown,
   onStartEdit
 }: ActivityFieldRendererProps) {
-  const currentUser = getCurrentUser();
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';
+  const displayValue = formatDisplayValue(field, users);
 
   // Read-only display for non-editable fields
   if (!field.isEditable) {
     return (
-      <div style={{
-        padding: '8px 12px',
-        fontSize: 14,
-        color: field.value ? '#344054' : '#98A2B3'
-      }}>
-        {field.value || '—'}
+      <div style={readonlyStyle}>
+        {displayValue}
       </div>
     );
   }
@@ -89,19 +85,21 @@ export default function ActivityFieldRenderer({
       <div
         onClick={() => onStartEdit(field.fieldId, field.value || '')}
         style={{
-          padding: '8px 12px',
+          padding: '8px 10px',
           border: '1px solid #EAECF0',
           borderRadius: 6,
-          fontSize: 14,
+          fontSize: 13,
           cursor: 'pointer',
           background: field.value ? '#F9FAFB' : '#fff',
           color: field.value ? '#344054' : '#98A2B3',
           minHeight: '38px',
           display: 'flex',
-          alignItems: 'center'
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 6,
         }}
       >
-        {field.value || 'Click to edit'}
+        {displayValue || 'Click to edit'}
       </div>
     );
   }
@@ -115,8 +113,8 @@ export default function ActivityFieldRenderer({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={() => onCommit(value)}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={inputStyle}
           autoFocus
           placeholder={`Enter ${field.fieldName.toLowerCase()}`}
@@ -129,8 +127,8 @@ export default function ActivityFieldRenderer({
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={() => onCommit(value)}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={textareaStyle}
           rows={4}
           placeholder={`Enter ${field.fieldName.toLowerCase()}`}
@@ -143,8 +141,8 @@ export default function ActivityFieldRenderer({
           type="number"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={() => onCommit(value)}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={inputStyle}
           step={(field.settings && field.settings.allowDecimal) ? '0.01' : '1'}
           autoFocus
@@ -158,9 +156,11 @@ export default function ActivityFieldRenderer({
           <input
             type="checkbox"
             checked={value === true || value === 'true'}
-            onChange={(e) => onChange(e.target.checked)}
-            onBlur={onBlur}
-            onKeyDown={onKeyDown}
+            onChange={(e) => {
+              onChange(e.target.checked);
+              onCommit(e.target.checked);
+            }}
+            onKeyDown={(e) => onKeyDown(e, value)}
             style={{ cursor: 'pointer' }}
           />
           <span style={{ fontSize: 14, color: '#344054' }}>
@@ -174,9 +174,11 @@ export default function ActivityFieldRenderer({
         <input
           type="date"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onChange={(e) => {
+            onChange(e.target.value);
+            onCommit(e.target.value);
+          }}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={inputStyle}
           autoFocus
         />
@@ -187,9 +189,11 @@ export default function ActivityFieldRenderer({
         <input
           type="datetime-local"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onChange={(e) => {
+            onChange(e.target.value);
+            onCommit(e.target.value);
+          }}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={inputStyle}
           autoFocus
         />
@@ -199,8 +203,10 @@ export default function ActivityFieldRenderer({
       return (
         <select
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
+          onChange={(e) => {
+            onChange(e.target.value);
+            onCommit(e.target.value);
+          }}
           style={selectStyle}
           autoFocus
         >
@@ -223,8 +229,8 @@ export default function ActivityFieldRenderer({
             onChange={(e) => {
               const selected = Array.from(e.target.selectedOptions, option => option.value);
               onChange(selected);
+              onCommit(selected);
             }}
-            onBlur={onBlur}
             style={{ ...selectStyle, height: 100 }}
           >
             {(field.options || []).map(option => (
@@ -241,78 +247,32 @@ export default function ActivityFieldRenderer({
 
     case 'USER_SINGLE':
       return (
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          style={selectStyle}
-          autoFocus
-        >
-          <option value="">Select user</option>
-          {(users || []).map(user => {
-            const displayName = user.fullName || 'Unknown';
-            const isSysAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
-            const isAdmin = currentUser?.globalRole === 'ADMIN';
-            const currentDomain = currentUser?.email?.split('@')[1]?.toLowerCase();
-            const userDomain = user.email?.split('@')[1]?.toLowerCase();
-            const sameDomain = currentDomain && userDomain && currentDomain === userDomain;
-            
-            let label = displayName;
-            if (isSysAdmin && user.email) {
-              label = `${displayName} (${user.email})`;
-            } else if (isAdmin && sameDomain && user.email) {
-              label = `${displayName} (${user.email})`;
-            }
-            
-            return (
-              <option key={user.id} value={user.id}>
-                {label}
-              </option>
-            );
-          })}
-        </select>
+        <UserSelector
+          users={users || []}
+          value={typeof value === 'string' ? value : null}
+          onChange={(nextValue) => {
+            const normalized = typeof nextValue === 'string' ? nextValue : '';
+            onChange(normalized);
+            onCommit(normalized);
+          }}
+          placeholder="Select user"
+        />
       );
 
     case 'USER_MULTI':
       const userMultiValue = Array.isArray(value) ? value : (value ? [value].filter(Boolean) : []);
       return (
-        <div>
-          <select
-            multiple
-            value={userMultiValue}
-            onChange={(e) => {
-              const selected = Array.from(e.target.selectedOptions, option => option.value);
-              onChange(selected);
-            }}
-            onBlur={onBlur}
-            style={{ ...selectStyle, height: 100 }}
-          >
-            {(users || []).map(user => {
-              const displayName = user.fullName || 'Unknown';
-              const isSysAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
-              const isAdmin = currentUser?.globalRole === 'ADMIN';
-              const currentDomain = currentUser?.email?.split('@')[1]?.toLowerCase();
-              const userDomain = user.email?.split('@')[1]?.toLowerCase();
-              const sameDomain = currentDomain && userDomain && currentDomain === userDomain;
-              
-              let label = displayName;
-              if (isSysAdmin && user.email) {
-                label = `${displayName} (${user.email})`;
-              } else if (isAdmin && sameDomain && user.email) {
-                label = `${displayName} (${user.email})`;
-              }
-              
-              return (
-                <option key={user.id} value={user.id}>
-                  {label}
-                </option>
-              );
-            })}
-          </select>
-          <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
-            Hold Ctrl/Cmd to select multiple
-          </div>
-        </div>
+        <UserSelector
+          users={users || []}
+          value={userMultiValue}
+          onChange={(nextValue) => {
+            const normalized = Array.isArray(nextValue) ? nextValue : [];
+            onChange(normalized);
+            onCommit(normalized);
+          }}
+          placeholder="Select one or more users"
+          multiple
+        />
       );
 
     default:
@@ -321,8 +281,8 @@ export default function ActivityFieldRenderer({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={() => onCommit(value)}
+          onKeyDown={(e) => onKeyDown(e, value)}
           style={inputStyle}
           autoFocus
           placeholder={`Enter ${field.fieldName.toLowerCase()}`}
@@ -330,4 +290,81 @@ export default function ActivityFieldRenderer({
       );
   }
 }
+
+function formatDisplayValue(
+  field: Field,
+  users: Array<{ id: string; email: string; fullName?: string }>,
+) {
+  if (field.value === null || field.value === undefined || field.value === '') {
+    return '—';
+  }
+
+  if (field.fieldType === 'SINGLE_SELECT') {
+    return field.options?.find((option) => option.id === field.value)?.label || String(field.value);
+  }
+
+  if (field.fieldType === 'MULTI_SELECT') {
+    const values = Array.isArray(field.value) ? field.value : [field.value];
+    const labels = values.map(
+      (value) => field.options?.find((option) => option.id === value)?.label || String(value),
+    );
+    return <ChipList values={labels} />;
+  }
+
+  if (field.fieldType === 'USER_SINGLE') {
+    const user = users.find((item) => item.id === field.value);
+    return user?.fullName || user?.email || String(field.value);
+  }
+
+  if (field.fieldType === 'USER_MULTI') {
+    const values = Array.isArray(field.value) ? field.value : [field.value];
+    const labels = values.map((value) => {
+      const user = users.find((item) => item.id === value);
+      return user?.fullName || user?.email || String(value);
+    });
+    return <ChipList values={labels} />;
+  }
+
+  if (field.fieldType === 'TOGGLE') {
+    return field.value === true || field.value === 'true' ? 'Yes' : 'No';
+  }
+
+  return String(field.value);
+}
+
+function ChipList({ values }: { values: string[] }) {
+  if (values.length === 0) return <>—</>;
+
+  return (
+    <>
+      {values.map((value) => (
+        <span key={value} style={chipStyle}>
+          {value}
+        </span>
+      ))}
+    </>
+  );
+}
+
+const readonlyStyle: React.CSSProperties = {
+  padding: '8px 10px',
+  minHeight: 38,
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: 6,
+  fontSize: 13,
+  color: '#344054',
+};
+
+const chipStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '3px 8px',
+  borderRadius: 999,
+  background: '#F2F4F7',
+  color: '#344054',
+  fontSize: 12,
+  fontWeight: 500,
+};
 

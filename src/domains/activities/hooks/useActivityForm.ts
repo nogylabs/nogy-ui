@@ -58,6 +58,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
   const [screenFields, setScreenFields] = useState<ScreenField[]>([]);
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
+  const [reporterId, setReporterId] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(false);
@@ -142,6 +143,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       if (userRes.ok) {
         const userData = await userRes.json();
         setCurrentUser(userData);
+        setReporterId(userData?.id || '');
       }
 
       const workspacesRes = await fetch(`${base}/api/workspaces`, {
@@ -303,6 +305,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
           activityTypeId: selectedTypeId,
           summary,
           description,
+          reporterId: reporterId || null,
           assigneeId: assigneeId || null,
           customFields,
         }),
@@ -322,6 +325,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
 
       setSummary('');
       setDescription('');
+      setReporterId(currentUser?.id || '');
       setAssigneeId('');
       setSelectedTypeId('');
       setCustomFieldValues({});
@@ -349,6 +353,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     setSummary,
     description,
     setDescription,
+    reporterId,
+    setReporterId,
     assigneeId,
     setAssigneeId,
     customFieldValues,
