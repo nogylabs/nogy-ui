@@ -46,7 +46,7 @@ type ActivityStatus = {
   id: string;
   key: string;
   name: string;
-  category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
   color?: string;
   defaultDescription: string;
 };
@@ -64,9 +64,11 @@ type ActivityFlow = {
 };
 
 const STATUS_COLORS = {
-  gray: { background: '#F5F5F5', text: '#666666' },
-  blue: { background: '#DAE8FC', text: '#6C8EBF' },
-  green: { background: '#D5E8D4', text: '#82B366' },
+  gray: { background: '#F3F4F6', text: '#374151', border: 'rgba(55, 65, 81, 0.4)' },
+  blue: { background: '#DBEAFE', text: '#1D4ED8', border: 'rgba(29, 78, 216, 0.4)' },
+  red: { background: '#FEE2E2', text: '#B91C1C', border: 'rgba(185, 28, 28, 0.4)' },
+  purple: { background: '#F3E8FF', text: '#7E22CE', border: 'rgba(126, 34, 206, 0.4)' },
+  green: { background: '#DCFCE7', text: '#15803D', border: 'rgba(21, 128, 61, 0.4)' },
 };
 
 function FlowEditorInner() {

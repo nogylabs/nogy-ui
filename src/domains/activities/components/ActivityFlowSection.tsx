@@ -1,4 +1,5 @@
 import { GitBranch } from 'lucide-react';
+import StatusSelector from '../../../shared/components/StatusSelector';
 
 interface FlowInfo {
   id: string;
@@ -32,28 +33,20 @@ export default function ActivityFlowSection({
   onViewFlow,
 }: ActivityFlowSectionProps) {
   const isPage = variant === 'page';
-  const statusOptions = [
-    currentStatus,
-    ...validStatuses.filter((status) => status.id !== currentStatus.id),
-  ];
+  const allStatuses = [currentStatus, ...validStatuses.filter((s) => s.id !== currentStatus.id)];
 
   return (
     <div style={sectionStyle}>
       <label style={labelStyle}>Workflow</label>
       <div style={isPage ? pageFlowContainerStyle : modalFlowContainerStyle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <select
-            value={currentStatus.id}
-            disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
-            onChange={(event) => onMoveStatus?.(event.target.value)}
-            style={statusSelectStyle}
-          >
-            {statusOptions.map((status) => (
-              <option key={status.id} value={status.id}>
-                {status.name}
-              </option>
-            ))}
-          </select>
+          <StatusSelector
+            currentStatusId={currentStatus.id}
+            allStatuses={allStatuses}
+            validNextStatuses={validStatuses}
+            disabled={!onMoveStatus || movingStatus || allStatuses.length <= 1}
+            onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
+          />
           {!isPage && (
             <span style={{ fontSize: 13, color: '#667085' }}>
               {movingStatus ? 'Moving...' : `${flow.name} v${flow.currentVersion}`}
@@ -104,18 +97,6 @@ const modalFlowContainerStyle: React.CSSProperties = {
   background: '#F9FAFB',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-};
-
-const statusSelectStyle: React.CSSProperties = {
-  width: '100%',
-  minWidth: 180,
-  padding: '8px 10px',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 13,
-  outline: 'none',
 };
 
 const pageButtonStyle: React.CSSProperties = {

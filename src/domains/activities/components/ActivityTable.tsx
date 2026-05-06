@@ -1,5 +1,6 @@
 import { GripVertical, Expand } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import StatusLabel from '../../../shared/components/StatusLabel';
 
 type Activity = {
   id: string;
@@ -216,18 +217,11 @@ export default function ActivityTable({
                       break;
                     case 'Status':
                       cellContent = (
-                        <div
-                          style={{
-                            ...statusBadgeStyle,
-                            background: activity.currentStatus.color 
-                              ? `${activity.currentStatus.color}20` 
-                              : '#F3F4F6',
-                            color: activity.currentStatus.color || '#667085',
-                            border: `1px solid ${activity.currentStatus.color || '#E5E7EB'}`,
-                          }}
-                        >
-                          {activity.currentStatus.name}
-                        </div>
+                        <StatusLabel
+                          statusName={activity.currentStatus.name}
+                          statusCategory={activity.currentStatus.category}
+                          color={activity.currentStatus.color}
+                        />
                       );
                       break;
                     case 'Updated':

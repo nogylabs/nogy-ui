@@ -5,7 +5,7 @@ type ActivityStatus = {
   id: string;
   key: string;
   name: string;
-  category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
   color?: string;
   defaultDescription: string;
   createdAt: string;

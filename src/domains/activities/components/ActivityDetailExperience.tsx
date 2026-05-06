@@ -7,6 +7,8 @@ import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import StatusSelector from '../../../shared/components/StatusSelector';
+import StatusLabel from '../../../shared/components/StatusLabel';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 
 type UserOption = { id: string; email: string; fullName?: string };
@@ -126,10 +128,16 @@ export default function ActivityDetailExperience({
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
   const activityHistory = getActivityHistory(activity, assigneeLabel, reporterLabel, activityHistoryItems);
   const visibleHistory = activityHistory.slice(0, visibleHistoryCount);
-  const statusOptions = [
-    activity.currentStatus,
-    ...validStatuses.filter((status) => status.id !== activity.currentStatus?.id),
-  ].filter(Boolean);
+  // Prefer workspace-scoped full status list (to show all + disable invalid),
+  // but fall back to current+valid when not available.
+  const statusOptions = (
+    Array.isArray(activity?.workspaceStatuses) && activity.workspaceStatuses.length > 0
+      ? activity.workspaceStatuses
+      : [
+          activity.currentStatus,
+          ...validStatuses.filter((status) => status.id !== activity.currentStatus?.id),
+        ]
+  ).filter(Boolean);
 
   useEffect(() => {
     let cancelled = false;
@@ -302,16 +310,13 @@ export default function ActivityDetailExperience({
         <label style={detailLabelStyle}>Properties</label>
         <div style={railSectionStyle}>
           <PropertyLabel label="Status" />
-          <select
-            value={activity.currentStatus?.id || ''}
+          <StatusSelector
+            currentStatusId={activity.currentStatus?.id || ''}
+            allStatuses={statusOptions}
+            validNextStatuses={validStatuses}
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
-            onChange={(event) => onMoveStatus?.(event.target.value)}
-            style={selectStyle}
-          >
-            {statusOptions.map((status: any) => (
-              <option key={status.id} value={status.id}>{status.name}</option>
-            ))}
-          </select>
+            onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
+          />
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
@@ -438,7 +443,7 @@ function StatusHistorySection({ items }: { items: Array<{ status: string; date: 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {items.map((item, index) => (
           <div key={`${item.status}-${index}`} style={statusHistoryRowStyle}>
-            <span style={{ ...statusBadgeStyle, borderColor: item.color || '#D0D5DD', color: item.color || '#344054', background: item.color ? `${item.color}1A` : '#F9FAFB' }}>{item.status}</span>
+            <StatusLabel statusName={item.status} statusCategory={undefined} color={item.color || null} />
             <span style={{ flex: 1, fontSize: 13, color: '#344054', fontVariantNumeric: 'tabular-nums' }}>{item.date}</span>
             <span style={mutedSmallStyle}>by {item.by}</span>
           </div>

@@ -6,7 +6,7 @@ export type UiPreferencesV1 = {
       Record<
         'needsAttention' | 'activeWork' | 'readyToStart' | 'waiting',
         {
-          statusCategory?: Array<'TODO' | 'IN_PROGRESS' | 'DONE'>;
+          statusCategory?: Array<'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE'>;
           statusKeys?: string[];
         }
       >

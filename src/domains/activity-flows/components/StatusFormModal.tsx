@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import StatusSelector from '../../../shared/components/StatusSelector';
 
 type ActivityStatus = {
   id: string;
   key: string;
   name: string;
-  category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
   color?: string;
   defaultDescription: string;
   createdAt: string;
@@ -15,13 +16,15 @@ type ActivityStatus = {
 const STATUS_COLORS = {
   gray: { background: '#F5F5F5', text: '#666666' },
   blue: { background: '#DAE8FC', text: '#6C8EBF' },
+  red: { background: '#FEE4E2', text: '#B42318' },
+  purple: { background: '#E9D7FE', text: '#6D28D9' },
   green: { background: '#D5E8D4', text: '#82B366' },
 };
 
 export interface StatusFormModalProps {
   editingStatus: ActivityStatus | null;
   name: string;
-  category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
   color: string;
   defaultDescription: string;
   error: string;
@@ -30,7 +33,7 @@ export interface StatusFormModalProps {
   editStatusFlows: Array<{ id: string; name: string; version: number }>;
   statuses: ActivityStatus[];
   onNameChange: (name: string) => void;
-  onCategoryChange: (cat: 'TODO' | 'IN_PROGRESS' | 'DONE') => void;
+  onCategoryChange: (cat: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE') => void;
   onColorChange: (color: string) => void;
   onDescriptionChange: (desc: string) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -99,52 +102,34 @@ export default function StatusFormModal({
 
           <div>
             <label style={labelStyle}>Status Category *</label>
-            <div style={{ display: 'flex', gap: 12 }}>
-              {[
-                { value: 'TODO', label: 'To Do', colorKey: 'gray' },
-                { value: 'IN_PROGRESS', label: 'In Progress', colorKey: 'blue' },
-                { value: 'DONE', label: 'Done', colorKey: 'green' },
-              ].map((cat) => {
-                const colorDef = STATUS_COLORS[cat.colorKey as keyof typeof STATUS_COLORS];
-                return (
-                  <label key={cat.value} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <input
-                      type="radio"
-                      name="category"
-                      value={cat.value}
-                      checked={category === cat.value}
-                      onChange={(e) => {
-                        const newCategory = e.target.value as 'TODO' | 'IN_PROGRESS' | 'DONE';
-                        onCategoryChange(newCategory);
-                        if (newCategory === 'TODO') onColorChange('gray');
-                        else if (newCategory === 'IN_PROGRESS') onColorChange('blue');
-                        else if (newCategory === 'DONE') onColorChange('green');
-                      }}
-                      style={{ cursor: 'pointer' }}
-                    />
-                    <div
-                      style={{
-                        width: 90,
-                        height: 36,
-                        borderRadius: 6,
-                        background: colorDef.background,
-                        color: colorDef.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 13,
-                        fontWeight: 500,
-                        border: category === cat.value ? `2px solid ${colorDef.text}` : '2px solid transparent',
-                      }}
-                    >
-                      {cat.label}
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
+            <StatusSelector
+              currentStatusId={category}
+              allStatuses={[
+                { id: 'TODO', name: 'To Do', category: 'TODO', color: 'gray' },
+                { id: 'IN_PROGRESS', name: 'In Progress', category: 'IN_PROGRESS', color: 'blue' },
+                { id: 'BLOCKED', name: 'Blocked', category: 'BLOCKED', color: 'red' },
+                { id: 'WAITING', name: 'Waiting', category: 'WAITING', color: 'purple' },
+                { id: 'DONE', name: 'Done', category: 'DONE', color: 'green' },
+              ]}
+              validNextStatuses={[
+                { id: 'TODO', name: 'To Do', category: 'TODO', color: 'gray' },
+                { id: 'IN_PROGRESS', name: 'In Progress', category: 'IN_PROGRESS', color: 'blue' },
+                { id: 'BLOCKED', name: 'Blocked', category: 'BLOCKED', color: 'red' },
+                { id: 'WAITING', name: 'Waiting', category: 'WAITING', color: 'purple' },
+                { id: 'DONE', name: 'Done', category: 'DONE', color: 'green' },
+              ]}
+              onChange={(nextCategory) => {
+                const newCategory = nextCategory as 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
+                onCategoryChange(newCategory);
+                if (newCategory === 'TODO') onColorChange('gray');
+                else if (newCategory === 'IN_PROGRESS') onColorChange('blue');
+                else if (newCategory === 'BLOCKED') onColorChange('red');
+                else if (newCategory === 'WAITING') onColorChange('purple');
+                else if (newCategory === 'DONE') onColorChange('green');
+              }}
+            />
             <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>
-              Color is auto-assigned: To Do (gray), In Progress (blue), Done (green)
+              Color is auto-assigned from the selected category.
             </div>
           </div>
 

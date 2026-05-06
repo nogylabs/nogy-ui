@@ -6,8 +6,9 @@ import QuickActivitiesPanel from '../components/quick-activities/QuickActivities
 import type { ActivityQuickItem } from '../components/quick-activities/activityQuickTypes';
 import MyWorkQuickFiltersBar from '../components/my-work/MyWorkQuickFiltersBar';
 import { loadUiPreferences, saveUiPreferences, type UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
+import StatusLabel from '../../../shared/components/StatusLabel';
 
-type ActivityStatusCategoryKey = 'TODO' | 'IN_PROGRESS' | 'DONE';
+type ActivityStatusCategoryKey = 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
 type MyWorkQuadrantId = 'needsAttention' | 'activeWork' | 'readyToStart' | 'waiting';
 
 type StatusMeta = {
@@ -43,14 +44,14 @@ function withDefaults(prefs: UiPreferencesV1): Required<Pick<UiPreferencesV1, 'm
 export default function MyWork() {
   const navigate = useNavigate();
 
-  const allCategories: ActivityStatusCategoryKey[] = ['TODO', 'IN_PROGRESS', 'DONE'];
+  const allCategories: ActivityStatusCategoryKey[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'];
   const statuses: StatusMeta[] = [
     { key: 'TODO', name: 'To Do', category: 'TODO' },
     { key: 'IN_PROGRESS', name: 'In Progress', category: 'IN_PROGRESS' },
     { key: 'IN_REVIEW', name: 'In Review', category: 'IN_PROGRESS' },
     { key: 'DONE', name: 'Done', category: 'DONE' },
-    { key: 'BLOCKED', name: 'Blocked', category: 'TODO' },
-    { key: 'WAITING', name: 'Waiting', category: 'TODO' },
+    { key: 'BLOCKED', name: 'Blocked', category: 'BLOCKED' },
+    { key: 'WAITING', name: 'Waiting', category: 'WAITING' },
   ];
 
   const [prefs, setPrefs] = useState<UiPreferencesV1>(() => loadUiPreferences());
@@ -347,14 +348,20 @@ function CustomizeDialog({
                       fontSize: 12,
                       fontWeight: 900,
                       border: '1px solid #D0D5DD',
-                      background: '#F8FAFC',
+                      background: '#FFFFFF',
                       cursor: 'pointer',
                       color: '#111827',
                     }}
                     onClick={() => removeKey(key)}
                     aria-label={`Remove status ${key}`}
                   >
-                    {key} <X size={12} />
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <StatusLabel
+                        statusName={key}
+                        statusCategory={statuses.find((s) => s.key === key)?.category}
+                      />
+                      <X size={12} />
+                    </span>
                   </button>
                 ))
               )}
@@ -376,6 +383,9 @@ function CustomizeDialog({
                   <button key={s.key} type="button" style={modalListItemStyle} onClick={() => addKey(s.key)}>
                     <span style={{ fontSize: 13, fontWeight: 900, color: '#111827' }}>{s.key}</span>
                     <span style={{ fontSize: 12, color: '#667085', marginLeft: 10 }}>{s.name}</span>
+                    <span style={{ marginLeft: 'auto' }}>
+                      <StatusLabel statusName={s.category} statusCategory={s.category} />
+                    </span>
                   </button>
                 ))
               )}

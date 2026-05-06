@@ -3,12 +3,13 @@ import { Plus, Edit, Trash2 } from 'lucide-react';
 import StatusFormModal from '../components/StatusFormModal';
 import StatusDeleteModal from '../components/StatusDeleteModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import StatusLabel from '../../../shared/components/StatusLabel';
 
 type ActivityStatus = {
   id: string;
   key: string;
   name: string;
-  category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
   color?: string;
   defaultDescription: string;
   createdAt: string;
@@ -18,6 +19,8 @@ type ActivityStatus = {
 const STATUS_COLORS = {
   gray: { background: '#F5F5F5', text: '#666666' },
   blue: { background: '#DAE8FC', text: '#6C8EBF' },
+  red: { background: '#FEE4E2', text: '#B42318' },
+  purple: { background: '#E9D7FE', text: '#6D28D9' },
   green: { background: '#D5E8D4', text: '#82B366' },
 };
 
@@ -32,7 +35,7 @@ export default function ActivityStatuses() {
   } | null>(null);
 
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<'TODO' | 'IN_PROGRESS' | 'DONE'>('TODO');
+  const [category, setCategory] = useState<'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE'>('TODO');
   const [color, setColor] = useState('gray');
   const [defaultDescription, setDefaultDescription] = useState('');
   const [error, setError] = useState('');
@@ -275,9 +278,7 @@ export default function ActivityStatuses() {
                 <tr key={status.id} style={rowStyle}>
                   <td style={cellStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ ...statusBadgeStyle, ...getColorStyle(status.color || 'gray') }}>
-                        {status.name}
-                      </div>
+                      <StatusLabel statusName={status.name} statusCategory={status.category} color={status.color || null} />
                     </div>
                   </td>
                   <td style={cellStyle}>
