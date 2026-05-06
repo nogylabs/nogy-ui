@@ -3,6 +3,7 @@ import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 import { useActivityComments } from '../comments/useActivityComments';
+import ActionButton from '../../../shared/components/ActionButton';
 
 export default function ActivityCommentsSection({ activityId }: { activityId?: string }) {
   const currentUser = getCurrentUser();
@@ -60,10 +61,13 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
             disabled={!activityId}
           />
           <div style={composerActionsStyle}>
-            <button style={primaryButtonStyle} type="button" onClick={handleCreate} disabled={disabled || !draft.trim()}>
-              <Send size={15} />
-              Add Comment
-            </button>
+            <ActionButton
+              text="Add Comment"
+              icon={Send}
+              color="gray"
+              enabled={!disabled && Boolean(draft.trim())}
+              onClick={handleCreate}
+            />
           </div>
         </div>
       </div>

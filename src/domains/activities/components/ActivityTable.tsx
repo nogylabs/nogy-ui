@@ -1,4 +1,4 @@
-import { GripVertical, Expand } from 'lucide-react';
+import { ChevronDown, ChevronRight, Expand, GripVertical } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
 
@@ -7,6 +7,12 @@ type Activity = {
   key: string;
   summary: string;
   rank?: string | null;
+  parentId?: string | null;
+  /** Hierarchy rendering helpers (computed in ActivityList) */
+  treeDepth?: number;
+  treeHasChildren?: boolean;
+  treeExpanded?: boolean;
+  activityTypeLevel?: number | null;
   activityType: {
     key: string;
     name: string;
@@ -47,6 +53,9 @@ type ActivityTableProps = {
   onDrop: (e: React.DragEvent, targetActivityId: string) => void;
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
+  onToggleTreeExpand?: (activityId: string) => void;
+  dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
+  onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
 };
 
 const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
@@ -82,6 +91,9 @@ export default function ActivityTable({
   onDrop,
   onActivityClick,
   onExpandClick,
+  onToggleTreeExpand,
+  dropIndicator,
+  onSetDropIndicator,
 }: ActivityTableProps) {
   return (
     <div style={tableContainerStyle}>
@@ -115,16 +127,26 @@ export default function ActivityTable({
                 key={activity.id}
                 draggable
                 onDragStart={(e) => onDragStart(e, activity.id)}
-                onDragOver={onDragOver}
+                onDragOver={(e) => {
+                  onDragOver(e);
+                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                  const y = e.clientY - rect.top;
+                  const ratio = rect.height ? y / rect.height : 0.5;
+                  const nextMode: 'before' | 'after' | 'inside' =
+                    ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
+                  onSetDropIndicator?.({ targetId: activity.id, mode: nextMode });
+                }}
                 onDrop={(e) => onDrop(e, activity.id)}
                 style={{
                   ...tableRowStyle,
+                  background: '#FFFFFF',
                   ...(isHighlighted ? {
                     background: '#FEF3C7',
                     transition: 'background 0.3s ease-out'
                   } : {}),
                   ...(isDragging ? {
                     opacity: 0.5,
+                    background: '#FFFFFF',
                   } : {}),
                   ...(isSelected ? {
                     background: '#EFF6FF',
@@ -133,6 +155,15 @@ export default function ActivityTable({
                     outline: '2px solid #111827',
                     outlineOffset: '-2px',
                   } : {}),
+                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'before'
+                    ? { borderTop: '2px solid #111827' }
+                    : {}),
+                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'after'
+                    ? { borderBottom: '2px solid #111827' }
+                    : {}),
+                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'inside'
+                    ? { boxShadow: 'inset 0 0 0 2px rgba(17,24,39,0.35)' }
+                    : {}),
                   cursor: 'pointer'
                 }}
                 ref={(el) => {
@@ -176,6 +207,42 @@ export default function ActivityTable({
                       );
                       break;
                     case 'Key':
+                      if (activity.treeDepth !== undefined) {
+                        const indent = Math.max(0, activity.treeDepth) * 20;
+                        const hasChildren = Boolean(activity.treeHasChildren);
+                        const isExpanded = Boolean(activity.treeExpanded);
+                        cellContent = (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: indent }}>
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleTreeExpand?.(activity.id);
+                                }}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  padding: 2,
+                                  borderRadius: 6,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                                title={isExpanded ? 'Collapse' : 'Expand'}
+                              >
+                                {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                              </button>
+                            ) : (
+                              <div style={{ width: 20 }} />
+                            )}
+                            <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                              {activity.key}
+                            </span>
+                          </div>
+                        );
+                        break;
+                      }
                       cellContent = (
                         <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
                           {activity.key}

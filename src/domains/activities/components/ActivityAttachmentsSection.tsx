@@ -8,6 +8,7 @@ import {
 } from '../attachments/activity-attachments-api';
 import { useActivityAttachments } from '../attachments/useActivityAttachments';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
+import ActionButton from '../../../shared/components/ActionButton';
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -70,10 +71,7 @@ export default function ActivityAttachmentsSection({ activityId }: { activityId?
           style={{ display: 'none' }}
           onChange={(e) => void onPickFiles(e.target.files)}
         />
-        <button type="button" style={primaryButtonStyle} disabled={disabled} onClick={openFilePicker}>
-          <Upload size={15} />
-          Upload
-        </button>
+        <ActionButton text="Upload" icon={Upload} color="gray" enabled={!disabled} onClick={openFilePicker} />
       </div>
 
       {loading && <p style={mutedStyle}>Loading attachments…</p>}

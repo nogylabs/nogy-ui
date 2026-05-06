@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
@@ -12,6 +12,12 @@ type Activity = {
   key: string;
   summary: string;
   rank?: string | null;
+  parentId?: string | null;
+  activityTypeLevel?: number | null;
+  /** Hierarchy rendering helpers (computed client-side) */
+  treeDepth?: number;
+  treeHasChildren?: boolean;
+  treeExpanded?: boolean;
   activityType: {
     key: string;
     name: string;
@@ -52,7 +58,7 @@ export default function ActivityList() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [allActivities, setAllActivities] = useState<Activity[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [limit] = useState(50);
@@ -62,11 +68,14 @@ export default function ActivityList() {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{ targetId: string; mode: 'before' | 'after' | 'inside' } | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [availableFields, setAvailableFields] = useState<FieldDefinition[]>([]);
   const [selectedFields, setSelectedFields] = useState<string[]>([]);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
   );
@@ -85,7 +94,7 @@ export default function ActivityList() {
       fetchPreferences();
       fetchFieldScheme();
     }
-  }, [workspaceId, offset]);
+  }, [workspaceId]);
 
   useEffect(() => {
     const highlightId = searchParams.get('highlight');
@@ -129,7 +138,8 @@ export default function ActivityList() {
       }
 
       console.log('Fetching activities...');
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=${limit}&offset=${offset}`, {
+      // Phase 1 hierarchy needs the full dataset so tree rows don't split across server pages.
+      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=1000&offset=0`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -137,8 +147,7 @@ export default function ActivityList() {
       
       const data = await response.json();
       console.log('Activities response:', data);
-      setActivities(data.activities || []);
-      setTotal(data.total || 0);
+      setAllActivities(data.activities || []);
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
@@ -227,26 +236,61 @@ export default function ActivityList() {
     
     if (!draggedActivityId || draggedActivityId === targetActivityId) {
       setDraggedActivityId(null);
+      setDropIndicator(null);
       return;
     }
 
     try {
-      const newActivities = await reorderActivities(
+      const mode = dropIndicator?.targetId === targetActivityId ? dropIndicator.mode : 'before';
+
+      const dragged = allActivities.find(a => a.id === draggedActivityId);
+      const target = allActivities.find(a => a.id === targetActivityId);
+      const draggedLevel = dragged?.activityTypeLevel ?? null;
+      const targetLevel = target?.activityTypeLevel ?? null;
+
+      const isAllowed = (() => {
+        if (!dragged || !target) return false;
+        if (draggedLevel == null || targetLevel == null) return false;
+        if (mode === 'inside') return targetLevel === draggedLevel + 1;
+        // orphaning (drop before/after a root item) is allowed
+        if ((target.parentId ?? null) === null) return true;
+        return (
+          draggedLevel === targetLevel &&
+          (dragged.parentId ?? null) === (target.parentId ?? null)
+        );
+      })();
+
+      if (!isAllowed) {
+        setToastMessage('Move blocked: drop inside a parent exactly one level above, or reorder within the same sibling set.');
+        setDraggedActivityId(null);
+        setDropIndicator(null);
+        return;
+      }
+
+      await reorderActivities(
         workspaceId!,
-        activities,
+        visibleActivities,
         draggedActivityId,
         targetActivityId,
+        mode,
       );
-      setActivities(newActivities as Activity[]);
       setDraggedActivityId(null);
+      setDropIndicator(null);
 
       await fetchActivities();
     } catch (error) {
       console.error('Failed to reorder activities:', error);
       await fetchActivities();
       setDraggedActivityId(null);
+      setDropIndicator(null);
     }
   };
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = setTimeout(() => setToastMessage(null), 2800);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
 
   const toggleActivitySelection = (activityId: string) => {
     const newSelection = new Set(selectedActivities);
@@ -260,7 +304,7 @@ export default function ActivityList() {
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedActivities(new Set(activities.map(a => a.id)));
+      setSelectedActivities(new Set(visibleActivities.map(a => a.id)));
     } else {
       setSelectedActivities(new Set());
     }
@@ -286,6 +330,66 @@ export default function ActivityList() {
 
   const defaultColumns = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
+
+  const buildHierarchy = (items: Activity[], expanded: Set<string>) => {
+    const byId = new Map<string, Activity>();
+    const childrenByParent = new Map<string, Activity[]>();
+    const roots: Activity[] = [];
+
+    items.forEach((a) => {
+      byId.set(a.id, a);
+    });
+
+    // preserve stable ordering based on the existing list order
+    items.forEach((a) => {
+      if (a.parentId && byId.has(a.parentId)) {
+        const arr = childrenByParent.get(a.parentId) || [];
+        arr.push(a);
+        childrenByParent.set(a.parentId, arr);
+      } else {
+        roots.push(a);
+      }
+    });
+
+    const flatten: Activity[] = [];
+    const walk = (node: Activity, depth: number) => {
+      const children = childrenByParent.get(node.id) || [];
+      const hasChildren = children.length > 0;
+      const isExpanded = expanded.has(node.id);
+      flatten.push({
+        ...node,
+        treeDepth: depth,
+        treeHasChildren: hasChildren,
+        treeExpanded: isExpanded,
+      });
+      if (hasChildren && isExpanded) {
+        children.forEach((c) => walk(c, depth + 1));
+      }
+    };
+
+    roots.forEach((r) => walk(r, 0));
+    return flatten;
+  };
+
+  const hierarchyActivities = useMemo(
+    () => buildHierarchy(allActivities, expandedIds),
+    [allActivities, expandedIds]
+  );
+  const totalHierarchy = hierarchyActivities.length;
+  const visibleActivities = useMemo(
+    () => hierarchyActivities.slice(offset, offset + limit),
+    [hierarchyActivities, offset, limit]
+  );
+  const startIndex = Math.min(totalHierarchy, offset + 1);
+  const endIndex = Math.min(offset + limit, totalHierarchy);
+
+  useEffect(() => {
+    setTotal(totalHierarchy);
+    // If collapsing reduces total, clamp offset to last page start.
+    if (offset > 0 && offset >= totalHierarchy) {
+      setOffset(Math.max(0, Math.floor(Math.max(0, totalHierarchy - 1) / limit) * limit));
+    }
+  }, [totalHierarchy, offset, limit]);
 
   if (loading) {
     return (
@@ -319,7 +423,7 @@ export default function ActivityList() {
     );
   }
 
-  if (activities.length === 0) {
+  if (allActivities.length === 0) {
     return (
       <div style={containerStyle}>
         <div style={emptyStateStyle}>
@@ -335,8 +439,14 @@ export default function ActivityList() {
     );
   }
 
-  const startIndex = offset + 1;
-  const endIndex = Math.min(offset + limit, total);
+  const toggleTreeExpand = (activityId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(activityId)) next.delete(activityId);
+      else next.add(activityId);
+      return next;
+    });
+  };
 
   const detailActivityId = selectedActivityId || expandedActivityId;
   const showDetail = Boolean(detailActivityId);
@@ -407,7 +517,7 @@ export default function ActivityList() {
 
       <div style={tableWrapStyle}>
         <ActivityTable
-          activities={activities}
+          activities={visibleActivities}
           displayColumns={displayColumns}
           highlightedActivityId={highlightedActivityId}
           selectedActivityId={detailActivityId}
@@ -423,6 +533,9 @@ export default function ActivityList() {
             setExpandedActivityId(id);
             setSelectedActivityId(id);
           }}
+          onToggleTreeExpand={toggleTreeExpand}
+          dropIndicator={dropIndicator}
+          onSetDropIndicator={setDropIndicator}
         />
       </div>
     </>
@@ -430,6 +543,26 @@ export default function ActivityList() {
 
   return (
     <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
+      {toastMessage ? (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            background: '#111827',
+            color: '#FFFFFF',
+            border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 10,
+            padding: '10px 12px',
+            fontSize: 13,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+            zIndex: 9999,
+            maxWidth: 420,
+          }}
+        >
+          {toastMessage}
+        </div>
+      ) : null}
       {showSplitPanel ? (
         <div style={splitRowStyle}>
           <div style={splitLeftStyle}>{listMain}</div>
