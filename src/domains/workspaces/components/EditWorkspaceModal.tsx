@@ -1,57 +1,145 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import WorkspaceForm from './WorkspaceForm';
+import { type UserSelectorOption } from '../../../shared/components/UserSelector';
+
+type WorkspaceSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  type: string;
+};
 
 interface EditWorkspaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdated?: () => void;
-  workspace: {
-    id: string;
-    name: string;
-    slug: string;
-    type: string;
-  } | null;
+  workspace: WorkspaceSummary | null;
 }
+
+type WorkspaceListItem = {
+  id: string;
+  name: string;
+  slug: string;
+  type: string;
+};
+
+type WorkspaceDetail = {
+  id: string;
+  name: string;
+  slug: string;
+  type: string;
+  parentId: string | null;
+  description: string | null;
+  administrator: { id: string; fullName: string | null; email: string } | null;
+};
 
 export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspace }: EditWorkspaceModalProps) {
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
+  const [type, setType] = useState<string>('DEVELOPMENT');
+  const [description, setDescription] = useState('');
+  const [administratorId, setAdministratorId] = useState('');
+  const [parentId, setParentId] = useState('');
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const [users, setUsers] = useState<UserSelectorOption[]>([]);
+  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceListItem[]>([]);
+
   useEffect(() => {
-    if (workspace) {
-      setName(workspace.name);
-      setKey(workspace.slug);
+    if (!isOpen || !workspace?.id) return;
+
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    setDetailLoading(true);
+    setError('');
+
+    fetch(`${base}/api/workspaces/${workspace.id}`, { credentials: 'include', headers })
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load workspace');
+        return r.json();
+      })
+      .then((data: WorkspaceDetail) => {
+        setName(data.name);
+        setKey(data.slug);
+        setType(data.type);
+        setDescription(data.description || '');
+        setParentId(data.parentId || '');
+        setAdministratorId(data.administrator?.id || '');
+      })
+      .catch((err) => {
+        console.error(err);
+        setError('Failed to load workspace details');
+      })
+      .finally(() => setDetailLoading(false));
+
+    fetch(`${base}/api/system/users`, { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setUsers(Array.isArray(data) ? data : []))
+      .catch(() => setUsers([]));
+
+    fetch(`${base}/api/workspaces`, { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setWorkspaceOptions(Array.isArray(data) ? data : []))
+      .catch(() => setWorkspaceOptions([]));
+  }, [isOpen, workspace?.id]);
+
+  const availableParents = workspaceOptions.filter((w) => {
+    if (w.id === workspace?.id) return false;
+    if (type === 'DEVELOPMENT') {
+      return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
     }
-  }, [workspace]);
+    if (type === 'PROGRAM') {
+      return w.type === 'PORTFOLIO';
+    }
+    return false;
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
     if (!workspace) return;
 
     if (!name || !key) {
       setError('Name and Key are required');
       return;
     }
-
-    // Validate key format
     if (!/^[A-Z0-9]{1,12}$/.test(key)) {
       setError('Key must be uppercase letters and numbers only, max 12 characters');
       return;
     }
+    if (!administratorId) {
+      setError('Administrator is required');
+      return;
+    }
 
     setLoading(true);
-
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const body: Record<string, unknown> = {
+        name,
+        key,
+        description,
+        administratorId,
+      };
+      if (type === 'DEVELOPMENT' || type === 'PROGRAM') {
+        body.parentId = parentId || null;
+      }
+
       const response = await fetch(`${base}/api/workspaces/${workspace.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
-        body: JSON.stringify({ name, key }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok) {
@@ -61,11 +149,10 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
         return;
       }
 
-      // Success
       setLoading(false);
       onUpdated?.();
       onClose();
-    } catch (err) {
+    } catch {
       setError('Network error. Please try again.');
       setLoading(false);
     }
@@ -78,64 +165,38 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600 }}>Edit Workspace</h3>
-          <button onClick={onClose} style={closeBtnStyle}>
+          <button type="button" onClick={onClose} style={closeBtnStyle}>
             <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
-          {error && <div style={errorStyle}>{error}</div>}
-
-          <div>
-            <label style={labelStyle}>Workspace Name *</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="My Workspace"
-              style={inputStyle}
-              required
-            />
-          </div>
-
-          <div>
-            <label style={labelStyle}>Workspace Key *</label>
-            <input
-              type="text"
-              value={key}
-              onChange={(e) => setKey(e.target.value.toUpperCase())}
-              placeholder="MYKEY"
-              style={inputStyle}
-              maxLength={12}
-              required
-            />
-            <p style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-              Uppercase letters and numbers only, max 12 characters
-            </p>
-          </div>
-
-          <div>
-            <label style={labelStyle}>Workspace Type</label>
-            <input
-              type="text"
-              value={workspace.type}
-              style={{ ...inputStyle, background: '#F9FAFB', cursor: 'not-allowed' }}
-              disabled
-            />
-            <p style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-              Workspace type cannot be changed
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-            <button type="button" onClick={onClose} style={cancelBtnStyle} disabled={loading}>
-              Cancel
-            </button>
-            <button type="submit" style={submitBtnStyle} disabled={loading}>
-              {loading ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </form>
+        {detailLoading ? (
+          <div style={{ padding: 24, color: '#667085' }}>Loading…</div>
+        ) : (
+          <WorkspaceForm
+            name={name}
+            onNameChange={setName}
+            workspaceKey={key}
+            onKeyChange={setKey}
+            type={type}
+            onTypeChange={setType}
+            typeDisabled
+            description={description}
+            onDescriptionChange={setDescription}
+            parentId={parentId}
+            onParentIdChange={setParentId}
+            availableParents={availableParents}
+            users={users}
+            selectedUserId={administratorId || null}
+            onSelectUserId={(value) => setAdministratorId(value || '')}
+            error={error}
+            loading={loading}
+            onSubmit={handleSubmit}
+            onCancel={onClose}
+            submitLabel="Save Changes"
+            submitLoadingLabel="Saving..."
+          />
+        )}
       </div>
     </div>
   );
@@ -161,6 +222,8 @@ const modalStyle: React.CSSProperties = {
   width: '90%',
   maxWidth: 500,
   boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
+  maxHeight: '90vh',
+  overflow: 'auto',
 };
 
 const headerStyle: React.CSSProperties = {
@@ -177,51 +240,3 @@ const closeBtnStyle: React.CSSProperties = {
   padding: 4,
   color: '#667085',
 };
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 14,
-  fontWeight: 500,
-  marginBottom: 6,
-  color: '#344054',
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const submitBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: 'none',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const errorStyle: React.CSSProperties = {
-  background: '#FEF3F2',
-  color: '#B42318',
-  padding: '10px 12px',
-  borderRadius: 8,
-  fontSize: 13,
-};
-

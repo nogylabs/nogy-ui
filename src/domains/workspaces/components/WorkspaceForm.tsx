@@ -14,6 +14,7 @@ interface WorkspaceFormProps {
   onKeyChange: (value: string) => void;
   type: string;
   onTypeChange: (value: string) => void;
+  typeDisabled?: boolean;
   description: string;
   onDescriptionChange: (value: string) => void;
   parentId: string;
@@ -26,6 +27,8 @@ interface WorkspaceFormProps {
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
   onCancel: () => void;
+  submitLabel?: string;
+  submitLoadingLabel?: string;
 }
 
 export default function WorkspaceForm({
@@ -35,6 +38,7 @@ export default function WorkspaceForm({
   onKeyChange,
   type,
   onTypeChange,
+  typeDisabled = false,
   description,
   onDescriptionChange,
   parentId,
@@ -47,6 +51,8 @@ export default function WorkspaceForm({
   loading,
   onSubmit,
   onCancel,
+  submitLabel = 'Create Workspace',
+  submitLoadingLabel = 'Creating...',
 }: WorkspaceFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
@@ -82,13 +88,22 @@ export default function WorkspaceForm({
 
       <div>
         <label style={labelStyle}>Workspace Type *</label>
-        <select value={type} onChange={(e) => onTypeChange(e.target.value)} style={selectStyle} required>
+        <select
+          value={type}
+          onChange={(e) => onTypeChange(e.target.value)}
+          style={{ ...selectStyle, ...(typeDisabled ? { background: '#F9FAFB', cursor: 'not-allowed' } : {}) }}
+          required
+          disabled={typeDisabled}
+        >
           <option value="PORTFOLIO">Portfolio</option>
           <option value="PROGRAM">Program</option>
           <option value="DEVELOPMENT">Development</option>
           <option value="SERVICE_DESK">Service Management</option>
           <option value="CUSTOM">Custom</option>
         </select>
+        {typeDisabled ? (
+          <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Workspace type cannot be changed</div>
+        ) : null}
       </div>
 
       {/* Parent Workspace Selector for DEVELOPMENT and PROGRAM */}
@@ -151,7 +166,7 @@ export default function WorkspaceForm({
           Cancel
         </button>
         <button type="submit" style={submitBtnStyle} disabled={loading}>
-          {loading ? 'Creating...' : 'Create Workspace'}
+          {loading ? submitLoadingLabel : submitLabel}
         </button>
       </div>
     </form>
