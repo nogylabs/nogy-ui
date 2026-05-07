@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AccessRequestDetailModal from '../components/AccessRequestDetailModal';
 import AccessRequestsTable from '../components/AccessRequestsTable';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 type AccessRequest = {
   id: string;
@@ -29,6 +30,7 @@ export default function AccessRequests() {
   const [decisionNotes, setDecisionNotes] = useState('');
   const [decisionStatus, setDecisionStatus] = useState<'APPROVED' | 'DENIED' | null>(null);
   const [decisionRole, setDecisionRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>('USER');
+  const [deleteRequest, setDeleteRequest] = useState<AccessRequest | null>(null);
 
   useEffect(() => {
     fetchRequests();
@@ -102,15 +104,16 @@ export default function AccessRequests() {
   };
 
   const handleDelete = async (request: AccessRequest) => {
-    if (!confirm(`Are you sure you want to delete the access request from ${request.email}?`)) {
-      return;
-    }
+    setDeleteRequest(request);
+  };
 
-    setActionLoading(request.id);
+  const confirmDelete = async () => {
+    if (!deleteRequest) return;
+    setActionLoading(deleteRequest.id);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/access-requests/admin/${request.id}`, {
+      const response = await fetch(`${base}/api/access-requests/admin/${deleteRequest.id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -122,6 +125,7 @@ export default function AccessRequests() {
       }
 
       await fetchRequests();
+      setDeleteRequest(null);
     } catch (error) {
       console.error('Failed to delete request:', error);
       alert('Failed to delete request');
@@ -196,6 +200,23 @@ export default function AccessRequests() {
           onDecisionRoleChange={setDecisionRole}
         />
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteRequest)}
+        title="Delete access request"
+        message={
+          <p style={{ margin: '12px 0 0' }}>
+            Are you sure you want to delete the access request from <strong>{deleteRequest?.email}</strong>?
+          </p>
+        }
+        itemLabel={deleteRequest?.email || ''}
+        confirmLabel="Type the email to confirm:"
+        confirmPlaceholder={deleteRequest?.email || ''}
+        confirmButtonLabel="Delete request"
+        loading={Boolean(actionLoading && deleteRequest && actionLoading === deleteRequest.id)}
+        onCancel={() => setDeleteRequest(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

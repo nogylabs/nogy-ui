@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronRight, Expand, GripVertical } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
+import { createPortal } from 'react-dom';
 
 type Activity = {
   id: string;
@@ -53,6 +55,8 @@ type ActivityTableProps = {
   onDrop: (e: React.DragEvent, targetActivityId: string) => void;
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
+  onCloneClick?: (activityId: string) => void;
+  onDeleteClick?: (activityId: string) => void;
   onToggleTreeExpand?: (activityId: string) => void;
   dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
   onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
@@ -91,17 +95,60 @@ export default function ActivityTable({
   onDrop,
   onActivityClick,
   onExpandClick,
+  onCloneClick,
+  onDeleteClick,
   onToggleTreeExpand,
   dropIndicator,
   onSetDropIndicator,
 }: ActivityTableProps) {
+  const [openMenuForId, setOpenMenuForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!openMenuForId) return;
+    const onDocMouseDown = () => setOpenMenuForId(null);
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, [openMenuForId]);
+
+  const portalMenu = useMemo(() => {
+    if (!openMenuForId || !menuPos) return null;
+    return createPortal(
+      <div style={{ ...menuStyle, position: 'fixed', top: menuPos.top, left: menuPos.left }} onMouseDown={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenMenuForId(null);
+            onCloneClick?.(openMenuForId);
+          }}
+          style={menuItemStyle}
+        >
+          <Copy size={16} />
+          Clone
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenMenuForId(null);
+            onDeleteClick?.(openMenuForId);
+          }}
+          style={{ ...menuItemStyle, color: '#B42318' }}
+        >
+          <Trash2 size={16} />
+          Delete
+        </button>
+      </div>,
+      document.body
+    );
+  }, [openMenuForId, menuPos, onCloneClick, onDeleteClick]);
+
   return (
     <div style={tableContainerStyle}>
       <table style={tableStyle}>
         <thead>
           <tr style={tableHeaderRowStyle}>
-            <th style={{ ...tableHeaderStyle, width: 24, padding: '12px 8px' }}></th>
-            <th style={{ ...tableHeaderStyle, width: 40, padding: '12px 8px' }}>
+            <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th>
+            <th style={{ ...tableHeaderStyle, width: 40, padding: '10px 8px' }}>
               <input
                 type="checkbox"
                 checked={selectedActivities.size === activities.length && activities.length > 0}
@@ -112,7 +159,7 @@ export default function ActivityTable({
             {displayColumns.map((col) => (
               <th key={col} style={tableHeaderStyle}>{col}</th>
             ))}
-            <th style={{ ...tableHeaderStyle, width: 40, padding: '12px 8px' }}></th>
+            <th style={{ ...tableHeaderStyle, width: 44, padding: '10px 8px' }}></th>
           </tr>
         </thead>
         <tbody>
@@ -173,13 +220,13 @@ export default function ActivityTable({
                 }}
               >
                 <td 
-                  style={{ ...tableCellStyle, width: 24, padding: '12px 8px', cursor: 'grab' }}
+                  style={{ ...tableCellStyle, width: 24, padding: '10px 8px', cursor: 'grab' }}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <GripVertical size={16} style={{ color: '#D0D5DD' }} />
                 </td>
                 <td 
-                  style={{ ...tableCellStyle, width: 40, padding: '12px 8px' }}
+                  style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleSelection(activity.id);
@@ -313,19 +360,41 @@ export default function ActivityTable({
                   );
                 })}
                 <td 
-                  style={{ ...tableCellStyle, width: 40, padding: '12px 8px' }}
+                  style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onExpandClick(activity.id);
                   }}
                 >
-                  <Expand size={16} style={{ color: '#667085', cursor: 'pointer' }} />
+                  <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const next = openMenuForId === activity.id ? null : activity.id;
+                        setOpenMenuForId(next);
+                        if (next) {
+                          const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                          const menuWidth = 180;
+                          const left = Math.max(8, rect.right - menuWidth);
+                          const top = rect.bottom + 6;
+                          setMenuPos({ top, left });
+                        } else {
+                          setMenuPos(null);
+                        }
+                      }}
+                      style={actionsButtonStyle}
+                      aria-label="Row actions"
+                    >
+                      <MoreHorizontal size={16} />
+                    </button>
+                  </div>
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {portalMenu}
     </div>
   );
 }
@@ -333,9 +402,46 @@ export default function ActivityTable({
 const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible' };
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', minWidth: '100%' };
 const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const tableHeaderStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
+const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
 const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };
-const tableCellStyle: React.CSSProperties = { padding: '12px 16px' };
+const tableCellStyle: React.CSSProperties = { padding: '10px 12px' };
 const userBadgeStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
 const avatarStyle: React.CSSProperties = { width: 24, height: 24, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600 };
 const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 500 };
+
+const actionsButtonStyle: React.CSSProperties = {
+  border: '1px solid transparent',
+  background: 'transparent',
+  borderRadius: 8,
+  padding: 6,
+  cursor: 'pointer',
+  color: '#667085',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+};
+
+const menuStyle: React.CSSProperties = {
+  // positioned in portal (fixed)
+  minWidth: 180,
+  background: '#FFFFFF',
+  border: '1px solid #EAECF0',
+  borderRadius: 10,
+  boxShadow: '0 12px 30px rgba(16,24,40,0.12)',
+  overflow: 'hidden',
+  zIndex: 50,
+};
+
+const menuItemStyle: React.CSSProperties = {
+  width: '100%',
+  border: 'none',
+  background: '#FFFFFF',
+  padding: '10px 12px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  cursor: 'pointer',
+  fontSize: 13,
+  color: '#111827',
+  textAlign: 'left',
+};

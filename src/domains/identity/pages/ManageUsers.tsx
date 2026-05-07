@@ -3,6 +3,7 @@ import { Edit, Trash2, Plus, ShieldCheck } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 type User = {
   id: string;
@@ -19,6 +20,8 @@ export default function ManageUsers() {
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteWarningBullets, setDeleteWarningBullets] = useState<string[]>([]);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -45,6 +48,26 @@ export default function ManageUsers() {
   const handleDeleteClick = (user: User) => {
     setDeleteUser(user);
     setDeleteConfirmText('');
+    setDeleteWarningBullets([]);
+
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    fetch(`${base}/api/system/users/${user.id}/usage`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const bullets: string[] = [];
+        if (typeof data.reportedActivities === 'number' && data.reportedActivities > 0) {
+          bullets.push(`${data.reportedActivities} activities reported by this user`);
+        }
+        if (typeof data.assignedActivities === 'number' && data.assignedActivities > 0) {
+          bullets.push(`${data.assignedActivities} activities assigned to this user`);
+        }
+        if (typeof data.createdActivities === 'number' && data.createdActivities > 0) {
+          bullets.push(`${data.createdActivities} activities created by this user`);
+        }
+        setDeleteWarningBullets(bullets);
+      })
+      .catch(() => {});
   };
 
   const handleConfirmDelete = async () => {
@@ -53,6 +76,7 @@ export default function ManageUsers() {
     }
 
     try {
+      setDeleteLoading(true);
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const response = await fetch(`${base}/api/system/users/${deleteUser.id}`, {
         method: 'DELETE',
@@ -70,6 +94,8 @@ export default function ManageUsers() {
     } catch (err) {
       console.error('Delete user error:', err);
       alert('Network error. Please try again.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -162,44 +188,23 @@ export default function ManageUsers() {
         user={editUser}
       />
 
-      {/* Delete User Confirmation Modal */}
-      {deleteUser && (
-        <div style={overlayStyle} onClick={() => setDeleteUser(null)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16, color: '#B42318' }}>Delete User</h3>
-            <p style={{ marginBottom: 16, color: '#344054' }}>
-              Are you sure you want to delete user <strong>"{deleteUser.email}"</strong>?
-            </p>
-            <p style={{ marginBottom: 16, color: '#667085', fontSize: 14 }}>
-              Type the user's email to confirm:
-            </p>
-            <input
-              type="text"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder={deleteUser.email}
-              style={inputStyle}
-              autoFocus
-            />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
-              <button onClick={() => setDeleteUser(null)} style={cancelBtnStyle}>
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                style={{
-                  ...deleteConfirmBtnStyle,
-                  opacity: deleteConfirmText === deleteUser.email ? 1 : 0.5,
-                  cursor: deleteConfirmText === deleteUser.email ? 'pointer' : 'not-allowed',
-                }}
-                disabled={deleteConfirmText !== deleteUser.email}
-              >
-                Delete User
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteUser)}
+        title="Delete User"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Are you sure you want to delete user <strong>"{deleteUser?.email}"</strong>?
+          </p>
+        }
+        itemLabel={deleteUser?.email || ''}
+        confirmLabel="Type the user's email to confirm:"
+        confirmPlaceholder={deleteUser?.email || ''}
+        warningBullets={deleteWarningBullets}
+        confirmButtonLabel="Delete user"
+        loading={deleteLoading}
+        onCancel={() => setDeleteUser(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
 
 type ActivityFlow = {
   id: string;
@@ -25,6 +26,8 @@ export default function ActivityFlows() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [flowToDelete, setFlowToDelete] = useState<ActivityFlow | null>(null);
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteWarningBullets, setDeleteWarningBullets] = useState<ConfirmDeleteWarningBullet[]>([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -92,6 +95,28 @@ export default function ActivityFlows() {
     setFlowToDelete(flow);
     setDeleteConfirmName('');
     setDeleteModalOpen(true);
+    setDeleteWarningBullets([]);
+
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    fetch(`${base}/api/workspace-settings/activity-flows/${flow.id}/usage`, { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.schemas)) return;
+        const bullets: ConfirmDeleteWarningBullet[] = [];
+        if (data.schemas.length > 0) {
+          bullets.push(`${data.schemas.length} Activity Flow Schemes reference this flow`);
+          data.schemas.slice(0, 8).forEach((s: any) => {
+            if (s?.id && s?.name) {
+              bullets.push({ label: s.name, href: `/settings/activity-flow-schemes/${s.id}` });
+            }
+          });
+        }
+        setDeleteWarningBullets(bullets);
+      })
+      .catch(() => {});
   };
 
   const handleDeleteConfirm = async () => {
@@ -100,6 +125,7 @@ export default function ActivityFlows() {
     }
 
     try {
+      setDeleteLoading(true);
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
       const headers: HeadersInit = {};
@@ -124,6 +150,8 @@ export default function ActivityFlows() {
     } catch (error) {
       console.error('Delete error:', error);
       alert('Network error. Please try again.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -222,59 +250,30 @@ export default function ActivityFlows() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteModalOpen && flowToDelete && (
-        <div style={overlayStyle} onClick={() => setDeleteModalOpen(false)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-            <div style={headerStyle}>
-              <h3 style={{ fontSize: 18, fontWeight: 600 }}>Delete Activity Flow</h3>
-              <button onClick={() => setDeleteModalOpen(false)} style={closeBtnStyle}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <p style={{ fontSize: 14, color: '#344054', marginBottom: 16 }}>
-              Are you sure you want to delete <strong>"{flowToDelete.name}"</strong>?
-            </p>
-
-            <p style={{ fontSize: 13, color: '#B42318', background: '#FEF3F2', padding: '8px 12px', borderRadius: 6, marginBottom: 16 }}>
-              ⚠️ This action cannot be undone. All nodes and transitions will be permanently deleted.
-            </p>
-
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelStyle}>
-                Type the flow name to confirm: <strong>{flowToDelete.name}</strong>
-              </label>
-              <input
-                type="text"
-                value={deleteConfirmName}
-                onChange={(e) => setDeleteConfirmName(e.target.value)}
-                placeholder="Enter flow name"
-                style={inputStyle}
-                autoFocus
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setDeleteModalOpen(false)} style={cancelBtnStyle}>
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteConfirm}
-                style={{
-                  ...submitBtnStyle,
-                  background: '#B42318',
-                  opacity: deleteConfirmName === flowToDelete.name ? 1 : 0.5,
-                  cursor: deleteConfirmName === flowToDelete.name ? 'pointer' : 'not-allowed',
-                }}
-                disabled={deleteConfirmName !== flowToDelete.name}
-              >
-                Delete Flow
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteModalOpen && flowToDelete)}
+        title="Delete Activity Flow"
+        message={
+          <p style={{ margin: '12px 0 0' }}>
+            Are you sure you want to delete <strong>"{flowToDelete?.name}"</strong>?
+          </p>
+        }
+        itemLabel={flowToDelete?.name || ''}
+        confirmLabel="Type the flow name to confirm:"
+        confirmPlaceholder={flowToDelete?.name || ''}
+        warningBullets={[
+          'This action cannot be undone. Nodes and transitions will be permanently deleted.',
+          ...deleteWarningBullets,
+        ]}
+        confirmButtonLabel="Delete flow"
+        loading={deleteLoading}
+        onCancel={() => {
+          setDeleteModalOpen(false);
+          setFlowToDelete(null);
+          setDeleteConfirmName('');
+        }}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import FieldFormModal from '../components/FieldFormModal';
 import type { FieldDefinition } from '../components/FieldFormModal';
 import FieldOptionsModal from '../components/FieldOptionsModal';
 import FieldsTable from '../components/FieldsTable';
+import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
 
 export default function ActivityFields() {
   const [fields, setFields] = useState<FieldDefinition[]>([]);
@@ -12,6 +13,8 @@ export default function ActivityFields() {
   const [createModal, setCreateModal] = useState(false);
   const [editModal, setEditModal] = useState<FieldDefinition | null>(null);
   const [deleteModal, setDeleteModal] = useState<FieldDefinition | null>(null);
+  const [deleteWarningBullets, setDeleteWarningBullets] = useState<ConfirmDeleteWarningBullet[]>([]);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [deactivateModal, setDeactivateModal] = useState<FieldDefinition | null>(null);
   const [optionsModal, setOptionsModal] = useState<FieldDefinition | null>(null);
 
@@ -38,6 +41,7 @@ export default function ActivityFields() {
   const handleDelete = async () => {
     if (!deleteModal) return;
     try {
+      setDeleteLoading(true);
       const token = localStorage.getItem('token');
       const response = await fetch(`${base}/api/workspace-settings/fields/${deleteModal.id}`, {
         method: 'DELETE',
@@ -48,10 +52,13 @@ export default function ActivityFields() {
         throw new Error(error.error || 'Failed to delete field');
       }
       setDeleteModal(null);
+      setDeleteWarningBullets([]);
       fetchFields();
     } catch (error: any) {
       console.error('Failed to delete field:', error);
       alert(error.message);
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -115,7 +122,33 @@ export default function ActivityFields() {
       <FieldsTable
         fields={fields}
         onEdit={setEditModal}
-        onDelete={setDeleteModal}
+        onDelete={(f) => {
+          setDeleteModal(f);
+          setDeleteWarningBullets([]);
+          const token = localStorage.getItem('token');
+          fetch(`${base}/api/workspace-settings/fields/${f.id}/usage`, {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              if (!data) return;
+              const bullets: ConfirmDeleteWarningBullet[] = [];
+              if (Array.isArray(data.fieldSchemes) && data.fieldSchemes.length > 0) {
+                bullets.push(`${data.fieldSchemes.length} Activity Field Schemes include this field`);
+                data.fieldSchemes.slice(0, 8).forEach((s: any) => {
+                  if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-field-schemes/${s.id}` });
+                });
+              }
+              if (Array.isArray(data.screens) && data.screens.length > 0) {
+                bullets.push(`${data.screens.length} Activity Screens include this field`);
+                data.screens.slice(0, 8).forEach((s: any) => {
+                  if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-screens/${s.id}` });
+                });
+              }
+              setDeleteWarningBullets(bullets);
+            })
+            .catch(() => {});
+        }}
         onDeactivate={setDeactivateModal}
         onActivate={handleActivate}
         onManageOptions={setOptionsModal}
@@ -129,9 +162,26 @@ export default function ActivityFields() {
         />
       )}
 
-      {deleteModal && (
-        <DeleteFieldModal field={deleteModal} onClose={() => setDeleteModal(null)} onConfirm={handleDelete} />
-      )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteModal)}
+        title="Delete Field"
+        message={
+          <p style={{ margin: '12px 0 0' }}>
+            Are you sure you want to delete <strong>"{deleteModal?.name}"</strong>?
+          </p>
+        }
+        itemLabel={deleteModal?.name || ''}
+        confirmLabel="Type the field name to confirm:"
+        confirmPlaceholder={deleteModal?.name || ''}
+        warningBullets={deleteWarningBullets}
+        confirmButtonLabel="Delete field"
+        loading={deleteLoading}
+        onCancel={() => {
+          setDeleteModal(null);
+          setDeleteWarningBullets([]);
+        }}
+        onConfirm={handleDelete}
+      />
 
       {deactivateModal && (
         <DeactivateFieldModal field={deactivateModal} onClose={() => setDeactivateModal(null)} onConfirm={handleDeactivate} />
@@ -140,32 +190,6 @@ export default function ActivityFields() {
       {optionsModal && (
         <FieldOptionsModal field={optionsModal} onClose={() => setOptionsModal(null)} />
       )}
-    </div>
-  );
-}
-
-function DeleteFieldModal({ field, onClose, onConfirm }: { field: FieldDefinition; onClose: () => void; onConfirm: () => void }) {
-  const [confirmName, setConfirmName] = useState('');
-
-  return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-        <div style={modalHeaderStyle}>
-          <h3 style={{ fontSize: 18, fontWeight: 600 }}>Delete Field</h3>
-          <button onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
-        </div>
-        <p style={{ fontSize: 14, color: '#344054', marginBottom: 16 }}>
-          Are you sure you want to delete <strong>"{field.name}"</strong>?
-        </p>
-        <div style={{ marginBottom: 16 }}>
-          <label style={labelStyle}>Type the field name to confirm:</label>
-          <input type="text" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={field.name} style={inputStyle} autoFocus />
-        </div>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>Cancel</button>
-          <button onClick={onConfirm} disabled={confirmName !== field.name} style={{ ...deleteBtnStyle, opacity: confirmName === field.name ? 1 : 0.5 }}>Delete Field</button>
-        </div>
-      </div>
     </div>
   );
 }
