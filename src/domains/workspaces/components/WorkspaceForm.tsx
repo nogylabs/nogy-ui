@@ -1,4 +1,6 @@
 import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
+import WorkspaceTypeSelector, { type WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
+import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 
 type Workspace = {
   id: string;
@@ -88,46 +90,33 @@ export default function WorkspaceForm({
 
       <div>
         <label style={labelStyle}>Workspace Type *</label>
-        <select
-          value={type}
-          onChange={(e) => onTypeChange(e.target.value)}
-          style={{ ...selectStyle, ...(typeDisabled ? { background: '#F9FAFB', cursor: 'not-allowed' } : {}) }}
-          required
+        <WorkspaceTypeSelector
+          value={type as WorkspaceTypeSelectorValue}
+          onChange={(v) => onTypeChange(v)}
           disabled={typeDisabled}
-        >
-          <option value="PORTFOLIO">Portfolio</option>
-          <option value="PROGRAM">Program</option>
-          <option value="DEVELOPMENT">Development</option>
-          <option value="SERVICE_DESK">Service Management</option>
-          <option value="CUSTOM">Custom</option>
-        </select>
+        />
         {typeDisabled ? (
           <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Workspace type cannot be changed</div>
         ) : null}
       </div>
 
-      {/* Parent Workspace Selector for DEVELOPMENT and PROGRAM */}
-      {(type === 'DEVELOPMENT' || type === 'PROGRAM') && (
+      {/* Parent Workspace Selector for DEVELOPMENT */}
+      {type === 'DEVELOPMENT' && (
         <div>
           <label style={labelStyle}>
-            Parent Workspace {type === 'DEVELOPMENT' ? '(Optional)' : '(Optional)'}
+            Parent Workspace (Optional)
           </label>
-          <select
-            value={parentId}
-            onChange={(e) => onParentIdChange(e.target.value)}
-            style={selectStyle}
-          >
-            <option value="">-- None --</option>
-            {availableParents.map(w => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.type})
-              </option>
-            ))}
-          </select>
+          <WorkspaceSelector
+            workspaces={availableParents as WorkspaceSelectorOption[]}
+            value={parentId || null}
+            onChange={(workspaceId) => onParentIdChange(workspaceId || '')}
+            placeholder="Search Portfolio workspaces..."
+            allowedTypes="PORTFOLIO"
+            disabled={loading}
+            allowClear
+          />
           <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-            {type === 'DEVELOPMENT'
-              ? 'Select a Portfolio or Program workspace as parent'
-              : 'Select a Portfolio workspace as parent'}
+            Select a Portfolio workspace as parent
           </div>
         </div>
       )}
@@ -188,16 +177,6 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 8,
   fontSize: 14,
   outline: 'none',
-};
-
-const selectStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  cursor: 'pointer',
 };
 
 const textareaStyle: React.CSSProperties = {

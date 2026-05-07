@@ -111,13 +111,14 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
 
   const availableParents = workspaces.filter(w => {
     if (type === 'DEVELOPMENT') {
-      return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
-    }
-    if (type === 'PROGRAM') {
       return w.type === 'PORTFOLIO';
     }
     return false;
   });
+
+  useEffect(() => {
+    if (type !== 'DEVELOPMENT' && parentId) setParentId('');
+  }, [type, parentId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,7 +165,7 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         administratorId,
       };
       
-      if ((type === 'DEVELOPMENT' || type === 'PROGRAM') && parentId) {
+      if (type === 'DEVELOPMENT' && parentId) {
         payload.parentId = parentId;
       }
       
