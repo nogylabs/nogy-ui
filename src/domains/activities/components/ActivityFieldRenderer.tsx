@@ -1,5 +1,6 @@
 import React from 'react';
 import UserSelector from '../../../shared/components/UserSelector';
+import ActivitySelector, { ActivitySelectorItem } from '../../../shared/components/ActivitySelector';
 
 interface Field {
   fieldId: string;
@@ -105,6 +106,31 @@ export default function ActivityFieldRenderer({
   }
 
   // Editing state - render appropriate input based on field type
+  if (field.fieldKey === 'PARENT') {
+    const activityId = field.settings?.activityId as string | undefined;
+    const selected: ActivitySelectorItem | null =
+      field.value && typeof field.value === 'object'
+        ? (field.value as ActivitySelectorItem)
+        : null;
+
+    if (!activityId) {
+      return <div style={readonlyStyle}>{selected ? `${selected.key} — ${selected.summary}` : '—'}</div>;
+    }
+
+    return (
+      <ActivitySelector
+        activityId={activityId}
+        value={selected}
+        onChange={(next) => {
+          onChange(next);
+          onCommit(next);
+        }}
+        placeholder="No parent"
+        allowClear
+      />
+    );
+  }
+
   switch (field.fieldType) {
     case 'TEXT':
     case 'URL':
@@ -296,6 +322,15 @@ function formatDisplayValue(
   users: Array<{ id: string; email: string; fullName?: string }>,
 ) {
   if (field.value === null || field.value === undefined || field.value === '') {
+    return '—';
+  }
+
+  if (field.fieldKey === 'PARENT') {
+    const v = field.value;
+    if (v && typeof v === 'object' && 'key' in v && 'summary' in v) {
+      const p = v as any;
+      return `${p.key} — ${p.summary}`;
+    }
     return '—';
   }
 

@@ -8,6 +8,7 @@ import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import ActivitySelector from '../../../shared/components/ActivitySelector';
 import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
@@ -493,6 +494,30 @@ export default function ActivityDetailExperience({
               onClick={onShowWorkflow}
             />
           )}
+
+          {/* Parent must appear before Assignee */}
+          {fields.find((f) => f.fieldKey === 'PARENT') ? (
+            <>
+              <PropertyLabel label="Parent" />
+              <ActivitySelector
+                activityId={activity.id}
+                value={
+                  (() => {
+                    const pf = fields.find((f) => f.fieldKey === 'PARENT');
+                    const v = pf?.value;
+                    return v && typeof v === 'object' ? v : null;
+                  })()
+                }
+                onChange={(next) => {
+                  const pf = fields.find((f) => f.fieldKey === 'PARENT');
+                  if (!pf) return;
+                  onFieldSave(pf.fieldId, next);
+                }}
+                placeholder="No parent"
+                allowClear
+              />
+            </>
+          ) : null}
 
           <PropertyLabel label="Assignee" />
           <UserSelector
