@@ -41,7 +41,7 @@ export default function Search() {
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   const queryUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/activities/query`);
+    const url = new URL(`${baseApi}/api/search`);
     if (q) url.searchParams.set('q', q);
     if (sort) url.searchParams.set('sort', sort);
     if (pageSize) url.searchParams.set('pageSize', pageSize);
@@ -55,12 +55,12 @@ export default function Search() {
   }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
 
   const optionsUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/activities/query/options`);
+    const url = new URL(`${baseApi}/api/search/options`);
     return url.toString();
   }, [baseApi]);
 
   const exportUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/activities/query/export`);
+    const url = new URL(`${baseApi}/api/search/export`);
     url.searchParams.set('format', 'csv');
     if (q) url.searchParams.set('q', q);
     if (sort) url.searchParams.set('sort', sort);
