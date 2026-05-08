@@ -19,6 +19,7 @@ import {
 
 import CreateActivityModal from '../../activities/components/CreateActivityModal';
 import QuickActivitiesPanel from '../../activities/components/quick-activities/QuickActivitiesPanel';
+import ActionButton from '../../../shared/components/ActionButton';
 
 type ApiWorkspaceRow = {
   id: string;
@@ -447,35 +448,15 @@ export default function Home() {
                   flex: '1 1 240px',
                 }}
               >
-                <button type="button" style={buttonStyle} onClick={() => setCreateOpen(true)} aria-label="Create activity">
-                  <Plus size={16} />
-                  Create Activity
-                </button>
+                <ActionButton text="Create Activity" icon={Plus} color="gray" enabled onClick={() => setCreateOpen(true)} />
 
-                <button
-                  type="button"
-                  style={buttonStyle}
-                  onClick={() => navigate('/home/workspaces')}
-                  aria-label="Workspaces"
-                >
-                  <Briefcase size={16} />
-                  Workspaces
-                </button>
+                <ActionButton text="Workspaces" icon={Briefcase} color="gray" enabled onClick={() => navigate('/home/workspaces')} />
 
-                <button type="button" style={buttonStyle} onClick={() => navigate('/home/my-work')} aria-label="My work">
-                  <ClipboardList size={16} />
-                  My Work
-                </button>
+                <ActionButton text="My Work" icon={ClipboardList} color="gray" enabled onClick={() => navigate('/home/my-work')} />
 
-                <button type="button" style={buttonStyle} onClick={() => navigate('/home/favorites')} aria-label="Favorites">
-                  <Star size={16} />
-                  Favorites
-                </button>
+                <ActionButton text="Favorites" icon={Star} color="gray" enabled onClick={() => navigate('/home/favorites')} />
 
-                <button type="button" style={buttonStyle} onClick={() => navigate('/home/filters')} aria-label="Filters">
-                  <Filter size={16} />
-                  Filters
-                </button>
+                <ActionButton text="Filters" icon={Filter} color="gray" enabled onClick={() => navigate('/home/filters')} />
               </div>
             </div>
             <div style={{ ...sectionSubtitleStyle, marginTop: 6, marginBottom: 0 }}>

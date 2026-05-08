@@ -1,30 +1,10 @@
-import type { CSSProperties } from 'react';
 import { AlertCircle, AlertTriangle, Clock, Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import ActionButton from '../../../../shared/components/ActionButton';
+import ActionKpiButton from '../../../../shared/components/ActionKpiButton';
 
 export default function MyWorkQuickFiltersBar() {
   const navigate = useNavigate();
-
-  const buttonBase: CSSProperties = {
-    background: '#fff',
-    border: '1px solid #D0D5DD',
-    borderRadius: 999,
-    padding: '10px 12px',
-    cursor: 'pointer',
-    color: '#111827',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 8,
-    fontSize: 13,
-    fontWeight: 800,
-  };
-
-  const badgeBase: CSSProperties = {
-    borderRadius: 999,
-    padding: '2px 8px',
-    fontSize: 12,
-    fontWeight: 900,
-  };
 
   return (
     <div
@@ -43,33 +23,11 @@ export default function MyWorkQuickFiltersBar() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end', flex: '1 1 320px' }}>
-          <button type="button" style={buttonBase} onClick={() => navigate('/home/filters')}>
-            <Clock size={16} />
-            Due today
-            <span style={{ ...badgeBase, background: '#FEE2E2', color: '#B91C1C' }}>0</span>
-          </button>
-          <button type="button" style={buttonBase} onClick={() => navigate('/home/filters')}>
-            <AlertTriangle size={16} />
-            Overdue
-            <span style={{ ...badgeBase, background: '#FEE2E2', color: '#B91C1C' }}>0</span>
-          </button>
-          <button type="button" style={buttonBase} onClick={() => navigate('/home/filters')}>
-            <AlertCircle size={16} />
-            Blocked
-            <span style={{ ...badgeBase, background: '#DBEAFE', color: '#1D4ED8' }}>0</span>
-          </button>
-          <button type="button" style={buttonBase} onClick={() => navigate('/home/filters')}>
-            <Filter size={16} />
-            Waiting on me
-            <span style={{ ...badgeBase, background: '#F2F4F7', color: '#344054' }}>0</span>
-          </button>
-          <button
-            type="button"
-            style={{ ...buttonBase, borderRadius: 10, padding: '10px 12px' }}
-            onClick={() => navigate('/home/filters')}
-          >
-            View all filters →
-          </button>
+          <ActionKpiButton text="Due today" icon={Clock} kpi={0} kpiColor="red" enabled onClick={() => navigate('/home/filters')} />
+          <ActionKpiButton text="Overdue" icon={AlertTriangle} kpi={0} kpiColor="red" enabled onClick={() => navigate('/home/filters')} />
+          <ActionKpiButton text="Blocked" icon={AlertCircle} kpi={0} kpiColor="blue" enabled onClick={() => navigate('/home/filters')} />
+          <ActionKpiButton text="Waiting on me" icon={Filter} kpi={0} kpiColor="gray" enabled onClick={() => navigate('/home/filters')} />
+          <ActionButton text="View all filters →" color="gray" enabled onClick={() => navigate('/home/filters')} />
         </div>
       </div>
     </div>

@@ -7,6 +7,8 @@ import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import { exportCSV, reorderActivities } from '../lib/activity-list-actions';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import ActionButton from '../../../shared/components/ActionButton';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 type Activity = {
   id: string;
@@ -470,29 +472,9 @@ export default function ActivityList() {
           Activities
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button
-            onClick={() => exportCSV(workspaceId!, false)}
-            style={actionButtonStyle}
-            title="Export current page to CSV"
-          >
-            <Download size={16} />
-            <span>Export</span>
-          </button>
-          <button
-            onClick={() => exportCSV(workspaceId!, true)}
-            style={actionButtonStyle}
-            title="Export all activities to CSV"
-          >
-            <Download size={16} />
-            <span>Export All</span>
-          </button>
-          <button
-            onClick={() => setShowSettingsModal(true)}
-            style={actionButtonStyle}
-            title="Configure columns and fields"
-          >
-            <Settings size={16} />
-          </button>
+          <ActionButton text="Export" icon={Download} color="gray" enabled onClick={() => exportCSV(workspaceId!, false)} title="Export current page to CSV" />
+          <ActionButton text="Export All" icon={Download} color="gray" enabled onClick={() => exportCSV(workspaceId!, true)} title="Export all activities to CSV" />
+          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
           <div style={paginationStyle}>
             <span style={{ fontSize: 13, color: '#667085' }}>
               Showing {startIndex} - {endIndex} of {total}
@@ -816,7 +798,6 @@ const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'spa
 const tableWrapStyle: React.CSSProperties = { padding: 0, overflow: 'auto', minHeight: 0 };
 const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 16 };
 const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
-const actionButtonStyle: React.CSSProperties = { padding: '8px 12px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#344054' };
 const emptyStateStyle: React.CSSProperties = { textAlign: 'center', padding: 60, display: 'flex', flexDirection: 'column', alignItems: 'center' };
 const configureBtnStyle: React.CSSProperties = { padding: '10px 20px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 

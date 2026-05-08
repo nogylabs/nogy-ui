@@ -7,6 +7,7 @@ import type { ActivityQuickItem } from '../components/quick-activities/activityQ
 import MyWorkQuickFiltersBar from '../components/my-work/MyWorkQuickFiltersBar';
 import { loadUiPreferences, saveUiPreferences, type UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
 import StatusLabel from '../../../shared/components/StatusLabel';
+import ActionButton from '../../../shared/components/ActionButton';
 
 type ActivityStatusCategoryKey = 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
 type MyWorkQuadrantId = 'needsAttention' | 'activeWork' | 'readyToStart' | 'waiting';
@@ -153,14 +154,8 @@ export default function MyWork() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button type="button" style={secondaryBtnStyle} onClick={() => navigate('/home/filters')}>
-              <Filter size={16} />
-              View all
-            </button>
-            <button type="button" style={secondaryBtnStyle} onClick={() => setCustomizeOpen(true)}>
-              <Settings size={16} />
-              Customize
-            </button>
+            <ActionButton text="View all" icon={Filter} color="gray" enabled onClick={() => navigate('/home/filters')} />
+            <ActionButton text="Customize" icon={Settings} color="gray" enabled onClick={() => setCustomizeOpen(true)} />
           </div>
         </div>
 

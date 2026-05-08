@@ -10,6 +10,11 @@ type Activity = {
   summary: string;
   rank?: string | null;
   parentId?: string | null;
+  workspace?: {
+    id: string;
+    slug: string;
+    name: string;
+  };
   /** Hierarchy rendering helpers (computed in ActivityList) */
   treeDepth?: number;
   treeHasChildren?: boolean;
@@ -43,6 +48,7 @@ type Activity = {
 type ActivityTableProps = {
   activities: Activity[];
   displayColumns: string[];
+  enableDragAndDrop?: boolean;
   highlightedActivityId: string | null;
   /** Row opened in split detail panel (visual ring) */
   selectedActivityId?: string | null;
@@ -84,6 +90,7 @@ const formatDate = (dateString: string) => {
 export default function ActivityTable({
   activities,
   displayColumns,
+  enableDragAndDrop = true,
   highlightedActivityId,
   selectedActivityId = null,
   selectedActivities,
@@ -147,7 +154,7 @@ export default function ActivityTable({
       <table style={tableStyle}>
         <thead>
           <tr style={tableHeaderRowStyle}>
-            <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th>
+            {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
             <th style={{ ...tableHeaderStyle, width: 40, padding: '10px 8px' }}>
               <input
                 type="checkbox"
@@ -172,18 +179,22 @@ export default function ActivityTable({
             return (
               <tr 
                 key={activity.id}
-                draggable
-                onDragStart={(e) => onDragStart(e, activity.id)}
-                onDragOver={(e) => {
-                  onDragOver(e);
-                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  const y = e.clientY - rect.top;
-                  const ratio = rect.height ? y / rect.height : 0.5;
-                  const nextMode: 'before' | 'after' | 'inside' =
-                    ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
-                  onSetDropIndicator?.({ targetId: activity.id, mode: nextMode });
-                }}
-                onDrop={(e) => onDrop(e, activity.id)}
+                draggable={enableDragAndDrop}
+                onDragStart={enableDragAndDrop ? (e) => onDragStart(e, activity.id) : undefined}
+                onDragOver={
+                  enableDragAndDrop
+                    ? (e) => {
+                        onDragOver(e);
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        const y = e.clientY - rect.top;
+                        const ratio = rect.height ? y / rect.height : 0.5;
+                        const nextMode: 'before' | 'after' | 'inside' =
+                          ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
+                        onSetDropIndicator?.({ targetId: activity.id, mode: nextMode });
+                      }
+                    : undefined
+                }
+                onDrop={enableDragAndDrop ? (e) => onDrop(e, activity.id) : undefined}
                 style={{
                   ...tableRowStyle,
                   background: '#FFFFFF',
@@ -202,13 +213,13 @@ export default function ActivityTable({
                     outline: '2px solid #111827',
                     outlineOffset: '-2px',
                   } : {}),
-                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'before'
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'before'
                     ? { borderTop: '2px solid #111827' }
                     : {}),
-                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'after'
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'after'
                     ? { borderBottom: '2px solid #111827' }
                     : {}),
-                  ...(dropIndicator?.targetId === activity.id && dropIndicator.mode === 'inside'
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'inside'
                     ? { boxShadow: 'inset 0 0 0 2px rgba(17,24,39,0.35)' }
                     : {}),
                   cursor: 'pointer'
@@ -219,12 +230,14 @@ export default function ActivityTable({
                   }
                 }}
               >
-                <td 
-                  style={{ ...tableCellStyle, width: 24, padding: '10px 8px', cursor: 'grab' }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <GripVertical size={16} style={{ color: '#D0D5DD' }} />
-                </td>
+                {enableDragAndDrop ? (
+                  <td
+                    style={{ ...tableCellStyle, width: 24, padding: '10px 8px', cursor: 'grab' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <GripVertical size={16} style={{ color: '#D0D5DD' }} />
+                  </td>
+                ) : null}
                 <td 
                   style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
@@ -243,6 +256,16 @@ export default function ActivityTable({
                   let cellContent: React.ReactNode = null;
                   
                   switch (col) {
+                    case 'Workspace':
+                      cellContent = activity.workspace ? (
+                        <div style={{ display: 'grid', lineHeight: 1.2 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: '#111827' }}>{activity.workspace.slug}</span>
+                          <span style={{ fontSize: 12, color: '#667085' }}>{activity.workspace.name}</span>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: 12, color: '#667085' }}>-</span>
+                      );
+                      break;
                     case 'Type':
                       cellContent = (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

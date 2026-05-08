@@ -10,16 +10,31 @@ export type WorkspaceSelectorOption = {
   type: string;
 };
 
-type WorkspaceSelectorProps = {
+type WorkspaceSelectorPropsSingle = {
   workspaces: WorkspaceSelectorOption[];
   value: string | null | undefined;
   onChange: (workspaceId: string | null) => void;
   placeholder?: string;
   disabled?: boolean;
   allowClear?: boolean;
+  multiple?: false;
   maxResults?: number;
   allowedTypes?: WorkspaceSelectorAllowedTypes;
 };
+
+type WorkspaceSelectorPropsMulti = {
+  workspaces: WorkspaceSelectorOption[];
+  value: string[] | null | undefined;
+  onChange: (workspaceIds: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  allowClear?: boolean;
+  multiple: true;
+  maxResults?: number;
+  allowedTypes?: WorkspaceSelectorAllowedTypes;
+};
+
+type WorkspaceSelectorProps = WorkspaceSelectorPropsSingle | WorkspaceSelectorPropsMulti;
 
 function getWorkspaceTypeIcon(type: string, size = 16) {
   switch (type) {
@@ -45,6 +60,7 @@ export default function WorkspaceSelector({
   placeholder = 'Select workspace...',
   disabled = false,
   allowClear = true,
+  multiple = false,
   maxResults = 8,
   allowedTypes = 'ANY',
 }: WorkspaceSelectorProps) {
@@ -57,8 +73,10 @@ export default function WorkspaceSelector({
     return workspaces.filter((w) => w.type === allowedTypes);
   }, [workspaces, allowedTypes]);
 
-  const selectedId = typeof value === 'string' ? value : '';
-  const selectedWorkspace = filteredWorkspacesByType.find((w) => w.id === selectedId) || null;
+  const selectedIds = useMemo(() => (multiple ? (Array.isArray(value) ? value : []) : []), [multiple, value]);
+  const selectedSingleId = !multiple && typeof value === 'string' ? value : '';
+  const selectedSingleWorkspace = !multiple ? filteredWorkspacesByType.find((w) => w.id === selectedSingleId) || null : null;
+  const selectedWorkspaces = multiple ? filteredWorkspacesByType.filter((w) => selectedIds.includes(w.id)) : [];
 
   const filtered = useMemo(() => {
     if (!query.trim()) return filteredWorkspacesByType.slice(0, maxResults);
@@ -85,13 +103,23 @@ export default function WorkspaceSelector({
 
   const clearSelection = () => {
     if (disabled || !allowClear) return;
-    onChange(null);
+    if (multiple) (onChange as WorkspaceSelectorPropsMulti['onChange'])([]);
+    else (onChange as WorkspaceSelectorPropsSingle['onChange'])(null);
     setQuery('');
   };
 
-  const selectWorkspace = (workspaceId: string) => {
+  const toggleMultiWorkspace = (workspaceId: string) => {
     if (disabled) return;
-    onChange(workspaceId || null);
+    const current = Array.isArray(value) ? value : [];
+    const next = current.includes(workspaceId)
+      ? current.filter((id) => id !== workspaceId)
+      : [...current, workspaceId];
+    (onChange as WorkspaceSelectorPropsMulti['onChange'])(next);
+  };
+
+  const selectSingleWorkspace = (workspaceId: string) => {
+    if (disabled) return;
+    (onChange as WorkspaceSelectorPropsSingle['onChange'])(workspaceId || null);
     setOpen(false);
     setQuery('');
   };
@@ -110,19 +138,34 @@ export default function WorkspaceSelector({
           setOpen((current) => !current);
         }}
       >
-        <div style={singleValueWrapStyle}>
-          <span style={iconTileStyle}>{selectedWorkspace ? getWorkspaceTypeIcon(selectedWorkspace.type, 14) : <Folders size={14} />}</span>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ ...valueTextStyle, color: selectedWorkspace ? '#344054' : '#98A2B3' }}>
-              {selectedWorkspace ? labelFor(selectedWorkspace) : placeholder}
+        {!multiple ? (
+          <div style={singleValueWrapStyle}>
+            <span style={iconTileStyle}>
+              {selectedSingleWorkspace ? getWorkspaceTypeIcon(selectedSingleWorkspace.type, 14) : <Folders size={14} />}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ ...valueTextStyle, color: selectedSingleWorkspace ? '#344054' : '#98A2B3' }}>
+                {selectedSingleWorkspace ? labelFor(selectedSingleWorkspace) : placeholder}
+              </div>
+              {selectedSingleWorkspace ? <div style={secondaryTextStyle}>{selectedSingleWorkspace.slug}</div> : null}
             </div>
-            {selectedWorkspace ? (
-              <div style={secondaryTextStyle}>{selectedWorkspace.slug}</div>
-            ) : null}
           </div>
-        </div>
+        ) : (
+          <div style={chipWrapStyle}>
+            {selectedWorkspaces.length > 0 ? (
+              selectedWorkspaces.map((w) => (
+                <span key={w.id} style={chipStyle}>
+                  <span style={chipIconStyle}>{getWorkspaceTypeIcon(w.type, 14)}</span>
+                  {labelFor(w)}
+                </span>
+              ))
+            ) : (
+              <span style={{ ...valueTextStyle, color: '#98A2B3' }}>{placeholder}</span>
+            )}
+          </div>
+        )}
 
-        {allowClear && !disabled && selectedWorkspace ? (
+        {allowClear && !disabled && (multiple ? selectedWorkspaces.length > 0 : Boolean(selectedSingleWorkspace)) ? (
           <button
             type="button"
             onClick={(event) => {
@@ -150,12 +193,12 @@ export default function WorkspaceSelector({
           />
           <div style={listStyle}>
             {filtered.map((w) => {
-              const selected = w.id === selectedId;
+              const selected = multiple ? selectedIds.includes(w.id) : w.id === selectedSingleId;
               return (
                 <button
                   key={w.id}
                   type="button"
-                  onClick={() => selectWorkspace(w.id)}
+                  onClick={() => (multiple ? toggleMultiWorkspace(w.id) : selectSingleWorkspace(w.id))}
                   style={{
                     ...itemStyle,
                     ...(selected ? selectedItemStyle : null),
@@ -208,6 +251,35 @@ const singleValueWrapStyle: React.CSSProperties = {
   gap: 8,
   minWidth: 0,
   flex: 1,
+};
+
+const chipWrapStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  flexWrap: 'wrap',
+  minWidth: 0,
+  flex: 1,
+};
+
+const chipStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  borderRadius: 999,
+  border: '1px solid #EAECF0',
+  background: '#FFFFFF',
+  padding: '3px 8px',
+  fontSize: 12,
+  color: '#344054',
+  whiteSpace: 'nowrap',
+};
+
+const chipIconStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: '#344054',
 };
 
 const iconTileStyle: React.CSSProperties = {
