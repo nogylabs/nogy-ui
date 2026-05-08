@@ -10,8 +10,8 @@ const ReadOnlyStartNode = memo(({ selected }: ReadOnlyStartNodeProps) => {
     <div
       style={{
         ...circleStyle,
-        borderColor: selected ? '#6C8EBF' : '#111827',
-        boxShadow: selected ? '0 0 0 3px #DAE8FC' : '0 2px 6px rgba(0,0,0,0.2)',
+        borderColor: selected ? 'rgba(29, 78, 216, 0.4)' : '#111827',
+        boxShadow: selected ? '0 0 0 3px #DBEAFE' : '0 2px 6px rgba(0,0,0,0.2)',
       }}
     >
       <div style={{ color: '#fff', fontSize: 11, fontWeight: 600 }}>START</div>
@@ -63,7 +63,7 @@ const circleStyle: React.CSSProperties = {
 const handleStyle: React.CSSProperties = {
   width: 10,
   height: 10,
-  background: '#6C8EBF',
+  background: '#1D4ED8',
   border: '2px solid #fff',
   borderRadius: '50%',
 };

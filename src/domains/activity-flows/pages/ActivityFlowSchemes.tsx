@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Copy, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 type ActivityFlowSchema = {
   id: string;
@@ -35,6 +36,10 @@ export default function ActivityFlowSchemes() {
   const [schemas, setSchemas] = useState<ActivityFlowSchema[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteModal, setDeleteModal] = useState<ActivityFlowSchema | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteWarningBullets, setDeleteWarningBullets] = useState<Array<string | { label: string; href?: string }>>(
+    []
+  );
 
   useEffect(() => {
     fetchSchemas();
@@ -85,6 +90,7 @@ export default function ActivityFlowSchemes() {
     if (!deleteModal) return;
 
     try {
+      setDeleteLoading(true);
       const token = localStorage.getItem('token');
       const response = await fetch(`${base}/api/workspace-settings/activity-flow-schemas/${deleteModal.id}`, {
         method: 'DELETE',
@@ -99,10 +105,13 @@ export default function ActivityFlowSchemes() {
       }
 
       setDeleteModal(null);
+      setDeleteWarningBullets([]);
       fetchSchemas();
     } catch (error: any) {
       console.error('Failed to delete flow schema:', error);
       alert(error.message || 'Failed to delete flow schema');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -203,7 +212,32 @@ export default function ActivityFlowSchemes() {
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                       <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-flow-schemes/${schema.id}`)} title="Edit" />
                       <ActionIconButton icon={Copy} onClick={() => handleClone(schema.id)} title="Clone" />
-                      <ActionIconButton icon={Trash2} onClick={() => setDeleteModal(schema)} title="Delete" color="#B42318" />
+                      <ActionIconButton
+                        icon={Trash2}
+                        onClick={() => {
+                          setDeleteModal(schema);
+                          setDeleteWarningBullets([]);
+                          const token = localStorage.getItem('token');
+                          fetch(`${base}/api/workspace-settings/activity-flow-schemas/${schema.id}/usage`, {
+                            headers: { Authorization: `Bearer ${token}` },
+                          })
+                            .then((r) => (r.ok ? r.json() : null))
+                            .then((data) => {
+                              const total: number | undefined = data?.total;
+                              const workspaces: Array<{ id: string; name: string; slug: string }> | undefined = data?.workspaces;
+                              if (typeof total !== 'number' || total <= 0) return;
+                              const bullets: Array<string | { label: string; href?: string }> = [];
+                              bullets.push(`${total} workspaces are using this scheme`);
+                              for (const w of (workspaces || []).slice(0, 8)) {
+                                bullets.push({ label: `${w.name} (${w.slug})`, href: `/workspaces/${w.id}/activities` });
+                              }
+                              setDeleteWarningBullets(bullets);
+                            })
+                            .catch(() => {});
+                        }}
+                        title="Delete"
+                        color="#B42318"
+                      />
                     </div>
                   </td>
                 </tr>
@@ -213,25 +247,26 @@ export default function ActivityFlowSchemes() {
         </div>
       )}
 
-      {/* Delete Modal */}
-      {deleteModal && (
-        <div style={overlayStyle} onClick={() => setDeleteModal(null)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>Delete Flow Scheme</h3>
-            <p style={{ fontSize: 14, color: '#344054', marginBottom: 24 }}>
-              Are you sure you want to delete <strong>"{deleteModal.name}"</strong>? This action cannot be undone.
-            </p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
-              <button onClick={() => setDeleteModal(null)} style={cancelBtnStyle}>
-                Cancel
-              </button>
-              <button onClick={handleDelete} style={deleteBtnStyle}>
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteModal)}
+        title="Delete Flow Scheme"
+        message={
+          <p style={{ margin: '12px 0 0' }}>
+            Delete <strong>"{deleteModal?.name}"</strong>?
+          </p>
+        }
+        itemLabel={deleteModal?.name || ''}
+        confirmLabel="Type the flow scheme name to confirm:"
+        confirmPlaceholder={deleteModal?.name || ''}
+        confirmButtonLabel="Delete scheme"
+        warningBullets={deleteWarningBullets}
+        loading={deleteLoading}
+        onCancel={() => {
+          setDeleteModal(null);
+          setDeleteWarningBullets([]);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }
@@ -308,46 +343,4 @@ const tdStyle: React.CSSProperties = {
 };
 
 
-const overlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0, 0, 0, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1000,
-};
-
-const modalStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: 12,
-  padding: 24,
-  width: '90%',
-  maxWidth: 480,
-  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const deleteBtnStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  border: 'none',
-  borderRadius: 6,
-  background: '#B42318',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
+// (Delete modal styles removed; using shared ConfirmDeleteModal)

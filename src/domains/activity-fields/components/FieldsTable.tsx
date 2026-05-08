@@ -52,7 +52,9 @@ export default function FieldsTable({
                   <code style={{ fontSize: 12, color: '#667085', background: '#F9FAFB', padding: '2px 6px', borderRadius: 4 }}>{field.key}</code>
                 </td>
                 <td style={tdStyle}>
-                  <span style={{ fontSize: 13, color: '#344054' }}>{field.type}</span>
+                  <span style={{ fontSize: 13, color: '#344054' }}>
+                    {field.key === 'PARENT' ? 'PARENT_SINGLE' : field.type}
+                  </span>
                 </td>
                 <td style={tdStyle}>
                   <span style={{ fontSize: 13, color: '#667085' }}>{field.uiHint}</span>

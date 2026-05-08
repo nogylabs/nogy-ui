@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Plus, User } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ActivityFieldEditor from './ActivityFieldEditor';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
@@ -7,6 +8,9 @@ import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import ActivitySelector from '../../../shared/components/ActivitySelector';
+import StatusSelector from '../../../shared/components/StatusSelector';
+import StatusLabel from '../../../shared/components/StatusLabel';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 
 type UserOption = { id: string; email: string; fullName?: string };
@@ -115,7 +119,52 @@ export default function ActivityDetailExperience({
   const [statusHistoryItems, setStatusHistoryItems] = useState<StatusHistoryItem[]>([]);
   const [activityHistoryItems, setActivityHistoryItems] = useState<ActivityHistoryItem[]>([]);
   const [activityHistoryCursor, setActivityHistoryCursor] = useState<string | null>(null);
+  const [childActivities, setChildActivities] = useState<any[]>(() => (Array.isArray(activity.children) ? activity.children : []));
+  const [isAddingChild, setIsAddingChild] = useState(false);
+  const [newChildSummary, setNewChildSummary] = useState('');
+  const [creatingChild, setCreatingChild] = useState(false);
+  const [createChildError, setCreateChildError] = useState<string | null>(null);
   const fields: DetailField[] = activity.fields || [];
+
+  useEffect(() => {
+    setChildActivities(Array.isArray(activity.children) ? activity.children : []);
+    setIsAddingChild(false);
+    setNewChildSummary('');
+    setCreatingChild(false);
+    setCreateChildError(null);
+  }, [activity.id, activity.updatedAt]);
+
+  const handleCreateChild = async () => {
+    const summary = newChildSummary.trim();
+    if (!summary || creatingChild) return;
+    try {
+      setCreatingChild(true);
+      setCreateChildError(null);
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${base}/api/activities/${activity.id}/children`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ summary }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCreateChildError((data && (data.error || data.message)) || 'Failed to create child activity');
+        return;
+      }
+      setChildActivities((prev) => [data, ...prev]);
+      setNewChildSummary('');
+      setIsAddingChild(false);
+    } catch (err) {
+      console.error('Create child failed:', err);
+      setCreateChildError('Failed to create child activity');
+    } finally {
+      setCreatingChild(false);
+    }
+  };
   const fallback = SCOE_SAMPLE_FALLBACKS[activity.key] || null;
   const description = activity.description || fallback?.description || '';
   const assigneeLabel = userLabel(activity.assignee) || fallback?.assignee || 'Unassigned';
@@ -126,10 +175,16 @@ export default function ActivityDetailExperience({
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
   const activityHistory = getActivityHistory(activity, assigneeLabel, reporterLabel, activityHistoryItems);
   const visibleHistory = activityHistory.slice(0, visibleHistoryCount);
-  const statusOptions = [
-    activity.currentStatus,
-    ...validStatuses.filter((status) => status.id !== activity.currentStatus?.id),
-  ].filter(Boolean);
+  // Prefer workspace-scoped full status list (to show all + disable invalid),
+  // but fall back to current+valid when not available.
+  const statusOptions = (
+    Array.isArray(activity?.workspaceStatuses) && activity.workspaceStatuses.length > 0
+      ? activity.workspaceStatuses
+      : [
+          activity.currentStatus,
+          ...validStatuses.filter((status) => status.id !== activity.currentStatus?.id),
+        ]
+  ).filter(Boolean);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,6 +268,27 @@ export default function ActivityDetailExperience({
           >
             {workspaceKey(activity.key)}
           </button>
+          {Array.isArray(activity.parentChain) && activity.parentChain.length > 0 && (
+            <>
+              {activity.parentChain.map((p: any) => (
+                <span key={p.id || p.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <ChevronRight size={13} />
+                  <button
+                    type="button"
+                    style={breadcrumbButtonStyle}
+                    onClick={() => {
+                      const workspaceId = activity.workspaceId || activity.workspace?.id;
+                      if (workspaceId && (p.key || p.id)) {
+                        window.location.href = `/workspaces/${workspaceId}/activities/${p.key || p.id}`;
+                      }
+                    }}
+                  >
+                    {p.key || p.id}
+                  </button>
+                </span>
+              ))}
+            </>
+          )}
           <ChevronRight size={13} />
           <button
             type="button"
@@ -233,6 +309,105 @@ export default function ActivityDetailExperience({
       </div>
       {headerActions}
     </div>
+  );
+
+  const shouldShowChildActivities = (activity.activityTypeLevel ?? 1) > 0;
+
+  const childrenSection = !shouldShowChildActivities ? null : (
+    <section style={detailSectionStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <label style={{ ...detailLabelStyle, marginBottom: 0 }}>Child Activities</label>
+        <ActionButton
+          text="Add child"
+          icon={Plus}
+          color="gray"
+          enabled={!creatingChild}
+          onClick={() => setIsAddingChild(true)}
+        />
+      </div>
+      <div style={{ height: 8 }} />
+      {isAddingChild && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+          <input
+            value={newChildSummary}
+            onChange={(e) => setNewChildSummary(e.target.value)}
+            placeholder="Child summary…"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              padding: '8px 10px',
+              border: '1px solid #EAECF0',
+              borderRadius: 8,
+              fontSize: 13,
+              outline: 'none',
+            }}
+            disabled={creatingChild}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleCreateChild();
+              if (e.key === 'Escape') setIsAddingChild(false);
+            }}
+          />
+          <ActionButton text="Create" color="black" enabled={!creatingChild && Boolean(newChildSummary.trim())} onClick={() => void handleCreateChild()} />
+          <ActionButton text="Cancel" color="gray" enabled={!creatingChild} onClick={() => setIsAddingChild(false)} />
+        </div>
+      )}
+      {createChildError ? <div style={{ ...detailCardStyle, borderColor: '#FDA29B', background: '#FEF3F2', color: '#B42318' }}>{createChildError}</div> : null}
+
+      {childActivities.length > 0 ? (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ background: '#F9FAFB' }}>
+                <th style={childThStyle}></th>
+                <th style={childThStyle}>Key</th>
+                <th style={childThStyle}>Summary</th>
+                <th style={childThStyle}>Assignee</th>
+                {surface === 'page' && <th style={childThStyle}>Priority</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {childActivities.map((c: any) => {
+                const IconComponent = c.activityType?.icon ? (LucideIcons as any)[c.activityType.icon] : null;
+                const assigneeLabel = c.assignee?.fullName || c.assignee?.email || '';
+                return (
+                  <tr
+                    key={c.id}
+                    style={{ borderBottom: '1px solid #EAECF0', cursor: 'pointer' }}
+                    onClick={() => {
+                      const workspaceId = activity.workspaceId || activity.workspace?.id;
+                      if (workspaceId && (c.key || c.id)) {
+                        window.location.href = `/workspaces/${workspaceId}/activities/${c.key || c.id}`;
+                      }
+                    }}
+                  >
+                    <td style={childTdStyle}>
+                      {IconComponent ? <IconComponent size={16} style={{ color: c.activityType?.color || '#667085' }} /> : null}
+                    </td>
+                    <td style={{ ...childTdStyle, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap' }}>
+                      {c.key}
+                    </td>
+                    <td style={childTdStyle}>{c.summary}</td>
+                    <td style={childTdStyle}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={childAvatarStyle}>
+                          {(assigneeLabel || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        {surface === 'page' ? (
+                          <span style={{ fontSize: 12, color: '#344054' }}>{assigneeLabel || 'Unassigned'}</span>
+                        ) : null}
+                      </div>
+                    </td>
+                    {surface === 'page' && <td style={childTdStyle}>—</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div style={emptyTextStyle}>No child activities.</div>
+      )}
+    </section>
   );
 
   const main = (
@@ -265,6 +440,7 @@ export default function ActivityDetailExperience({
         )}
       </section>
 
+      {childrenSection}
       <StatusHistorySection items={statusHistory} />
       <ActivityAttachmentsSection activityId={activity.id} />
 
@@ -302,16 +478,13 @@ export default function ActivityDetailExperience({
         <label style={detailLabelStyle}>Properties</label>
         <div style={railSectionStyle}>
           <PropertyLabel label="Status" />
-          <select
-            value={activity.currentStatus?.id || ''}
+          <StatusSelector
+            currentStatusId={activity.currentStatus?.id || ''}
+            allStatuses={statusOptions}
+            validNextStatuses={validStatuses}
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
-            onChange={(event) => onMoveStatus?.(event.target.value)}
-            style={selectStyle}
-          >
-            {statusOptions.map((status: any) => (
-              <option key={status.id} value={status.id}>{status.name}</option>
-            ))}
-          </select>
+            onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
+          />
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
@@ -321,6 +494,30 @@ export default function ActivityDetailExperience({
               onClick={onShowWorkflow}
             />
           )}
+
+          {/* Parent must appear before Assignee */}
+          {fields.find((f) => f.fieldKey === 'PARENT') ? (
+            <>
+              <PropertyLabel label="Parent" />
+              <ActivitySelector
+                activityId={activity.id}
+                value={
+                  (() => {
+                    const pf = fields.find((f) => f.fieldKey === 'PARENT');
+                    const v = pf?.value;
+                    return v && typeof v === 'object' ? v : null;
+                  })()
+                }
+                onChange={(next) => {
+                  const pf = fields.find((f) => f.fieldKey === 'PARENT');
+                  if (!pf) return;
+                  onFieldSave(pf.fieldId, next);
+                }}
+                placeholder="No parent"
+                allowClear
+              />
+            </>
+          ) : null}
 
           <PropertyLabel label="Assignee" />
           <UserSelector
@@ -438,7 +635,7 @@ function StatusHistorySection({ items }: { items: Array<{ status: string; date: 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {items.map((item, index) => (
           <div key={`${item.status}-${index}`} style={statusHistoryRowStyle}>
-            <span style={{ ...statusBadgeStyle, borderColor: item.color || '#D0D5DD', color: item.color || '#344054', background: item.color ? `${item.color}1A` : '#F9FAFB' }}>{item.status}</span>
+            <StatusLabel statusName={item.status} statusCategory={undefined} color={item.color || null} />
             <span style={{ flex: 1, fontSize: 13, color: '#344054', fontVariantNumeric: 'tabular-nums' }}>{item.date}</span>
             <span style={mutedSmallStyle}>by {item.by}</span>
           </div>
@@ -697,6 +894,9 @@ const historyIconStyle: React.CSSProperties = { width: 32, height: 32, borderRad
 const historyTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054' };
 const mutedSmallStyle: React.CSSProperties = { margin: 0, fontSize: 12, color: '#667085' };
 const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', color: '#344054', cursor: 'pointer', fontSize: 13 };
+const childThStyle: React.CSSProperties = { textAlign: 'left', padding: '10px 12px', fontSize: 12, fontWeight: 600, color: '#667085', borderBottom: '1px solid #EAECF0' };
+const childTdStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 13, color: '#344054', verticalAlign: 'middle' };
+const childAvatarStyle: React.CSSProperties = { width: 22, height: 22, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600, flexShrink: 0 };
 const railStackStyle: React.CSSProperties = { ...detailCardStyle, display: 'flex', flexDirection: 'column', gap: 18 };
 const railSectionStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
 const railGroupTitleStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#667085' };

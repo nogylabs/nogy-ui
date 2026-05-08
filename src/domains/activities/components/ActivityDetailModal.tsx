@@ -174,16 +174,28 @@ export default function ActivityDetailModal({
       setSaveStatus('Saving...');
       
       const token = localStorage.getItem('token');
+      const fieldKey = activity?.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
+
+      const isParent = fieldKey === 'PARENT';
+      const parentPayload = { parentId: value && typeof value === 'object' ? value.id : (value || null) };
+
       const payload = fieldId === 'assigneeId'
         ? { assigneeId: value || null }
         : fieldId === 'reporterId'
           ? { reporterId: value || null }
-          : {
-              fieldUpdates: {
-                [fieldId]: value,
-              },
-            };
-      const response = await fetch(`${base}/api/activities/${activityId}`, {
+          : isParent
+            ? parentPayload
+            : {
+                fieldUpdates: {
+                  [fieldId]: value,
+                },
+              };
+
+      const url = isParent
+        ? `${base}/api/activities/${activityId}/parent`
+        : `${base}/api/activities/${activityId}`;
+
+      const response = await fetch(url, {
         method: 'PATCH',
         headers: { 
           Authorization: `Bearer ${token}`,
@@ -193,8 +205,24 @@ export default function ActivityDetailModal({
       });
 
       if (response.ok) {
-        const updatedActivity = await response.json();
-        setActivity(updatedActivity);
+        const updated = await response.json().catch(() => null);
+        if (isParent) {
+          setActivity((prev: any) => {
+            if (!prev) return prev;
+            const next = { ...prev, parentId: updated?.parentId ?? parentPayload.parentId, parent: updated?.parent ?? null };
+            if (Array.isArray(next.fields)) {
+              next.fields = next.fields.map((f: any) =>
+                f.fieldKey === 'PARENT'
+                  ? { ...f, value: updated?.parent ?? (parentPayload.parentId ? f.value : null) }
+                  : f
+              );
+            }
+            return next;
+          });
+        } else {
+          const updatedActivity = updated;
+          setActivity(updatedActivity);
+        }
         setSaveStatus('Saved');
         setTimeout(() => setSaveStatus(''), 2000);
       } else {

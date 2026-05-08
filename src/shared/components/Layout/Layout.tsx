@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban, Briefcase, ClipboardList } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban, Briefcase, ClipboardList } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
@@ -142,6 +142,7 @@ export default function Layout() {
             <Section title="Home">
               <NavLink to="/home" style={({ isActive }) => linkStyle(isActive)}><Home size={16} /> Home</NavLink>
               <NavLink to="/home/my-work" style={({ isActive }) => linkStyle(isActive)}><ClipboardList size={16} /> My work</NavLink>
+              <NavLink to="/home/search" style={({ isActive }) => linkStyle(isActive)}><Search size={16} /> Search</NavLink>
               <NavLink to="/home/workspaces" style={({ isActive }) => linkStyle(isActive)}><Briefcase size={16} /> Workspaces</NavLink>
               <NavLink to="/home/dashboards" style={({ isActive }) => linkStyle(isActive)}><LayoutDashboard size={16} /> Dashboards</NavLink>
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
@@ -234,6 +235,7 @@ export default function Layout() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 8px' }}>
             <NavLink to="/home" style={iconOnlyStyle}><Home size={20} /></NavLink>
             <NavLink to="/home/my-work" style={iconOnlyStyle}><ClipboardList size={20} /></NavLink>
+            <NavLink to="/home/search" style={iconOnlyStyle}><Search size={20} /></NavLink>
             <NavLink to="/home/workspaces" style={iconOnlyStyle}><Briefcase size={20} /></NavLink>
             <NavLink to="/home/dashboards" style={iconOnlyStyle}><LayoutDashboard size={20} /></NavLink>
             {selected && (

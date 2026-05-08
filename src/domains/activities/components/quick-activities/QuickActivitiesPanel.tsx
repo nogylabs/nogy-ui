@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ActivityQuickRow from './ActivityQuickRow';
 import type { ActivityQuickItem } from './activityQuickTypes';
+import ActionButton from '../../../../shared/components/ActionButton';
 
 function CardShell({ children }: { children: ReactNode }) {
   return (
@@ -60,24 +61,7 @@ export default function QuickActivitiesPanel({
             <div style={sectionTitleStyle}>{title}</div>
             {subtitle ? <div style={sectionSubtitleStyle}>{subtitle}</div> : null}
           </div>
-          <button
-            type="button"
-            onClick={() => navigate(viewAllHref)}
-            style={{
-              border: '1px solid #D0D5DD',
-              background: '#fff',
-              borderRadius: 8,
-              padding: '8px 10px',
-              fontSize: 12,
-              fontWeight: 800,
-              color: '#344054',
-              cursor: 'pointer',
-              flexShrink: 0,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {viewAllLabel}
-          </button>
+          <ActionButton text={viewAllLabel} color="gray" enabled onClick={() => navigate(viewAllHref)} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

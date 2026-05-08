@@ -3,6 +3,7 @@ import { Plus, Edit, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 type ActivityType = {
   id: string;
@@ -40,6 +41,11 @@ export default function ActivityTypeSchemes() {
   const [schemes, setSchemes] = useState<ActivityTypeScheme[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const [deleteScheme, setDeleteScheme] = useState<ActivityTypeScheme | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteWarningBullets, setDeleteWarningBullets] = useState<Array<string | { label: string; href?: string }>>(
+    []
+  );
 
   useEffect(() => {
     fetchSchemes();
@@ -66,12 +72,13 @@ export default function ActivityTypeSchemes() {
     navigate(`/settings/activity-schemes/${scheme.id}`);
   };
 
-  const handleDelete = async (scheme: ActivityTypeScheme) => {
-    if (!confirm(`Delete scheme "${scheme.name}"?`)) return;
+  const handleDelete = async () => {
+    if (!deleteScheme) return;
 
     try {
+      setDeleteLoading(true);
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const response = await fetch(`${base}/api/workspace-settings/activity-schemes/${scheme.id}`, {
+      const response = await fetch(`${base}/api/workspace-settings/activity-schemes/${deleteScheme.id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -82,10 +89,14 @@ export default function ActivityTypeSchemes() {
         return;
       }
 
+      setDeleteScheme(null);
+      setDeleteWarningBullets([]);
       fetchSchemes();
     } catch (error) {
       console.error('Delete error:', error);
       alert('Network error. Please try again.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -183,7 +194,30 @@ export default function ActivityTypeSchemes() {
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                       <ActionIconButton icon={Edit} onClick={() => handleEdit(scheme)} title="Edit scheme" />
-                      <ActionIconButton icon={Trash2} onClick={() => handleDelete(scheme)} title="Delete scheme" color="#B42318" />
+                      <ActionIconButton
+                        icon={Trash2}
+                        onClick={() => {
+                          setDeleteScheme(scheme);
+                          setDeleteWarningBullets([]);
+                          const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+                          fetch(`${base}/api/workspace-settings/activity-schemes/${scheme.id}/usage`, { credentials: 'include' })
+                            .then((r) => (r.ok ? r.json() : null))
+                            .then((data) => {
+                              const total: number | undefined = data?.total;
+                              const workspaces: Array<{ id: string; name: string; slug: string }> | undefined = data?.workspaces;
+                              if (typeof total !== 'number' || total <= 0) return;
+                              const bullets: Array<string | { label: string; href?: string }> = [];
+                              bullets.push(`${total} workspaces are using this scheme`);
+                              for (const w of (workspaces || []).slice(0, 8)) {
+                                bullets.push({ label: `${w.name} (${w.slug})`, href: `/workspaces/${w.id}/activities` });
+                              }
+                              setDeleteWarningBullets(bullets);
+                            })
+                            .catch(() => {});
+                        }}
+                        title="Delete scheme"
+                        color="#B42318"
+                      />
                     </div>
                   </td>
                 </tr>
@@ -192,6 +226,27 @@ export default function ActivityTypeSchemes() {
           </table>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteScheme)}
+        title="Delete Activity Type Scheme"
+        message={
+          <p style={{ margin: '12px 0 0' }}>
+            Delete <strong>"{deleteScheme?.name}"</strong>?
+          </p>
+        }
+        itemLabel={deleteScheme?.name || ''}
+        confirmLabel="Type the scheme name to confirm:"
+        confirmPlaceholder={deleteScheme?.name || ''}
+        confirmButtonLabel="Delete scheme"
+        warningBullets={deleteWarningBullets}
+        loading={deleteLoading}
+        onCancel={() => {
+          setDeleteScheme(null);
+          setDeleteWarningBullets([]);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

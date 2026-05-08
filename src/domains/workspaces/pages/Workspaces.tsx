@@ -1,48 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  FolderCode,
-  FolderClock,
-  FolderDot,
-  FolderGit2,
-  FolderRoot,
-  MoreVertical,
-  Plus,
-  Search,
-  Star,
-  Users,
-} from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
+import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
-
-function formatDateYmd(iso: string | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-// Helper function to get workspace type icon
-const getWorkspaceIcon = (type: string, size = 20) => {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
-};
+import WorkspaceEntityCard from '../components/WorkspaceEntityCard';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 type Workspace = {
   id: string;
@@ -67,10 +30,14 @@ export default function Workspaces() {
   const [searchQuery, setSearchQuery] = useState('');
   const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
   const [createOpen, setCreateOpen] = useState(false);
+  const [editWorkspace, setEditWorkspace] = useState<Pick<Workspace, 'id' | 'name' | 'slug' | 'type'> | null>(null);
+  const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const currentUser = getCurrentUser();
   const canCreateWorkspace =
     currentUser?.globalRole === 'SYSTEM_ADMIN' || currentUser?.globalRole === 'ADMIN';
+  const canManageWorkspace = canCreateWorkspace;
 
   useEffect(() => {
     fetchWorkspaces();
@@ -117,6 +84,52 @@ export default function Workspaces() {
           void fetchWorkspaces();
         }}
       />
+      <EditWorkspaceModal
+        isOpen={Boolean(editWorkspace)}
+        workspace={editWorkspace}
+        onClose={() => setEditWorkspace(null)}
+        onUpdated={() => void fetchWorkspaces()}
+      />
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteWorkspace)}
+        title="Delete workspace"
+        message={
+          <div>
+            This action is permanent. Deleting a workspace will remove its data and cannot be undone.
+          </div>
+        }
+        itemLabel={deleteWorkspace?.name || ''}
+        warningBullets={[
+          `This workspace contains ${deleteWorkspace?._count?.activities ?? 0} activities (tickets).`,
+          'Workspaces with child workspaces cannot be deleted.',
+        ]}
+        confirmButtonLabel={deleteLoading ? 'Deleting…' : 'Delete'}
+        loading={deleteLoading}
+        onCancel={() => {
+          if (deleteLoading) return;
+          setDeleteWorkspace(null);
+        }}
+        onConfirm={async () => {
+          if (!deleteWorkspace) return;
+          try {
+            setDeleteLoading(true);
+            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+            const res = await fetch(`${base}/api/workspaces/${deleteWorkspace.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              console.error('Failed to delete workspace:', data);
+              return;
+            }
+            setDeleteWorkspace(null);
+            await fetchWorkspaces();
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
+      />
       {/* Header */}
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
@@ -158,92 +171,20 @@ export default function Workspaces() {
             {filtered.map((ws) => {
               const isFav = !!favoriteIds[ws.id];
               return (
-                <div
+                <WorkspaceEntityCard
                   key={ws.id}
-                  style={cardStyle}
+                  workspace={ws}
+                  isFavorite={isFav}
+                  onToggleFavorite={() => setFavoriteIds((prev) => ({ ...prev, [ws.id]: !prev[ws.id] }))}
+                  canManage={canManageWorkspace}
+                  onEdit={
+                    canManageWorkspace
+                      ? () => setEditWorkspace({ id: ws.id, name: ws.name, slug: ws.slug, type: ws.type })
+                      : undefined
+                  }
+                  onDelete={canManageWorkspace ? () => setDeleteWorkspace(ws) : undefined}
                   onClick={() => navigate(`/workspaces/${ws.id}/activities`)}
-                  role="button"
-                  tabIndex={0}
-                >
-                  <div style={{ padding: 14 }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                        <div style={iconTileStyle}>{getWorkspaceIcon(ws.type, 22)}</div>
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontSize: 16,
-                              fontWeight: 800,
-                              color: '#111827',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {ws.name}
-                          </div>
-                          <div style={{ fontSize: 12, color: '#667085', marginTop: 2 }}>
-                            Updated {formatDateYmd(ws.updatedAt)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <button
-                          type="button"
-                          style={{ ...iconBtnStyle, color: isFav ? '#EAB308' : '#667085' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFavoriteIds((prev) => ({ ...prev, [ws.id]: !prev[ws.id] }));
-                          }}
-                          aria-label="Favorite workspace (mock)"
-                        >
-                          <Star size={16} fill={isFav ? 'currentColor' : 'none'} />
-                        </button>
-
-                        <button
-                          type="button"
-                          style={{ ...iconBtnStyle, cursor: 'not-allowed', opacity: 0.6 }}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label="Workspace actions (disabled)"
-                          disabled
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: 13, color: '#667085', marginTop: 10, minHeight: 38 }}>
-                      {ws.description || <span style={{ color: '#98A2B3' }}>No description</span>}
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 14,
-                        marginTop: 12,
-                        color: '#667085',
-                        fontSize: 13,
-                      }}
-                    >
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <Users size={16} />
-                        <span>
-                          {ws._count?.memberships ?? 0}{' '}
-                          {ws._count?.memberships === 1 ? 'member' : 'members'}
-                        </span>
-                      </div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <Activity size={16} />
-                        <span>
-                          {ws._count?.activities ?? 0}{' '}
-                          {ws._count?.activities === 1 ? 'activity' : 'activities'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                />
               );
             })}
           </div>
@@ -286,38 +227,6 @@ const gridStyle: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   gap: 14,
-};
-
-const cardStyle: React.CSSProperties = {
-  border: '1px solid #EAECF0',
-  borderRadius: 12,
-  background: '#fff',
-  cursor: 'pointer',
-};
-
-const iconTileStyle: React.CSSProperties = {
-  width: 48,
-  height: 48,
-  borderRadius: 12,
-  background: '#F2F4F7',
-  border: '1px solid #EAECF0',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  color: '#344054',
-  flexShrink: 0,
-};
-
-const iconBtnStyle: React.CSSProperties = {
-  width: 34,
-  height: 34,
-  borderRadius: 10,
-  border: '1px solid transparent',
-  background: 'transparent',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
 };
 
 const emptyWrapStyle: React.CSSProperties = {

@@ -58,6 +58,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
   const [screenFields, setScreenFields] = useState<ScreenField[]>([]);
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
+  const [parentId, setParentId] = useState<string | null>(null);
   const [reporterId, setReporterId] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, any>>({});
@@ -89,6 +90,11 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       setScreenFields([]);
     }
   }, [selectedTypeId, selectedWorkspaceId]);
+
+  useEffect(() => {
+    // Parent selection depends on workspace + type; reset to avoid invalid parentId.
+    setParentId(null);
+  }, [selectedWorkspaceId, selectedTypeId]);
 
   useEffect(() => {
     if (activityTypes.length > 0 && selectedWorkspaceId && !selectedTypeId) {
@@ -305,6 +311,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
           activityTypeId: selectedTypeId,
           summary,
           description,
+          parentId,
           reporterId: reporterId || null,
           assigneeId: assigneeId || null,
           customFields,
@@ -325,6 +332,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
 
       setSummary('');
       setDescription('');
+      setParentId(null);
       setReporterId(currentUser?.id || '');
       setAssigneeId('');
       setSelectedTypeId('');
@@ -353,6 +361,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     setSummary,
     description,
     setDescription,
+    parentId,
+    setParentId,
     reporterId,
     setReporterId,
     assigneeId,

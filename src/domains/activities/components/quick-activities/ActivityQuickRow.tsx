@@ -1,11 +1,11 @@
 import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { AssigneeAvatar, formatRelativeTime, getStatusBadgeStyles } from './activityQuickPresentation';
+import { AssigneeAvatar, formatRelativeTime } from './activityQuickPresentation';
 import type { ActivityQuickItem } from './activityQuickTypes';
+import StatusLabel from '../../../../shared/components/StatusLabel';
 
 export default function ActivityQuickRow({ item }: { item: ActivityQuickItem }) {
   const navigate = useNavigate();
-  const badge = getStatusBadgeStyles(item);
 
   return (
     <div
@@ -27,21 +27,7 @@ export default function ActivityQuickRow({ item }: { item: ActivityQuickItem }) 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: '#1D4ED8' }}>{item.activityKey}</div>
-          <div
-            style={{
-              border: `1px solid ${badge.border}`,
-              background: badge.bg,
-              color: badge.fg,
-              borderRadius: 999,
-              padding: '2px 10px',
-              fontSize: 12,
-              fontWeight: 700,
-              lineHeight: '18px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {item.statusName}
-          </div>
+          <StatusLabel statusName={item.statusName} statusCategory={item.statusCategory} />
         </div>
         <div
           style={{

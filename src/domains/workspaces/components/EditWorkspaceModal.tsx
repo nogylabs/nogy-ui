@@ -92,7 +92,7 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
   const availableParents = workspaceOptions.filter((w) => {
     if (w.id === workspace?.id) return false;
     if (type === 'DEVELOPMENT') {
-      return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
+      return w.type === 'PORTFOLIO';
     }
     if (type === 'PROGRAM') {
       return w.type === 'PORTFOLIO';

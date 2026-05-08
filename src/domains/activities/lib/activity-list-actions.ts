@@ -33,32 +33,24 @@ export async function reorderActivities(
   activities: Activity[],
   draggedId: string,
   targetId: string,
+  mode: 'before' | 'after' | 'inside' = 'before',
 ): Promise<Activity[]> {
-  const targetIndex = activities.findIndex(a => a.id === targetId);
-  const draggedIndex = activities.findIndex(a => a.id === draggedId);
-
-  if (targetIndex === -1 || draggedIndex === -1) {
-    return activities;
-  }
-
-  const newActivities = [...activities];
-  const [draggedItem] = newActivities.splice(draggedIndex, 1);
-  newActivities.splice(targetIndex, 0, draggedItem);
-
   const token = localStorage.getItem('token');
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 
-  await fetch(`${base}/api/activities/reorder-bulk`, {
+  await fetch(`${base}/api/activities/reorder-tree`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      activityIds: newActivities.map(a => a.id),
-      workspaceId: workspaceId,
+      workspaceId,
+      draggedId,
+      targetId,
+      mode,
     }),
   });
 
-  return newActivities;
+  return activities;
 }

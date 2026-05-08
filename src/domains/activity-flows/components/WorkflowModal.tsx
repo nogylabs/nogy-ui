@@ -18,11 +18,13 @@ interface WorkflowModalProps {
   activityKey?: string;
 }
 
-// Same color scheme as FlowEditor
+// Palette must match StatusLabel (modern, non-legacy)
 const STATUS_COLORS = {
-  gray: { background: '#F5F5F5', text: '#666666' },
-  blue: { background: '#DAE8FC', text: '#6C8EBF' },
-  green: { background: '#D5E8D4', text: '#82B366' },
+  gray: { background: '#F3F4F6', text: '#374151', border: 'rgba(55, 65, 81, 0.4)' },
+  blue: { background: '#DBEAFE', text: '#1D4ED8', border: 'rgba(29, 78, 216, 0.4)' },
+  red: { background: '#FEE2E2', text: '#B91C1C', border: 'rgba(185, 28, 28, 0.4)' },
+  purple: { background: '#F3E8FF', text: '#7E22CE', border: 'rgba(126, 34, 206, 0.4)' },
+  green: { background: '#DCFCE7', text: '#15803D', border: 'rgba(21, 128, 61, 0.4)' },
 };
 
 // Define node types for React Flow
@@ -147,7 +149,7 @@ export default function WorkflowModal({
         {/* Header */}
         <div style={modalHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <GitBranch size={20} style={{ color: '#6C8EBF' }} />
+            <GitBranch size={20} style={{ color: '#1D4ED8' }} />
             <div>
               <h3 style={{ fontSize: 18, fontWeight: 600 }}>
                 {loading ? 'Loading...' : `${flowName || 'Workflow'} ${flowVersion ? `v${flowVersion}` : ''}`}

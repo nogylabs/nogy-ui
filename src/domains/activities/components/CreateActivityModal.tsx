@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { useActivityForm } from '../hooks/useActivityForm';
 import type { ScreenField } from '../hooks/useActivityForm';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ActivityTypeSelector from './ActivityTypeSelector';
 import UserSelector from '../../../shared/components/UserSelector';
 
@@ -14,6 +15,55 @@ type CreateActivityModalProps = {
 
 export default function CreateActivityModal({ open, onClose, onSuccess, defaultWorkspaceId }: CreateActivityModalProps) {
   const form = useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose });
+  const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+  const token = localStorage.getItem('token');
+  const parentWrapRef = useRef<HTMLDivElement | null>(null);
+  const [parentOpen, setParentOpen] = useState(false);
+  const [parentQuery, setParentQuery] = useState('');
+  const [parentLoading, setParentLoading] = useState(false);
+  const [parentItems, setParentItems] = useState<any[]>([]);
+
+  useEffect(() => {
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (!parentWrapRef.current) return;
+      if (!parentWrapRef.current.contains(e.target as Node)) setParentOpen(false);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, []);
+
+  useEffect(() => {
+    if (!parentOpen || !form.selectedWorkspaceId || !form.selectedTypeId) return;
+    let cancelled = false;
+    setParentLoading(true);
+    fetch(
+      `${base}/api/workspaces/${form.selectedWorkspaceId}/parent-candidates?childTypeId=${encodeURIComponent(
+        form.selectedTypeId
+      )}&limit=8&q=${encodeURIComponent(parentQuery)}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        setParentItems(Array.isArray(data?.items) ? data.items : []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setParentItems([]);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setParentLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [parentOpen, parentQuery, base, token, form.selectedWorkspaceId, form.selectedTypeId]);
+
+  const selectedParent = useMemo(() => {
+    if (!form.parentId) return null;
+    return parentItems.find((i) => i.id === form.parentId) || null;
+  }, [form.parentId, parentItems]);
 
   const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
     if (!iconName) return null;
@@ -279,6 +329,96 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                       placeholder="Select reporter"
                       allowClear={false}
                     />
+                  </div>
+
+                  {/* Parent (System Field) */}
+                  <div style={fieldStyle}>
+                    <label style={labelStyle}>Parent</label>
+                    <div ref={parentWrapRef} style={{ position: 'relative' }}>
+                      <div
+                        style={inputStyle}
+                        onClick={() => {
+                          if (!form.selectedWorkspaceId || !form.selectedTypeId) return;
+                          setParentOpen((o) => !o);
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {selectedParent ? `${selectedParent.key} — ${selectedParent.summary}` : 'No parent'}
+                          </div>
+                          {form.parentId ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                form.setParentId(null);
+                                setParentOpen(false);
+                                setParentQuery('');
+                              }}
+                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#667085' }}
+                              aria-label="Clear parent"
+                            >
+                              <X size={14} />
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {parentOpen ? (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 6px)',
+                            left: 0,
+                            right: 0,
+                            background: '#fff',
+                            border: '1px solid #EAECF0',
+                            borderRadius: 8,
+                            boxShadow: '0 12px 24px rgba(16, 24, 40, 0.12)',
+                            zIndex: 50,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <input
+                            value={parentQuery}
+                            onChange={(e) => setParentQuery(e.target.value)}
+                            placeholder="Search by key or summary..."
+                            style={{ ...inputStyle, border: 'none', borderBottom: '1px solid #EAECF0', borderRadius: 0 }}
+                            autoFocus
+                          />
+                          <div style={{ maxHeight: 240, overflow: 'auto' }}>
+                            {parentLoading ? (
+                              <div style={{ padding: 12, fontSize: 13, color: '#667085' }}>Loading…</div>
+                            ) : parentItems.length === 0 ? (
+                              <div style={{ padding: 12, fontSize: 13, color: '#667085' }}>No activities found</div>
+                            ) : (
+                              parentItems.map((it) => (
+                                <button
+                                  key={it.id}
+                                  type="button"
+                                  onClick={() => {
+                                    form.setParentId(it.id);
+                                    setParentOpen(false);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    padding: '10px 12px',
+                                    border: 'none',
+                                    background: '#fff',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <div style={{ fontSize: 13, fontWeight: 500, color: '#111827' }}>
+                                    {it.key} — {it.summary}
+                                  </div>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
 
                   {/* Assignee (System Field) */}

@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, FolderClock, FolderCode, FolderDot, FolderRoot } from 'lucide-react';
+
+export type WorkspaceTypeSelectorValue = 'PORTFOLIO' | 'DEVELOPMENT' | 'CUSTOM';
+
+type Option = {
+  value: WorkspaceTypeSelectorValue;
+  label: string;
+  icon: React.ComponentType<{ size?: number }>;
+};
+
+const OPTIONS: Option[] = [
+  { value: 'PORTFOLIO', label: 'Portfolio', icon: FolderRoot },
+  { value: 'DEVELOPMENT', label: 'Development', icon: FolderCode },
+  { value: 'CUSTOM', label: 'Custom', icon: FolderDot },
+];
+
+export default function WorkspaceTypeSelector({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: WorkspaceTypeSelectorValue;
+  onChange: (next: WorkspaceTypeSelectorValue) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  const selected = useMemo(() => OPTIONS.find((o) => o.value === value) || OPTIONS[0], [value]);
+  const SelectedIcon = selected.icon || FolderClock;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (!wrapRef.current) return;
+      if (!wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative' }}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((v) => !v)}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '10px 12px',
+          border: '1px solid #EAECF0',
+          borderRadius: 8,
+          background: disabled ? '#F9FAFB' : '#FFFFFF',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          color: '#111827',
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <span
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              border: '1px solid #EAECF0',
+              background: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: '0 0 auto',
+              color: '#344054',
+            }}
+          >
+            <SelectedIcon size={16} />
+          </span>
+          <span style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {selected.label}
+          </span>
+        </span>
+        <ChevronDown size={16} style={{ color: '#667085', flex: '0 0 auto' }} />
+      </button>
+
+      {open ? (
+        <div
+          role="listbox"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            left: 0,
+            right: 0,
+            background: '#FFFFFF',
+            border: '1px solid #EAECF0',
+            borderRadius: 10,
+            boxShadow: '0 12px 30px rgba(16,24,40,0.12)',
+            overflow: 'hidden',
+            zIndex: 50,
+          }}
+        >
+          {OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 12px',
+                  border: 'none',
+                  background: isSelected ? '#F9FAFB' : '#FFFFFF',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      border: '1px solid #EAECF0',
+                      background: '#FFFFFF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#344054',
+                    }}
+                  >
+                    <Icon size={16} />
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{opt.label}</span>
+                </span>
+                {isSelected ? <Check size={16} style={{ color: '#111827' }} /> : <span style={{ width: 16 }} />}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+

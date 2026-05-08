@@ -1,11 +1,25 @@
-import { GripVertical, Expand } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import StatusLabel from '../../../shared/components/StatusLabel';
+import { createPortal } from 'react-dom';
 
 type Activity = {
   id: string;
   key: string;
   summary: string;
   rank?: string | null;
+  parentId?: string | null;
+  workspace?: {
+    id: string;
+    slug: string;
+    name: string;
+  };
+  /** Hierarchy rendering helpers (computed in ActivityList) */
+  treeDepth?: number;
+  treeHasChildren?: boolean;
+  treeExpanded?: boolean;
+  activityTypeLevel?: number | null;
   activityType: {
     key: string;
     name: string;
@@ -34,6 +48,7 @@ type Activity = {
 type ActivityTableProps = {
   activities: Activity[];
   displayColumns: string[];
+  enableDragAndDrop?: boolean;
   highlightedActivityId: string | null;
   /** Row opened in split detail panel (visual ring) */
   selectedActivityId?: string | null;
@@ -46,6 +61,11 @@ type ActivityTableProps = {
   onDrop: (e: React.DragEvent, targetActivityId: string) => void;
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
+  onCloneClick?: (activityId: string) => void;
+  onDeleteClick?: (activityId: string) => void;
+  onToggleTreeExpand?: (activityId: string) => void;
+  dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
+  onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
 };
 
 const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
@@ -70,6 +90,7 @@ const formatDate = (dateString: string) => {
 export default function ActivityTable({
   activities,
   displayColumns,
+  enableDragAndDrop = true,
   highlightedActivityId,
   selectedActivityId = null,
   selectedActivities,
@@ -81,14 +102,60 @@ export default function ActivityTable({
   onDrop,
   onActivityClick,
   onExpandClick,
+  onCloneClick,
+  onDeleteClick,
+  onToggleTreeExpand,
+  dropIndicator,
+  onSetDropIndicator,
 }: ActivityTableProps) {
+  const [openMenuForId, setOpenMenuForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!openMenuForId) return;
+    const onDocMouseDown = () => setOpenMenuForId(null);
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, [openMenuForId]);
+
+  const portalMenu = useMemo(() => {
+    if (!openMenuForId || !menuPos) return null;
+    return createPortal(
+      <div style={{ ...menuStyle, position: 'fixed', top: menuPos.top, left: menuPos.left }} onMouseDown={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenMenuForId(null);
+            onCloneClick?.(openMenuForId);
+          }}
+          style={menuItemStyle}
+        >
+          <Copy size={16} />
+          Clone
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenMenuForId(null);
+            onDeleteClick?.(openMenuForId);
+          }}
+          style={{ ...menuItemStyle, color: '#B42318' }}
+        >
+          <Trash2 size={16} />
+          Delete
+        </button>
+      </div>,
+      document.body
+    );
+  }, [openMenuForId, menuPos, onCloneClick, onDeleteClick]);
+
   return (
     <div style={tableContainerStyle}>
       <table style={tableStyle}>
         <thead>
           <tr style={tableHeaderRowStyle}>
-            <th style={{ ...tableHeaderStyle, width: 24, padding: '12px 8px' }}></th>
-            <th style={{ ...tableHeaderStyle, width: 40, padding: '12px 8px' }}>
+            {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
+            <th style={{ ...tableHeaderStyle, width: 40, padding: '10px 8px' }}>
               <input
                 type="checkbox"
                 checked={selectedActivities.size === activities.length && activities.length > 0}
@@ -99,7 +166,7 @@ export default function ActivityTable({
             {displayColumns.map((col) => (
               <th key={col} style={tableHeaderStyle}>{col}</th>
             ))}
-            <th style={{ ...tableHeaderStyle, width: 40, padding: '12px 8px' }}></th>
+            <th style={{ ...tableHeaderStyle, width: 44, padding: '10px 8px' }}></th>
           </tr>
         </thead>
         <tbody>
@@ -112,18 +179,32 @@ export default function ActivityTable({
             return (
               <tr 
                 key={activity.id}
-                draggable
-                onDragStart={(e) => onDragStart(e, activity.id)}
-                onDragOver={onDragOver}
-                onDrop={(e) => onDrop(e, activity.id)}
+                draggable={enableDragAndDrop}
+                onDragStart={enableDragAndDrop ? (e) => onDragStart(e, activity.id) : undefined}
+                onDragOver={
+                  enableDragAndDrop
+                    ? (e) => {
+                        onDragOver(e);
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        const y = e.clientY - rect.top;
+                        const ratio = rect.height ? y / rect.height : 0.5;
+                        const nextMode: 'before' | 'after' | 'inside' =
+                          ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
+                        onSetDropIndicator?.({ targetId: activity.id, mode: nextMode });
+                      }
+                    : undefined
+                }
+                onDrop={enableDragAndDrop ? (e) => onDrop(e, activity.id) : undefined}
                 style={{
                   ...tableRowStyle,
+                  background: '#FFFFFF',
                   ...(isHighlighted ? {
                     background: '#FEF3C7',
                     transition: 'background 0.3s ease-out'
                   } : {}),
                   ...(isDragging ? {
                     opacity: 0.5,
+                    background: '#FFFFFF',
                   } : {}),
                   ...(isSelected ? {
                     background: '#EFF6FF',
@@ -132,6 +213,15 @@ export default function ActivityTable({
                     outline: '2px solid #111827',
                     outlineOffset: '-2px',
                   } : {}),
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'before'
+                    ? { borderTop: '2px solid #111827' }
+                    : {}),
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'after'
+                    ? { borderBottom: '2px solid #111827' }
+                    : {}),
+                  ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'inside'
+                    ? { boxShadow: 'inset 0 0 0 2px rgba(17,24,39,0.35)' }
+                    : {}),
                   cursor: 'pointer'
                 }}
                 ref={(el) => {
@@ -140,14 +230,16 @@ export default function ActivityTable({
                   }
                 }}
               >
+                {enableDragAndDrop ? (
+                  <td
+                    style={{ ...tableCellStyle, width: 24, padding: '10px 8px', cursor: 'grab' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <GripVertical size={16} style={{ color: '#D0D5DD' }} />
+                  </td>
+                ) : null}
                 <td 
-                  style={{ ...tableCellStyle, width: 24, padding: '12px 8px', cursor: 'grab' }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <GripVertical size={16} style={{ color: '#D0D5DD' }} />
-                </td>
-                <td 
-                  style={{ ...tableCellStyle, width: 40, padding: '12px 8px' }}
+                  style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleSelection(activity.id);
@@ -164,6 +256,16 @@ export default function ActivityTable({
                   let cellContent: React.ReactNode = null;
                   
                   switch (col) {
+                    case 'Workspace':
+                      cellContent = activity.workspace ? (
+                        <div style={{ display: 'grid', lineHeight: 1.2 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: '#111827' }}>{activity.workspace.slug}</span>
+                          <span style={{ fontSize: 12, color: '#667085' }}>{activity.workspace.name}</span>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: 12, color: '#667085' }}>-</span>
+                      );
+                      break;
                     case 'Type':
                       cellContent = (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -175,6 +277,42 @@ export default function ActivityTable({
                       );
                       break;
                     case 'Key':
+                      if (activity.treeDepth !== undefined) {
+                        const indent = Math.max(0, activity.treeDepth) * 20;
+                        const hasChildren = Boolean(activity.treeHasChildren);
+                        const isExpanded = Boolean(activity.treeExpanded);
+                        cellContent = (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: indent }}>
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleTreeExpand?.(activity.id);
+                                }}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  padding: 2,
+                                  borderRadius: 6,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                                title={isExpanded ? 'Collapse' : 'Expand'}
+                              >
+                                {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                              </button>
+                            ) : (
+                              <div style={{ width: 20 }} />
+                            )}
+                            <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                              {activity.key}
+                            </span>
+                          </div>
+                        );
+                        break;
+                      }
                       cellContent = (
                         <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
                           {activity.key}
@@ -216,18 +354,11 @@ export default function ActivityTable({
                       break;
                     case 'Status':
                       cellContent = (
-                        <div
-                          style={{
-                            ...statusBadgeStyle,
-                            background: activity.currentStatus.color 
-                              ? `${activity.currentStatus.color}20` 
-                              : '#F3F4F6',
-                            color: activity.currentStatus.color || '#667085',
-                            border: `1px solid ${activity.currentStatus.color || '#E5E7EB'}`,
-                          }}
-                        >
-                          {activity.currentStatus.name}
-                        </div>
+                        <StatusLabel
+                          statusName={activity.currentStatus.name}
+                          statusCategory={activity.currentStatus.category}
+                          color={activity.currentStatus.color}
+                        />
                       );
                       break;
                     case 'Updated':
@@ -252,19 +383,41 @@ export default function ActivityTable({
                   );
                 })}
                 <td 
-                  style={{ ...tableCellStyle, width: 40, padding: '12px 8px' }}
+                  style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onExpandClick(activity.id);
                   }}
                 >
-                  <Expand size={16} style={{ color: '#667085', cursor: 'pointer' }} />
+                  <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const next = openMenuForId === activity.id ? null : activity.id;
+                        setOpenMenuForId(next);
+                        if (next) {
+                          const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                          const menuWidth = 180;
+                          const left = Math.max(8, rect.right - menuWidth);
+                          const top = rect.bottom + 6;
+                          setMenuPos({ top, left });
+                        } else {
+                          setMenuPos(null);
+                        }
+                      }}
+                      style={actionsButtonStyle}
+                      aria-label="Row actions"
+                    >
+                      <MoreHorizontal size={16} />
+                    </button>
+                  </div>
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {portalMenu}
     </div>
   );
 }
@@ -272,9 +425,46 @@ export default function ActivityTable({
 const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible' };
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', minWidth: '100%' };
 const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const tableHeaderStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
+const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
 const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };
-const tableCellStyle: React.CSSProperties = { padding: '12px 16px' };
+const tableCellStyle: React.CSSProperties = { padding: '10px 12px' };
 const userBadgeStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
 const avatarStyle: React.CSSProperties = { width: 24, height: 24, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600 };
 const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 500 };
+
+const actionsButtonStyle: React.CSSProperties = {
+  border: '1px solid transparent',
+  background: 'transparent',
+  borderRadius: 8,
+  padding: 6,
+  cursor: 'pointer',
+  color: '#667085',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+};
+
+const menuStyle: React.CSSProperties = {
+  // positioned in portal (fixed)
+  minWidth: 180,
+  background: '#FFFFFF',
+  border: '1px solid #EAECF0',
+  borderRadius: 10,
+  boxShadow: '0 12px 30px rgba(16,24,40,0.12)',
+  overflow: 'hidden',
+  zIndex: 50,
+};
+
+const menuItemStyle: React.CSSProperties = {
+  width: '100%',
+  border: 'none',
+  background: '#FFFFFF',
+  padding: '10px 12px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  cursor: 'pointer',
+  fontSize: 13,
+  color: '#111827',
+  textAlign: 'left',
+};

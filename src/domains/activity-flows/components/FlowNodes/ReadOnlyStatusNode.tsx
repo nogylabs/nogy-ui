@@ -2,9 +2,11 @@ import { memo } from 'react';
 import { Handle, Position } from 'reactflow';
 
 const STATUS_COLORS = {
-  gray: { background: '#F5F5F5', text: '#666666' },
-  blue: { background: '#DAE8FC', text: '#6C8EBF' },
-  green: { background: '#D5E8D4', text: '#82B366' },
+  gray: { background: '#F3F4F6', text: '#374151', border: 'rgba(55, 65, 81, 0.4)' },
+  blue: { background: '#DBEAFE', text: '#1D4ED8', border: 'rgba(29, 78, 216, 0.4)' },
+  red: { background: '#FEE2E2', text: '#B91C1C', border: 'rgba(185, 28, 28, 0.4)' },
+  purple: { background: '#F3E8FF', text: '#7E22CE', border: 'rgba(126, 34, 206, 0.4)' },
+  green: { background: '#DCFCE7', text: '#15803D', border: 'rgba(21, 128, 61, 0.4)' },
 };
 
 type ReadOnlyStatusNodeProps = {
@@ -12,7 +14,7 @@ type ReadOnlyStatusNodeProps = {
     status: any;
     label: string;
     description: string;
-    colors: { background: string; text: string };
+    colors: { background: string; text: string; border?: string };
     isCurrentStatus?: boolean;
   };
   selected: boolean;
@@ -28,8 +30,8 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
     <div
       style={{
         ...nodeContainerStyle,
-        borderColor: data.isCurrentStatus ? '#6C8EBF' : '#EAECF0',
-        boxShadow: data.isCurrentStatus ? '0 0 0 2px #DAE8FC' : '0 2px 4px rgba(0,0,0,0.1)',
+        borderColor: data.isCurrentStatus ? (colors.border ?? '#EAECF0') : '#EAECF0',
+        boxShadow: data.isCurrentStatus ? `0 0 0 2px ${colors.background}` : '0 2px 4px rgba(0,0,0,0.1)',
       }}
     >
       {/* Header */}
@@ -50,36 +52,36 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
       {/* 12 Connection Ports - Hidden but functional for edge connections */}
       <>
         {/* Top ports - stacked source and target */}
-        <Handle type="target" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0 }} />
-        <Handle type="source" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0 }} />
-        <Handle type="target" position={Position.Top} id="TOP_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0 }} />
-        <Handle type="source" position={Position.Top} id="TOP_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0 }} />
-        <Handle type="target" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0 }} />
-        <Handle type="source" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0 }} />
+        <Handle type="target" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Top} id="TOP_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Top} id="TOP_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
 
         {/* Right ports - stacked source and target */}
-        <Handle type="target" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0 }} />
-        <Handle type="source" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0 }} />
-        <Handle type="target" position={Position.Right} id="RIGHT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0 }} />
-        <Handle type="source" position={Position.Right} id="RIGHT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0 }} />
-        <Handle type="target" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0 }} />
-        <Handle type="source" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0 }} />
+        <Handle type="target" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Right} id="RIGHT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Right} id="RIGHT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
 
         {/* Bottom ports - stacked source and target */}
-        <Handle type="target" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0 }} />
-        <Handle type="source" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0 }} />
-        <Handle type="target" position={Position.Bottom} id="BOTTOM_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0 }} />
-        <Handle type="source" position={Position.Bottom} id="BOTTOM_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0 }} />
-        <Handle type="target" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0 }} />
-        <Handle type="source" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0 }} />
+        <Handle type="target" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Bottom} id="BOTTOM_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Bottom} id="BOTTOM_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
 
         {/* Left ports - stacked source and target */}
-        <Handle type="target" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0 }} />
-        <Handle type="source" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0 }} />
-        <Handle type="target" position={Position.Left} id="LEFT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0 }} />
-        <Handle type="source" position={Position.Left} id="LEFT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0 }} />
-        <Handle type="target" position={Position.Left} id="LEFT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0 }} />
-        <Handle type="source" position={Position.Left} id="LEFT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0 }} />
+        <Handle type="target" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Left} id="LEFT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Left} id="LEFT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
+        <Handle type="target" position={Position.Left} id="LEFT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
+        <Handle type="source" position={Position.Left} id="LEFT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
       </>
     </div>
   );
@@ -115,7 +117,6 @@ const bodyStyle: React.CSSProperties = {
 const handleStyle: React.CSSProperties = {
   width: 10,
   height: 10,
-  background: '#6C8EBF',
   border: '2px solid #fff',
   borderRadius: '50%',
 };

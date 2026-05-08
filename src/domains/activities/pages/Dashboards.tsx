@@ -22,7 +22,7 @@ export default function Dashboards() {
           <div style={titleStyle}>Dashboards Are Coming Soon!</div>
           <div style={subtitleStyle}>
             We're crafting something special for you. Think charts, graphs, and insights so good,
-            you'll want to frame them. 📊✨
+            you'll want to frame them.
           </div>
         </div>
 
