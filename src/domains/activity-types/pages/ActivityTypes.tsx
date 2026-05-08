@@ -117,8 +117,8 @@ export default function ActivityTypes() {
             {types.map((type) => (
               <tr key={type.id} style={rowStyle}>
                 <td style={{ ...cellStyle, textAlign: 'center' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 6, background: type.color || '#F3F4F6' }}>
-                    {renderIcon(type.icon, 18, '#fff')}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {renderIcon(type.icon, 20, type.color || '#667085')}
                   </div>
                 </td>
                 <td style={cellStyle}>{type.name}</td>

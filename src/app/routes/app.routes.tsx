@@ -84,7 +84,6 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
           <Route path="/workspaces/:id/report" element={<Report />} />
           <Route path="/workspaces/:id/settings" element={<WorkspaceSettings />} />
-          <Route path="/settings/workspaces" element={<ManageWorkspaces />} />
           <Route path="/account" element={<ManageAccount />} />
         </Route>
       </Route>
@@ -93,6 +92,7 @@ export default function AppRoutes() {
       <Route element={<AdminRoute />}>
         <Route element={<SettingsLayout />}>
           <Route path="/settings/system" element={<SystemSettings />} />
+          <Route path="/settings/workspaces" element={<ManageWorkspaces />} />
           <Route path="/settings/users" element={<ManageUsers />} />
           <Route path="/settings/access-requests" element={<AccessRequests />} />
           <Route path="/settings/apps" element={<ManageApps />} />
