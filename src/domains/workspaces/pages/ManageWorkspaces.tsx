@@ -3,6 +3,7 @@ import { Settings, Trash2, Plus, FolderCode, FolderGit2, FolderRoot, FolderDot, 
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 
 // Helper function to get workspace type icon
 const getWorkspaceIcon = (type: string) => {
@@ -29,6 +30,7 @@ type Workspace = {
   type: string;
   path: string;
   createdAt: string;
+  _count?: { activities: number };
 };
 
 export default function ManageWorkspaces() {
@@ -37,7 +39,7 @@ export default function ManageWorkspaces() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
   const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     fetchWorkspaces();
@@ -65,34 +67,6 @@ export default function ManageWorkspaces() {
 
   const handleDeleteClick = (workspace: Workspace) => {
     setDeleteWorkspace(workspace);
-    setDeleteConfirmText('');
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deleteWorkspace || deleteConfirmText !== deleteWorkspace.name) {
-      return;
-    }
-
-    try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const response = await fetch(`${base}/api/workspaces/${deleteWorkspace.id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to delete workspace');
-        return;
-      }
-
-      setDeleteWorkspace(null);
-      setDeleteConfirmText('');
-      fetchWorkspaces();
-    } catch (err) {
-      console.error('Delete workspace error:', err);
-      alert('Network error. Please try again.');
-    }
   };
 
   if (loading) {
@@ -173,43 +147,48 @@ export default function ManageWorkspaces() {
       />
 
       {/* Delete Confirmation Modal */}
-      {deleteWorkspace && (
-        <div style={overlayStyle} onClick={() => setDeleteWorkspace(null)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16, color: '#B42318' }}>Delete Workspace</h3>
-            <p style={{ marginBottom: 16, color: '#344054' }}>
-              Are you sure you want to delete workspace <strong>"{deleteWorkspace.name}"</strong>?
-            </p>
-            <p style={{ marginBottom: 16, color: '#667085', fontSize: 14 }}>
-              Type the workspace name to confirm:
-            </p>
-            <input
-              type="text"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder={deleteWorkspace.name}
-              style={inputStyle}
-              autoFocus
-            />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
-              <button onClick={() => setDeleteWorkspace(null)} style={cancelBtnStyle}>
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                style={{
-                  ...deleteBtnStyleLarge,
-                  opacity: deleteConfirmText === deleteWorkspace.name ? 1 : 0.5,
-                  cursor: deleteConfirmText === deleteWorkspace.name ? 'pointer' : 'not-allowed',
-                }}
-                disabled={deleteConfirmText !== deleteWorkspace.name}
-              >
-                Delete Workspace
-              </button>
-            </div>
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteWorkspace)}
+        title="Delete workspace"
+        message={
+          <div>
+            This action is permanent. Deleting a workspace will remove its data and cannot be undone.
           </div>
-        </div>
-      )}
+        }
+        itemLabel={deleteWorkspace?.name || ''}
+        warningBullets={[
+          `This workspace contains ${deleteWorkspace?._count?.activities ?? 0} activities (tickets).`,
+          'Workspaces with child workspaces cannot be deleted.',
+        ]}
+        confirmButtonLabel={deleteLoading ? 'Deleting…' : 'Delete'}
+        loading={deleteLoading}
+        onCancel={() => {
+          if (deleteLoading) return;
+          setDeleteWorkspace(null);
+        }}
+        onConfirm={async () => {
+          if (!deleteWorkspace) return;
+          try {
+            setDeleteLoading(true);
+            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+            const response = await fetch(`${base}/api/workspaces/${deleteWorkspace.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}));
+              console.error('Failed to delete workspace:', data);
+              return;
+            }
+            setDeleteWorkspace(null);
+            await fetchWorkspaces();
+          } catch (err) {
+            console.error('Delete workspace error:', err);
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -284,57 +263,4 @@ const keyBadgeStyle: React.CSSProperties = {
 };
 
 
-const overlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0, 0, 0, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-};
-
-const modalStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: 12,
-  padding: 24,
-  width: '90%',
-  maxWidth: 500,
-  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const deleteBtnStyleLarge: React.CSSProperties = {
-  padding: '10px 20px',
-  border: 'none',
-  borderRadius: 8,
-  background: '#D92D20',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-
+// (delete modal styles removed; this page now reuses ConfirmDeleteModal)

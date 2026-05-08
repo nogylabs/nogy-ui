@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import { Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
@@ -11,9 +11,33 @@ import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared
 import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
+import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
+import SaveViewModal from '../components/SaveViewModal';
 
 export default function Search() {
   const { state: url, update: updateUrl } = useSearchUrlState();
+
+  // Pure helpers should be function declarations (hoisted) to avoid TDZ in prod bundles.
+  function csv(values: string[]) {
+    return values.filter(Boolean).join(',');
+  }
+
+  function parseCsv(raw: string | null) {
+    return (raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function parseSortValue(raw: string | null) {
+    const v = (raw || '').trim();
+    if (!v) return { by: 'updatedAt', order: 'desc' as const };
+    const [by, order] = v.split(':').map((s) => s.trim());
+    return {
+      by: by || 'updatedAt',
+      order: order === 'asc' ? ('asc' as const) : ('desc' as const),
+    };
+  }
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +50,7 @@ export default function Search() {
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Updated']);
+  const [showSaveViewModal, setShowSaveViewModal] = useState(false);
 
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
@@ -192,8 +217,22 @@ export default function Search() {
     }
   };
 
-  const csv = (values: string[]) => values.filter(Boolean).join(',');
-  const parseCsv = (raw: string) => raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const sortState = useMemo(() => parseSortValue(sort), [sort]);
+
+  const saveViewQueryJson: SavedFilterQueryV1 = useMemo(() => {
+    return {
+      version: 1,
+      q: q || '',
+      workspaceIds: parseCsv(workspaceIds),
+      typeKeys: parseCsv(typeKeys),
+      statusKeys: parseCsv(statusKeys),
+      assigneeIds: parseCsv(assigneeIds),
+      reporterIds: parseCsv(reporterIds),
+      sort: { field: sortState.by, direction: sortState.order },
+      pageSize: pageSize ? Number(pageSize) : 50,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, workspaceIds, typeKeys, statusKeys, assigneeIds, reporterIds, sortState.by, sortState.order, pageSize]);
 
   const handleNextPage = () => {
     if (!nextCursor) return;
@@ -218,13 +257,6 @@ export default function Search() {
     updateUrl({ pageSize: next, cursor: null });
     setCursorBackStack([]);
     nextPageCacheRef.current = {};
-  };
-
-  const parseSortValue = (raw: string | null) => {
-    const v = (raw || '').trim();
-    if (!v) return { by: 'updatedAt', order: 'desc' as const };
-    const [by, order] = v.split(':').map((s) => s.trim());
-    return { by: by || 'updatedAt', order: order === 'asc' ? ('asc' as const) : ('desc' as const) };
   };
 
   const handleSortChange = (nextSort: string) => {
@@ -254,8 +286,6 @@ export default function Search() {
   const SPLIT_PANEL_MIN_WIDTH_PX = 960;
   const useSplitPanel = typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX;
   const showRightPanel = useSplitPanel && Boolean(selectedActivityId);
-
-  const sortState = useMemo(() => parseSortValue(sort), [sort]);
 
   const pageIndex = cursorBackStack.length + 1;
   const parsedPageSize = Number(pageSize || 50) || 50;
@@ -304,10 +334,19 @@ export default function Search() {
 
           <ActionButton text="Reset filters" icon={FilterX} color="gray" enabled onClick={handleResetFilters} />
 
+          <ActionButton text="Save view" icon={Filter} color="gray" enabled onClick={() => setShowSaveViewModal(true)} />
           <ActionButton text="Export" icon={Download} color="gray" enabled onClick={handleExport} title="Export search results to CSV" />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
+
+      <SaveViewModal
+        open={showSaveViewModal}
+        onClose={() => setShowSaveViewModal(false)}
+        users={users}
+        queryJson={saveViewQueryJson}
+        columnsJson={{ version: 1, visibleColumns: selectedColumns }}
+      />
 
       <div style={filtersRowStyle}>
         <div style={filtersGridStyle}>
