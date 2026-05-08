@@ -1,4 +1,4 @@
-import { Filter, Search } from 'lucide-react';
+import { Filter, Search, User, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
@@ -12,11 +12,15 @@ import {
   type SavedFilterQueryV1,
 } from '../../../shared/lib/savedFiltersApi';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
+import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
+import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 
 export default function Filters() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scope, setScope] = useState<'ALL' | 'OWNED' | 'SHARED_WITH_ME'>('OWNED');
   const [owned, setOwned] = useState<SavedFilterListItem[]>([]);
   const [sharedWithMe, setSharedWithMe] = useState<SavedFilterListItem[]>([]);
   const [allUsers, setAllUsers] = useState<SavedFilterListItem[]>([]);
@@ -61,6 +65,23 @@ export default function Filters() {
   useEffect(() => {
     (async () => {
       try {
+        const res = await listFavorites();
+        const fav = res.items
+          .filter((f) => f.targetType === 'SAVED_FILTER')
+          .reduce((acc, f) => {
+            acc[f.targetId] = true;
+            return acc;
+          }, {} as Record<string, boolean>);
+        setFavoriteIds(fav);
+      } catch (e) {
+        console.warn('Failed to load favorites:', e);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
         const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
         const res = await fetch(`${baseApi}/api/search/options`);
         if (!res.ok) return;
@@ -73,12 +94,33 @@ export default function Filters() {
   }, []);
 
   const sections = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filterItems = (items: SavedFilterListItem[]) => {
+      if (!q) return items;
+      return items.filter((i) => {
+        const hay = `${i.name} ${i.description || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    };
+
+    const baseSections = [
+      { key: 'OWNED', title: 'My saved views', items: filterItems(owned) },
+      { key: 'SHARED_WITH_ME', title: 'Shared with me', items: filterItems(sharedWithMe) },
+      { key: 'ALL_USERS', title: 'All users', items: filterItems(allUsers) },
+    ];
+
+    const scoped =
+      scope === 'ALL'
+        ? baseSections
+        : baseSections.filter((s) => {
+            if (scope === 'OWNED') return s.key === 'OWNED';
+            if (scope === 'SHARED_WITH_ME') return s.key === 'SHARED_WITH_ME';
+            return true;
+          });
     return [
-      { title: 'My saved views', items: owned },
-      { title: 'Shared with me', items: sharedWithMe },
-      { title: 'All users', items: allUsers },
+      ...scoped.map(({ title, items }) => ({ title, items })),
     ].filter((s) => s.items.length > 0);
-  }, [owned, sharedWithMe, allUsers]);
+  }, [allUsers, owned, scope, searchQuery, sharedWithMe]);
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading saved views...</div>;
@@ -100,6 +142,32 @@ export default function Filters() {
         <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
           Save and share reusable Search configurations.
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
+          <div style={{ position: 'relative', flex: 1, maxWidth: 520 }}>
+            <Search
+              size={16}
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
+            />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search saved views..."
+              style={searchInputStyle}
+            />
+          </div>
+
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ActionToggleButton text="All" icon={Filter} selected={scope === 'ALL'} onClick={() => setScope('ALL')} />
+            <ActionToggleButton text="My views" icon={User} selected={scope === 'OWNED'} onClick={() => setScope('OWNED')} />
+            <ActionToggleButton
+              text="Shared with me"
+              icon={Users}
+              selected={scope === 'SHARED_WITH_ME'}
+              onClick={() => setScope('SHARED_WITH_ME')}
+            />
+          </div>
+        </div>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: 20 }}>
@@ -107,10 +175,10 @@ export default function Filters() {
           <div style={emptyWrapStyle}>
             <Search size={56} color="#98A2B3" />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginTop: 12 }}>
-              No saved views yet
+              {searchQuery.trim() ? 'No saved views found' : 'No saved views yet'}
             </div>
             <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-              Go to Search and save a view to see it here.
+              {searchQuery.trim() ? 'Try adjusting your search query' : 'Go to Search and save a view to see it here.'}
             </div>
           </div>
         ) : (
@@ -127,7 +195,18 @@ export default function Filters() {
                       item={item}
                       onClick={() => navigate(item.canonicalUrl)}
                       isFavorite={!!favoriteIds[item.id]}
-                      onToggleFavorite={() => setFavoriteIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
+                      onToggleFavorite={async () => {
+                        const isFav = !!favoriteIds[item.id];
+                        const next = !isFav;
+                        setFavoriteIds((prev) => ({ ...prev, [item.id]: next }));
+                        try {
+                          if (next) await createFavorite({ targetType: 'SAVED_FILTER', targetId: item.id });
+                          else await deleteFavorite({ targetType: 'SAVED_FILTER', targetId: item.id });
+                        } catch (e) {
+                          console.error('Failed to toggle favorite:', e);
+                          setFavoriteIds((prev) => ({ ...prev, [item.id]: isFav }));
+                        }
+                      }}
                       onCopy={async () => {
                         try {
                           await createSavedFilter({
@@ -216,6 +295,15 @@ const headerStyle: React.CSSProperties = {
   padding: 20,
   borderBottom: '1px solid #EAECF0',
   background: '#fff',
+};
+
+const searchInputStyle: React.CSSProperties = {
+  width: '100%',
+  border: '1px solid #D0D5DD',
+  borderRadius: 10,
+  padding: '10px 12px 10px 36px',
+  fontSize: 13,
+  outline: 'none',
 };
 
 const gridStyle: React.CSSProperties = {

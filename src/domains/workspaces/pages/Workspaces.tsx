@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
-import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
+import { FolderCode, FolderRoot, Search } from 'lucide-react';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from '../components/WorkspaceEntityCard';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
+import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 
 type Workspace = {
   id: string;
@@ -28,8 +29,8 @@ export default function Workspaces() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'PORTFOLIO' | 'DEVELOPMENT'>('ALL');
   const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
-  const [createOpen, setCreateOpen] = useState(false);
   const [editWorkspace, setEditWorkspace] = useState<Pick<Workspace, 'id' | 'name' | 'slug' | 'type'> | null>(null);
   const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -41,6 +42,23 @@ export default function Workspaces() {
 
   useEffect(() => {
     fetchWorkspaces();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await listFavorites();
+        const fav = res.items
+          .filter((f) => f.targetType === 'WORKSPACE')
+          .reduce((acc, f) => {
+            acc[f.targetId] = true;
+            return acc;
+          }, {} as Record<string, boolean>);
+        setFavoriteIds(fav);
+      } catch (e) {
+        console.warn('Failed to load favorites:', e);
+      }
+    })();
   }, []);
 
   const fetchWorkspaces = async () => {
@@ -60,16 +78,18 @@ export default function Workspaces() {
   };
 
   const filtered = useMemo(() => {
-    if (!searchQuery.trim()) return workspaces;
+    const typeFiltered =
+      typeFilter === 'ALL' ? workspaces : workspaces.filter((w) => w.type === typeFilter);
+    if (!searchQuery.trim()) return typeFiltered;
     const q = searchQuery.trim().toLowerCase();
-    return workspaces.filter((w) => {
+    return typeFiltered.filter((w) => {
       return (
         w.name.toLowerCase().includes(q) ||
         w.slug.toLowerCase().includes(q) ||
         (w.description || '').toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, workspaces]);
+  }, [searchQuery, typeFilter, workspaces]);
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading workspaces...</div>;
@@ -77,13 +97,6 @@ export default function Workspaces() {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <CreateWorkspaceModal
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => {
-          void fetchWorkspaces();
-        }}
-      />
       <EditWorkspaceModal
         isOpen={Boolean(editWorkspace)}
         workspace={editWorkspace}
@@ -134,12 +147,6 @@ export default function Workspaces() {
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Workspaces</div>
-          {canCreateWorkspace ? (
-            <button type="button" style={primaryBtnStyle} onClick={() => setCreateOpen(true)}>
-              <Plus size={16} />
-              Create Workspace
-            </button>
-          ) : null}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -153,6 +160,22 @@ export default function Workspaces() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search workspaces..."
               style={searchInputStyle}
+            />
+          </div>
+
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ActionToggleButton text="All" selected={typeFilter === 'ALL'} onClick={() => setTypeFilter('ALL')} />
+            <ActionToggleButton
+              text="Portfolio"
+              icon={FolderRoot}
+              selected={typeFilter === 'PORTFOLIO'}
+              onClick={() => setTypeFilter('PORTFOLIO')}
+            />
+            <ActionToggleButton
+              text="Development"
+              icon={FolderCode}
+              selected={typeFilter === 'DEVELOPMENT'}
+              onClick={() => setTypeFilter('DEVELOPMENT')}
             />
           </div>
         </div>
@@ -175,7 +198,17 @@ export default function Workspaces() {
                   key={ws.id}
                   workspace={ws}
                   isFavorite={isFav}
-                  onToggleFavorite={() => setFavoriteIds((prev) => ({ ...prev, [ws.id]: !prev[ws.id] }))}
+                  onToggleFavorite={async () => {
+                    const next = !isFav;
+                    setFavoriteIds((prev) => ({ ...prev, [ws.id]: next }));
+                    try {
+                      if (next) await createFavorite({ targetType: 'WORKSPACE', targetId: ws.id });
+                      else await deleteFavorite({ targetType: 'WORKSPACE', targetId: ws.id });
+                    } catch (e) {
+                      console.error('Failed to toggle favorite:', e);
+                      setFavoriteIds((prev) => ({ ...prev, [ws.id]: isFav }));
+                    }
+                  }}
                   canManage={canManageWorkspace}
                   onEdit={
                     canManageWorkspace
@@ -198,20 +231,6 @@ const headerStyle: React.CSSProperties = {
   padding: 20,
   borderBottom: '1px solid #EAECF0',
   background: '#fff',
-};
-
-const primaryBtnStyle: React.CSSProperties = {
-  background: '#111827',
-  border: '1px solid #111827',
-  color: '#fff',
-  borderRadius: 10,
-  padding: '10px 12px',
-  fontWeight: 800,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  fontSize: 13,
 };
 
 const searchInputStyle: React.CSSProperties = {
