@@ -5,7 +5,8 @@ import { ChevronDown, Filter, Settings, X } from 'lucide-react';
 import QuickActivitiesPanel from '../components/quick-activities/QuickActivitiesPanel';
 import type { ActivityQuickItem } from '../components/quick-activities/activityQuickTypes';
 import MyWorkQuickFiltersBar from '../components/my-work/MyWorkQuickFiltersBar';
-import { loadUiPreferences, saveUiPreferences, type UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
+import type { UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
+import { usePreferences } from '../../../shared/lib/usePreferences';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import ActionButton from '../../../shared/components/ActionButton';
 
@@ -29,15 +30,23 @@ type WorkItem = ActivityQuickItem & {
 };
 
 function withDefaults(prefs: UiPreferencesV1): Required<Pick<UiPreferencesV1, 'myWork'>> {
+  const defaultQuadrants: Record<MyWorkQuadrantId, QuadrantPrefs> = {
+    needsAttention: { statusKeys: ['BLOCKED', 'WAITING', 'ON_HOLD'] },
+    activeWork: { statusCategory: ['IN_PROGRESS'], statusKeys: ['IN_PROGRESS', 'REOPENED'] },
+    readyToStart: { statusCategory: ['TODO'], statusKeys: ['TODO', 'OPEN'] },
+    waiting: { statusKeys: ['WAITING', 'IN_REVIEW'] },
+  };
+
+  const incoming = prefs.myWork?.quadrants as any;
+  const quadrants: Record<MyWorkQuadrantId, QuadrantPrefs> = {
+    ...defaultQuadrants,
+    ...(incoming && typeof incoming === 'object' ? incoming : {}),
+  };
+
   return {
     myWork: prefs.myWork ?? {
       version: 1,
-      quadrants: {
-        needsAttention: { statusKeys: ['BLOCKED', 'WAITING'] },
-        activeWork: { statusCategory: ['IN_PROGRESS'], statusKeys: [] },
-        readyToStart: { statusCategory: ['TODO'], statusKeys: [] },
-        waiting: { statusKeys: ['WAITING', 'IN_REVIEW'] },
-      },
+      quadrants,
     },
   };
 }
@@ -46,42 +55,61 @@ export default function MyWork() {
   const navigate = useNavigate();
 
   const allCategories: ActivityStatusCategoryKey[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'];
-  const statuses: StatusMeta[] = [
+  const [statuses, setStatuses] = useState<StatusMeta[]>([
     { key: 'TODO', name: 'To Do', category: 'TODO' },
     { key: 'IN_PROGRESS', name: 'In Progress', category: 'IN_PROGRESS' },
     { key: 'IN_REVIEW', name: 'In Review', category: 'IN_PROGRESS' },
     { key: 'DONE', name: 'Done', category: 'DONE' },
     { key: 'BLOCKED', name: 'Blocked', category: 'BLOCKED' },
     { key: 'WAITING', name: 'Waiting', category: 'WAITING' },
-  ];
+  ]);
 
-  const [prefs, setPrefs] = useState<UiPreferencesV1>(() => loadUiPreferences());
-  const defaults = useMemo(() => withDefaults(prefs), [prefs]);
+  const { preferences: prefs, syncState, setNamespace } = usePreferences();
+  const defaults = useMemo(() => withDefaults((prefs || ({ version: 1 } as UiPreferencesV1)) as UiPreferencesV1), [prefs]);
   const [quadrants, setQuadrants] = useState<Record<MyWorkQuadrantId, QuadrantPrefs>>(
     () => (defaults.myWork.quadrants as any) ?? {},
   );
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   useEffect(() => {
-    // Ensure we render the migrated/default structure after initial load.
-    setQuadrants((prev) => (Object.keys(prev).length ? prev : ((defaults.myWork.quadrants as any) ?? {})));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Source statuses from the same catalogue as /settings/activity-statuses (system + custom).
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+        const res = await fetch(`${base}/api/workspace-settings/activity-statuses`, { credentials: 'include' });
+        if (!res.ok) return;
+        const data = (await res.json()) as Array<{ key: string; name: string; category: ActivityStatusCategoryKey }>;
+        if (cancelled) return;
+        const next = Array.isArray(data)
+          ? data
+              .filter((s) => s && typeof s.key === 'string' && typeof s.name === 'string' && typeof s.category === 'string')
+              .map((s) => ({ key: s.key, name: s.name, category: s.category }))
+          : [];
+        if (next.length) setStatuses(next);
+      } catch {
+        // keep fallback list
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    const next: UiPreferencesV1 = {
-      ...prefs,
-      version: 1,
-      myWork: { version: 1, quadrants },
-    };
-    setPrefs(next);
-    try {
-      saveUiPreferences(next);
-    } catch {
-      // ignore
-    }
+    // When preferences snapshot changes (local cache or server hydration), update runtime quadrants.
+    setQuadrants((defaults.myWork.quadrants as any) ?? {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quadrants]);
+  }, [prefs?.myWork, syncState]);
+
+  const handleSaveQuadrants = async (nextQuadrants: Record<MyWorkQuadrantId, QuadrantPrefs>) => {
+    setQuadrants(nextQuadrants);
+    if (syncState === 'hydrated') {
+      await setNamespace('myWork', { version: 1, quadrants: nextQuadrants } as any, { source: 'user' });
+    }
+    setCustomizeOpen(false);
+  };
 
   const [items, setItems] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,7 +240,7 @@ export default function MyWork() {
           categories={allCategories}
           quadrants={quadrants}
           onClose={() => setCustomizeOpen(false)}
-          onChange={setQuadrants}
+          onSave={handleSaveQuadrants}
         />
       )}
     </div>
@@ -224,17 +252,19 @@ function CustomizeDialog({
   categories,
   quadrants,
   onClose,
-  onChange,
+  onSave,
 }: {
   statuses: StatusMeta[];
   categories: ActivityStatusCategoryKey[];
   quadrants: Record<MyWorkQuadrantId, QuadrantPrefs>;
   onClose: () => void;
-  onChange: (next: Record<MyWorkQuadrantId, QuadrantPrefs>) => void;
+  onSave: (next: Record<MyWorkQuadrantId, QuadrantPrefs>) => void | Promise<void>;
 }) {
   const [openSection, setOpenSection] = useState<MyWorkQuadrantId>('needsAttention');
   const [search, setSearch] = useState('');
   const modalRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<Record<MyWorkQuadrantId, QuadrantPrefs>>(() => ({ ...quadrants }));
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -245,7 +275,11 @@ function CustomizeDialog({
     return () => document.removeEventListener('mousedown', onDown);
   }, [onClose]);
 
-  const current = quadrants?.[openSection] ?? {};
+  useEffect(() => {
+    setDraft({ ...quadrants });
+  }, [quadrants]);
+
+  const current = draft?.[openSection] ?? {};
   const selectedKeys = current.statusKeys ?? [];
   const selectedCats = current.statusCategory ?? [];
 
@@ -257,7 +291,7 @@ function CustomizeDialog({
   }, [statuses, search, selectedKeys]);
 
   const update = (next: QuadrantPrefs) => {
-    onChange({ ...quadrants, [openSection]: next });
+    setDraft({ ...draft, [openSection]: next });
   };
 
   const removeKey = (key: string) => {
@@ -281,7 +315,7 @@ function CustomizeDialog({
           <div>
             <div style={{ fontSize: 16, fontWeight: 900, color: '#111827' }}>Customize My Work</div>
             <div style={{ fontSize: 12, color: '#667085', marginTop: 2 }}>
-              Choose which statuses (by key/category) appear in each section (saved locally for now).
+              Choose which statuses appear in each section.
             </div>
           </div>
           <button type="button" style={iconCloseStyle} onClick={onClose} aria-label="Close customize dialog">
@@ -313,16 +347,14 @@ function CustomizeDialog({
                     onClick={() => toggleCategory(c)}
                     style={{
                       borderRadius: 999,
-                      padding: '6px 10px',
-                      fontSize: 12,
-                      fontWeight: 900,
-                      border: '1px solid #D0D5DD',
-                      background: active ? '#111827' : '#fff',
-                      color: active ? '#fff' : '#111827',
+                      padding: 0,
+                      border: 'none',
+                      background: active ? '#F2F4F7' : '#fff',
+                      color: '#111827',
                       cursor: 'pointer',
                     }}
                   >
-                    {c}
+                    <StatusLabel statusName={c === 'TODO' ? 'To Do' : c.replace('_', ' ')} statusCategory={c} />
                   </button>
                 );
               })}
@@ -339,11 +371,9 @@ function CustomizeDialog({
                     type="button"
                     style={{
                       borderRadius: 999,
-                      padding: '6px 10px',
-                      fontSize: 12,
-                      fontWeight: 900,
-                      border: '1px solid #D0D5DD',
-                      background: '#FFFFFF',
+                      padding: 0,
+                      border: 'none',
+                      background: 'transparent',
                       cursor: 'pointer',
                       color: '#111827',
                     }}
@@ -352,7 +382,7 @@ function CustomizeDialog({
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <StatusLabel
-                        statusName={key}
+                        statusName={statuses.find((s) => s.key === key)?.name || key}
                         statusCategory={statuses.find((s) => s.key === key)?.category}
                       />
                       <X size={12} />
@@ -374,18 +404,33 @@ function CustomizeDialog({
               {available.length === 0 ? (
                 <div style={{ padding: 12, fontSize: 13, color: '#667085' }}>No statuses found.</div>
               ) : (
-                available.map((s) => (
-                  <button key={s.key} type="button" style={modalListItemStyle} onClick={() => addKey(s.key)}>
-                    <span style={{ fontSize: 13, fontWeight: 900, color: '#111827' }}>{s.key}</span>
-                    <span style={{ fontSize: 12, color: '#667085', marginLeft: 10 }}>{s.name}</span>
-                    <span style={{ marginLeft: 'auto' }}>
-                      <StatusLabel statusName={s.category} statusCategory={s.category} />
-                    </span>
-                  </button>
-                ))
+                <div style={{ maxHeight: 5 * 40, overflowY: 'auto' }}>
+                  {available.map((s) => (
+                    <button key={s.key} type="button" style={modalListItemStyle} onClick={() => addKey(s.key)}>
+                      <StatusLabel statusName={s.name} statusCategory={s.category} />
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </div>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: 12, borderTop: '1px solid #EAECF0' }}>
+          <ActionButton text="Cancel" color="gray" enabled={!saving} onClick={onClose} />
+          <ActionButton
+            text={saving ? 'Saving…' : 'Save'}
+            color="black"
+            enabled={!saving}
+            onClick={async () => {
+              try {
+                setSaving(true);
+                await onSave(draft);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          />
         </div>
       </div>
     </div>
