@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import Layout from '../../shared/components/Layout/Layout';
 import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
 
@@ -14,8 +14,10 @@ import ActivityList from '../../domains/boards/list/pages/ListBoard';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
 import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
-import Report from '../../domains/activities/pages/Report';
 import Settings from '../../domains/workspaces/pages/Settings';
+import WorkspaceInsightsShell from '../../domains/workspaces/pages/WorkspaceInsightsShell';
+import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
+import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
@@ -53,6 +55,12 @@ import PrivateRoute from '../../domains/identity/components/PrivateRoute';
 import AdminRoute from '../../domains/identity/components/AdminRoute';
 import RootRedirect from '../../domains/identity/components/RootRedirect';
 
+function RedirectReportToInsights() {
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  if (!workspaceId) return <Navigate to="/home" replace />;
+  return <Navigate to={`/workspaces/${workspaceId}/insights`} replace />;
+}
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -78,12 +86,15 @@ export default function AppRoutes() {
           <Route path="/home/favorites" element={<Favorites />} />
           <Route path="/home/search" element={<Search />} />
           <Route path="/home/filters" element={<Filters />} />
+          <Route path="/home/boards" element={<HomeBoards />} />
           <Route path="/workspaces" element={<WorkspacePicker />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivityList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
-          <Route path="/workspaces/:id/report" element={<Report />} />
-          <Route path="/workspaces/:id/settings" element={<WorkspaceSettings />} />
+          <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />
+          <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
+          <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
+          <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
           <Route path="/account" element={<ManageAccount />} />
         </Route>
       </Route>

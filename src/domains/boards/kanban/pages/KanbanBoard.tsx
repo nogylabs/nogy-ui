@@ -17,6 +17,8 @@ import ActivityDetailPanel from '../../../activities/components/ActivityDetailPa
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
+import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
+import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
 import { getToken } from '../../../../shared/lib/auth';
 import {
   SortOption,
@@ -256,15 +258,15 @@ export default function KanbanBoard() {
   }
 
   if (board.type !== 'KANBAN') {
+    const catalog = BOARD_TYPE_CATALOG.find((t) => t.key === board.type);
+    const Icon = getBoardIconComponent(board.type);
+    const typeName = catalog?.name ?? board.type;
     return (
-      <div style={{ padding: '24px 32px' }}>
-        <div style={{ maxWidth: 600, margin: '0 auto', textAlign: 'center', padding: 60, background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 12 }}>
-          <h2 style={{ fontSize: 24, fontWeight: 600, marginBottom: 12, color: '#111827' }}>Coming Soon</h2>
-          <p style={{ fontSize: 14, lineHeight: 1.6, color: '#344054' }}>
-            This board type is coming soon. You can already create it and access it from the sidebar.
-          </p>
-        </div>
-      </div>
+      <ComingSoonSurface
+        icon={Icon}
+        title={`${typeName} board`}
+        description={`The ${typeName} board experience is not available yet. You can keep this board in the workspace — full runtime follows the product roadmap (see MOBA / multi-board plans).`}
+      />
     );
   }
 

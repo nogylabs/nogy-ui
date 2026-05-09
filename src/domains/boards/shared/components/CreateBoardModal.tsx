@@ -1,33 +1,27 @@
 import { useState } from 'react';
-import { X, Layout, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, Kanban } from 'lucide-react';
-
-type BoardType = {
-  key: string;
-  name: string;
-  icon: any;
-};
-
-const BOARD_TYPES: BoardType[] = [
-  { key: 'KANBAN', name: 'Kanban', icon: Kanban },
-  { key: 'SCRUM', name: 'Scrum', icon: Repeat2 },
-  { key: 'PI_PLANNING', name: 'PI Planning', icon: FolderKanban },
-  { key: 'ROADMAP', name: 'Roadmap', icon: GanttChart },
-  { key: 'REPORT', name: 'Report', icon: ChartNoAxesCombined },
-];
+import { X } from 'lucide-react';
+import { BOARD_TYPE_CATALOG, type BoardTypeCatalogEntry } from '../boardTypeCatalog';
 
 export default function CreateBoardModal({
   workspaceId,
+  workspaceSlug,
   onClose,
   onSuccess,
 }: {
   workspaceId: string;
+  /** Workspace key/slug used in board display names (e.g. `PROJ My board`). */
+  workspaceSlug: string;
   onClose: () => void;
   onSuccess: (boardId: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
-  const [boardType, setBoardType] = useState<BoardType | null>(null);
+  const [boardType, setBoardType] = useState<BoardTypeCatalogEntry | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+
+  const keyPart = (workspaceSlug || '').trim() || workspaceId.slice(0, 8);
+  const keyDisplay = keyPart.toUpperCase();
+  const previewFullName = [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
 
   const handleCreate = async () => {
     if (!boardName.trim()) {
@@ -54,7 +48,7 @@ export default function CreateBoardModal({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name: boardName,
+          name: boardName.trim(),
           type: boardType.key,
           workspaceId: workspaceId,
         }),
@@ -147,6 +141,14 @@ export default function CreateBoardModal({
             }}
             autoFocus
           />
+          <div style={{ marginTop: 8, fontSize: 12, color: '#667085' }}>
+            <span style={{ fontWeight: 600, color: '#344054' }}>Display name</span>
+            {previewFullName ? (
+              <span style={{ marginLeft: 6, fontFamily: 'ui-monospace, monospace', color: '#111827' }}>{previewFullName}</span>
+            ) : (
+              <span style={{ marginLeft: 6, fontStyle: 'italic' }}>— type a name to preview</span>
+            )}
+          </div>
         </div>
 
         <div style={{ marginBottom: 24 }}>
@@ -154,7 +156,7 @@ export default function CreateBoardModal({
             Board Type
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-            {BOARD_TYPES.map((type) => {
+            {BOARD_TYPE_CATALOG.map((type) => {
               const IconComponent = type.icon;
               return (
                 <button

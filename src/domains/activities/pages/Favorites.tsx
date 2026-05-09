@@ -1,10 +1,17 @@
-import { Filter, FolderCode, FolderRoot, Search, Star } from 'lucide-react';
+import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
 import { deleteFavorite, listFavorites, type FavoriteListItem } from '../../../shared/lib/favoritesApi';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import { getBoardIconComponent } from '../../boards/shared/boardTypeCatalog';
+
+/** UI preview only — live BOARD favorites in NG-084 (plan NG-085 Q3.3). */
+const MOCK_BOARD_FAVORITES = [
+  { id: 'ng085-mock-board-1', name: 'Example Kanban', type: 'KANBAN' as const },
+  { id: 'ng085-mock-board-2', name: 'Example MOBA', type: 'MOBA' as const },
+];
 
 export default function Favorites() {
   const navigate = useNavigate();
@@ -12,7 +19,10 @@ export default function Favorites() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<FavoriteListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'WORKSPACE' | 'SAVED_FILTER'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD'>('ALL');
+  const [mockBoardStars, setMockBoardStars] = useState<Record<string, boolean>>(() =>
+    MOCK_BOARD_FAVORITES.reduce((acc, b) => ({ ...acc, [b.id]: true }), {} as Record<string, boolean>),
+  );
 
   const refresh = async () => {
     const res = await listFavorites();
@@ -37,7 +47,8 @@ export default function Favorites() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((i) => {
-      if (typeFilter !== 'ALL' && i.cardType !== typeFilter) return false;
+      if (typeFilter !== 'ALL' && typeFilter !== 'BOARD' && i.cardType !== typeFilter) return false;
+      if (typeFilter === 'BOARD') return false;
       if (!q) return true;
       if (i.cardType === 'WORKSPACE') {
         const w = i.card;
@@ -49,6 +60,12 @@ export default function Favorites() {
       return hay.includes(q);
     });
   }, [items, searchQuery, typeFilter]);
+
+  const mockBoardsFiltered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return MOCK_BOARD_FAVORITES;
+    return MOCK_BOARD_FAVORITES.filter((b) => `${b.name} ${b.type}`.toLowerCase().includes(q));
+  }, [searchQuery]);
 
   const workspaces = useMemo(
     () => filteredItems.filter((i) => i.cardType === 'WORKSPACE'),
@@ -77,7 +94,7 @@ export default function Favorites() {
       <div style={headerStyle}>
         <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Favorites</div>
         <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-          Your starred workspaces and saved views.
+          Your starred workspaces and saved views. Board favorites below are a layout preview until NG-084 (mock only).
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
@@ -108,12 +125,48 @@ export default function Favorites() {
               selected={typeFilter === 'SAVED_FILTER'}
               onClick={() => setTypeFilter('SAVED_FILTER')}
             />
+            <ActionToggleButton
+              text="Boards"
+              icon={PanelsTopLeft}
+              selected={typeFilter === 'BOARD'}
+              onClick={() => setTypeFilter('BOARD')}
+            />
           </div>
         </div>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: 20 }}>
-        {filteredItems.length === 0 ? (
+        {typeFilter === 'BOARD' ? (
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#111827', marginBottom: 10 }}>Boards (preview)</div>
+            <div style={{ fontSize: 12, color: '#667085', marginBottom: 14 }}>
+              Mock data for NG-085 — starred boards will use the real favorites API in NG-084.
+            </div>
+            <div style={gridStyle}>
+              {mockBoardsFiltered.map((b) => {
+                const Icon = getBoardIconComponent(b.type);
+                const starred = !!mockBoardStars[b.id];
+                return (
+                  <div key={b.id} style={mockBoardCardStyle}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <Icon size={24} style={{ color: '#667085' }} />
+                      <button
+                        type="button"
+                        onClick={() => setMockBoardStars((prev) => ({ ...prev, [b.id]: !prev[b.id] }))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
+                        aria-label={starred ? 'Unstar' : 'Star'}
+                      >
+                        <Star size={18} fill={starred ? '#F59E0B' : 'none'} color={starred ? '#F59E0B' : '#98A2B3'} />
+                      </button>
+                    </div>
+                    <div style={{ fontWeight: 700, color: '#111827', marginTop: 10 }}>{b.name}</div>
+                    <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>{b.type}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : filteredItems.length === 0 && !(typeFilter === 'ALL' && mockBoardsFiltered.length) ? (
           <div style={emptyWrapStyle}>
             <Star size={56} color="#98A2B3" />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginTop: 12 }}>
@@ -191,6 +244,40 @@ export default function Favorites() {
                 </div>
               </div>
             ) : null}
+
+            {typeFilter === 'ALL' && mockBoardsFiltered.length > 0 ? (
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#111827', marginBottom: 10 }}>
+                  Boards (preview)
+                </div>
+                <div style={{ fontSize: 12, color: '#667085', marginBottom: 14 }}>
+                  Mock layout until NG-084 wires starred boards to the favorites API.
+                </div>
+                <div style={gridStyle}>
+                  {mockBoardsFiltered.map((b) => {
+                    const Icon = getBoardIconComponent(b.type);
+                    const starred = !!mockBoardStars[b.id];
+                    return (
+                      <div key={b.id} style={mockBoardCardStyle}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <Icon size={24} style={{ color: '#667085' }} />
+                          <button
+                            type="button"
+                            onClick={() => setMockBoardStars((prev) => ({ ...prev, [b.id]: !prev[b.id] }))}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
+                            aria-label={starred ? 'Unstar' : 'Star'}
+                          >
+                            <Star size={18} fill={starred ? '#F59E0B' : 'none'} color={starred ? '#F59E0B' : '#98A2B3'} />
+                          </button>
+                        </div>
+                        <div style={{ fontWeight: 700, color: '#111827', marginTop: 10 }}>{b.name}</div>
+                        <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>{b.type}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -217,6 +304,14 @@ const gridStyle: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   gap: 14,
+};
+
+const mockBoardCardStyle: React.CSSProperties = {
+  border: '1px solid #EAECF0',
+  borderRadius: 12,
+  padding: 16,
+  background: '#fff',
+  boxShadow: '0 1px 2px rgba(16, 24, 40, 0.06)',
 };
 
 const emptyWrapStyle: React.CSSProperties = {

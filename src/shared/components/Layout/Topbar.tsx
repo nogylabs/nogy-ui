@@ -13,7 +13,8 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
   const navigate = useNavigate();
-  const { id: workspaceId } = useParams<{ id?: string }>();
+  const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
+  const workspaceIdResolved = workspaceId || legacyWorkspaceId;
   
   // Get current user to check admin status
   const currentUser = getCurrentUser();
