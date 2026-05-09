@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -11,22 +11,28 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import ActivityCard from '../components/ActivityCard';
-import VirtualizedColumn from '../components/VirtualizedColumn';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
+import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
 import { getToken } from '../../../../shared/lib/auth';
+import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
+import type { ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
+import type { StatusTagOption } from '../../../../shared/components/StatusTagSelector';
 import {
   SortOption,
   getActivitiesForColumn,
   isColumnExceeded,
-  isLastColumn,
   createDndHandlers,
 } from '../lib/kanban-dnd';
+
+function csv(values: string[]) {
+  return values.filter(Boolean).join(',');
+}
 
 type ActivityStatus = {
   id: string;
@@ -84,7 +90,16 @@ export default function KanbanBoard() {
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<string | false | { type: 'column'; column: BoardColumn }>(false);
-  const [users, setUsers] = useState<any[]>([]);
+  /** Shared with Kanban toolbar selectors and Share modal — same source as `/home/search` (`GET /api/search/options`). */
+  const [catalogUsers, setCatalogUsers] = useState<UserSelectorOption[]>([]);
+  const [catalogTypes, setCatalogTypes] = useState<ActivityTypeTagOption[]>([]);
+  const [catalogStatuses, setCatalogStatuses] = useState<StatusTagOption[]>([]);
+  const [searchOptionsLoading, setSearchOptionsLoading] = useState(true);
+  const [boardActivityFilter, setBoardActivityFilter] = useState('');
+  const [filterAssigneeIds, setFilterAssigneeIds] = useState<string[]>([]);
+  const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
+  const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
+  const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
   const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
   );
@@ -105,9 +120,17 @@ export default function KanbanBoard() {
     if (workspaceId && boardId) {
       fetchBoard();
       fetchActivities();
-      fetchUsers();
+      fetchSearchFilterOptions();
       fetchWorkspaceStatuses();
     }
+  }, [workspaceId, boardId]);
+
+  useEffect(() => {
+    setBoardActivityFilter('');
+    setFilterAssigneeIds([]);
+    setFilterReporterIds([]);
+    setFilterTypeKeys([]);
+    setFilterStatusKeys([]);
   }, [workspaceId, boardId]);
 
   const fetchWorkspaceStatuses = async () => {
@@ -126,18 +149,31 @@ export default function KanbanBoard() {
     }
   };
 
-  const fetchUsers = async () => {
+  const fetchSearchFilterOptions = async () => {
+    setSearchOptionsLoading(true);
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/system/users`, {
+      const res = await fetch(`${base}/api/search/options`, {
         headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       });
-      if (!response.ok) return;
-      const data = await response.json();
-      setUsers(Array.isArray(data) ? data : (data.users || []));
-    } catch (_) {
-      // noop
+      if (!res.ok) throw new Error(`search options ${res.status}`);
+      const data = (await res.json()) as {
+        users?: UserSelectorOption[];
+        types?: ActivityTypeTagOption[];
+        statuses?: StatusTagOption[];
+      };
+      setCatalogUsers(Array.isArray(data.users) ? data.users : []);
+      setCatalogTypes(Array.isArray(data.types) ? data.types : []);
+      setCatalogStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+    } catch (e) {
+      console.error('Failed to load search filter options:', e);
+      setCatalogUsers([]);
+      setCatalogTypes([]);
+      setCatalogStatuses([]);
+    } finally {
+      setSearchOptionsLoading(false);
     }
   };
 
@@ -241,6 +277,44 @@ export default function KanbanBoard() {
     fetchActivities,
   });
 
+  const displayActivities = useMemo(() => {
+    let list = activities;
+    if (filterAssigneeIds.length > 0) {
+      list = list.filter((a) => a.assignee && filterAssigneeIds.includes(a.assignee.id));
+    }
+    if (filterReporterIds.length > 0) {
+      list = list.filter((a) => filterReporterIds.includes(a.reporter.id));
+    }
+    if (filterTypeKeys.length > 0) {
+      list = list.filter((a) => filterTypeKeys.includes(a.activityType.key));
+    }
+    if (filterStatusKeys.length > 0) {
+      list = list.filter((a) => filterStatusKeys.includes(a.currentStatus.key));
+    }
+    const t = boardActivityFilter.trim().toLowerCase();
+    if (!t) return list;
+    return list.filter(
+      (a) =>
+        a.summary.toLowerCase().includes(t) ||
+        a.key.toLowerCase().includes(t) ||
+        (a.assignee?.email || '').toLowerCase().includes(t) ||
+        (a.assignee?.fullName || '').toLowerCase().includes(t) ||
+        (a.reporter?.email || '').toLowerCase().includes(t) ||
+        (a.reporter?.fullName || '').toLowerCase().includes(t) ||
+        (a.activityType?.key || '').toLowerCase().includes(t) ||
+        (a.activityType?.name || '').toLowerCase().includes(t) ||
+        (a.currentStatus?.key || '').toLowerCase().includes(t) ||
+        (a.currentStatus?.name || '').toLowerCase().includes(t)
+    );
+  }, [
+    activities,
+    boardActivityFilter,
+    filterAssigneeIds,
+    filterReporterIds,
+    filterTypeKeys,
+    filterStatusKeys,
+  ]);
+
   if (loading && !board) {
     return (
       <div style={{ padding: '24px', textAlign: 'center' }}>
@@ -273,35 +347,63 @@ export default function KanbanBoard() {
   const sortedColumns = [...board.columns].sort((a, b) => a.orderIndex - b.orderIndex);
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#F9FAFB' }}>
-      <KanbanToolbar
-        boardName={board.name}
-        sortBy={sortBy}
-        showSortMenu={showSortMenu}
-        onBack={() => navigate(`/workspaces/${workspaceId}`)}
-        onSortChange={(sort) => {
-          setSortBy(sort);
-          setShowSortMenu(false);
-        }}
-        onToggleSortMenu={() => setShowSortMenu(!showSortMenu)}
-        onCloseSortMenu={() => setShowSortMenu(false)}
-        onSettings={() => setShowSettings('settings')}
-        onShare={() => setShowSettings('share')}
-      />
-
+    <BoardLayoutShell
+      toolbar={
+        <KanbanToolbar
+          boardName={board.name}
+          sortBy={sortBy}
+          showSortMenu={showSortMenu}
+          onBack={() => navigate(`/workspaces/${workspaceId}`)}
+          onSortChange={(sort) => {
+            setSortBy(sort);
+            setShowSortMenu(false);
+          }}
+          onToggleSortMenu={() => setShowSortMenu(!showSortMenu)}
+          onCloseSortMenu={() => setShowSortMenu(false)}
+          onSettings={() => setShowSettings('settings')}
+          onShare={() => setShowSettings('share')}
+          boardActivityFilter={boardActivityFilter}
+          onBoardActivityFilterChange={setBoardActivityFilter}
+          filterUsers={catalogUsers}
+          filterTypes={catalogTypes}
+          filterStatuses={catalogStatuses}
+          optionsLoading={searchOptionsLoading}
+          filterAssigneeIds={filterAssigneeIds}
+          onFilterAssigneeIdsChange={setFilterAssigneeIds}
+          filterReporterIds={filterReporterIds}
+          onFilterReporterIdsChange={setFilterReporterIds}
+          filterTypeKeys={filterTypeKeys}
+          onFilterTypeKeysChange={setFilterTypeKeys}
+          filterStatusKeys={filterStatusKeys}
+          onFilterStatusKeysChange={setFilterStatusKeys}
+          onOpenInSearch={() => {
+            const params = new URLSearchParams();
+            if (workspaceId) params.set('workspaceIds', workspaceId);
+            const q = boardActivityFilter.trim();
+            if (q) params.set('q', q);
+            if (filterAssigneeIds.length > 0) params.set('assigneeIds', csv(filterAssigneeIds));
+            if (filterReporterIds.length > 0) params.set('reporterIds', csv(filterReporterIds));
+            if (filterTypeKeys.length > 0) params.set('typeKeys', csv(filterTypeKeys));
+            if (filterStatusKeys.length > 0) params.set('statusKeys', csv(filterStatusKeys));
+            navigate(`/home/search?${params.toString()}`);
+          }}
+        />
+      }
+    >
       <div
         style={{
           flex: 1,
+          minWidth: 0,
           minHeight: 0,
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'stretch',
           overflow: 'hidden',
-          padding: '24px',
+          padding: 0,
           gap: 0,
         }}
       >
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden' }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', padding: '12px 16px' }}>
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -311,10 +413,9 @@ export default function KanbanBoard() {
           >
             <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
               {sortedColumns.map((column) => {
-                const columnActivities = getActivitiesForColumn(column, activities, workspaceStatuses);
-                const exceeded = isColumnExceeded(column, activities, workspaceStatuses);
-                const isDone = isLastColumn(column, board);
-                const bgColor = exceeded ? '#FEE2E2' : isDone ? '#D5E8D4' : '#fff';
+                const columnActivities = getActivitiesForColumn(column, displayActivities, workspaceStatuses);
+                const exceeded = isColumnExceeded(column, displayActivities, workspaceStatuses);
+                const bgColor = exceeded ? 'rgb(255 251 243)' : '#fff';
 
                 return (
                   <Column
@@ -372,7 +473,7 @@ export default function KanbanBoard() {
         <ShareModal
           boardId={boardId!}
           boardName={board.name}
-          users={users}
+          users={catalogUsers}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -381,7 +482,6 @@ export default function KanbanBoard() {
         <BoardSettingsModal
           board={board}
           workspaceStatuses={workspaceStatuses}
-          workspaceId={workspaceId!}
           onClose={() => setShowSettings(false)}
           onBoardUpdated={() => {
             fetchBoard();
@@ -402,7 +502,7 @@ export default function KanbanBoard() {
           }}
         />
       )}
-    </div>
+    </BoardLayoutShell>
   );
 }
 
@@ -414,7 +514,7 @@ function ShareModal({
 }: {
   boardId: string;
   boardName: string;
-  users: any[];
+  users: UserSelectorOption[];
   onClose: () => void;
 }) {
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -509,19 +609,24 @@ function Column({
   workspaceStatuses: ActivityStatus[];
   selectedActivityId: string | null;
 }) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
-    data: { type: 'column', columnId: column.id },
-  });
-
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
     : false;
+
+  const { setNodeRef, isOver } = useDroppable({
+    id: column.id,
+    data: { type: 'column', columnId: column.id },
+    /** Invalid columns must not participate in hit-testing or the last column can “win” collisions. */
+    disabled: Boolean(draggedActivity) && !canDrop,
+  });
 
   const columnStatuses = workspaceStatuses.filter((status) => column.statusMapping.includes(status.id));
   const hasMultipleStatuses = column.statusMapping.length > 1;
   const isDragFromThisColumn = draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id);
   const shouldShowZones = hasMultipleStatuses && draggedActivity && !isDragFromThisColumn;
+  const doneOnlyColumn =
+    columnStatuses.length > 0 &&
+    columnStatuses.every((s) => (s.category || '').trim().toUpperCase() === 'DONE');
 
   return (
     <div
@@ -536,6 +641,8 @@ function Column({
         flexDirection: 'column',
         opacity: isOver && canDrop ? 0.8 : 1,
         borderColor: isOver && canDrop ? '#3B82F6' : '#EAECF0',
+        borderTop: column.color ? `4px solid ${column.color}` : undefined,
+        boxSizing: 'border-box',
       }}
     >
       <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -548,7 +655,7 @@ function Column({
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px', position: 'relative' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px', position: 'relative' }}>
         {shouldShowZones ? (
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '2px' }}>
             {columnStatuses.slice(0, 3).map((status) => {
@@ -565,20 +672,37 @@ function Column({
                   status={status}
                   activities={zoneActivities}
                   canDrop={canDropInZone}
+                  dragging={Boolean(draggedActivity)}
                   onActivityClick={onActivityClick}
                   selectedActivityId={selectedActivityId}
                   height={`${100 / Math.min(columnStatuses.length, 3)}%`}
+                  doneStatusTint={(status.category || '').trim().toUpperCase() === 'DONE'}
                 />
               );
             })}
           </div>
+        ) : activities.length === 0 ? (
+          <div
+            style={{
+              padding: '24px',
+              textAlign: 'center',
+              color: '#667085',
+              fontSize: '14px',
+            }}
+          >
+            No activities
+          </div>
         ) : (
-          <VirtualizedColumn
-            activities={activities}
-            onActivityClick={onActivityClick}
-            showZones={false}
-            selectedActivityId={selectedActivityId}
-          />
+          activities.map((activity) => (
+            <div key={activity.id} style={{ marginBottom: '8px' }}>
+              <ActivityCard
+                activity={activity}
+                onClick={() => onActivityClick(activity.id)}
+                isSelected={selectedActivityId === activity.id}
+                doneColumnTint={doneOnlyColumn}
+              />
+            </div>
+          ))
         )}
       </div>
     </div>
@@ -591,20 +715,28 @@ function StatusZone({
   status,
   activities,
   canDrop,
+  dragging,
   onActivityClick,
   selectedActivityId,
   height,
+  doneStatusTint,
 }: {
   zoneId: string;
   columnId: string;
   status: ActivityStatus;
   activities: Activity[];
   canDrop: boolean;
+  dragging: boolean;
   onActivityClick: (activityId: string) => void;
   selectedActivityId: string | null;
   height: string;
+  doneStatusTint: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: zoneId, data: { type: 'zone', columnId, statusId: status.id } });
+  const { setNodeRef, isOver } = useDroppable({
+    id: zoneId,
+    data: { type: 'zone', columnId, statusId: status.id },
+    disabled: dragging && !canDrop,
+  });
   return (
     <div
       ref={setNodeRef}
@@ -629,6 +761,7 @@ function StatusZone({
               activity={activity}
               onClick={() => onActivityClick(activity.id)}
               isSelected={selectedActivityId === activity.id}
+              doneColumnTint={doneStatusTint}
             />
           </div>
         ))}

@@ -57,7 +57,7 @@ type FieldDefinition = {
 
 const SPLIT_PANEL_MIN_WIDTH_PX = 960;
 
-export default function ActivityList() {
+export default function ActivitiesList() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -132,7 +132,7 @@ export default function ActivityList() {
   }, [highlightedActivityId]);
 
   const fetchActivities = async () => {
-    console.log('=== ActivityList fetchActivities called ===');
+    console.log('=== ActivitiesList fetchActivities called ===');
     setLoading(true);
     try {
       const token = localStorage.getItem('token');

@@ -1,6 +1,13 @@
-import { Activity } from 'lucide-react';
-import EntityCard from '../../../../shared/components/entity-card/EntityCard';
+import { Activity, Copy, Pencil, Star, Trash2 } from 'lucide-react';
+import EntityCard, { type EntityCardProps } from '../../../../shared/components/entity-card/EntityCard';
 import { getBoardIconComponent } from '../boardTypeCatalog';
+
+/** Structured actions for `/home/boards` — always builds a non-empty ⋮ menu when provided. */
+export type BoardEntityCardHubMenu = {
+  onConfigureKanban?: () => void;
+  onClone: () => void;
+  onDelete: () => void;
+};
 
 function formatDateYmd(iso: string | undefined): string {
   if (!iso) return '—';
@@ -18,19 +25,38 @@ export type BoardEntityCardBoard = {
   type: string;
   updatedAt?: string;
   activityCount?: number;
+  workspaceId?: string;
   workspace?: { name: string; slug: string } | null;
 };
 
 export default function BoardEntityCard({
   board,
   onClick,
+  isFavorited,
+  onToggleFavorite,
+  menuItems,
+  hubMenu,
 }: {
   board: BoardEntityCardBoard;
   onClick?: () => void;
+  isFavorited?: boolean;
+  onToggleFavorite?: () => void;
+  menuItems?: EntityCardProps['menuItems'];
+  hubMenu?: BoardEntityCardHubMenu;
 }) {
   const Icon = getBoardIconComponent(board.type);
   const count = board.activityCount ?? 0;
   const ws = board.workspace;
+
+  const resolvedMenuItems: EntityCardProps['menuItems'] | undefined = hubMenu
+    ? [
+        ...(hubMenu.onConfigureKanban
+          ? [{ label: 'Edit', icon: Pencil, onClick: hubMenu.onConfigureKanban }]
+          : []),
+        { label: 'Copy', icon: Copy, onClick: hubMenu.onClone },
+        { label: 'Delete', icon: Trash2, tone: 'danger' as const, onClick: hubMenu.onDelete },
+      ]
+    : menuItems;
 
   return (
     <EntityCard
@@ -54,6 +80,22 @@ export default function BoardEntityCard({
           value: count,
         },
       ]}
+      actions={
+        onToggleFavorite
+          ? [
+              {
+                icon: Star,
+                ariaLabel: isFavorited ? 'Remove from favorites' : 'Add to favorites',
+                onClick: (e) => {
+                  e.stopPropagation();
+                  onToggleFavorite();
+                },
+                tone: isFavorited ? 'warning' : 'default',
+              },
+            ]
+          : undefined
+      }
+      menuItems={resolvedMenuItems}
       onClick={onClick}
     />
   );

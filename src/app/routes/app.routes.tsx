@@ -10,7 +10,7 @@ import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
 import Search from '../../domains/activities/pages/Search';
 import WorkspacePicker from '../../domains/workspaces/pages/WorkspacePicker';
-import ActivityList from '../../domains/boards/list/pages/ListBoard';
+import ActivitiesList from '../../domains/activities/pages/ActivitiesList';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
 import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
@@ -88,7 +88,7 @@ export default function AppRoutes() {
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
           <Route path="/workspaces" element={<WorkspacePicker />} />
-          <Route path="/workspaces/:workspaceId/activities" element={<ActivityList />} />
+          <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
           <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />

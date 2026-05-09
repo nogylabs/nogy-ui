@@ -1,4 +1,6 @@
-export type FavoriteTargetType = 'WORKSPACE' | 'SAVED_FILTER';
+import { getToken } from './auth';
+
+export type FavoriteTargetType = 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD';
 
 export type FavoriteListItem =
   | {
@@ -33,6 +35,21 @@ export type FavoriteListItem =
         canonicalUrl: string;
         updatedAt?: string;
       };
+    }
+  | {
+      id: string;
+      targetType: 'BOARD';
+      targetId: string;
+      createdAt: string;
+      cardType: 'BOARD';
+      card: {
+        id: string;
+        name: string;
+        type: string;
+        workspaceId: string;
+        updatedAt?: string;
+        workspace: { name: string; slug: string };
+      };
     };
 
 export type FavoritesListResponse = {
@@ -51,9 +68,16 @@ function getApiBase(): string {
   return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 }
 
+function authHeaders(): HeadersInit {
+  const h: Record<string, string> = {};
+  const token = getToken();
+  if (token) h.Authorization = `Bearer ${token}`;
+  return h;
+}
+
 export async function listFavorites(): Promise<FavoritesListResponse> {
   const base = getApiBase();
-  const res = await fetch(`${base}/api/favorites`);
+  const res = await fetch(`${base}/api/favorites`, { headers: authHeaders() });
   if (!res.ok) throw toError(`Failed to list favorites (${res.status})`, res.status);
   return (await res.json()) as FavoritesListResponse;
 }
@@ -62,7 +86,7 @@ export async function createFavorite(input: { targetType: FavoriteTargetType; ta
   const base = getApiBase();
   const res = await fetch(`${base}/api/favorites`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw toError(`Failed to create favorite (${res.status})`, res.status);
@@ -72,7 +96,7 @@ export async function deleteFavorite(input: { targetType: FavoriteTargetType; ta
   const base = getApiBase();
   const res = await fetch(`${base}/api/favorites/${input.targetType}/${encodeURIComponent(input.targetId)}`, {
     method: 'DELETE',
+    headers: authHeaders(),
   });
   if (!res.ok && res.status !== 204) throw toError(`Failed to delete favorite (${res.status})`, res.status);
 }
-

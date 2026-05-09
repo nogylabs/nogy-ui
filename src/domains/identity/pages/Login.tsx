@@ -59,7 +59,7 @@ export default function Login() {
       localStorage.setItem('token', data.token);
     }
     
-    navigate('/home');
+    navigate('/home', { replace: true });
   };
 
   return (

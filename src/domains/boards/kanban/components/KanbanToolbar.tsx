@@ -1,5 +1,25 @@
-import { ArrowLeft, Settings, Share2, ChevronDown, ArrowUpDown } from 'lucide-react';
+import { ArrowLeft, Settings, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import ActionButton from '../../../../shared/components/ActionButton';
+import UserSelector, { type UserSelectorOption } from '../../../../shared/components/UserSelector';
+import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
+import StatusTagSelector, { type StatusTagOption } from '../../../../shared/components/StatusTagSelector';
 import { SortOption, SORT_LABELS } from '../lib/kanban-dnd';
+
+const searchInputStyle: CSSProperties = {
+  width: '100%',
+  border: '1px solid #D0D5DD',
+  borderRadius: 10,
+  padding: '10px 12px 10px 36px',
+  fontSize: 13,
+  outline: 'none',
+};
+
+const filterControlWrapStyle: CSSProperties = {
+  minWidth: 160,
+  flex: '1 1 160px',
+  maxWidth: 220,
+};
 
 export interface KanbanToolbarProps {
   boardName: string;
@@ -11,6 +31,22 @@ export interface KanbanToolbarProps {
   onCloseSortMenu: () => void;
   onSettings: () => void;
   onShare: () => void;
+  boardActivityFilter: string;
+  onBoardActivityFilterChange: (value: string) => void;
+  /** Same catalog as `/home/search` (`GET /api/search/options`). */
+  filterUsers: UserSelectorOption[];
+  filterTypes: ActivityTypeTagOption[];
+  filterStatuses: StatusTagOption[];
+  optionsLoading: boolean;
+  filterAssigneeIds: string[];
+  onFilterAssigneeIdsChange: (ids: string[]) => void;
+  filterReporterIds: string[];
+  onFilterReporterIdsChange: (ids: string[]) => void;
+  filterTypeKeys: string[];
+  onFilterTypeKeysChange: (keys: string[]) => void;
+  filterStatusKeys: string[];
+  onFilterStatusKeysChange: (keys: string[]) => void;
+  onOpenInSearch: () => void;
 }
 
 export default function KanbanToolbar({
@@ -23,7 +59,24 @@ export default function KanbanToolbar({
   onCloseSortMenu,
   onSettings,
   onShare,
+  boardActivityFilter,
+  onBoardActivityFilterChange,
+  filterUsers,
+  filterTypes,
+  filterStatuses,
+  optionsLoading,
+  filterAssigneeIds,
+  onFilterAssigneeIdsChange,
+  filterReporterIds,
+  onFilterReporterIdsChange,
+  filterTypeKeys,
+  onFilterTypeKeysChange,
+  filterStatusKeys,
+  onFilterStatusKeysChange,
+  onOpenInSearch,
 }: KanbanToolbarProps) {
+  const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
+
   return (
     <div style={{ background: '#fff', borderBottom: '1px solid #EAECF0', padding: '16px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -120,6 +173,97 @@ export default function KanbanToolbar({
           >
             <Share2 size={20} />
           </button>
+        </div>
+      </div>
+
+      <div
+        style={{
+          marginTop: 14,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          width: '100%',
+        }}
+      >
+        <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 200, maxWidth: 400 }}>
+          <Search
+            size={16}
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: '#667085',
+              pointerEvents: 'none',
+            }}
+          />
+          <input
+            type="search"
+            value={boardActivityFilter}
+            onChange={(e) => onBoardActivityFilterChange(e.target.value)}
+            placeholder="Search activities…"
+            aria-label="Search activities on this board"
+            style={searchInputStyle}
+          />
+        </div>
+
+        <div style={filterControlWrapStyle}>
+          <UserSelector
+            users={filterUsers}
+            value={filterAssigneeIds}
+            onChange={(val) => onFilterAssigneeIdsChange(Array.isArray(val) ? val : val ? [val] : [])}
+            placeholder={ph('Any assignee')}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+
+        <div style={filterControlWrapStyle}>
+          <UserSelector
+            users={filterUsers}
+            value={filterReporterIds}
+            onChange={(val) => onFilterReporterIdsChange(Array.isArray(val) ? val : val ? [val] : [])}
+            placeholder={ph('Any reporter')}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+
+        <div style={filterControlWrapStyle}>
+          <ActivityTypeTagSelector
+            types={filterTypes}
+            value={filterTypeKeys}
+            onChange={onFilterTypeKeysChange}
+            placeholder={ph('Any type')}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+
+        <div style={filterControlWrapStyle}>
+          <StatusTagSelector
+            statuses={filterStatuses}
+            value={filterStatusKeys}
+            onChange={onFilterStatusKeysChange}
+            placeholder={ph('Any status')}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+          <ActionButton
+            text="Open in Search"
+            icon={ExternalLink}
+            color="gray"
+            onClick={onOpenInSearch}
+            title="Open full Search with this workspace and the same filters as the toolbar (assignee, reporter, type, status, text)"
+          />
         </div>
       </div>
     </div>
