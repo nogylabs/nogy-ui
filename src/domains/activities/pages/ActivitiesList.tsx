@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
-import { exportCSV, reorderActivities } from '../lib/activity-list-actions';
+import {
+  postWorkspaceActivitiesExportCsv,
+  postWorkspaceActivitySubtreeIds,
+  reorderActivities,
+} from '../lib/activity-list-actions';
+import ActivityFiltersBar from '../components/ActivityFiltersBar';
+import { useSearchUrlState } from '../components/search/useSearchUrlState';
+import type { UserSelectorOption } from '../../../shared/components/UserSelector';
+import type { StatusTagOption } from '../../../shared/components/StatusTagSelector';
+import type { ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -61,7 +70,67 @@ export default function ActivitiesList() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [loading, setLoading] = useState(true);
+  const { state: filterUrl, update: updateFilterUrl } = useSearchUrlState();
+
+  function csv(values: string[]) {
+    return values.filter(Boolean).join(',');
+  }
+
+  function parseCsv(raw: string | null) {
+    return (raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [filterUsers, setFilterUsers] = useState<UserSelectorOption[]>([]);
+  const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
+  const [filterStatuses, setFilterStatuses] = useState<StatusTagOption[]>([]);
+
+  const { q, assigneeIds, reporterIds, typeKeys, statusKeys, workspaceIds: filterWorkspaceIds } = filterUrl;
+
+  const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+
+  const optionsUrl = useMemo(() => {
+    const u = new URL(`${baseApi}/api/search/options`);
+    if (workspaceId) u.searchParams.set('workspaceIds', workspaceId);
+    return u.toString();
+  }, [baseApi, workspaceId]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    const run = async () => {
+      setOptionsLoading(true);
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(optionsUrl, {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (!res.ok) throw new Error(`options ${res.status}`);
+        const data = (await res.json()) as {
+          users: UserSelectorOption[];
+          types: ActivityTypeTagOption[];
+          statuses: StatusTagOption[];
+        };
+        setFilterUsers(Array.isArray(data.users) ? data.users : []);
+        setFilterTypes(Array.isArray(data.types) ? data.types : []);
+        setFilterStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+      } catch (e) {
+        console.error(e);
+        setFilterUsers([]);
+        setFilterTypes([]);
+        setFilterStatuses([]);
+      } finally {
+        setOptionsLoading(false);
+      }
+    };
+    void run();
+  }, [optionsUrl, workspaceId]);
+
+  const [listLoading, setListLoading] = useState(true);
+  const [fetchAttempted, setFetchAttempted] = useState(false);
   const [allActivities, setAllActivities] = useState<Activity[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -92,6 +161,17 @@ export default function ActivitiesList() {
     () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
   );
 
+  // NG-095 Critical 4: filters or workspace change clears selection (not pagination offset).
+  useEffect(() => {
+    setSelectedActivities(new Set());
+    setOffset(0);
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys]);
+
+  useEffect(() => {
+    setFetchAttempted(false);
+    setAllActivities([]);
+  }, [workspaceId]);
+
   useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
     const onChange = () => setUseSplitDetailPanel(mq.matches);
@@ -100,13 +180,31 @@ export default function ActivitiesList() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  const debounceActivitiesRef = useRef<number | null>(null);
+  const prevWorkspaceForFetch = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (workspaceId) {
-      fetchActivities();
-      fetchPreferences();
-      fetchFieldScheme();
+    if (!workspaceId) return;
+    if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
+    const wsChanged = prevWorkspaceForFetch.current !== workspaceId;
+    prevWorkspaceForFetch.current = workspaceId;
+
+    const run = () => {
+      void fetchActivities();
+      void fetchPreferences();
+      void fetchFieldScheme();
+    };
+
+    if (wsChanged) {
+      run();
+      return;
     }
-  }, [workspaceId]);
+    debounceActivitiesRef.current = window.setTimeout(run, 300);
+    return () => {
+      if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys]);
 
   useEffect(() => {
     const highlightId = searchParams.get('highlight');
@@ -132,49 +230,54 @@ export default function ActivitiesList() {
   }, [highlightedActivityId]);
 
   const fetchActivities = async () => {
-    console.log('=== ActivitiesList fetchActivities called ===');
-    setLoading(true);
+    if (!workspaceId) return;
+    setListLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      console.log('Fetching schemes...');
-      
-      const schemesRes = await fetch(`${base}/api/workspaces/${workspaceId}/schemes`, {
-        headers: { Authorization: `Bearer ${token}` },
+
+      const schemesRes = await fetch(`${baseApi}/api/workspaces/${workspaceId}/schemes`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
 
       if (schemesRes.ok) {
         const schemesData = await schemesRes.json();
         setHasScheme(!!schemesData.screenScheme);
-        console.log('Schemes response:', schemesData);
       }
 
-      console.log('Fetching activities...');
-      // Phase 1 hierarchy needs the full dataset so tree rows don't split across server pages.
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=1000&offset=0`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const qs = new URLSearchParams();
+      qs.set('limit', '1000');
+      qs.set('offset', '0');
+      if (q) qs.set('q', q);
+      if (assigneeIds) qs.set('assigneeIds', assigneeIds);
+      if (reporterIds) qs.set('reporterIds', reporterIds);
+      if (typeKeys) qs.set('typeKeys', typeKeys);
+      if (statusKeys) qs.set('statusKeys', statusKeys);
+
+      const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
 
       if (!response.ok) throw new Error('Failed to fetch activities');
-      
+
       const data = await response.json();
-      console.log('Activities response:', data);
       setAllActivities(data.activities || []);
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
-      console.log('Setting loading to false');
-      setLoading(false);
+      setListLoading(false);
+      setFetchAttempted(true);
     }
   };
 
   const fetchPreferences = async () => {
     try {
       const token = localStorage.getItem('token');
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/preferences`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/preferences`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
 
       if (response.ok) {
@@ -194,10 +297,10 @@ export default function ActivitiesList() {
   const fetchFieldScheme = async () => {
     try {
       const token = localStorage.getItem('token');
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/field-scheme`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/field-scheme`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
 
       if (response.ok) {
@@ -218,12 +321,12 @@ export default function ActivitiesList() {
   const savePreferences = async (preferenceType: string, preferenceValue: any) => {
     try {
       const token = localStorage.getItem('token');
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      
-      await fetch(`${base}/api/workspaces/${workspaceId}/preferences`, {
+
+      await fetch(`${baseApi}/api/workspaces/${workspaceId}/preferences`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ preferenceType, preferenceValue }),
@@ -304,21 +407,52 @@ export default function ActivitiesList() {
     return () => clearTimeout(t);
   }, [toastMessage]);
 
-  const toggleActivitySelection = (activityId: string) => {
-    const newSelection = new Set(selectedActivities);
-    if (newSelection.has(activityId)) {
-      newSelection.delete(activityId);
-    } else {
-      newSelection.add(activityId);
+  const toggleActivitySelection = async (activityId: string, hasChildren?: boolean) => {
+    if (!workspaceId) return;
+    if (!hasChildren) {
+      const newSelection = new Set(selectedActivities);
+      if (newSelection.has(activityId)) newSelection.delete(activityId);
+      else newSelection.add(activityId);
+      setSelectedActivities(newSelection);
+      return;
     }
-    setSelectedActivities(newSelection);
+    try {
+      const closure = await postWorkspaceActivitySubtreeIds(workspaceId, [activityId]);
+      const next = new Set(selectedActivities);
+      const removing = next.has(activityId);
+      if (removing) closure.forEach((id) => next.delete(id));
+      else closure.forEach((id) => next.add(id));
+      setSelectedActivities(next);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedActivities(new Set(visibleActivities.map(a => a.id)));
-    } else {
-      setSelectedActivities(new Set());
+  const handleSelectAll = async (checked: boolean) => {
+    if (!workspaceId) return;
+    const rootIds = visibleActivities.map((a) => a.id);
+    if (rootIds.length === 0) return;
+    try {
+      const closure = await postWorkspaceActivitySubtreeIds(workspaceId, rootIds);
+      if (checked) {
+        const merged = new Set(selectedActivities);
+        closure.forEach((id) => merged.add(id));
+        setSelectedActivities(merged);
+      } else {
+        const drop = new Set(closure);
+        setSelectedActivities(new Set([...selectedActivities].filter((id) => !drop.has(id))));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleExportSelected = async () => {
+    if (!workspaceId || selectedActivities.size === 0) return;
+    try {
+      await postWorkspaceActivitiesExportCsv(workspaceId, [...selectedActivities]);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -403,17 +537,13 @@ export default function ActivitiesList() {
     }
   }, [totalHierarchy, offset, limit]);
 
-  if (loading) {
-    return (
-      <div style={containerStyle}>
-        <div style={{ textAlign: 'center', padding: 40, color: '#667085' }}>
-          Loading activities...
-        </div>
-      </div>
-    );
-  }
+  const visibleRowIds = useMemo(() => visibleActivities.map((a) => a.id), [visibleActivities]);
+  const selectAllChecked =
+    visibleRowIds.length > 0 && visibleRowIds.every((id) => selectedActivities.has(id));
+  const selectAllIndeterminate =
+    visibleRowIds.some((id) => selectedActivities.has(id)) && !selectAllChecked;
 
-  if (!hasScheme) {
+  if (fetchAttempted && !hasScheme) {
     return (
       <div style={containerStyle}>
         <div style={emptyStateStyle}>
@@ -430,22 +560,6 @@ export default function ActivitiesList() {
           >
             Go to Settings
           </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (allActivities.length === 0) {
-    return (
-      <div style={containerStyle}>
-        <div style={emptyStateStyle}>
-          <ListTodo size={48} style={{ color: '#D0D5DD', marginBottom: 16 }} />
-          <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, color: '#111827' }}>
-            No activities yet
-          </h3>
-          <p style={{ color: '#667085', fontSize: 14 }}>
-            Create your first activity using the "+ Create" button in the top bar.
-          </p>
         </div>
       </div>
     );
@@ -472,15 +586,15 @@ export default function ActivitiesList() {
           Activities
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <ActionButton text="Export" icon={Download} color="gray" enabled onClick={() => exportCSV(workspaceId!, false)} title="Export current page to CSV" />
-          <ActionButton text="Export All" icon={Download} color="gray" enabled onClick={() => exportCSV(workspaceId!, true)} title="Export all activities to CSV" />
-          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
+          {/* IMP-095-2: counts → pager → Export → Settings */}
           <div style={paginationStyle}>
-            <span style={{ fontSize: 13, color: '#667085' }}>
+            <span style={{ fontSize: 13, color: '#667085', fontWeight: 400 }}>
               Showing {startIndex} - {endIndex} of {total}
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
               <button
+                type="button"
+                aria-label="Previous page"
                 onClick={handlePrevPage}
                 disabled={offset === 0}
                 style={{
@@ -492,6 +606,8 @@ export default function ActivitiesList() {
                 <ChevronLeft size={16} />
               </button>
               <button
+                type="button"
+                aria-label="Next page"
                 onClick={handleNextPage}
                 disabled={offset + limit >= total}
                 style={{
@@ -504,10 +620,72 @@ export default function ActivitiesList() {
               </button>
             </div>
           </div>
+          <ActionButton
+            text={selectedActivities.size ? `Export (${selectedActivities.size})` : 'Export'}
+            icon={Download}
+            color="gray"
+            enabled={selectedActivities.size > 0}
+            onClick={handleExportSelected}
+            title={selectedActivities.size ? 'Export selected activities to CSV' : 'Select activities to export'}
+          />
+          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
         </div>
       </div>
 
-      <div style={tableWrapStyle}>
+      <ActivityFiltersBar
+        mode="workspace"
+        workspaceId={workspaceId}
+        q={q}
+        workspaceIds={filterWorkspaceIds}
+        assigneeIds={assigneeIds}
+        reporterIds={reporterIds}
+        typeKeys={typeKeys}
+        statusKeys={statusKeys}
+        onUpdate={updateFilterUrl}
+        workspaces={[]}
+        users={filterUsers}
+        types={filterTypes}
+        statuses={filterStatuses}
+        optionsLoading={optionsLoading}
+        parseCsv={parseCsv}
+        csv={csv}
+      />
+
+      {listLoading && allActivities.length === 0 ? (
+        <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center', color: '#667085' }}>
+          Loading activities…
+        </div>
+      ) : allActivities.length === 0 ? (
+        <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center' }}>
+          <ListTodo size={48} style={{ color: '#D0D5DD', marginBottom: 16 }} />
+          <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, color: '#111827' }}>
+            {q || assigneeIds || reporterIds || typeKeys || statusKeys ? 'No matching activities' : 'No activities yet'}
+          </h3>
+          <p style={{ color: '#667085', fontSize: 14 }}>
+            {q || assigneeIds || reporterIds || typeKeys || statusKeys
+              ? 'Try adjusting filters or clear the search query.'
+              : 'Create your first activity using the "+ Create" button in the top bar.'}
+          </p>
+        </div>
+      ) : (
+      <div style={{ ...tableWrapStyle, position: 'relative' }}>
+        {listLoading ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'rgba(255,255,255,0.65)',
+              zIndex: 2,
+              fontSize: 14,
+              color: '#667085',
+            }}
+          >
+            Loading…
+          </div>
+        ) : null}
         <ActivityTable
           activities={visibleActivities}
           displayColumns={displayColumns}
@@ -515,6 +693,8 @@ export default function ActivitiesList() {
           selectedActivityId={detailActivityId}
           selectedActivities={selectedActivities}
           draggedActivityId={draggedActivityId}
+          selectAllChecked={selectAllChecked}
+          selectAllIndeterminate={selectAllIndeterminate}
           onSelectAll={handleSelectAll}
           onToggleSelection={toggleActivitySelection}
           onDragStart={handleDragStart}
@@ -539,6 +719,7 @@ export default function ActivitiesList() {
           onSetDropIndicator={setDropIndicator}
         />
       </div>
+      )}
     </>
   );
 

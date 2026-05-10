@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
-import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
-import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
-import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
-import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
+import type { UserSelectorOption } from '../../../shared/components/UserSelector';
+import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
+import type { StatusTagOption } from '../../../shared/components/StatusTagSelector';
+import type { ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
+import ActivityFiltersBar from '../components/ActivityFiltersBar';
+import { postSearchExportCsv } from '../lib/activity-list-actions';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 
@@ -84,19 +86,6 @@ export default function Search() {
     return url.toString();
   }, [baseApi]);
 
-  const exportUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/search/export`);
-    url.searchParams.set('format', 'csv');
-    if (q) url.searchParams.set('q', q);
-    if (sort) url.searchParams.set('sort', sort);
-    if (workspaceIds) url.searchParams.set('workspaceIds', workspaceIds);
-    if (assigneeIds) url.searchParams.set('assigneeIds', assigneeIds);
-    if (reporterIds) url.searchParams.set('reporterIds', reporterIds);
-    if (typeKeys) url.searchParams.set('typeKeys', typeKeys);
-    if (statusKeys) url.searchParams.set('statusKeys', statusKeys);
-    return url.toString();
-  }, [baseApi, q, sort, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
-
   useEffect(() => {
     const run = async () => {
       setOptionsLoading(true);
@@ -137,10 +126,10 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
 
-  // Clear selection when query changes (filters/search/sort/page size).
+  // NG-095 Critical 4: clear selection when filters change — not on cursor-only paging; not on sort-only change.
   useEffect(() => {
     setSelectedIds([]);
-  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
 
   const fetchItems = (immediate: boolean) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
@@ -192,27 +181,10 @@ export default function Search() {
   const displayColumns = useMemo(() => selectedColumns, [selectedColumns]);
 
   const handleExport = async () => {
+    if (selectedIds.length === 0) return;
     try {
-      const token = localStorage.getItem('token');
-      const exportRequestUrl = new URL(exportUrl);
-      if (selectedIds.length > 0) exportRequestUrl.searchParams.set('ids', selectedIds.join(','));
-
-      const res = await fetch(exportRequestUrl.toString(), {
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
-      const blob = await res.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `search-export.csv`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
+      await postSearchExportCsv(selectedIds);
     } catch (e) {
-      // Keep silent (same pattern as existing export helper); console is enough for MVP0.
       console.error(e);
     }
   };
@@ -314,13 +286,14 @@ export default function Search() {
         </div>
 
         <div style={headerRightStyle}>
-          <div style={{ fontSize: 13, color: '#475467', fontWeight: 700, whiteSpace: 'nowrap' }}>
-            {typeof totalCount === 'number' ? `${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} of ${totalCount.toLocaleString()}` : '—'}
-          </div>
-
-          <div style={{ fontSize: 13, color: '#475467', fontWeight: 700, whiteSpace: 'nowrap' }}>
-            Page {pageIndex.toLocaleString()} of {totalPages ? totalPages.toLocaleString() : '—'}
-          </div>
+          <span style={searchToolbarMetaStyle}>
+            {typeof totalCount === 'number'
+              ? `${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} of ${totalCount.toLocaleString()}`
+              : '—'}
+            {typeof totalCount === 'number' && totalPages
+              ? ` · Page ${pageIndex.toLocaleString()} of ${totalPages.toLocaleString()}`
+              : ''}
+          </span>
 
           <select value={pageSize} onChange={(e) => handlePageSizeChange(e.target.value)} style={pageSizeSelectStyle} aria-label="Page size">
             <option value="25">25</option>
@@ -329,13 +302,44 @@ export default function Search() {
             <option value="200">200</option>
           </select>
 
-          <ActionButton text="Prev" color="gray" enabled={cursorBackStack.length > 0} onClick={handlePrevPage} />
-          <ActionButton text="Next" color="gray" enabled={Boolean(nextCursor)} onClick={handleNextPage} />
+          <button
+            type="button"
+            aria-label="Previous page"
+            disabled={cursorBackStack.length === 0}
+            onClick={handlePrevPage}
+            style={{
+              ...searchPagerBtnStyle,
+              opacity: cursorBackStack.length === 0 ? 0.5 : 1,
+              cursor: cursorBackStack.length === 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next page"
+            disabled={!nextCursor}
+            onClick={handleNextPage}
+            style={{
+              ...searchPagerBtnStyle,
+              opacity: !nextCursor ? 0.5 : 1,
+              cursor: !nextCursor ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <ChevronRight size={16} />
+          </button>
 
           <ActionButton text="Reset filters" icon={FilterX} color="gray" enabled onClick={handleResetFilters} />
 
           <ActionButton text="Save view" icon={Filter} color="gray" enabled onClick={() => setShowSaveViewModal(true)} />
-          <ActionButton text="Export" icon={Download} color="gray" enabled onClick={handleExport} title="Export search results to CSV" />
+          <ActionButton
+            text={selectedIds.length ? `Export (${selectedIds.length})` : 'Export'}
+            icon={Download}
+            color="gray"
+            enabled={selectedIds.length > 0}
+            onClick={handleExport}
+            title={selectedIds.length ? 'Export selected activities to CSV' : 'Select activities to export'}
+          />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
@@ -348,84 +352,23 @@ export default function Search() {
         columnsJson={{ version: 1, visibleColumns: selectedColumns }}
       />
 
-      <div style={filtersRowStyle}>
-        <div style={filtersGridStyle}>
-          <div>
-            <div style={filterLabelStyle}>Search</div>
-            <input
-              value={q}
-              onChange={(e) => updateUrl({ q: e.target.value || null, cursor: null })}
-              placeholder="Search activities…"
-              style={searchInputFluidStyle}
-            />
-          </div>
-
-          <div>
-            <div style={filterLabelStyle}>Workspaces</div>
-            <WorkspaceSelector
-              workspaces={workspaces}
-              value={parseCsv(workspaceIds)}
-              onChange={(val) => updateUrl({ workspaceIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })}
-              placeholder={optionsLoading ? 'Loading…' : 'All workspaces'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
-          </div>
-
-          <div>
-            <div style={filterLabelStyle}>Assignees</div>
-            <UserSelector
-              users={users}
-              value={parseCsv(assigneeIds)}
-              onChange={(val) => updateUrl({ assigneeIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })}
-              placeholder={optionsLoading ? 'Loading…' : 'Any assignee'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
-          </div>
-
-          <div>
-            <div style={filterLabelStyle}>Reporters</div>
-            <UserSelector
-              users={users}
-              value={parseCsv(reporterIds)}
-              onChange={(val) => updateUrl({ reporterIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })}
-              placeholder={optionsLoading ? 'Loading…' : 'Any reporter'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
-          </div>
-
-          <div>
-            <div style={filterLabelStyle}>Types</div>
-            <ActivityTypeTagSelector
-              types={types}
-              value={parseCsv(typeKeys)}
-              onChange={(val) => updateUrl({ typeKeys: csv(val), cursor: null })}
-              placeholder={optionsLoading ? 'Loading…' : 'Any type'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
-          </div>
-
-          <div>
-            <div style={filterLabelStyle}>Statuses</div>
-            <StatusTagSelector
-              statuses={statuses}
-              value={parseCsv(statusKeys)}
-              onChange={(val) => updateUrl({ statusKeys: csv(val), cursor: null })}
-              placeholder={optionsLoading ? 'Loading…' : 'Any status'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
-          </div>
-        </div>
-      </div>
+      <ActivityFiltersBar
+        mode="global"
+        q={q}
+        workspaceIds={workspaceIds}
+        assigneeIds={assigneeIds}
+        reporterIds={reporterIds}
+        typeKeys={typeKeys}
+        statusKeys={statusKeys}
+        onUpdate={updateUrl}
+        workspaces={workspaces}
+        users={users}
+        types={types}
+        statuses={statuses}
+        optionsLoading={optionsLoading}
+        parseCsv={parseCsv}
+        csv={csv}
+      />
 
       {error ? (
         <div style={{ padding: 12, color: '#B42318', fontSize: 13 }}>{error}</div>
@@ -538,43 +481,24 @@ const headerRightStyle: React.CSSProperties = {
   gap: 10,
 };
 
-const filtersRowStyle: React.CSSProperties = {
-  padding: '12px 12px',
-  borderBottom: '1px solid #EAECF0',
+/** IMP-095-3: align meta line with workspace Activities toolbar (not heavy bold). */
+const searchToolbarMetaStyle: React.CSSProperties = {
+  fontSize: 13,
+  color: '#667085',
+  fontWeight: 400,
+  whiteSpace: 'nowrap',
+};
+
+/** Chevron pager — same chrome as workspace `ActivitiesList` pagination buttons. */
+const searchPagerBtnStyle: React.CSSProperties = {
+  padding: '6px 8px',
   background: '#fff',
+  border: '1px solid #EAECF0',
+  borderRadius: 6,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 };
-
-const filtersGridStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(6, minmax(160px, 1fr))',
-  gap: 10,
-};
-
-const filterLabelStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 800,
-  color: '#475467',
-  marginBottom: 6,
-};
-
-const searchInputStyle: React.CSSProperties = {
-  width: 320,
-  border: '1px solid #D0D5DD',
-  borderRadius: 10,
-  padding: '10px 12px',
-  fontSize: 13,
-  outline: 'none',
-};
-
-const searchInputFluidStyle: React.CSSProperties = {
-  width: '100%',
-  border: '1px solid #D0D5DD',
-  borderRadius: 10,
-  padding: '10px 12px',
-  fontSize: 13,
-  outline: 'none',
-};
-
 
 const tableWrapStyle: React.CSSProperties = {
   flex: 1,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
@@ -54,8 +54,12 @@ type ActivityTableProps = {
   selectedActivityId?: string | null;
   selectedActivities: Set<string>;
   draggedActivityId: string | null;
+  /** NG-095 IMP-095-1: optional header state when selection uses DB subtree closures */
+  selectAllChecked?: boolean;
+  selectAllIndeterminate?: boolean;
   onSelectAll: (checked: boolean) => void;
-  onToggleSelection: (activityId: string) => void;
+  /** Second arg: row has children in hierarchy — parent checkbox drives subtree (server). */
+  onToggleSelection: (activityId: string, hasChildren?: boolean) => void;
   onDragStart: (e: React.DragEvent, activityId: string) => void;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent, targetActivityId: string) => void;
@@ -95,6 +99,8 @@ export default function ActivityTable({
   selectedActivityId = null,
   selectedActivities,
   draggedActivityId,
+  selectAllChecked,
+  selectAllIndeterminate,
   onSelectAll,
   onToggleSelection,
   onDragStart,
@@ -117,6 +123,19 @@ export default function ActivityTable({
     document.addEventListener('mousedown', onDocMouseDown);
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, [openMenuForId]);
+
+  const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const derivedHeaderChecked =
+    selectAllChecked !== undefined
+      ? selectAllChecked
+      : selectedActivities.size === activities.length && activities.length > 0;
+  const derivedHeaderIndeterminate = selectAllIndeterminate ?? false;
+
+  useEffect(() => {
+    const el = headerCheckboxRef.current;
+    if (!el) return;
+    el.indeterminate = derivedHeaderIndeterminate && !derivedHeaderChecked;
+  }, [derivedHeaderChecked, derivedHeaderIndeterminate, activities.length, selectedActivities]);
 
   const portalMenu = useMemo(() => {
     if (!openMenuForId || !menuPos) return null;
@@ -157,8 +176,9 @@ export default function ActivityTable({
             {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
             <th style={{ ...tableHeaderStyle, width: 40, padding: '10px 8px' }}>
               <input
+                ref={headerCheckboxRef}
                 type="checkbox"
-                checked={selectedActivities.size === activities.length && activities.length > 0}
+                checked={derivedHeaderChecked}
                 onChange={(e) => onSelectAll(e.target.checked)}
                 style={{ cursor: 'pointer' }}
               />
@@ -242,13 +262,13 @@ export default function ActivityTable({
                   style={{ ...tableCellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onToggleSelection(activity.id);
+                    onToggleSelection(activity.id, !!activity.treeHasChildren);
                   }}
                 >
                   <input
                     type="checkbox"
                     checked={isSelected}
-                    onChange={() => onToggleSelection(activity.id)}
+                    onChange={() => onToggleSelection(activity.id, !!activity.treeHasChildren)}
                     style={{ cursor: 'pointer' }}
                   />
                 </td>
