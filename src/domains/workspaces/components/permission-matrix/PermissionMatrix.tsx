@@ -201,9 +201,7 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
                   <td key={role} style={cellStyle}>
                     <MatrixCheckbox
                       checked={row[role]}
-                      disabled={
-                        readOnly || saving || (role === 'guest' && disableGuestColumn)
-                      }
+                      disabled={readOnly || saving || (role === 'guest' && disableGuestColumn)}
                       onChange={(v) => setCell(row.permissionCode, role, v)}
                       aria-label={`${row.label} — ${role}`}
                     />
@@ -272,9 +270,9 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
       )}
 
       <p style={{ fontSize: 12, color: '#667085', marginTop: 16, marginBottom: 0 }}>
-        Workspace-level permissions are not granted via the Guest column (use Member / Manager). In the Activity
-        section, enabling Guest auto-enables Member and Manager on save (server-enforced monotonicity). Some activity keys
-        cannot be granted to Guest.
+        Workspace-level permissions are not granted via the Guest column (use Member / Manager). In the Activity section,
+        enabling Guest auto-enables Member and Manager on save (server-enforced monotonicity). Granting strong activity
+        permissions to Guest affects everyone with implicit access in <strong>Open</strong> workspaces — use carefully.
       </p>
     </div>
   );

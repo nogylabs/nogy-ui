@@ -15,8 +15,6 @@ import BoardSettingsModal from '../kanban/components/BoardSettingsModal';
 import BoardEntityCard, { type BoardEntityCardBoard } from '../shared/components/BoardEntityCard';
 import { BOARD_TYPE_CATALOG, type BoardTypeKey } from '../shared/boardTypeCatalog';
 
-const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
-
 type SettingsBoard = {
   id: string;
   name: string;
@@ -36,9 +34,16 @@ type SettingsBoard = {
 
 type ActivityStatusRow = { id: string; key: string; name: string; category: string };
 
+type HubBoardsApiPage = {
+  items: BoardEntityCardBoard[];
+  totalCount: number;
+  offset: number;
+  limit: number;
+  nextOffset: number | null;
+};
+
 export default function HomeBoards() {
   const navigate = useNavigate();
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [boards, setBoards] = useState<BoardEntityCardBoard[]>([]);
   const [favoriteBoardIds, setFavoriteBoardIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
@@ -52,52 +57,45 @@ export default function HomeBoards() {
 
   const apiBase = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
-  useEffect(() => {
-    const fromStorage = sessionStorage.getItem(SELECTED_WS_KEY);
-    if (fromStorage) setWorkspaceId(fromStorage);
-  }, []);
-
-  useEffect(() => {
-    const sync = () => setWorkspaceId(sessionStorage.getItem(SELECTED_WS_KEY));
-    window.addEventListener('nogira-workspace-changed', sync);
-    return () => window.removeEventListener('nogira-workspace-changed', sync);
-  }, []);
-
-  const loadWorkspaceBoardsAndFavorites = useCallback(async (wsId: string) => {
+  const loadHubBoardsAndFavorites = useCallback(async () => {
     const token = getToken();
     const base = apiBase();
     const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
-    const [boardsRes, favRes] = await Promise.all([
-      fetch(`${base}/api/workspaces/${wsId}/boards`, { headers }),
-      listFavorites().catch((): { items: FavoriteListItem[] } => ({ items: [] })),
-    ]);
-    if (!boardsRes.ok) throw new Error(`Failed to load boards (${boardsRes.status})`);
-    const data = (await boardsRes.json()) as BoardEntityCardBoard[];
-    const list = Array.isArray(data) ? data : [];
-    const ids = new Set(list.map((b) => b.id));
-    const favBoardInWs = new Set(
+    const limit = 100;
+    const merged: BoardEntityCardBoard[] = [];
+    let offset = 0;
+    // Critical 7: follow server pagination until exhausted (totals are server-side post-RBAC).
+    for (;;) {
+      const boardsRes = await fetch(`${base}/api/boards?offset=${offset}&limit=${limit}`, { headers });
+      if (!boardsRes.ok) throw new Error(`Failed to load boards (${boardsRes.status})`);
+      const page = (await boardsRes.json()) as HubBoardsApiPage;
+      if (!page || !Array.isArray(page.items)) {
+        throw new Error('Unexpected boards response');
+      }
+      merged.push(...page.items);
+      if (page.nextOffset === null) break;
+      offset = page.nextOffset;
+    }
+
+    const ids = new Set(merged.map((b) => b.id));
+    const favRes = await listFavorites().catch((): { items: FavoriteListItem[] } => ({ items: [] }));
+    const favBoardVisible = new Set(
       (favRes.items || [])
         .filter((i): i is Extract<FavoriteListItem, { cardType: 'BOARD' }> => i.cardType === 'BOARD')
-        .filter((i) => i.card.workspaceId === wsId && ids.has(i.targetId))
+        .filter((i) => ids.has(i.targetId))
         .map((i) => i.targetId),
     );
-    setBoards(list);
-    setFavoriteBoardIds(favBoardInWs);
+    setBoards(merged);
+    setFavoriteBoardIds(favBoardVisible);
   }, []);
 
   useEffect(() => {
-    if (!workspaceId) {
-      setBoards([]);
-      setFavoriteBoardIds(new Set());
-      setLoading(false);
-      return;
-    }
     let cancelled = false;
     (async () => {
       try {
         setLoading(true);
         setError(null);
-        await loadWorkspaceBoardsAndFavorites(workspaceId);
+        await loadHubBoardsAndFavorites();
       } catch (e: unknown) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : 'Failed to load boards');
@@ -110,7 +108,7 @@ export default function HomeBoards() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, loadWorkspaceBoardsAndFavorites]);
+  }, [loadHubBoardsAndFavorites]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -161,7 +159,7 @@ export default function HomeBoards() {
         const body = await res.json().catch(() => ({}));
         throw new Error((body as { error?: string }).error || `Clone failed (${res.status})`);
       }
-      if (workspaceId) await loadWorkspaceBoardsAndFavorites(workspaceId);
+      await loadHubBoardsAndFavorites();
     } catch (e) {
       console.error('Clone board failed:', e);
     }
@@ -192,7 +190,7 @@ export default function HomeBoards() {
         return n;
       });
       setDeleteTarget(null);
-      if (workspaceId) await loadWorkspaceBoardsAndFavorites(workspaceId);
+      await loadHubBoardsAndFavorites();
     } catch (e) {
       console.error('Archive board failed:', e);
     } finally {
@@ -200,15 +198,14 @@ export default function HomeBoards() {
     }
   };
 
-  const openConfigureBoard = async (boardId: string) => {
-    if (!workspaceId) return;
+  const openConfigureBoard = async (boardId: string, boardWorkspaceId: string) => {
     try {
       const token = getToken();
       const base = apiBase();
       const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
       const [br, sr] = await Promise.all([
         fetch(`${base}/api/boards/${boardId}`, { headers }),
-        fetch(`${base}/api/workspaces/${workspaceId}/workflow-statuses`, { headers }),
+        fetch(`${base}/api/workspaces/${boardWorkspaceId}/workflow-statuses`, { headers }),
       ]);
       if (!br.ok) throw new Error(`Failed to load board (${br.status})`);
       const b = (await br.json()) as SettingsBoard;
@@ -226,8 +223,8 @@ export default function HomeBoards() {
       <div style={headerStyle}>
         <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Boards</div>
         <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-          Boards for the workspace selected in the sidebar — filter by board type (catalog), star for Favorites, or use
-          the card menu to configure, duplicate, or archive.
+          Boards across workspaces you can access — filter by type, star favorites, or use the card menu to configure,
+          duplicate, or archive (when permitted).
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -259,14 +256,7 @@ export default function HomeBoards() {
         </div>
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 20 }}>
-        {!workspaceId ? (
-          <div style={emptyWrapStyle}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>Pick a workspace</div>
-            <div style={{ fontSize: 13, color: '#667085', marginTop: 8 }}>
-              Select a workspace from the sidebar to list its boards here.
-            </div>
-          </div>
-        ) : loading ? (
+        {loading ? (
           <div style={{ padding: 20 }}>Loading boards…</div>
         ) : error ? (
           <div style={{ padding: 20, color: '#B42318', fontSize: 13 }}>{error}</div>
@@ -275,26 +265,30 @@ export default function HomeBoards() {
             <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>No boards match</div>
             <div style={{ fontSize: 13, color: '#667085', marginTop: 8 }}>
               {tab === 'ALL'
-                ? 'Try another filter or create a board from the workspace menu.'
-                : `No ${tabLabel} in this workspace yet.`}
+                ? 'Try another filter or create a board from a workspace you can manage.'
+                : `No ${tabLabel} in your workspaces yet.`}
             </div>
           </div>
         ) : (
           <div style={gridStyle}>
-            {filtered.map((b) => (
-              <BoardEntityCard
-                key={b.id}
-                board={{ ...b, workspaceId: b.workspaceId ?? workspaceId ?? undefined }}
-                isFavorited={favoriteBoardIds.has(b.id)}
-                onToggleFavorite={() => toggleFavoriteBoard(b.id)}
-                hubMenu={{
-                  onConfigureKanban: b.type === 'KANBAN' ? () => openConfigureBoard(b.id) : undefined,
-                  onClone: () => cloneBoard(b.id),
-                  onDelete: () => setDeleteTarget(b),
-                }}
-                onClick={() => navigate(`/workspaces/${workspaceId}/boards/${b.id}`)}
-              />
-            ))}
+            {filtered.map((b) => {
+              const wsId = b.workspaceId;
+              return (
+                <BoardEntityCard
+                  key={b.id}
+                  board={b}
+                  isFavorited={favoriteBoardIds.has(b.id)}
+                  onToggleFavorite={() => toggleFavoriteBoard(b.id)}
+                  hubMenu={{
+                    onConfigureKanban:
+                      b.type === 'KANBAN' && wsId ? () => openConfigureBoard(b.id, wsId) : undefined,
+                    onClone: () => cloneBoard(b.id),
+                    onDelete: () => setDeleteTarget(b),
+                  }}
+                  onClick={() => wsId && navigate(`/workspaces/${wsId}/boards/${b.id}`)}
+                />
+              );
+            })}
           </div>
         )}
       </div>
@@ -313,7 +307,7 @@ export default function HomeBoards() {
         onConfirm={confirmArchiveBoard}
       />
 
-      {settingsBoard && workspaceId ? (
+      {settingsBoard ? (
         <BoardSettingsModal
           board={settingsBoard}
           workspaceStatuses={settingsStatuses}
@@ -324,7 +318,7 @@ export default function HomeBoards() {
           onBoardUpdated={async () => {
             setSettingsBoard(null);
             setSettingsStatuses([]);
-            if (workspaceId) await loadWorkspaceBoardsAndFavorites(workspaceId);
+            await loadHubBoardsAndFavorites();
           }}
         />
       ) : null}

@@ -28,6 +28,7 @@ export type EntityCardProps = {
     icon: LucideIcon;
     onClick: () => void;
     tone?: 'default' | 'danger';
+    disabled?: boolean;
   }>;
   onClick?: () => void;
 };
@@ -123,8 +124,12 @@ export default function EntityCard({
                       style={{
                         ...menuItemStyle,
                         color: mi.tone === 'danger' ? '#B42318' : '#111827',
+                        opacity: mi.disabled ? 0.45 : 1,
+                        cursor: mi.disabled ? 'not-allowed' : 'pointer',
                       }}
+                      disabled={mi.disabled}
                       onClick={() => {
+                        if (mi.disabled) return;
                         setMenuOpen(false);
                         mi.onClick();
                       }}

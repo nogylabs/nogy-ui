@@ -1,11 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Settings, Trash2, Plus, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Settings,
+  Trash2,
+  Plus,
+  FolderCode,
+  FolderGit2,
+  FolderRoot,
+  FolderDot,
+  FolderClock,
+  Search,
+  RotateCcw,
+} from 'lucide-react';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 
-// Helper function to get workspace type icon
 const getWorkspaceIcon = (type: string) => {
   switch (type) {
     case 'DEVELOPMENT':
@@ -23,6 +34,12 @@ const getWorkspaceIcon = (type: string) => {
   }
 };
 
+type LinkedSchemes = {
+  activityTypeScheme: { id: string; name: string } | null;
+  screenScheme: { id: string; name: string } | null;
+  activityFlowSchema: { id: string; name: string } | null;
+};
+
 type Workspace = {
   id: string;
   name: string;
@@ -30,47 +47,102 @@ type Workspace = {
   type: string;
   path: string;
   createdAt: string;
-  _count?: { activities: number };
+  visibility?: 'OPEN' | 'PRIVATE';
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
+  _count?: { activities: number; memberships: number; boards: number };
+  linkedSchemes?: LinkedSchemes;
 };
+
+type LifecycleTab = 'ALL' | 'ACTIVE' | 'ARCHIVED';
+
+function authHeaders(): HeadersInit {
+  const token = localStorage.getItem('token');
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return headers;
+}
 
 export default function ManageWorkspaces() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lifecycleTab, setLifecycleTab] = useState<LifecycleTab>('ACTIVE');
+  const [searchQuery, setSearchQuery] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
-  const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [archiveWorkspace, setArchiveWorkspace] = useState<Workspace | null>(null);
+  const [purgeWorkspace, setPurgeWorkspace] = useState<Workspace | null>(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [purgeLoading, setPurgeLoading] = useState(false);
+  const [restoreLoadingId, setRestoreLoadingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchWorkspaces();
-  }, []);
-
-  const fetchWorkspaces = async () => {
+  const fetchWorkspaces = useCallback(async () => {
+    setLoading(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const token = localStorage.getItem('token');
-      const headers: HeadersInit = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      const response = await fetch(`${base}/api/workspaces`, {
+      const lc = lifecycleTab.toLowerCase();
+      const response = await fetch(`${base}/api/workspaces?lifecycle=${lc}`, {
         credentials: 'include',
-        headers,
+        headers: authHeaders(),
       });
       const data = await response.json();
-      setWorkspaces(data || []);
+      setWorkspaces(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Failed to fetch workspaces:', error);
       setWorkspaces([]);
     } finally {
       setLoading(false);
     }
+  }, [lifecycleTab]);
+
+  useEffect(() => {
+    void fetchWorkspaces();
+  }, [fetchWorkspaces]);
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return workspaces;
+    const q = searchQuery.trim().toLowerCase();
+    return workspaces.filter((w) => {
+      return (
+        w.name.toLowerCase().includes(q) ||
+        w.slug.toLowerCase().includes(q) ||
+        (w as { description?: string }).description?.toLowerCase().includes(q)
+      );
+    });
+  }, [searchQuery, workspaces]);
+
+  const handleRestore = async (workspace: Workspace) => {
+    try {
+      setRestoreLoadingId(workspace.id);
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const res = await fetch(`${base}/api/workspaces/${workspace.id}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({ lifecycleStatus: 'ACTIVE' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        console.error('Failed to restore workspace:', data);
+        return;
+      }
+      await fetchWorkspaces();
+    } catch (e) {
+      console.error('Restore workspace error:', e);
+    } finally {
+      setRestoreLoadingId(null);
+    }
   };
 
-  const handleEdit = (workspace: Workspace) => {
-    setEditWorkspace(workspace);
-  };
-
-  const handleDeleteClick = (workspace: Workspace) => {
-    setDeleteWorkspace(workspace);
+  const purgeSchemeBullets = (w: Workspace): string[] => {
+    const ls = w.linkedSchemes;
+    const lines: string[] = [
+      'Purging removes workspace-owned data in the database (activities, boards, memberships, matrix, etc.).',
+      'Review global scheme catalog entries separately if your process requires manual cleanup of shared definitions.',
+    ];
+    if (ls?.screenScheme?.name) lines.push(`Screen scheme (linked): ${ls.screenScheme.name}`);
+    if (ls?.activityTypeScheme?.name) lines.push(`Activity type scheme (linked): ${ls.activityTypeScheme.name}`);
+    if (ls?.activityFlowSchema?.name) lines.push(`Flow schema (linked): ${ls.activityFlowSchema.name}`);
+    return lines;
   };
 
   if (loading) {
@@ -78,21 +150,54 @@ export default function ManageWorkspaces() {
   }
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Manage Workspaces</h2>
-        <button style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
-          <Plus size={16} />
-          Create Workspace
-        </button>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <div style={headerWrapStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#111827', margin: 0 }}>Manage workspaces</h2>
+          <button style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
+            <Plus size={16} />
+            Create Workspace
+          </button>
+        </div>
+        <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+          Search and filter all workspaces you govern. Active workspaces are listed by default; archive to take a
+          workspace offline from discovery, then restore or permanently delete from the Archived tab.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 520 }}>
+            <Search
+              size={16}
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
+            />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search workspaces..."
+              style={searchInputStyle}
+            />
+          </div>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <ActionToggleButton text="All" selected={lifecycleTab === 'ALL'} onClick={() => setLifecycleTab('ALL')} />
+            <ActionToggleButton
+              text="Active"
+              selected={lifecycleTab === 'ACTIVE'}
+              onClick={() => setLifecycleTab('ACTIVE')}
+            />
+            <ActionToggleButton
+              text="Archived"
+              selected={lifecycleTab === 'ARCHIVED'}
+              onClick={() => setLifecycleTab('ARCHIVED')}
+            />
+          </div>
+        </div>
       </div>
 
-      {workspaces.length === 0 ? (
+      {filtered.length === 0 ? (
         <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
-          No workspaces found. Create your first workspace.
+          No workspaces in this view. Try another tab or clear the search filter.
         </div>
       ) : (
-        <div style={tableContainerStyle}>
+        <div style={{ ...tableContainerStyle, marginTop: 16 }}>
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
@@ -100,96 +205,183 @@ export default function ManageWorkspaces() {
                 <th style={headerCellStyle}>Name</th>
                 <th style={headerCellStyle}>Key</th>
                 <th style={headerCellStyle}>Path</th>
+                <th style={headerCellStyle}>Status</th>
                 <th style={headerCellStyle}>Created</th>
                 <th style={{ ...headerCellStyle, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {workspaces.map((workspace) => (
-                <tr key={workspace.id} style={rowStyle}>
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>{getWorkspaceIcon(workspace.type)}</td>
-                  <td style={cellStyle}>{workspace.name}</td>
-                  <td style={cellStyle}>
-                    <span style={keyBadgeStyle}>{workspace.slug}</span>
-                  </td>
-                  <td style={cellStyle}>
-                    <code style={{ fontSize: 12, color: '#667085' }}>{workspace.path}</code>
-                  </td>
-                  <td style={cellStyle}>{new Date(workspace.createdAt).toLocaleDateString()}</td>
-                  <td style={{ ...cellStyle, textAlign: 'right' }}>
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <ActionIconButton icon={Settings} onClick={() => handleEdit(workspace)} title="Edit workspace" />
-                      <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(workspace)} title="Delete workspace" color="#F04438" />
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {filtered.map((workspace) => {
+                const archived = workspace.lifecycleStatus === 'ARCHIVED';
+                return (
+                  <tr key={workspace.id} style={rowStyle}>
+                    <td style={{ ...cellStyle, textAlign: 'center' }}>{getWorkspaceIcon(workspace.type)}</td>
+                    <td style={cellStyle}>{workspace.name}</td>
+                    <td style={cellStyle}>
+                      <span style={keyBadgeStyle}>{workspace.slug}</span>
+                    </td>
+                    <td style={cellStyle}>
+                      <code style={{ fontSize: 12, color: '#667085' }}>{workspace.path}</code>
+                    </td>
+                    <td style={cellStyle}>
+                      <span style={archived ? archivedBadgeStyle : activeBadgeStyle}>
+                        {archived ? 'Archived' : 'Active'}
+                      </span>
+                    </td>
+                    <td style={cellStyle}>{new Date(workspace.createdAt).toLocaleDateString()}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <ActionIconButton
+                          icon={Settings}
+                          onClick={() => setEditWorkspace(workspace)}
+                          title="Edit workspace"
+                        />
+                        {archived ? (
+                          <>
+                            <ActionIconButton
+                              icon={RotateCcw}
+                              onClick={() => void handleRestore(workspace)}
+                              title="Restore workspace"
+                              disabled={restoreLoadingId === workspace.id}
+                            />
+                            <ActionIconButton
+                              icon={Trash2}
+                              onClick={() => setPurgeWorkspace(workspace)}
+                              title="Permanently delete workspace"
+                              color="#F04438"
+                            />
+                          </>
+                        ) : (
+                          <ActionIconButton
+                            icon={Trash2}
+                            onClick={() => setArchiveWorkspace(workspace)}
+                            title="Archive workspace"
+                            color="#F79009"
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {/* Create Workspace Modal */}
       <CreateWorkspaceModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         onCreated={() => {
-          fetchWorkspaces();
+          void fetchWorkspaces();
           setCreateModalOpen(false);
         }}
       />
 
-      {/* Edit Workspace Modal */}
       <EditWorkspaceModal
         isOpen={!!editWorkspace}
         onClose={() => setEditWorkspace(null)}
         onUpdated={() => {
-          fetchWorkspaces();
+          void fetchWorkspaces();
           setEditWorkspace(null);
         }}
         workspace={editWorkspace}
       />
 
-      {/* Delete Confirmation Modal */}
       <ConfirmDeleteModal
-        isOpen={Boolean(deleteWorkspace)}
-        title="Delete workspace"
+        isOpen={Boolean(archiveWorkspace)}
+        title="Archive workspace?"
+        requireTypedConfirm={false}
         message={
           <div>
-            This action is permanent. Deleting a workspace will remove its data and cannot be undone.
+            This workspace will become <strong>inactive</strong> and will not be reachable from normal discovery lists.
+            Direct links will show an archived state until you restore or permanently delete it.
           </div>
         }
-        itemLabel={deleteWorkspace?.name || ''}
-        warningBullets={[
-          `This workspace contains ${deleteWorkspace?._count?.activities ?? 0} activities (tickets).`,
-          'Workspaces with child workspaces cannot be deleted.',
-        ]}
-        confirmButtonLabel={deleteLoading ? 'Deleting…' : 'Delete'}
-        loading={deleteLoading}
+        itemLabel={archiveWorkspace?.name || ''}
+        warningBullets={
+          archiveWorkspace
+            ? [
+                `${archiveWorkspace._count?.activities ?? 0} activities`,
+                `${archiveWorkspace._count?.memberships ?? 0} memberships`,
+                `${archiveWorkspace._count?.boards ?? 0} boards`,
+                ...(archiveWorkspace.visibility === 'OPEN'
+                  ? [
+                      'Visibility is OPEN — implicit guests may have been able to browse this workspace before archive.',
+                    ]
+                  : []),
+              ]
+            : []
+        }
+        confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive workspace'}
+        loading={archiveLoading}
         onCancel={() => {
-          if (deleteLoading) return;
-          setDeleteWorkspace(null);
+          if (archiveLoading) return;
+          setArchiveWorkspace(null);
         }}
         onConfirm={async () => {
-          if (!deleteWorkspace) return;
+          if (!archiveWorkspace) return;
           try {
-            setDeleteLoading(true);
+            setArchiveLoading(true);
             const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-            const response = await fetch(`${base}/api/workspaces/${deleteWorkspace.id}`, {
-              method: 'DELETE',
+            const response = await fetch(`${base}/api/workspaces/${archiveWorkspace.id}`, {
+              method: 'PATCH',
               credentials: 'include',
+              headers: authHeaders(),
+              body: JSON.stringify({ lifecycleStatus: 'ARCHIVED' }),
             });
             if (!response.ok) {
               const data = await response.json().catch(() => ({}));
-              console.error('Failed to delete workspace:', data);
+              console.error('Failed to archive workspace:', data);
               return;
             }
-            setDeleteWorkspace(null);
+            setArchiveWorkspace(null);
             await fetchWorkspaces();
           } catch (err) {
-            console.error('Delete workspace error:', err);
+            console.error('Archive workspace error:', err);
           } finally {
-            setDeleteLoading(false);
+            setArchiveLoading(false);
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(purgeWorkspace)}
+        title="Permanently delete workspace"
+        message={
+          <div>
+            This action <strong>cannot be undone</strong>. All workspace-owned data will be removed from the database.
+          </div>
+        }
+        itemLabel={purgeWorkspace?.name || ''}
+        warningBullets={purgeWorkspace ? purgeSchemeBullets(purgeWorkspace) : []}
+        confirmButtonLabel={purgeLoading ? 'Deleting…' : 'Delete permanently'}
+        loading={purgeLoading}
+        onCancel={() => {
+          if (purgeLoading) return;
+          setPurgeWorkspace(null);
+        }}
+        onConfirm={async () => {
+          if (!purgeWorkspace) return;
+          try {
+            setPurgeLoading(true);
+            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+            const response = await fetch(`${base}/api/workspaces/${purgeWorkspace.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: authHeaders(),
+            });
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}));
+              console.error('Failed to purge workspace:', data);
+              return;
+            }
+            setPurgeWorkspace(null);
+            await fetchWorkspaces();
+          } catch (err) {
+            console.error('Purge workspace error:', err);
+          } finally {
+            setPurgeLoading(false);
           }
         }}
       />
@@ -209,6 +401,21 @@ const createBtnStyle: React.CSSProperties = {
   fontWeight: 500,
   border: 'none',
   cursor: 'pointer',
+};
+
+const headerWrapStyle: React.CSSProperties = {
+  padding: 20,
+  borderBottom: '1px solid #EAECF0',
+  background: '#fff',
+};
+
+const searchInputStyle: React.CSSProperties = {
+  width: '100%',
+  border: '1px solid #D0D5DD',
+  borderRadius: 10,
+  padding: '10px 12px 10px 36px',
+  fontSize: 13,
+  outline: 'none',
 };
 
 const tableContainerStyle: React.CSSProperties = {
@@ -259,5 +466,22 @@ const keyBadgeStyle: React.CSSProperties = {
   fontFamily: 'monospace',
 };
 
+const activeBadgeStyle: React.CSSProperties = {
+  display: 'inline-block',
+  padding: '2px 8px',
+  borderRadius: 6,
+  fontSize: 12,
+  fontWeight: 600,
+  background: '#ECFDF3',
+  color: '#027A48',
+};
 
-// (delete modal styles removed; this page now reuses ConfirmDeleteModal)
+const archivedBadgeStyle: React.CSSProperties = {
+  display: 'inline-block',
+  padding: '2px 8px',
+  borderRadius: 6,
+  fontSize: 12,
+  fontWeight: 600,
+  background: '#F2F4F7',
+  color: '#344054',
+};

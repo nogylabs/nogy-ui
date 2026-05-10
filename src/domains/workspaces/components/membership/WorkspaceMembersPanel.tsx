@@ -47,11 +47,14 @@ export default function WorkspaceMembersPanel({
   workspaceId,
   lifecycleStatus,
   readOnly = false,
+  /** When parent saves visibility (OPEN/PRIVATE), this changes — refetch so Guests / everyone updates without full page reload. */
+  workspaceVisibility,
 }: {
   workspaceId: string;
   lifecycleStatus?: string;
   /** When true, hide add/remove/role edits (e.g. viewer without Configure workspace). */
   readOnly?: boolean;
+  workspaceVisibility?: string | null;
 }) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [data, setData] = useState<MembersResponse | null>(null);
@@ -103,7 +106,7 @@ export default function WorkspaceMembersPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, workspaceVisibility]);
 
   const loadDirectory = useCallback(async () => {
     try {

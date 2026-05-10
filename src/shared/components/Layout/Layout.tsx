@@ -8,11 +8,18 @@ import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeC
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
-type Workspace = { id: string; name: string; slug: string; type: string };
+type Workspace = {
+  id: string;
+  name: string;
+  slug: string;
+  type: string;
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
+};
 
 type Board = { id: string; name: string; type: string; workspaceId: string };
 
 type WorkspaceCapabilities = {
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
   canAccessWorkspaceSettings: boolean;
   canConfigureWorkspace: boolean;
   canManageBoards: boolean;
@@ -59,6 +66,8 @@ export default function Layout() {
   const [boards, setBoards] = useState<Board[]>([]);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
+  /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
+  const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -140,7 +149,48 @@ export default function Layout() {
     }
   }, [location.pathname, selectedWorkspaceId]);
 
-  const selected = useMemo(() => workspaces.find((w) => w.id === selectedWorkspaceId) || null, [workspaces, selectedWorkspaceId]);
+  const routeWorkspaceId = params.workspaceId || params.id || null;
+  useEffect(() => {
+    if (!routeWorkspaceId) {
+      setRouteWorkspaceDetail(null);
+      return;
+    }
+    let cancelled = false;
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+    fetch(`${base}/api/workspaces/${routeWorkspaceId}`, { credentials: 'include', headers })
+      .then(async (r) => {
+        if (!r.ok) return null;
+        return (await r.json()) as Workspace;
+      })
+      .then((data) => {
+        if (cancelled || !data?.id) return;
+        setRouteWorkspaceDetail({
+          id: data.id,
+          name: data.name,
+          slug: data.slug,
+          type: data.type,
+          lifecycleStatus: data.lifecycleStatus,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setRouteWorkspaceDetail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeWorkspaceId]);
+
+  const selectedFromList = useMemo(
+    () => workspaces.find((w) => w.id === selectedWorkspaceId) || null,
+    [workspaces, selectedWorkspaceId]
+  );
+  const effectiveSelected = useMemo(() => {
+    if (selectedFromList) return selectedFromList;
+    if (routeWorkspaceDetail && routeWorkspaceDetail.id === selectedWorkspaceId) return routeWorkspaceDetail;
+    return null;
+  }, [selectedFromList, routeWorkspaceDetail, selectedWorkspaceId]);
 
   const filteredWorkspaces = useMemo(() => {
     if (!searchQuery) return workspaces;
@@ -195,9 +245,9 @@ export default function Layout() {
               <div style={{ padding: '0 8px 8px 8px', position: 'relative' }}>
                 <button onClick={() => setWorkspaceDropdownOpen(!workspaceDropdownOpen)} style={selectBtnStyle}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    {selected ? getWorkspaceIcon(selected.type, 14) : <Folders size={14} />}
+                    {effectiveSelected ? getWorkspaceIcon(effectiveSelected.type, 14) : <Folders size={14} />}
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {selected?.name || 'Select workspace'}
+                      {effectiveSelected?.name || 'Select workspace'}
                     </span>
                   </span>
                   <ChevronDown size={14} style={{ transform: workspaceDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
@@ -225,7 +275,7 @@ export default function Layout() {
                             onClick={() => handleSelectWorkspace(ws.id)}
                             style={{
                               ...workspaceItemStyle,
-                              background: ws.id === selected?.id ? '#F2F4F7' : 'transparent',
+                              background: ws.id === effectiveSelected?.id ? '#F2F4F7' : 'transparent',
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -242,22 +292,22 @@ export default function Layout() {
                   </div>
                 )}
               </div>
-              {selected && (
+              {effectiveSelected && (
                 <>
                   <button onClick={() => setWorkspaceExpanded(!workspaceExpanded)} style={workspaceHeaderStyle}>
                     <ChevronDown size={14} style={{ transform: workspaceExpanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{selected.name}</span>
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{effectiveSelected.name}</span>
                   </button>
                   {workspaceExpanded && (
                     <div style={{ marginLeft: 12 }}>
-                      <NavLink to={`/workspaces/${selected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
-                      <NavLink to={`/workspaces/${selected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
-                      <NavLink to={`/workspaces/${selected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
+                      <NavLink to={`/workspaces/${effectiveSelected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
+                      <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
+                      <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
                       <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
                         return (
-                          <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
+                          <NavLink key={board.id} to={`/workspaces/${effectiveSelected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
                             <IconComponent size={16} /> {board.name}
                           </NavLink>
                         );
@@ -283,7 +333,7 @@ export default function Layout() {
                         <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
                       ) : null}
                       {workspaceCaps?.canAccessWorkspaceSettings ? (
-                        <NavLink to={`/workspaces/${selected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>
                           <SettingsIcon size={16} /> Settings
                         </NavLink>
                       ) : null}
@@ -305,14 +355,14 @@ export default function Layout() {
             <NavLink to="/home/favorites" style={iconOnlyStyle}><Star size={20} /></NavLink>
             <NavLink to="/home/filters" style={iconOnlyStyle}><Filter size={20} /></NavLink>
             <NavLink to="/home/boards" style={iconOnlyStyle}><PanelsTopLeft size={20} /></NavLink>
-            {selected && (
+            {effectiveSelected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
                 <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {boards.map((board) => {
                     const IconComponent = getBoardIconComponent(board.type);
                     return (
-                      <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={iconOnlyStyle} title={board.name}>
+                      <NavLink key={board.id} to={`/workspaces/${effectiveSelected.id}/boards/${board.id}`} style={iconOnlyStyle} title={board.name}>
                         <IconComponent size={20} />
                       </NavLink>
                     );
@@ -326,20 +376,37 @@ export default function Layout() {
       <div style={{ display: 'grid', gridTemplateRows: '56px 1fr' }}>
         <Topbar sidebarCollapsed={sidebarCollapsed} />
         <main style={{ overflow: 'auto', background: '#fff' }}>
+          {effectiveSelected?.lifecycleStatus === 'ARCHIVED' &&
+          location.pathname.startsWith('/workspaces/') ? (
+            <div
+              style={{
+                padding: '12px 20px',
+                background: '#FFFAEB',
+                borderBottom: '1px solid #FEC84B',
+                color: '#7A2E0E',
+                fontSize: 13,
+                lineHeight: 1.5,
+              }}
+            >
+              <strong>Archived workspace.</strong> This workspace is inactive and hidden from discovery. You can still
+              browse via this direct link; editing and most actions are blocked until an owner or administrator restores
+              it.
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>
       <ChatWidget />
-      {showCreateBoardModal && selected && (
+      {showCreateBoardModal && effectiveSelected && (
         <CreateBoardModal
-          workspaceId={selected.id}
-          workspaceSlug={selected.slug}
+          workspaceId={effectiveSelected.id}
+          workspaceSlug={effectiveSelected.slug}
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
             const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
             const token = localStorage.getItem('token');
-            fetch(`${base}/api/workspaces/${selected.id}/boards`, {
+            fetch(`${base}/api/workspaces/${effectiveSelected.id}/boards`, {
               headers: { Authorization: `Bearer ${token}` },
             })
               .then(r => r.json())
@@ -347,7 +414,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(`/workspaces/${selected.id}/boards/${boardId}`);
+            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
           }}
         />
       )}

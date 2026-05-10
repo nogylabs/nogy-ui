@@ -255,6 +255,7 @@ export default function WorkspaceSettings() {
                 workspaceId={workspaceId}
                 lifecycleStatus={workspace?.lifecycleStatus}
                 readOnly={settingsReadOnly}
+                workspaceVisibility={workspace?.visibility}
               />
             </div>
           </div>
