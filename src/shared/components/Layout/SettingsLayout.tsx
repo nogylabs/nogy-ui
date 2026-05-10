@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -85,6 +85,10 @@ export default function SettingsLayout() {
           {/* Workspaces Settings Section */}
           <div style={sectionStyle}>
             {!collapsed && <div style={sectionTitleStyle}>Workspaces Settings</div>}
+            <NavLink to="/settings/workspaces" style={({ isActive }) => (collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive))} title="Manage workspaces">
+              <Briefcase size={18} />
+              {!collapsed && <span>Manage workspaces</span>}
+            </NavLink>
             <NavLink to="/settings/activity-types" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity types">
               <Grid2x2 size={18} />
               {!collapsed && <span>Activity types</span>}

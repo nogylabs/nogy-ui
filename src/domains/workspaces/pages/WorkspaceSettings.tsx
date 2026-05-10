@@ -30,7 +30,7 @@ type WorkspaceSchemes = {
 
 export default function WorkspaceSettings() {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-  const { id: workspaceId } = useParams<{ id: string }>();
+  const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [workspace, setWorkspace] = useState<any>(null);

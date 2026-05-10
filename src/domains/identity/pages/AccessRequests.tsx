@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { CheckCircle, Filter, XCircle, Clock, Timer } from 'lucide-react';
 import AccessRequestDetailModal from '../components/AccessRequestDetailModal';
 import AccessRequestsTable from '../components/AccessRequestsTable';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 
 type AccessRequest = {
   id: string;
@@ -137,22 +139,49 @@ export default function AccessRequests() {
   const filteredRequests = requests;
 
   return (
-    <div style={container}>
-      <div style={header}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>Access Requests</h1>
-        <div style={filterGroup}>
-          {(['ALL', 'PENDING', 'APPROVED', 'DENIED', 'EXPIRED'] as const).map(filter => (
-            <button
-              key={filter}
-              onClick={() => setStatusFilter(filter)}
-              style={{
-                ...filterButton,
-                ...(statusFilter === filter ? activeFilterButton : {}),
-              }}
-            >
-              {filter}
-            </button>
-          ))}
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 24,
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Access Requests</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <ActionToggleButton
+            text="All"
+            icon={Filter}
+            selected={statusFilter === 'ALL'}
+            onClick={() => setStatusFilter('ALL')}
+          />
+          <ActionToggleButton
+            text="Pending"
+            icon={Clock}
+            selected={statusFilter === 'PENDING'}
+            onClick={() => setStatusFilter('PENDING')}
+          />
+          <ActionToggleButton
+            text="Approved"
+            icon={CheckCircle}
+            selected={statusFilter === 'APPROVED'}
+            onClick={() => setStatusFilter('APPROVED')}
+          />
+          <ActionToggleButton
+            text="Denied"
+            icon={XCircle}
+            selected={statusFilter === 'DENIED'}
+            onClick={() => setStatusFilter('DENIED')}
+          />
+          <ActionToggleButton
+            text="Expired"
+            icon={Timer}
+            selected={statusFilter === 'EXPIRED'}
+            onClick={() => setStatusFilter('EXPIRED')}
+          />
         </div>
       </div>
 
@@ -220,40 +249,6 @@ export default function AccessRequests() {
     </div>
   );
 }
-
-const container: React.CSSProperties = {
-  padding: 24,
-  maxWidth: 1400,
-  margin: '0 auto',
-};
-
-const header: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginBottom: 24,
-};
-
-const filterGroup: React.CSSProperties = {
-  display: 'flex',
-  gap: 8,
-};
-
-const filterButton: React.CSSProperties = {
-  padding: '6px 12px',
-  border: '1px solid #d1d5db',
-  borderRadius: 6,
-  background: 'white',
-  cursor: 'pointer',
-  fontSize: 13,
-  fontWeight: 500,
-};
-
-const activeFilterButton: React.CSSProperties = {
-  background: '#3b82f6',
-  color: 'white',
-  borderColor: '#3b82f6',
-};
 
 const loadingStyle: React.CSSProperties = {
   padding: 40,

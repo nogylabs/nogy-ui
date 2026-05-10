@@ -193,17 +193,6 @@ export default function ManageWorkspaces() {
   );
 }
 
-function formatType(type: string): string {
-  const map: Record<string, string> = {
-    PORTFOLIO: 'Portfolio',
-    PROGRAM: 'Program',
-    DEVELOPMENT: 'Development',
-    SERVICE_DESK: 'Service Management',
-    CUSTOM: 'Custom',
-  };
-  return map[type] || type;
-}
-
 const createBtnStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -222,6 +211,7 @@ const tableContainerStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 12,
   overflow: 'hidden',
+  background: '#fff',
 };
 
 const tableStyle: React.CSSProperties = {
@@ -236,14 +226,17 @@ const headerRowStyle: React.CSSProperties = {
 
 const headerCellStyle: React.CSSProperties = {
   padding: '12px 16px',
+  textAlign: 'left',
   fontSize: 12,
   fontWeight: 600,
   color: '#667085',
-  textAlign: 'left',
+  textTransform: 'uppercase',
+  letterSpacing: '0.5px',
 };
 
 const rowStyle: React.CSSProperties = {
   borderBottom: '1px solid #EAECF0',
+  transition: 'background 0.15s',
 };
 
 const cellStyle: React.CSSProperties = {

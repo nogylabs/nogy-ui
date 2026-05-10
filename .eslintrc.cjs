@@ -36,7 +36,6 @@ module.exports = {
     {
       files: [
         'src/domains/boards/kanban/pages/KanbanBoard.tsx',
-        'src/domains/boards/list/pages/ListBoard.tsx',
         'src/domains/activities/pages/Browse.tsx',
         'src/domains/activities/components/ActivityDetailModal.tsx',
         'src/shared/components/Layout/Layout.tsx',

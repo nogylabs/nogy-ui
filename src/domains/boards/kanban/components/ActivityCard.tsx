@@ -27,7 +27,6 @@ type Activity = {
   priority?: number | null;
 };
 
-// Helper to render Lucide icon dynamically
 const renderIcon = (iconName?: string, size = 16, color?: string) => {
   if (!iconName) return null;
   const IconComponent = (LucideIcons as any)[iconName];
@@ -35,29 +34,42 @@ const renderIcon = (iconName?: string, size = 16, color?: string) => {
   return <IconComponent size={size} color={color || 'currentColor'} />;
 };
 
-const getPriorityColor = (priority?: number | null): string => {
-  if (!priority) return '#667085';
-  if (priority <= 2) return '#F04438'; // Critical/High
-  if (priority <= 4) return '#F79009'; // Medium
-  return '#667085'; // Low
-};
+/** Palette aligned to `example/NoGiraSample (2)/KanbanBoard.tsx` priority badges. */
+function priorityPill(priority?: number | null): { label: string; background: string; text: string; border: string } {
+  if (priority == null || priority === 0) {
+    return { label: 'None', background: '#F3F4F6', text: '#4B5563', border: '#D1D5DB' };
+  }
+  if (priority === 1) {
+    return { label: 'Critical', background: '#FEE2E2', text: '#B91C1C', border: '#FECACA' };
+  }
+  if (priority === 2) {
+    return { label: 'High', background: '#FFEDD5', text: '#C2410C', border: '#FDBA74' };
+  }
+  if (priority <= 4) {
+    return { label: 'Medium', background: '#DBEAFE', text: '#1D4ED8', border: '#93C5FD' };
+  }
+  return { label: 'Low', background: '#F3F4F6', text: '#374151', border: '#D1D5DB' };
+}
 
-const getPriorityLabel = (priority?: number | null): string => {
-  if (!priority) return '';
-  if (priority <= 2) return 'High';
-  if (priority <= 4) return 'Medium';
-  return 'Low';
-};
+function activityIsDoneLike(activity: Activity): boolean {
+  const cat = (activity.currentStatus.category || '').trim().toUpperCase();
+  if (cat === 'DONE') return true;
+  const k = (activity.currentStatus.key || '').trim().toUpperCase();
+  return k === 'DONE' || k === 'COMPLETED' || k === 'CLOSED' || k === 'RESOLVED';
+}
 
 export default function ActivityCard({
   activity,
   onClick,
   isSelected,
+  /** When every status mapped to this Kanban column is DONE (workspace metadata), tint even if activity payload omits/wrong category. */
+  doneColumnTint,
 }: {
   activity: Activity;
   onClick?: () => void;
   /** Detail panel open for this card (split view) */
   isSelected?: boolean;
+  doneColumnTint?: boolean;
 }) {
   const {
     attributes,
@@ -85,13 +97,17 @@ export default function ActivityCard({
       .toUpperCase();
   };
 
+  const doneLike = activityIsDoneLike(activity) || Boolean(doneColumnTint);
+  const baseBg = doneLike ? 'rgb(241 255 240)' : '#fff';
+  const pill = priorityPill(activity.priority);
+
   const cardStyle: React.CSSProperties = {
     ...style,
-    background: '#fff',
+    background: baseBg,
     border: isSelected ? '2px solid #111827' : '1px solid #EAECF0',
     borderRadius: '6px',
     padding: '12px',
-    height: '120px', // Fixed height
+    height: '120px',
     display: 'flex',
     flexDirection: 'column',
     boxShadow: isSelected ? '0 0 0 1px #111827' : '0 1px 2px rgba(0,0,0,0.05)',
@@ -106,7 +122,6 @@ export default function ActivityCard({
       {...attributes}
       onClick={onClick}
       onMouseDown={(e) => {
-        // Prevent card click when dragging
         if (e.button === 0 && e.detail === 1) {
           e.stopPropagation();
         }
@@ -118,37 +133,55 @@ export default function ActivityCard({
         e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.05)';
       }}
     >
-      {/* Activity Key and Type */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginBottom: 8,
+          minWidth: 0,
+        }}
+      >
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '4px',
-            fontSize: '12px',
+            gap: 4,
+            fontSize: 12,
             color: '#667085',
+            minWidth: 0,
+            flex: 1,
           }}
         >
           {renderIcon(activity.activityType.icon, 14, activity.activityType.color)}
-          <span style={{ fontWeight: 500 }}>{activity.key}</span>
+          <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {activity.key}
+          </span>
         </div>
-        {activity.priority && (
-          <div
-            style={{
-              fontSize: '10px',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              background: getPriorityColor(activity.priority) + '20',
-              color: getPriorityColor(activity.priority),
-              fontWeight: 500,
-            }}
-          >
-            {getPriorityLabel(activity.priority)}
-          </div>
-        )}
+        <span
+          title="Priority"
+          style={{
+            display: 'inline-block',
+            flexShrink: 0,
+            padding: '4px 10px',
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 500,
+            background: pill.background,
+            color: pill.text,
+            border: `1px solid ${pill.border}99`,
+            maxWidth: 110,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            verticalAlign: 'middle',
+          }}
+        >
+          {pill.label}
+        </span>
       </div>
 
-      {/* Summary */}
       <div
         style={{
           flex: 1,
@@ -166,7 +199,6 @@ export default function ActivityCard({
         {activity.summary}
       </div>
 
-      {/* Footer: Assignee */}
       <div
         style={{
           display: 'flex',

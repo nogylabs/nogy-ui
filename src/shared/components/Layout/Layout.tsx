@@ -1,9 +1,12 @@
-import { Outlet, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChartBar, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, Layout as LayoutIcon, Repeat2, FolderKanban, GanttChart, ChartNoAxesCombined, CopyPlus, Kanban, Briefcase, ClipboardList } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
+import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
+
+const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
 type Workspace = { id: string; name: string; slug: string; type: string };
 
@@ -38,6 +41,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function Layout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const params = useParams<{ id?: string; workspaceId?: string }>();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
@@ -69,7 +73,18 @@ export default function Layout() {
     }
   }, [selectedWorkspaceId]);
 
-  // Update selected workspace when URL params change (supports both :id and :workspaceId routes)
+  useEffect(() => {
+    if (selectedWorkspaceId) {
+      try {
+        sessionStorage.setItem(SELECTED_WS_KEY, selectedWorkspaceId);
+        window.dispatchEvent(new Event('nogira-workspace-changed'));
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [selectedWorkspaceId]);
+
+  // Sync sidebar workspace from URL when inside /workspaces/:workspaceId/...
   useEffect(() => {
     const routeWorkspaceId = params.workspaceId || params.id || null;
     if (routeWorkspaceId && routeWorkspaceId !== selectedWorkspaceId) {
@@ -77,7 +92,14 @@ export default function Layout() {
     }
   }, [params.workspaceId, params.id, selectedWorkspaceId]);
 
-  const selected = useMemo(() => workspaces.find(w => w.id === selectedWorkspaceId) || workspaces[0] || null, [workspaces, selectedWorkspaceId]);
+  /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0). */
+  useEffect(() => {
+    if (location.pathname.startsWith('/home') && selectedWorkspaceId !== null) {
+      setSelectedWorkspaceId(null);
+    }
+  }, [location.pathname, selectedWorkspaceId]);
+
+  const selected = useMemo(() => workspaces.find((w) => w.id === selectedWorkspaceId) || null, [workspaces, selectedWorkspaceId]);
 
   const filteredWorkspaces = useMemo(() => {
     if (!searchQuery) return workspaces;
@@ -88,12 +110,6 @@ export default function Layout() {
     );
   }, [workspaces, searchQuery]);
 
-  useEffect(() => {
-    if (!selected && workspaces.length > 0) {
-      setSelectedWorkspaceId(workspaces[0].id);
-    }
-  }, [selected, workspaces]);
-
   const handleSelectWorkspace = (workspaceId: string) => {
     setSelectedWorkspaceId(workspaceId);
     setWorkspaceDropdownOpen(false);
@@ -102,30 +118,14 @@ export default function Layout() {
     navigate(`/workspaces/${workspaceId}/activities`);
   };
 
-  const getBoardIcon = (type: string) => {
-    switch (type) {
-      case 'KANBAN':
-        return Kanban;
-      case 'SCRUM':
-        return Repeat2;
-      case 'PI_PLANNING':
-        return FolderKanban;
-      case 'ROADMAP':
-        return GanttChart;
-      case 'REPORT':
-        return ChartNoAxesCombined;
-      default:
-        return LayoutIcon;
-    }
-  };
-
   return (
     <div style={{ display: 'grid', gridTemplateColumns: sidebarCollapsed ? '64px 1fr' : '256px 1fr', height: '100vh', transition: 'grid-template-columns 0.2s', background: '#fff' }}>
       <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto', background: '#fff' }}>
         <div style={sidebarHeaderStyle}>
           {!sidebarCollapsed && (
             <button 
-              onClick={() => navigate('/home/workspaces')}
+              type="button"
+              onClick={() => navigate('/home')}
               style={brandButtonStyle}
             >
               <span style={brandMarkStyle}>N</span>
@@ -140,13 +140,14 @@ export default function Layout() {
         {!sidebarCollapsed && (
           <>
             <Section title="Home">
-              <NavLink to="/home" style={({ isActive }) => linkStyle(isActive)}><Home size={16} /> Home</NavLink>
+              <NavLink to="/home" end style={({ isActive }) => linkStyle(isActive)}><Home size={16} /> Home</NavLink>
               <NavLink to="/home/my-work" style={({ isActive }) => linkStyle(isActive)}><ClipboardList size={16} /> My work</NavLink>
               <NavLink to="/home/search" style={({ isActive }) => linkStyle(isActive)}><Search size={16} /> Search</NavLink>
               <NavLink to="/home/workspaces" style={({ isActive }) => linkStyle(isActive)}><Briefcase size={16} /> Workspaces</NavLink>
               <NavLink to="/home/dashboards" style={({ isActive }) => linkStyle(isActive)}><LayoutDashboard size={16} /> Dashboards</NavLink>
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
               <NavLink to="/home/filters" style={({ isActive }) => linkStyle(isActive)}><Filter size={16} /> Filters</NavLink>
+              <NavLink to="/home/boards" style={({ isActive }) => linkStyle(isActive)}><PanelsTopLeft size={16} /> Boards</NavLink>
             </Section>
 
             <Section title="Workspaces">
@@ -209,16 +210,30 @@ export default function Layout() {
                   {workspaceExpanded && (
                     <div style={{ marginLeft: 12 }}>
                       <NavLink to={`/workspaces/${selected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
-                      <NavLink to={`/workspaces/${selected.id}/report`} style={({ isActive }) => linkStyle(isActive)}><ChartBar size={16} /> report</NavLink>
+                      <NavLink to={`/workspaces/${selected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
+                      <NavLink to={`/workspaces/${selected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
+                      <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
-                        const IconComponent = getBoardIcon(board.type);
+                        const IconComponent = getBoardIconComponent(board.type);
                         return (
                           <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
                             <IconComponent size={16} /> {board.name}
                           </NavLink>
                         );
                       })}
-                      <button onClick={() => setShowCreateBoardModal(true)} style={{ ...linkStyle(false), width: 'calc(100% - 16px)', textAlign: 'left', cursor: 'pointer' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateBoardModal(true)}
+                        style={{
+                          ...linkStyle(false),
+                          width: 'calc(100% - 16px)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          border: 'none',
+                          outline: 'none',
+                          boxShadow: 'none',
+                        }}
+                      >
                         <CopyPlus size={16} /> Create Board
                       </button>
                       <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
@@ -233,16 +248,27 @@ export default function Layout() {
         
         {sidebarCollapsed && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 8px' }}>
-            <NavLink to="/home" style={iconOnlyStyle}><Home size={20} /></NavLink>
+            <NavLink to="/home" end style={iconOnlyStyle}><Home size={20} /></NavLink>
             <NavLink to="/home/my-work" style={iconOnlyStyle}><ClipboardList size={20} /></NavLink>
             <NavLink to="/home/search" style={iconOnlyStyle}><Search size={20} /></NavLink>
             <NavLink to="/home/workspaces" style={iconOnlyStyle}><Briefcase size={20} /></NavLink>
             <NavLink to="/home/dashboards" style={iconOnlyStyle}><LayoutDashboard size={20} /></NavLink>
+            <NavLink to="/home/favorites" style={iconOnlyStyle}><Star size={20} /></NavLink>
+            <NavLink to="/home/filters" style={iconOnlyStyle}><Filter size={20} /></NavLink>
+            <NavLink to="/home/boards" style={iconOnlyStyle}><PanelsTopLeft size={20} /></NavLink>
             {selected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
-                <NavLink to={`/workspaces/${selected.id}/activities`} style={iconOnlyStyle}><ListTodo size={20} /></NavLink>
-                <NavLink to={`/workspaces/${selected.id}/settings`} style={iconOnlyStyle}><SettingsIcon size={20} /></NavLink>
+                <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {boards.map((board) => {
+                    const IconComponent = getBoardIconComponent(board.type);
+                    return (
+                      <NavLink key={board.id} to={`/workspaces/${selected.id}/boards/${board.id}`} style={iconOnlyStyle} title={board.name}>
+                        <IconComponent size={20} />
+                      </NavLink>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>
@@ -258,6 +284,7 @@ export default function Layout() {
       {showCreateBoardModal && selected && (
         <CreateBoardModal
           workspaceId={selected.id}
+          workspaceSlug={selected.slug}
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
