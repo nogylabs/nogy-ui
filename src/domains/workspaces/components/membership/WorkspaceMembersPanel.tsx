@@ -46,9 +46,12 @@ function roleLabel(r: WorkspaceMembershipRole): string {
 export default function WorkspaceMembersPanel({
   workspaceId,
   lifecycleStatus,
+  readOnly = false,
 }: {
   workspaceId: string;
   lifecycleStatus?: string;
+  /** When true, hide add/remove/role edits (e.g. viewer without Configure workspace). */
+  readOnly?: boolean;
 }) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [data, setData] = useState<MembersResponse | null>(null);
@@ -123,8 +126,8 @@ export default function WorkspaceMembersPanel({
     }
   }, [base, workspaceId]);
 
-  const canManage = Boolean(data?.meta?.canManageMembers);
-  const canTransfer = Boolean(data?.meta?.canTransferOwnership);
+  const canManage = Boolean(data?.meta?.canManageMembers) && !readOnly;
+  const canTransfer = Boolean(data?.meta?.canTransferOwnership) && !readOnly;
 
   useEffect(() => {
     if (!canManage || archived) return;

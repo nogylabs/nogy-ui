@@ -12,6 +12,12 @@ type Workspace = { id: string; name: string; slug: string; type: string };
 
 type Board = { id: string; name: string; type: string; workspaceId: string };
 
+type WorkspaceCapabilities = {
+  canAccessWorkspaceSettings: boolean;
+  canConfigureWorkspace: boolean;
+  canManageBoards: boolean;
+};
+
 // Helper function to get workspace type icon
 const getWorkspaceIcon = (type: string, size = 16) => {
   switch (type) {
@@ -51,6 +57,8 @@ export default function Layout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
+  /** `undefined` = not loaded yet for current workspace */
+  const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -74,6 +82,36 @@ export default function Layout() {
         .then((data) => setBoards(data || []))
         .catch(() => setBoards([]));
     }
+  }, [selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (!selectedWorkspaceId) {
+      setWorkspaceCaps(undefined);
+      return;
+    }
+    setWorkspaceCaps(undefined);
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+    fetch(`${base}/api/workspaces/${selectedWorkspaceId}/capabilities`, { credentials: 'include', headers })
+      .then(async (r) => {
+        if (!r.ok) {
+          setWorkspaceCaps({
+            canAccessWorkspaceSettings: false,
+            canConfigureWorkspace: false,
+            canManageBoards: false,
+          });
+          return;
+        }
+        setWorkspaceCaps((await r.json()) as WorkspaceCapabilities);
+      })
+      .catch(() =>
+        setWorkspaceCaps({
+          canAccessWorkspaceSettings: false,
+          canConfigureWorkspace: false,
+          canManageBoards: false,
+        })
+      );
   }, [selectedWorkspaceId]);
 
   useEffect(() => {
@@ -224,23 +262,31 @@ export default function Layout() {
                           </NavLink>
                         );
                       })}
-                      <button
-                        type="button"
-                        onClick={() => setShowCreateBoardModal(true)}
-                        style={{
-                          ...linkStyle(false),
-                          width: 'calc(100% - 16px)',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          border: 'none',
-                          outline: 'none',
-                          boxShadow: 'none',
-                        }}
-                      >
-                        <CopyPlus size={16} /> Create Board
-                      </button>
-                      <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
-                      <NavLink to={`/workspaces/${selected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}><SettingsIcon size={16} /> Settings</NavLink>
+                      {workspaceCaps?.canManageBoards ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowCreateBoardModal(true)}
+                          style={{
+                            ...linkStyle(false),
+                            width: 'calc(100% - 16px)',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            border: 'none',
+                            outline: 'none',
+                            boxShadow: 'none',
+                          }}
+                        >
+                          <CopyPlus size={16} /> Create Board
+                        </button>
+                      ) : null}
+                      {(workspaceCaps?.canManageBoards || workspaceCaps?.canAccessWorkspaceSettings) ? (
+                        <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
+                      ) : null}
+                      {workspaceCaps?.canAccessWorkspaceSettings ? (
+                        <NavLink to={`/workspaces/${selected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>
+                          <SettingsIcon size={16} /> Settings
+                        </NavLink>
+                      ) : null}
                     </div>
                   )}
                 </>

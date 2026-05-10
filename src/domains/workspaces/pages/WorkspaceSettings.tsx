@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Settings } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/WorkspaceSettingsWizard';
 import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPanel';
+import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import ActionButton from '../../../shared/components/ActionButton';
 
-const VALID_SETTINGS_TABS = new Set(['access', 'schemes', 'permissions']);
-type SettingsTab = 'access' | 'schemes' | 'permissions';
+const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes']);
+type SettingsTab = 'access' | 'permissions' | 'schemes';
 
 type WorkspaceSchemes = {
   screenScheme: any;
@@ -16,6 +17,12 @@ type WorkspaceSchemes = {
   fieldScheme: any;
   activityFlowSchema: any;
   hasActivities: boolean;
+};
+
+type WorkspaceCaps = {
+  canAccessWorkspaceSettings: boolean;
+  canConfigureWorkspace: boolean;
+  canManageBoards: boolean;
 };
 
 export default function WorkspaceSettings() {
@@ -33,6 +40,7 @@ export default function WorkspaceSettings() {
   const [visibilityDraft, setVisibilityDraft] = useState<'OPEN' | 'PRIVATE'>('OPEN');
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [visibilityMsg, setVisibilityMsg] = useState('');
+  const [caps, setCaps] = useState<WorkspaceCaps | null>(null);
 
   useEffect(() => {
     if (rawTab && !VALID_SETTINGS_TABS.has(rawTab)) {
@@ -58,9 +66,34 @@ export default function WorkspaceSettings() {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const capRes = await fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
+        headers,
+        credentials: 'include',
+      });
+      let capJson: WorkspaceCaps | null = null;
+      if (capRes.ok) {
+        capJson = (await capRes.json()) as WorkspaceCaps;
+        setCaps(capJson);
+      } else {
+        setCaps({
+          canAccessWorkspaceSettings: false,
+          canConfigureWorkspace: false,
+          canManageBoards: false,
+        });
+      }
+
+      if (!capJson?.canAccessWorkspaceSettings) {
+        setWorkspace(null);
+        setSchemes(null);
+        setScreenSchemeDetails(null);
+        return;
+      }
 
       const workspaceRes = await fetch(`${base}/api/workspaces/${workspaceId}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       });
       if (workspaceRes.ok) {
         const ws = await workspaceRes.json();
@@ -68,7 +101,7 @@ export default function WorkspaceSettings() {
       }
 
       const schemesRes = await fetch(`${base}/api/workspaces/${workspaceId}/schemes`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       });
       if (schemesRes.ok) {
         const data = await schemesRes.json();
@@ -76,7 +109,7 @@ export default function WorkspaceSettings() {
 
         if (data.screenScheme?.id) {
           const screenSchemeRes = await fetch(`${base}/api/workspace-settings/screen-schemes/${data.screenScheme.id}`, {
-            headers: { Authorization: `Bearer ${token}` },
+            headers,
           });
           if (screenSchemeRes.ok) {
             setScreenSchemeDetails(await screenSchemeRes.json());
@@ -91,7 +124,7 @@ export default function WorkspaceSettings() {
   };
 
   const saveVisibility = async () => {
-    if (!workspaceId || !workspace) return;
+    if (!workspaceId || !workspace || !caps?.canConfigureWorkspace) return;
     if (visibilityDraft === workspace.visibility) return;
     setVisibilitySaving(true);
     setVisibilityMsg('');
@@ -136,48 +169,76 @@ export default function WorkspaceSettings() {
     );
   }
 
+  if (caps && !caps.canAccessWorkspaceSettings && workspaceId) {
+    return (
+      <div style={containerStyle}>
+        <h2 style={settingsPageTitleStyle}>Workspace settings</h2>
+        <p style={{ fontSize: 14, color: '#667085', maxWidth: 520, lineHeight: 1.55 }}>
+          Settings are available to workspace members, managers, and the owner. Guest access does not include this page.
+        </p>
+        <Link
+          to={`/workspaces/${workspaceId}/activities`}
+          style={{ display: 'inline-block', marginTop: 16, fontSize: 14, fontWeight: 600, color: '#111827' }}
+        >
+          Back to activities
+        </Link>
+      </div>
+    );
+  }
+
+  const settingsReadOnly = caps ? !caps.canConfigureWorkspace : true;
   const isDisabled = schemes?.hasActivities || false;
-  
+
   // Check if workspace is configured (has all required schemes)
   const isConfigured = schemes?.screenScheme && schemes?.activityTypeScheme && schemes?.fieldScheme;
 
   return (
     <div style={containerStyle}>
-      {/* Header */}
-      <div style={headerStyle}>
-        <div style={headerTitleStyle}>
-          <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{workspace?.name} - Settings</h2>
+      <div style={settingsHeaderRowStyle}>
+        <div style={headerIntroColumnStyle}>
+          <h2 style={settingsPageTitleStyle}>{(workspace?.name || 'Workspace') + ' - Settings'}</h2>
+          <p style={settingsPageHelperStyle}>
+            Manage who can access this workspace. Owners and managers can add members, control visibility, and configure
+            guest access for signed-in users.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <ActionToggleButton
+            text="Access"
+            selected={activeTab === 'access'}
+            onClick={() => setSearchParams({ tab: 'access' }, { replace: true })}
+          />
+          <ActionToggleButton
+            text="Permissions"
+            selected={activeTab === 'permissions'}
+            onClick={() => setSearchParams({ tab: 'permissions' }, { replace: true })}
+          />
+          <ActionToggleButton
+            text="Schemes"
+            selected={activeTab === 'schemes'}
+            onClick={() => setSearchParams({ tab: 'schemes' }, { replace: true })}
+          />
         </div>
       </div>
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: 8,
-          marginBottom: 0,
-          paddingBottom: 12,
-          borderBottom: '1px solid #EAECF0',
-        }}
-      >
-        <ActionToggleButton
-          text="Access"
-          selected={activeTab === 'access'}
-          onClick={() => setSearchParams({ tab: 'access' }, { replace: true })}
-        />
-        <ActionToggleButton
-          text="Schemes"
-          selected={activeTab === 'schemes'}
-          onClick={() => setSearchParams({ tab: 'schemes' }, { replace: true })}
-        />
-        <ActionToggleButton
-          text="Permissions"
-          selected={activeTab === 'permissions'}
-          onClick={() => setSearchParams({ tab: 'permissions' }, { replace: true })}
-        />
-      </div>
+      {caps?.canAccessWorkspaceSettings && settingsReadOnly ? (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: 12,
+            background: '#F9FAFB',
+            border: '1px solid #EAECF0',
+            borderRadius: 8,
+            fontSize: 13,
+            color: '#475467',
+          }}
+        >
+          View only. Ask an owner or manager for <strong>Configure workspace</strong> if you need to change members,
+          visibility, the permission matrix, or schemes.
+        </div>
+      ) : null}
 
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 12 }}>
       {activeTab === 'access' && workspaceId ? (
         <div
           style={{
@@ -190,7 +251,11 @@ export default function WorkspaceSettings() {
         >
           <div style={{ flex: '2 1 420px', minWidth: 0 }}>
             <div style={{ ...sectionStyle, marginBottom: 0 }}>
-              <WorkspaceMembersPanel workspaceId={workspaceId} lifecycleStatus={workspace?.lifecycleStatus} />
+              <WorkspaceMembersPanel
+                workspaceId={workspaceId}
+                lifecycleStatus={workspace?.lifecycleStatus}
+                readOnly={settingsReadOnly}
+              />
             </div>
           </div>
           {workspace ? (
@@ -210,7 +275,9 @@ export default function WorkspaceSettings() {
                     <ActionButton
                       text={visibilitySaving ? 'Saving…' : 'Save visibility'}
                       color="black"
-                      enabled={!visibilitySaving && visibilityDraft !== workspace.visibility}
+                      enabled={
+                        !settingsReadOnly && !visibilitySaving && visibilityDraft !== workspace.visibility
+                      }
                       onClick={() => void saveVisibility()}
                     />
                   ) : null}
@@ -224,20 +291,40 @@ export default function WorkspaceSettings() {
                 ) : (
                   <>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: 14,
+                          cursor: settingsReadOnly ? 'default' : 'pointer',
+                          opacity: settingsReadOnly ? 0.7 : 1,
+                        }}
+                      >
                         <input
                           type="radio"
                           name="ws-visibility"
                           checked={visibilityDraft === 'OPEN'}
+                          disabled={settingsReadOnly}
                           onChange={() => setVisibilityDraft('OPEN')}
                         />
                         Open (discoverable by signed-in users)
                       </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: 14,
+                          cursor: settingsReadOnly ? 'default' : 'pointer',
+                          opacity: settingsReadOnly ? 0.7 : 1,
+                        }}
+                      >
                         <input
                           type="radio"
                           name="ws-visibility"
                           checked={visibilityDraft === 'PRIVATE'}
+                          disabled={settingsReadOnly}
                           onChange={() => setVisibilityDraft('PRIVATE')}
                         />
                         Private (members and admins only in lists)
@@ -275,7 +362,10 @@ export default function WorkspaceSettings() {
               text="Start configuration"
               icon={Settings}
               color="black"
-              onClick={() => setShowWizard(true)}
+              enabled={!settingsReadOnly}
+              onClick={() => {
+                if (!settingsReadOnly) setShowWizard(true);
+              }}
             />
           </div>
           
@@ -327,9 +417,17 @@ export default function WorkspaceSettings() {
               text="Configure"
               icon={Settings}
               color="black"
-              enabled={!isDisabled}
-              title={isDisabled ? 'Cannot change settings for workspace with existing activities' : 'Configure workspace'}
-              onClick={() => setShowWizard(true)}
+              enabled={!settingsReadOnly && !isDisabled}
+              title={
+                settingsReadOnly
+                  ? 'Configure workspace permission required'
+                  : isDisabled
+                    ? 'Cannot change settings for workspace with existing activities'
+                    : 'Configure workspace'
+              }
+              onClick={() => {
+                if (!settingsReadOnly && !isDisabled) setShowWizard(true);
+              }}
             />
           </div>
 
@@ -525,14 +623,14 @@ export default function WorkspaceSettings() {
       {activeTab === 'permissions' ? (
         <div style={sectionStyle}>
           <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>RBAC matrix configuration</h3>
-          <p style={{ fontSize: 14, color: '#667085', margin: 0 }}>
-            Matrix controls will be added in a later release.
-          </p>
+          {workspaceId ? (
+            <PermissionMatrix workspaceId={workspaceId} readOnly={settingsReadOnly} />
+          ) : null}
         </div>
       ) : null}
       </div>
 
-      {showWizard && (
+      {showWizard && caps?.canConfigureWorkspace && (
         <WorkspaceSettingsWizard
           workspaceId={workspaceId!}
           initialConfiguration={
@@ -556,8 +654,38 @@ export default function WorkspaceSettings() {
 }
 
 const containerStyle: React.CSSProperties = { padding: '24px 32px', maxWidth: 1200 };
-const headerStyle: React.CSSProperties = { marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12 };
-const headerTitleStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' };
+/** Title + intro on the left, settings tabs on the right (wraps on narrow viewports). */
+const settingsHeaderRowStyle: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+  justifyContent: 'space-between',
+  gap: 16,
+  marginBottom: 0,
+  paddingBottom: 16,
+  borderBottom: '1px solid #EAECF0',
+};
+const headerIntroColumnStyle: React.CSSProperties = {
+  flex: '1 1 280px',
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+};
+const settingsPageTitleStyle: React.CSSProperties = {
+  fontSize: 20,
+  fontWeight: 700,
+  color: '#111827',
+  margin: 0,
+  lineHeight: 1.3,
+};
+const settingsPageHelperStyle: React.CSSProperties = {
+  fontSize: 13,
+  color: '#667085',
+  margin: '10px 0 0 0',
+  lineHeight: 1.5,
+  maxWidth: 'min(720px, 100%)',
+};
 const sectionStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, padding: 24 };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 18, fontWeight: 600, marginBottom: 20, color: '#111827' };
 const warningBoxStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 6, fontSize: 13, color: '#92400E', marginBottom: 20 };
