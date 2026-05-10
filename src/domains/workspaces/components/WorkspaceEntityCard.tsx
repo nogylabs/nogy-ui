@@ -9,6 +9,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import EntityCard from '../../../shared/components/entity-card/EntityCard';
 
 type Workspace = {
@@ -18,6 +19,8 @@ type Workspace = {
   type: string;
   description?: string | null;
   updatedAt?: string;
+  visibility?: 'OPEN' | 'PRIVATE';
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
   _count?: { activities: number; memberships: number };
 };
 
@@ -29,6 +32,63 @@ function formatDateYmd(iso: string | undefined): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+const pillStyle: CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  padding: '2px 8px',
+  borderRadius: 6,
+  lineHeight: 1.4,
+};
+
+function workspaceTitleBlock(workspace: Workspace) {
+  const pills: Array<{ key: string; label: string; style: CSSProperties }> = [];
+  if (workspace.lifecycleStatus === 'ARCHIVED') {
+    pills.push({
+      key: 'arch',
+      label: 'Archived',
+      style: { ...pillStyle, background: '#F2F4F7', color: '#475467' },
+    });
+  }
+  if (workspace.visibility === 'PRIVATE') {
+    pills.push({
+      key: 'priv',
+      label: 'Private',
+      style: { ...pillStyle, background: '#FEF3F2', color: '#B42318' },
+    });
+  } else if (workspace.visibility === 'OPEN') {
+    pills.push({
+      key: 'open',
+      label: 'Open',
+      style: { ...pillStyle, background: '#ECFDF3', color: '#027A48' },
+    });
+  }
+
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div
+        style={{
+          fontSize: 16,
+          fontWeight: 800,
+          color: '#111827',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {workspace.name}
+      </div>
+      {pills.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {pills.map((p) => (
+            <span key={p.key} style={p.style}>
+              {p.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function getWorkspaceIcon(type: string, size = 22) {
@@ -72,7 +132,7 @@ export default function WorkspaceEntityCard({
   return (
     <EntityCard
       icon={getWorkspaceIcon(workspace.type, 22)}
-      title={workspace.name}
+      title={workspaceTitleBlock(workspace)}
       updatedLabel={`Updated ${formatDateYmd(workspace.updatedAt)}`}
       description={workspace.description || <span style={{ color: '#98A2B3' }}>No description</span>}
       stats={[

@@ -24,21 +24,23 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
   const [key, setKey] = useState('');
   const [type, setType] = useState<string>('DEVELOPMENT');
   const [description, setDescription] = useState('');
-  const [administratorId, setAdministratorId] = useState('');
+  const [ownerId, setOwnerId] = useState('');
   const [parentId, setParentId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showProgress, setShowProgress] = useState(false);
   const [progressStage, setProgressStage] = useState(0);
   const [progressComplete, setProgressComplete] = useState(false);
+  const [isPrivateWorkspace, setIsPrivateWorkspace] = useState(false);
   
   // Data fetching
   const [users, setUsers] = useState<UserSelectorOption[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
 
-  // Fetch current user and set as default administrator
+  // Fetch current user and set as default owner
   useEffect(() => {
     if (isOpen) {
+      setIsPrivateWorkspace(false);
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
       const headers: HeadersInit = {
@@ -59,7 +61,7 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         })
         .then(user => {
           if (user && user.id) {
-            setAdministratorId(user.id);
+            setOwnerId(user.id);
           }
         })
         .catch(err => {
@@ -134,8 +136,8 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
       return;
     }
 
-    if (!administratorId) {
-      setError('Administrator is required');
+    if (!ownerId) {
+      setError('Owner is required');
       return;
     }
 
@@ -157,16 +159,19 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         headers['Authorization'] = `Bearer ${token}`;
       }
       
-      const payload: any = { 
-        name, 
-        key, 
-        type, 
+      const payload: any = {
+        name,
+        key,
+        type,
         description,
-        administratorId,
+        ownerId,
       };
       
       if (type === 'DEVELOPMENT' && parentId) {
         payload.parentId = parentId;
+      }
+      if (isPrivateWorkspace) {
+        payload.visibility = 'PRIVATE';
       }
       
       if (hasTemplate) {
@@ -225,8 +230,9 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         setKey('');
         setType('DEVELOPMENT');
         setDescription('');
-        setAdministratorId('');
+        setOwnerId('');
         setParentId('');
+        setIsPrivateWorkspace(false);
         setLoading(false);
         onCreated?.();
         
@@ -274,14 +280,16 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
           onKeyChange={setKey}
           type={type}
           onTypeChange={setType}
+          isPrivateWorkspace={isPrivateWorkspace}
+          onIsPrivateWorkspaceChange={setIsPrivateWorkspace}
           description={description}
           onDescriptionChange={setDescription}
           parentId={parentId}
           onParentIdChange={setParentId}
           availableParents={availableParents}
           users={users}
-          selectedUserId={administratorId || null}
-          onSelectUserId={(value) => setAdministratorId(value || '')}
+          selectedUserId={ownerId || null}
+          onSelectUserId={(value) => setOwnerId(value || '')}
           error={error}
           loading={loading}
           onSubmit={handleSubmit}

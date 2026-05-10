@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
+import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -93,16 +94,11 @@ export default function ActivityDetailModal({
         const data = await response.json();
         setActivity(data);
         fetchValidTransitions();
+        const pickerUsers = await fetchActivityPickerUsers(base, data.workspaceId);
+        setUsers(pickerUsers);
       } else {
         console.error('Failed to fetch activity details');
-      }
-
-      const usersRes = await fetch(`${base}/api/system/users`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setUsers(usersData);
+        setUsers([]);
       }
     } catch (error) {
       console.error('Failed to fetch activity details:', error);

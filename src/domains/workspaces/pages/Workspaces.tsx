@@ -18,10 +18,12 @@ type Workspace = {
   parentId?: string;
   parent?: { id: string; name: string };
   children?: Array<{ id: string; name: string }>;
-  administrator?: { id: string; fullName: string };
+  owner?: { id: string; fullName: string } | null;
   createdAt: string;
   updatedAt: string;
-  _count?: { activities: number; memberships: number };
+  visibility?: 'OPEN' | 'PRIVATE';
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
+  _count?: { activities: number; memberships: number; boards?: number };
 };
 
 export default function Workspaces() {
@@ -64,8 +66,12 @@ export default function Workspaces() {
   const fetchWorkspaces = async () => {
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
       const response = await fetch(`${base}/api/workspaces`, {
         credentials: 'include',
+        headers,
       });
       const data = await response.json();
       setWorkspaces(data || []);
@@ -105,18 +111,23 @@ export default function Workspaces() {
       />
       <ConfirmDeleteModal
         isOpen={Boolean(deleteWorkspace)}
-        title="Delete workspace"
+        title="Archive workspace?"
+        requireTypedConfirm={false}
         message={
           <div>
-            This action is permanent. Deleting a workspace will remove its data and cannot be undone.
+            This workspace will become <strong>inactive</strong> and disappear from this list. Use Settings → Manage
+            workspaces → Archived to restore or permanently delete (admins).
           </div>
         }
         itemLabel={deleteWorkspace?.name || ''}
         warningBullets={[
-          `This workspace contains ${deleteWorkspace?._count?.activities ?? 0} activities (tickets).`,
-          'Workspaces with child workspaces cannot be deleted.',
+          `${deleteWorkspace?._count?.activities ?? 0} activities`,
+          `${deleteWorkspace?._count?.memberships ?? 0} memberships`,
+          ...(deleteWorkspace?.visibility === 'OPEN'
+            ? ['Visibility is OPEN — implicit guests may have been able to browse this workspace before archive.']
+            : []),
         ]}
-        confirmButtonLabel={deleteLoading ? 'Deleting…' : 'Delete'}
+        confirmButtonLabel={deleteLoading ? 'Archiving…' : 'Archive workspace'}
         loading={deleteLoading}
         onCancel={() => {
           if (deleteLoading) return;
@@ -127,13 +138,18 @@ export default function Workspaces() {
           try {
             setDeleteLoading(true);
             const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+            const token = localStorage.getItem('token');
+            const headers: HeadersInit = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
             const res = await fetch(`${base}/api/workspaces/${deleteWorkspace.id}`, {
-              method: 'DELETE',
+              method: 'PATCH',
               credentials: 'include',
+              headers,
+              body: JSON.stringify({ lifecycleStatus: 'ARCHIVED' }),
             });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
-              console.error('Failed to delete workspace:', data);
+              console.error('Failed to archive workspace:', data);
               return;
             }
             setDeleteWorkspace(null);
@@ -147,6 +163,10 @@ export default function Workspaces() {
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Workspaces</div>
+        </div>
+        <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+          Lists and search only show workspaces you can discover: ones you belong to, own, and open workspaces (signed-in
+          users). Private workspaces stay hidden until you are added as a member.
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

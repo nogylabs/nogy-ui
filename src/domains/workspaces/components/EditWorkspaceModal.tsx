@@ -31,7 +31,9 @@ type WorkspaceDetail = {
   type: string;
   parentId: string | null;
   description: string | null;
-  administrator: { id: string; fullName: string | null; email: string } | null;
+  visibility?: 'OPEN' | 'PRIVATE';
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
+  owner: { id: string; fullName: string | null; email: string } | null;
 };
 
 export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspace }: EditWorkspaceModalProps) {
@@ -39,7 +41,7 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
   const [key, setKey] = useState('');
   const [type, setType] = useState<string>('DEVELOPMENT');
   const [description, setDescription] = useState('');
-  const [administratorId, setAdministratorId] = useState('');
+  const [ownerId, setOwnerId] = useState('');
   const [parentId, setParentId] = useState('');
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -47,6 +49,7 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
 
   const [users, setUsers] = useState<UserSelectorOption[]>([]);
   const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceListItem[]>([]);
+  const [isPrivateWorkspace, setIsPrivateWorkspace] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !workspace?.id) return;
@@ -70,7 +73,8 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
         setType(data.type);
         setDescription(data.description || '');
         setParentId(data.parentId || '');
-        setAdministratorId(data.administrator?.id || '');
+        setOwnerId(data.owner?.id || '');
+        setIsPrivateWorkspace(data.visibility === 'PRIVATE');
       })
       .catch((err) => {
         console.error(err);
@@ -113,8 +117,8 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       setError('Key must be uppercase letters and numbers only, max 12 characters');
       return;
     }
-    if (!administratorId) {
-      setError('Administrator is required');
+    if (!ownerId) {
+      setError('Owner is required');
       return;
     }
 
@@ -129,7 +133,8 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
         name,
         key,
         description,
-        administratorId,
+        ownerId,
+        visibility: isPrivateWorkspace ? 'PRIVATE' : 'OPEN',
       };
       if (type === 'DEVELOPMENT' || type === 'PROGRAM') {
         body.parentId = parentId || null;
@@ -181,14 +186,16 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
             type={type}
             onTypeChange={setType}
             typeDisabled
+            isPrivateWorkspace={isPrivateWorkspace}
+            onIsPrivateWorkspaceChange={setIsPrivateWorkspace}
             description={description}
             onDescriptionChange={setDescription}
             parentId={parentId}
             onParentIdChange={setParentId}
             availableParents={availableParents}
             users={users}
-            selectedUserId={administratorId || null}
-            onSelectUserId={(value) => setAdministratorId(value || '')}
+            selectedUserId={ownerId || null}
+            onSelectUserId={(value) => setOwnerId(value || '')}
             error={error}
             loading={loading}
             onSubmit={handleSubmit}

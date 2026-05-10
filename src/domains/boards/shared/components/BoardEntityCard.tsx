@@ -27,6 +27,8 @@ export type BoardEntityCardBoard = {
   activityCount?: number;
   workspaceId?: string;
   workspace?: { name: string; slug: string } | null;
+  /** NG-046 — from `GET /api/boards`; when absent, hub menu stays enabled (legacy callers). */
+  capabilities?: { canManageBoards: boolean };
 };
 
 export default function BoardEntityCard({
@@ -47,14 +49,22 @@ export default function BoardEntityCard({
   const Icon = getBoardIconComponent(board.type);
   const count = board.activityCount ?? 0;
   const ws = board.workspace;
+  const canManage = board.capabilities?.canManageBoards !== false;
 
   const resolvedMenuItems: EntityCardProps['menuItems'] | undefined = hubMenu
     ? [
         ...(hubMenu.onConfigureKanban
-          ? [{ label: 'Edit', icon: Pencil, onClick: hubMenu.onConfigureKanban }]
+          ? [
+              {
+                label: 'Edit',
+                icon: Pencil,
+                onClick: hubMenu.onConfigureKanban,
+                disabled: !canManage,
+              },
+            ]
           : []),
-        { label: 'Copy', icon: Copy, onClick: hubMenu.onClone },
-        { label: 'Delete', icon: Trash2, tone: 'danger' as const, onClick: hubMenu.onDelete },
+        { label: 'Copy', icon: Copy, onClick: hubMenu.onClone, disabled: !canManage },
+        { label: 'Delete', icon: Trash2, tone: 'danger' as const, onClick: hubMenu.onDelete, disabled: !canManage },
       ]
     : menuItems;
 

@@ -8,6 +8,8 @@ type ConfirmDeleteModalProps = {
   title: string;
   message: React.ReactNode;
   itemLabel: string;
+  /** When false, destructive action confirms without typing the item name (e.g. archive / soft-offline). */
+  requireTypedConfirm?: boolean;
   confirmLabel?: string;
   confirmPlaceholder?: string;
   warningBullets?: ConfirmDeleteWarningBullet[];
@@ -22,6 +24,7 @@ export default function ConfirmDeleteModal({
   title,
   message,
   itemLabel,
+  requireTypedConfirm = true,
   confirmLabel = 'Type the item name to confirm:',
   confirmPlaceholder,
   warningBullets = [],
@@ -37,7 +40,10 @@ export default function ConfirmDeleteModal({
     setConfirmText('');
   }, [isOpen]);
 
-  const canConfirm = useMemo(() => confirmText === itemLabel, [confirmText, itemLabel]);
+  const canConfirm = useMemo(
+    () => (requireTypedConfirm ? confirmText === itemLabel : true),
+    [confirmText, itemLabel, requireTypedConfirm]
+  );
 
   if (!isOpen) return null;
 
@@ -80,18 +86,38 @@ export default function ConfirmDeleteModal({
           </div>
         ) : null}
 
-        <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 13, color: '#667085', marginBottom: 8 }}>{confirmLabel}</div>
-          <input
-            type="text"
-            value={confirmText}
-            onChange={(e) => setConfirmText(e.target.value)}
-            placeholder={confirmPlaceholder || itemLabel}
-            style={inputStyle}
-            autoFocus
-            disabled={loading}
-          />
-        </div>
+        {requireTypedConfirm ? (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontSize: 13, color: '#667085', marginBottom: 8, lineHeight: 1.5 }}>
+              <span>{confirmLabel}</span>
+              {itemLabel ? (
+                <>
+                  {' '}
+                  <strong
+                    style={{
+                      color: '#111827',
+                      fontWeight: 600,
+                      userSelect: 'all',
+                      wordBreak: 'break-word',
+                    }}
+                    title="Copy this text and paste it into the field below"
+                  >
+                    {itemLabel}
+                  </strong>
+                </>
+              ) : null}
+            </div>
+            <input
+              type="text"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder={confirmPlaceholder || itemLabel}
+              style={inputStyle}
+              autoFocus
+              disabled={loading}
+            />
+          </div>
+        ) : null}
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <button type="button" onClick={onCancel} style={cancelBtnStyle} disabled={loading}>

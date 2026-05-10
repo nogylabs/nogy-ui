@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
+import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
 interface ActivityDetails {
   id: string;
@@ -98,13 +99,8 @@ export default function Browse() {
       setActivityId(data.id);
       fetchValidTransitions(data.id);
 
-      const usersRes = await fetch(`${base}/api/system/users`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setUsers(usersData);
-      }
+      const pickerUsers = await fetchActivityPickerUsers(base, data.workspaceId);
+      setUsers(pickerUsers);
     } catch (error) {
       console.error('Failed to fetch activity:', error);
     } finally {

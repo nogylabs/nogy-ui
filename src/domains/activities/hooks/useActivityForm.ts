@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
+import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
 export type ActivityType = {
   id: string;
@@ -72,6 +73,18 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       fetchInitialData();
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !selectedWorkspaceId || !base) return;
+    let cancelled = false;
+    void (async () => {
+      const list = await fetchActivityPickerUsers(base, selectedWorkspaceId);
+      if (!cancelled) setUsers(list);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, selectedWorkspaceId, base]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -161,14 +174,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
 
         const prefilledWorkspace = determinePrefilledWorkspace(data);
         setSelectedWorkspaceId(prefilledWorkspace);
-      }
-
-      const usersRes = await fetch(`${base}/api/system/users`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (usersRes.ok) {
-        const data = await usersRes.json();
-        setUsers(data);
+      } else {
+        setUsers([]);
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
