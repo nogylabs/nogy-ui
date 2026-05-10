@@ -1,0 +1,487 @@
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { Trash2, Users } from 'lucide-react';
+import UserSelector, { type UserSelectorOption } from '../../../../shared/components/UserSelector';
+import ActionButton from '../../../../shared/components/ActionButton';
+import ActionIconButton from '../../../../shared/components/ActionIconButton';
+import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal';
+import TransferOwnershipModal from './TransferOwnershipModal';
+
+type WorkspaceMembershipRole = 'GUEST' | 'MEMBER' | 'MANAGER';
+
+type MemberRow = {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  role: WorkspaceMembershipRole;
+  createdAt: string;
+};
+
+type MembersResponse = {
+  owner: { userId: string; email: string; fullName: string | null };
+  managers: MemberRow[];
+  members: MemberRow[];
+  guests: { everyone: boolean; named: MemberRow[] };
+  visibility?: 'OPEN' | 'PRIVATE';
+  meta?: { canManageMembers?: boolean; canTransferOwnership?: boolean };
+};
+
+function authHeaders(): HeadersInit {
+  const token = localStorage.getItem('token');
+  const h: HeadersInit = { 'Content-Type': 'application/json' };
+  if (token) h['Authorization'] = `Bearer ${token}`;
+  return h;
+}
+
+function avatarUrlFor(email: string, id: string): string {
+  const seed = encodeURIComponent(email || id);
+  return `https://api.dicebear.com/9.x/identicon/svg?seed=${seed}`;
+}
+
+function roleLabel(r: WorkspaceMembershipRole): string {
+  if (r === 'GUEST') return 'guest';
+  if (r === 'MANAGER') return 'manager';
+  return 'member';
+}
+
+export default function WorkspaceMembersPanel({
+  workspaceId,
+  lifecycleStatus,
+}: {
+  workspaceId: string;
+  lifecycleStatus?: string;
+}) {
+  const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+  const [data, setData] = useState<MembersResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [directoryUsers, setDirectoryUsers] = useState<UserSelectorOption[]>([]);
+  const [addRole, setAddRole] = useState<WorkspaceMembershipRole>('MEMBER');
+  const [addSelectedIds, setAddSelectedIds] = useState<string[]>([]);
+  const [addBusy, setAddBusy] = useState(false);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [removeMemberTarget, setRemoveMemberTarget] = useState<MemberRow | null>(null);
+  const [removeImpact, setRemoveImpact] = useState<{ assigned: number; reported: number } | null>(null);
+  const [removeImpactLoading, setRemoveImpactLoading] = useState(false);
+  const [removeSubmitting, setRemoveSubmitting] = useState(false);
+
+  const archived = lifecycleStatus === 'ARCHIVED';
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const res = await fetch(`${base}/api/workspaces/${workspaceId}/members`, {
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setErr(typeof j?.message === 'string' ? j.message : 'Failed to load members');
+        setData(null);
+        return;
+      }
+      const j = await res.json();
+      const guests = j?.guests && typeof j.guests === 'object' ? j.guests : { everyone: false, named: [] };
+      setData({
+        ...j,
+        guests: {
+          everyone: Boolean(guests.everyone),
+          named: Array.isArray(guests.named) ? guests.named : [],
+        },
+      } as MembersResponse);
+    } catch {
+      setErr('Network error');
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [base, workspaceId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const loadDirectory = useCallback(async () => {
+    try {
+      const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/directory-search?take=50`, {
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) return;
+      const j = await res.json();
+      const items: UserSelectorOption[] = (Array.isArray(j?.items) ? j.items : []).map(
+        (u: { id: string; email: string; fullName: string | null }) => ({
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName ?? undefined,
+        }),
+      );
+      setDirectoryUsers(items);
+    } catch {
+      /* ignore */
+    }
+  }, [base, workspaceId]);
+
+  const canManage = Boolean(data?.meta?.canManageMembers);
+  const canTransfer = Boolean(data?.meta?.canTransferOwnership);
+
+  useEffect(() => {
+    if (!canManage || archived) return;
+    void loadDirectory();
+  }, [archived, canManage, data, loadDirectory]);
+
+  const patchRole = async (userId: string, role: WorkspaceMembershipRole) => {
+    setActionBusy(userId);
+    try {
+      const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/${userId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ role }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(typeof j?.message === 'string' ? j.message : 'Update failed');
+        return;
+      }
+      await load();
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const closeRemoveMemberModal = () => {
+    if (removeSubmitting) return;
+    setRemoveMemberTarget(null);
+    setRemoveImpact(null);
+    setRemoveImpactLoading(false);
+  };
+
+  const openRemoveMemberModal = (m: MemberRow) => {
+    setRemoveMemberTarget(m);
+    setRemoveImpact(null);
+    setRemoveImpactLoading(true);
+    void (async () => {
+      try {
+        const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/${m.userId}/removal-impact`, {
+          headers: authHeaders(),
+          credentials: 'include',
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setRemoveImpact({ assigned: 0, reported: 0 });
+          return;
+        }
+        setRemoveImpact({
+          assigned: typeof j.assignedActivityCount === 'number' ? j.assignedActivityCount : 0,
+          reported: typeof j.reportedActivityCount === 'number' ? j.reportedActivityCount : 0,
+        });
+      } catch {
+        setRemoveImpact({ assigned: 0, reported: 0 });
+      } finally {
+        setRemoveImpactLoading(false);
+      }
+    })();
+  };
+
+  const confirmRemoveMember = async () => {
+    if (!removeMemberTarget) return;
+    const userId = removeMemberTarget.userId;
+    setRemoveSubmitting(true);
+    setActionBusy(userId);
+    try {
+      const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/${userId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(typeof j?.message === 'string' ? j.message : 'Remove failed');
+        return;
+      }
+      closeRemoveMemberModal();
+      await load();
+      await loadDirectory();
+    } finally {
+      setRemoveSubmitting(false);
+      setActionBusy(null);
+    }
+  };
+
+  const batchAdd = async () => {
+    if (addSelectedIds.length === 0) return;
+    setAddBusy(true);
+    try {
+      const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/batch`, {
+        method: 'POST',
+        headers: authHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ userIds: addSelectedIds, role: addRole }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(typeof j?.message === 'string' ? j.message : 'Add failed');
+        return;
+      }
+      setAddSelectedIds([]);
+      await load();
+      await loadDirectory();
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  if (loading) {
+    return <div style={{ padding: 24, color: '#667085' }}>Loading members…</div>;
+  }
+  if (err) {
+    return <div style={{ padding: 24, color: '#B42318' }}>{err}</div>;
+  }
+  if (!data) return null;
+
+  const guests = data.guests ?? { everyone: false, named: [] };
+
+  const renderRow = (m: MemberRow) => (
+    <li
+      key={m.userId}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        padding: 10,
+        border: '1px solid #EAECF0',
+        borderRadius: 8,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+        <img
+          src={avatarUrlFor(m.email, m.userId)}
+          alt=""
+          width={36}
+          height={36}
+          style={{ borderRadius: '50%', flexShrink: 0 }}
+        />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{m.fullName || m.email}</div>
+          <div style={{ fontSize: 12, color: '#667085' }}>{m.email}</div>
+        </div>
+      </div>
+      {canManage && !archived ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <select
+            value={m.role}
+            disabled={actionBusy === m.userId}
+            onChange={(e) => void patchRole(m.userId, e.target.value as WorkspaceMembershipRole)}
+            style={selectCompact}
+          >
+            <option value="GUEST">Guest</option>
+            <option value="MEMBER">Member</option>
+            <option value="MANAGER">Manager</option>
+          </select>
+          <ActionIconButton
+            icon={Trash2}
+            title="Remove from workspace"
+            color="#B42318"
+            onClick={() => openRemoveMemberModal(m)}
+            disabled={Boolean(actionBusy) || removeMemberTarget !== null}
+          />
+        </div>
+      ) : null}
+    </li>
+  );
+
+  return (
+    <div style={{ display: 'grid', gap: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Users size={22} color="#344054" />
+        <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#111827' }}>Members</h3>
+      </div>
+
+      <TransferOwnershipModal
+        open={transferModalOpen}
+        workspaceId={workspaceId}
+        onClose={() => setTransferModalOpen(false)}
+        onTransferred={() => {
+          void load();
+          void loadDirectory();
+        }}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(removeMemberTarget)}
+        title="Remove from workspace"
+        message={
+          removeMemberTarget ? (
+            <p style={{ margin: 0 }}>
+              Remove <strong>{removeMemberTarget.fullName || removeMemberTarget.email}</strong> from this workspace as{' '}
+              <strong>{roleLabel(removeMemberTarget.role)}</strong>?
+            </p>
+          ) : null
+        }
+        subtitle="This only removes their workspace role. It does not delete their user account. They can be added again later if allowed."
+        warningBullets={
+          removeImpactLoading
+            ? ['Loading activity impact…']
+            : removeImpact
+              ? [
+                  `${removeImpact.assigned} assigned activit${removeImpact.assigned === 1 ? 'y' : 'ies'}`,
+                  `${removeImpact.reported} reported activit${removeImpact.reported === 1 ? 'y' : 'ies'}`,
+                ]
+              : []
+        }
+        confirmLabel="Remove from workspace"
+        loading={removeSubmitting}
+        onCancel={closeRemoveMemberModal}
+        onConfirm={() => void confirmRemoveMember()}
+      />
+
+      {archived ? (
+        <div style={{ padding: 12, background: '#FEF3C7', borderRadius: 8, fontSize: 14, color: '#92400E' }}>
+          This workspace is archived. Membership changes are disabled.
+        </div>
+      ) : null}
+
+      {canManage && !archived ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10 }}>
+          <div>
+            <label style={miniLabel}>Role</label>
+            <select
+              value={addRole}
+              onChange={(e) => setAddRole(e.target.value as WorkspaceMembershipRole)}
+              style={selectWide}
+              disabled={addBusy}
+            >
+              <option value="GUEST">Guest</option>
+              <option value="MEMBER">Member</option>
+              <option value="MANAGER">Manager</option>
+            </select>
+          </div>
+          <div style={{ flex: '1 1 260px', minWidth: 220 }}>
+            <UserSelector
+              users={directoryUsers}
+              value={addSelectedIds}
+              onChange={(v) => setAddSelectedIds(Array.isArray(v) ? v : [])}
+              placeholder="Search or select users…"
+              disabled={addBusy}
+              multiple
+              maxResults={20}
+            />
+          </div>
+          <ActionButton
+            text={addBusy ? 'Adding…' : 'Add'}
+            color="black"
+            enabled={!addBusy && addSelectedIds.length > 0}
+            onClick={() => void batchAdd()}
+          />
+        </div>
+      ) : null}
+
+      <section>
+        <h4 style={sectionHeading}>Owner</h4>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: 12,
+            border: '1px solid #EAECF0',
+            borderRadius: 8,
+            background: '#F9FAFB',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
+            <img
+              src={avatarUrlFor(data.owner.email, data.owner.userId)}
+              alt=""
+              width={40}
+              height={40}
+              style={{ borderRadius: '50%', flexShrink: 0 }}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{data.owner.fullName || data.owner.email}</div>
+              <div style={{ fontSize: 13, color: '#667085' }}>{data.owner.email}</div>
+            </div>
+          </div>
+          {canTransfer && !archived ? (
+            <ActionButton text="Transfer ownership" color="black" onClick={() => setTransferModalOpen(true)} />
+          ) : null}
+        </div>
+      </section>
+
+      <section>
+        <h4 style={sectionHeading}>Managers</h4>
+        {data.managers.length === 0 ? (
+          <div style={{ fontSize: 13, color: '#98A2B3' }}>No explicit managers yet.</div>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+            {data.managers.map((m) => renderRow(m))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h4 style={sectionHeading}>Members</h4>
+        {data.members.length === 0 ? (
+          <div style={{ fontSize: 13, color: '#98A2B3' }}>No members yet.</div>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+            {data.members.map((m) => renderRow(m))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h4 style={sectionHeading}>Guests</h4>
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+          {guests.everyone ? (
+            <li
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: 10,
+                border: '1px solid #EAECF0',
+                borderRadius: 8,
+                background: '#FAFAFA',
+              }}
+            >
+              <Users size={36} color="#98A2B3" style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, color: '#344054' }}>Everyone</div>
+                <div style={{ fontSize: 12, color: '#98A2B3' }}>Authenticated users</div>
+              </div>
+            </li>
+          ) : null}
+          {guests.named.length === 0 && !guests.everyone ? (
+            <div style={{ fontSize: 13, color: '#98A2B3' }}>No named guests. Set visibility to Open to include everyone signed in.</div>
+          ) : null}
+          {guests.named.map((m) => renderRow(m))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+const sectionHeading: CSSProperties = { margin: '0 0 8px', fontSize: 14, fontWeight: 600, color: '#344054' };
+const miniLabel: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 500, color: '#667085', marginBottom: 4 };
+const selectWide: CSSProperties = {
+  width: '100%',
+  maxWidth: 200,
+  padding: '8px 10px',
+  borderRadius: 8,
+  border: '1px solid #EAECF0',
+  fontSize: 14,
+  background: '#fff',
+};
+const selectCompact: CSSProperties = {
+  padding: '6px 8px',
+  borderRadius: 6,
+  border: '1px solid #EAECF0',
+  fontSize: 13,
+  background: '#fff',
+};

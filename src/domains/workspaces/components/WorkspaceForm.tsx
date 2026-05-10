@@ -31,6 +31,9 @@ interface WorkspaceFormProps {
   onCancel: () => void;
   submitLabel?: string;
   submitLoadingLabel?: string;
+  /** NG-089: when set, shows “Private workspace” (non-members do not see it in lists). */
+  isPrivateWorkspace?: boolean;
+  onIsPrivateWorkspaceChange?: (value: boolean) => void;
 }
 
 export default function WorkspaceForm({
@@ -55,6 +58,8 @@ export default function WorkspaceForm({
   onCancel,
   submitLabel = 'Create Workspace',
   submitLoadingLabel = 'Creating...',
+  isPrivateWorkspace = false,
+  onIsPrivateWorkspaceChange,
 }: WorkspaceFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
@@ -87,6 +92,27 @@ export default function WorkspaceForm({
           Uppercase letters and numbers only, max 12 characters
         </div>
       </div>
+
+      {onIsPrivateWorkspaceChange ? (
+        <div>
+          <label style={{ ...labelStyle, display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={isPrivateWorkspace}
+              onChange={(e) => onIsPrivateWorkspaceChange(e.target.checked)}
+              disabled={loading}
+              style={{ marginTop: 3 }}
+            />
+            <span>
+              <span style={{ display: 'block' }}>Private workspace</span>
+              <span style={{ display: 'block', fontWeight: 400, color: '#667085', fontSize: 12, marginTop: 4 }}>
+                Only members (and instance admins) see this workspace in lists, search, and pickers. Open workspaces are
+                visible to any signed-in user.
+              </span>
+            </span>
+          </label>
+        </div>
+      ) : null}
 
       <div>
         <label style={labelStyle}>Workspace Type *</label>
@@ -121,9 +147,9 @@ export default function WorkspaceForm({
         </div>
       )}
 
-      {/* Administrator User Picker */}
+      {/* Owner (workspace manager slot for display / governance) */}
       <div>
-        <label style={labelStyle}>Administrator *</label>
+        <label style={labelStyle}>Owner *</label>
         <UserSelector
           users={users}
           value={selectedUserId}
@@ -134,7 +160,7 @@ export default function WorkspaceForm({
 
         <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
           {selectedUserId
-            ? 'This user will be the workspace administrator with full permissions'
+            ? 'This user will be the workspace owner with full permissions'
             : 'Search by name or email from internal directory'}
         </div>
       </div>

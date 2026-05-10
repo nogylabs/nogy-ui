@@ -54,8 +54,11 @@ export default function Layout() {
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
-    fetch(`${base}/api/workspaces`, { credentials: 'include' })
-      .then(r => r.json())
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    fetch(`${base}/api/workspaces`, { credentials: 'include', headers })
+      .then((r) => r.json())
       .then((data) => setWorkspaces(data || []))
       .catch(() => setWorkspaces([]));
   }, []);

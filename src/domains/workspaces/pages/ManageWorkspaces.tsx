@@ -48,8 +48,12 @@ export default function ManageWorkspaces() {
   const fetchWorkspaces = async () => {
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
       const response = await fetch(`${base}/api/workspaces`, {
         credentials: 'include',
+        headers,
       });
       const data = await response.json();
       setWorkspaces(data || []);

@@ -18,9 +18,11 @@ type Workspace = {
   parentId?: string;
   parent?: { id: string; name: string };
   children?: Array<{ id: string; name: string }>;
-  administrator?: { id: string; fullName: string };
+  owner?: { id: string; fullName: string } | null;
   createdAt: string;
   updatedAt: string;
+  visibility?: 'OPEN' | 'PRIVATE';
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
   _count?: { activities: number; memberships: number };
 };
 
@@ -64,8 +66,12 @@ export default function Workspaces() {
   const fetchWorkspaces = async () => {
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
       const response = await fetch(`${base}/api/workspaces`, {
         credentials: 'include',
+        headers,
       });
       const data = await response.json();
       setWorkspaces(data || []);
@@ -147,6 +153,10 @@ export default function Workspaces() {
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Workspaces</div>
+        </div>
+        <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+          Lists and search only show workspaces you can discover: ones you belong to, own, and open workspaces (signed-in
+          users). Private workspaces stay hidden until you are added as a member.
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

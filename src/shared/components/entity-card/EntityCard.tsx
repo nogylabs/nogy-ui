@@ -18,7 +18,7 @@ export type EntityCardAction = {
 
 export type EntityCardProps = {
   icon: React.ReactNode;
-  title: string;
+  title: React.ReactNode;
   updatedLabel?: string;
   description?: React.ReactNode;
   stats?: EntityCardStat[];
