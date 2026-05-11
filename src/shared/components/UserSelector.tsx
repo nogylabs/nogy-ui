@@ -26,7 +26,7 @@ export default function UserSelector({
   disabled = false,
   allowClear = true,
   multiple = false,
-  maxResults = 8,
+  maxResults = 80,
 }: UserSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarRange } from 'lucide-react';
-import ComingSoonSurface from '../../../shared/components/ComingSoonSurface';
+import WorkspacePlanView from '../plan/components/WorkspacePlanView';
 
 export default function WorkspacePlanShell() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -19,11 +18,5 @@ export default function WorkspacePlanShell() {
       .catch(() => setWorkspaceName(''));
   }, [workspaceId]);
 
-  return (
-    <ComingSoonSurface
-      icon={CalendarRange}
-      title="Plan"
-      description={`Roadmap and planning for ${workspaceName || 'this workspace'} will appear here (tracked under NG-071 / NGF-017).`}
-    />
-  );
+  return <WorkspacePlanView workspaceName={workspaceName} />;
 }

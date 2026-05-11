@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { LineChart } from 'lucide-react';
-import ComingSoonSurface from '../../../shared/components/ComingSoonSurface';
+import WorkspaceInsightsView from '../insights/components/WorkspaceInsightsView';
 
 export default function WorkspaceInsightsShell() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -19,11 +18,9 @@ export default function WorkspaceInsightsShell() {
       .catch(() => setWorkspaceName(''));
   }, [workspaceId]);
 
-  return (
-    <ComingSoonSurface
-      icon={LineChart}
-      title="Insights"
-      description={`Workspace-level insights for ${workspaceName || 'this workspace'} are coming soon — trends, burndowns, and analytics will land here.`}
-    />
-  );
+  if (!workspaceId) {
+    return <div style={{ padding: 24 }}>Missing workspace.</div>;
+  }
+
+  return <WorkspaceInsightsView workspaceId={workspaceId} workspaceName={workspaceName} />;
 }

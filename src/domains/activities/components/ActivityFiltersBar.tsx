@@ -1,0 +1,162 @@
+import type { CSSProperties } from 'react';
+import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
+import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
+import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
+import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
+import type { SearchUrlState } from './search/searchUrlState';
+
+export type ActivityFiltersBarMode = 'global' | 'workspace';
+
+export type ActivityFiltersBarProps = {
+  mode: ActivityFiltersBarMode;
+  /** Required when mode is `workspace` (for options scoping only). */
+  workspaceId?: string;
+  q: string;
+  workspaceIds: string;
+  assigneeIds: string;
+  reporterIds: string;
+  typeKeys: string;
+  statusKeys: string;
+  onUpdate: (updates: Partial<Record<keyof SearchUrlState, string | null>>) => void;
+  workspaces: WorkspaceSelectorOption[];
+  users: UserSelectorOption[];
+  types: ActivityTypeTagOption[];
+  statuses: StatusTagOption[];
+  optionsLoading: boolean;
+  parseCsv: (raw: string | null) => string[];
+  csv: (values: string[]) => string;
+};
+
+export default function ActivityFiltersBar({
+  mode,
+  q,
+  workspaceIds,
+  assigneeIds,
+  reporterIds,
+  typeKeys,
+  statusKeys,
+  onUpdate,
+  workspaces,
+  users,
+  types,
+  statuses,
+  optionsLoading,
+  parseCsv,
+  csv,
+}: ActivityFiltersBarProps) {
+  const gridCols = mode === 'global' ? 'repeat(6, minmax(160px, 1fr))' : 'repeat(5, minmax(160px, 1fr))';
+
+  return (
+    <div style={filtersRowStyle}>
+      <div style={{ ...filtersGridStyle, gridTemplateColumns: gridCols }}>
+        <div>
+          <div style={filterLabelStyle}>Search</div>
+          <input
+            value={q}
+            onChange={(e) => onUpdate({ q: e.target.value || null, cursor: null })}
+            placeholder="Search activities…"
+            style={searchInputFluidStyle}
+          />
+        </div>
+
+        {mode === 'global' ? (
+          <div>
+            <div style={filterLabelStyle}>Workspaces</div>
+            <WorkspaceSelector
+              workspaces={workspaces}
+              value={parseCsv(workspaceIds)}
+              onChange={(val) =>
+                onUpdate({ workspaceIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })
+              }
+              placeholder={optionsLoading ? 'Loading…' : 'All workspaces'}
+              multiple
+              allowClear
+              disabled={optionsLoading}
+            />
+          </div>
+        ) : null}
+
+        <div>
+          <div style={filterLabelStyle}>Assignees</div>
+          <UserSelector
+            users={users}
+            value={parseCsv(assigneeIds)}
+            onChange={(val) => onUpdate({ assigneeIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })}
+            placeholder={optionsLoading ? 'Loading…' : 'Any assignee'}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+            maxResults={250}
+          />
+        </div>
+
+        <div>
+          <div style={filterLabelStyle}>Reporters</div>
+          <UserSelector
+            users={users}
+            value={parseCsv(reporterIds)}
+            onChange={(val) => onUpdate({ reporterIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })}
+            placeholder={optionsLoading ? 'Loading…' : 'Any reporter'}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+            maxResults={250}
+          />
+        </div>
+
+        <div>
+          <div style={filterLabelStyle}>Types</div>
+          <ActivityTypeTagSelector
+            types={types}
+            value={parseCsv(typeKeys)}
+            onChange={(val) => onUpdate({ typeKeys: csv(val), cursor: null })}
+            placeholder={optionsLoading ? 'Loading…' : 'Any type'}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+
+        <div>
+          <div style={filterLabelStyle}>Statuses</div>
+          <StatusTagSelector
+            statuses={statuses}
+            value={parseCsv(statusKeys)}
+            onChange={(val) => onUpdate({ statusKeys: csv(val), cursor: null })}
+            placeholder={optionsLoading ? 'Loading…' : 'Any status'}
+            multiple
+            allowClear
+            disabled={optionsLoading}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const filtersRowStyle: CSSProperties = {
+  padding: '12px 12px',
+  borderBottom: '1px solid #EAECF0',
+  background: '#fff',
+};
+
+const filtersGridStyle: CSSProperties = {
+  display: 'grid',
+  gap: 10,
+};
+
+const filterLabelStyle: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 800,
+  color: '#475467',
+  marginBottom: 6,
+};
+
+const searchInputFluidStyle: CSSProperties = {
+  width: '100%',
+  border: '1px solid #D0D5DD',
+  borderRadius: 10,
+  padding: '10px 12px',
+  fontSize: 13,
+  outline: 'none',
+};
