@@ -33,6 +33,7 @@ export default function AccessRequests() {
   const [decisionStatus, setDecisionStatus] = useState<'APPROVED' | 'DENIED' | null>(null);
   const [decisionRole, setDecisionRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>('USER');
   const [deleteRequest, setDeleteRequest] = useState<AccessRequest | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{ tone: 'success' | 'denied'; message: string } | null>(null);
 
   useEffect(() => {
     fetchRequests();
@@ -92,6 +93,15 @@ export default function AccessRequests() {
         return;
       }
 
+      setActionFeedback({
+        tone: decisionStatus === 'APPROVED' ? 'success' : 'denied',
+        message:
+          decisionStatus === 'APPROVED'
+            ? 'Request approved. The requester will receive an email with next steps (including account activation when SMTP is enabled).'
+            : 'Request rejected. The requester will be notified by email.',
+      });
+      window.setTimeout(() => setActionFeedback(null), 10000);
+
       await fetchRequests();
       setSelectedRequest(null);
       setDecisionStatus(null);
@@ -140,6 +150,22 @@ export default function AccessRequests() {
 
   return (
     <div>
+      {actionFeedback ? (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '12px 16px',
+            borderRadius: 8,
+            fontSize: 14,
+            lineHeight: 1.45,
+            border: `1px solid ${actionFeedback.tone === 'success' ? '#6ee7b7' : '#fecaca'}`,
+            background: actionFeedback.tone === 'success' ? '#ecfdf5' : '#fef2f2',
+            color: actionFeedback.tone === 'success' ? '#065f46' : '#991b1b',
+          }}
+        >
+          {actionFeedback.message}
+        </div>
+      ) : null}
       <div
         style={{
           display: 'flex',

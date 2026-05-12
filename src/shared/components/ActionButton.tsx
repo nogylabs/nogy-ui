@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-type ActionButtonColor = 'black' | 'gray';
+type ActionButtonColor = 'black' | 'gray' | 'green' | 'danger';
 
 type ActionButtonProps = {
   text: string;
@@ -66,6 +66,17 @@ const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {
     background: '#FFFFFF',
     color: '#344054',
     borderColor: '#EAECF0',
+  },
+  green: {
+    background: '#059669',
+    color: '#FFFFFF',
+    borderColor: '#059669',
+  },
+  danger: {
+    background: '#D92D20',
+    color: '#FFFFFF',
+    borderColor: '#D92D20',
+    fontWeight: 600,
   },
 };
 

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import AuthPageLayout from '../components/auth/AuthPageLayout';
 import { authInput, authButton } from '../components/auth/AuthStyles';
 
@@ -10,28 +10,6 @@ export default function AccessRequest() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    // Check registration status - if enabled, redirect to register
-    const checkRegistration = async () => {
-      try {
-        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
-        const res = await fetch(`${base}/api/system/settings/registration`, {
-          credentials: 'include',
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.selfRegistrationEnabled) {
-            navigate('/register');
-          }
-        }
-      } catch (err) {
-        // Ignore errors, just show the access request form
-      }
-    };
-    checkRegistration();
-  }, [navigate]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,13 +29,13 @@ export default function AccessRequest() {
 
       if (!res.ok) {
         setError(data?.message || 'Failed to submit access request');
-        setLoading(false);
         return;
       }
 
       setSuccess(true);
     } catch (err) {
       setError('Network error. Please try again.');
+    } finally {
       setLoading(false);
     }
   };
@@ -82,13 +60,17 @@ export default function AccessRequest() {
   return (
     <AuthPageLayout
       title="Request Access"
-      description="Self-registration is currently disabled. Please fill out the form below to request access to NoGira."
+      description="Submit a request for access. You can also use Register — both send the same access request."
       error={error}
       as="form"
       onSubmit={onSubmit}
       footerLinks={
         <div style={{ textAlign: 'center' }}>
           Have an account? <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Login</Link>
+          {' · '}
+          <Link to="/register" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            Register
+          </Link>
         </div>
       }
     >

@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
-import MatrixCheckbox from '../../../../shared/components/MatrixCheckbox';
+import PermissionMatrixTable from './PermissionMatrixTable';
+import type { MatrixPermissionRow } from './permission-matrix.types';
 
-export type MatrixPermissionRow = {
-  permissionCode: string;
-  label: string;
-  category: string;
-  guest: boolean;
-  member: boolean;
-  manager: boolean;
-};
+export type { MatrixPermissionRow };
 
 type Props = {
   workspaceId: string;
@@ -34,16 +28,6 @@ const PERMISSION_ORDER = [
 
 const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
 
-const cellStyle: React.CSSProperties = { textAlign: 'center', padding: '10px 8px' };
-const thStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#344054',
-  textAlign: 'center',
-  padding: '8px',
-  borderBottom: '1px solid #EAECF0',
-};
-const rowLabelStyle: React.CSSProperties = { fontSize: 13, color: '#111827', fontWeight: 500, padding: '10px 8px' };
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 14,
   fontWeight: 600,
@@ -180,40 +164,16 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
     JSON.stringify(draft.map((r) => ({ c: r.permissionCode, g: r.guest, m: r.member, mg: r.manager }))) !==
       JSON.stringify(serverRows.map((r) => ({ c: r.permissionCode, g: r.guest, m: r.member, mg: r.manager })));
 
-  const renderTable = (rows: MatrixPermissionRow[], opts?: { disableGuestColumn?: boolean }) => {
-    const disableGuestColumn = opts?.disableGuestColumn ?? false;
-    return (
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr>
-              <th style={{ ...thStyle, textAlign: 'left', minWidth: 220 }}>Permission</th>
-              <th style={thStyle}>Guest</th>
-              <th style={thStyle}>Member</th>
-              <th style={thStyle}>Manager</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.permissionCode} style={{ borderBottom: '1px solid #F2F4F7' }}>
-                <td style={rowLabelStyle}>{row.label}</td>
-                {(['guest', 'member', 'manager'] as const).map((role) => (
-                  <td key={role} style={cellStyle}>
-                    <MatrixCheckbox
-                      checked={row[role]}
-                      disabled={readOnly || saving || (role === 'guest' && disableGuestColumn)}
-                      onChange={(v) => setCell(row.permissionCode, role, v)}
-                      aria-label={`${row.label} — ${role}`}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
+  const renderTable = (rows: MatrixPermissionRow[], opts?: { disableGuestColumn?: boolean }) => (
+    <PermissionMatrixTable
+      rows={rows}
+      readOnly={readOnly}
+      saving={saving}
+      disableGuestColumn={opts?.disableGuestColumn}
+      onCellChange={setCell}
+      aria-label="Workspace permissions"
+    />
+  );
 
   if (loading) {
     return <p style={{ fontSize: 14, color: '#667085', margin: 0 }}>Loading permission matrix…</p>;
