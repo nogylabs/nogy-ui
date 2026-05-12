@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import SmtpConfigurationCard, { type SmtpSettingsSnapshot } from '../components/SmtpConfigurationCard';
 import NotificationJobsSection from '../components/NotificationJobsSection';
@@ -184,7 +185,12 @@ export default function SystemNotifications() {
     <div>
       <h2 style={titleStyle}>Notifications &amp; email</h2>
       <p style={subStyle}>
-        Configure SMTP and instance-level email toggles. Workspace role matrices are under each workspace (NG-098).
+        Configure SMTP and instance-level email toggles. Workspace collaboration matrices live under each workspace’s
+        settings. For the <strong>default</strong> matrix applied to new workspaces, use{' '}
+        <Link to="/settings/notifications/default" style={{ color: '#026AA2', fontWeight: 600 }}>
+          Notification defaults
+        </Link>
+        .
       </p>
 
       {showWarning ? (

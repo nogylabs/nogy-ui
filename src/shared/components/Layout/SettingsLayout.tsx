@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -68,7 +68,7 @@ export default function SettingsLayout() {
               <Gauge size={18} />
               {!collapsed && <span>System settings</span>}
             </NavLink>
-            <NavLink to="/settings/notifications" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notifications & email">
+            <NavLink end to="/settings/notifications" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notifications & email">
               <Bell size={18} />
               {!collapsed && <span>Notifications &amp; email</span>}
             </NavLink>
@@ -137,8 +137,12 @@ export default function SettingsLayout() {
             
             {!collapsed && <div style={separatorStyle} />}
             
+            <NavLink to="/settings/notifications/default" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Default workspace notification matrix">
+              <Mail size={18} />
+              {!collapsed && <span>Notification defaults</span>}
+            </NavLink>
             <NavLink to="/settings/notifications/templates" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification templates (placeholder)">
-              <Bell size={18} />
+              <Mails size={18} />
               {!collapsed && <span>Notification templates</span>}
             </NavLink>
             <NavLink to="/settings/notifications/schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification schemes (placeholder)">

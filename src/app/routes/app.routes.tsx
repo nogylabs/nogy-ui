@@ -22,6 +22,7 @@ import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
+import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
 import ManageUsers from '../../domains/identity/pages/ManageUsers';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
@@ -105,6 +106,8 @@ export default function AppRoutes() {
         <Route element={<SettingsLayout />}>
           <Route path="/settings/system" element={<SystemSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />
+          <Route path="/settings/notifications/default" element={<SystemNotificationDefaults />} />
+          <Route path="/settings/notifications/defaults" element={<Navigate to="/settings/notifications/default" replace />} />
           <Route path="/settings/notifications/templates" element={<NotificationTemplates />} />
           <Route path="/settings/notifications/schemes" element={<NotificationSchemes />} />
           <Route path="/settings/notification-templates" element={<Navigate to="/settings/notifications/templates" replace />} />

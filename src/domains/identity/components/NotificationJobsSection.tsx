@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Forward } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
 
 export type NotificationJobRow = {
   id: string;
@@ -80,10 +81,12 @@ function statusBadge(status: string): React.CSSProperties {
 export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: boolean }) {
   const [jobs, setJobs] = useState<NotificationJobRow[]>([]);
   const [total, setTotal] = useState(0);
+  const [failedTotal, setFailedTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [clearModal, setClearModal] = useState<null | { scope: 'failed' | 'all' }>(null);
 
   const fetchJobs = useCallback(async (pageNum: number) => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
@@ -100,14 +103,28 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         setError(typeof data?.error === 'string' ? data.error : 'Could not load delivery jobs');
         setJobs([]);
         setTotal(0);
+        setFailedTotal(0);
         return;
       }
       setJobs(Array.isArray(data.jobs) ? data.jobs : []);
       setTotal(typeof data.total === 'number' ? data.total : 0);
+
+      const failedRes = await fetch(
+        `${base}/api/system/notifications/jobs?page=1&pageSize=1&status=FAILED`,
+        { headers: authHeaders(), credentials: 'include' },
+      );
+      const failedData = await failedRes.json().catch(() => ({}));
+      if (failedRes.ok && typeof failedData.total === 'number') {
+        setFailedTotal(failedData.total);
+      } else {
+        setFailedTotal(0);
+      }
     } catch (e) {
       console.error(e);
       setError('Network error');
       setJobs([]);
+      setTotal(0);
+      setFailedTotal(0);
     } finally {
       setLoading(false);
     }
@@ -142,16 +159,12 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
     }
   };
 
-  const clearJobs = async (scope: 'failed' | 'all') => {
+  const executeClearJobs = async (scope: 'failed' | 'all') => {
     if (isReadOnly) return;
-    const msg =
-      scope === 'failed'
-        ? 'Delete all FAILED outbound delivery job rows?'
-        : 'Delete ALL outbound delivery job rows (every status)? This cannot be undone.';
-    if (!window.confirm(msg)) return;
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
     if (!base) return;
     setBusy(true);
+    setError('');
     try {
       const res = await fetch(`${base}/api/system/notifications/jobs?scope=${scope}`, {
         method: 'DELETE',
@@ -160,14 +173,15 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(typeof data?.error === 'string' ? data.error : 'Delete failed');
+        setError(typeof data?.error === 'string' ? data.error : 'Delete failed');
         return;
       }
+      setClearModal(null);
       setPage(1);
       await fetchJobs(1);
     } catch (e) {
       console.error(e);
-      alert('Network error');
+      setError('Network error while deleting jobs');
     } finally {
       setBusy(false);
     }
@@ -175,8 +189,42 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const clearModalWarnings =
+    clearModal?.scope === 'all'
+      ? [
+          `You are about to permanently delete ${total} delivery job row(s) across all statuses (PENDING, PROCESSING, DONE, and FAILED).`,
+          'This cannot be undone.',
+        ]
+      : [
+          `You are about to permanently delete ${failedTotal} delivery job row(s) with status FAILED.`,
+          'Jobs in other statuses are not affected.',
+        ];
+
   return (
     <div style={{ marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' }}>
+      <ConfirmActionModal
+        open={clearModal !== null}
+        title={
+          clearModal === null ? '' : clearModal.scope === 'all' ? 'Clear all delivery jobs?' : 'Clear failed delivery jobs?'
+        }
+        message={
+          clearModal === null ? null : clearModal.scope === 'all' ? (
+            <p style={{ margin: '12px 0 0' }}>
+              This removes <strong>every</strong> row in the outbound delivery job queue for this instance.
+            </p>
+          ) : (
+            <p style={{ margin: '12px 0 0' }}>
+              This removes only jobs that already ended in <strong>FAILED</strong> (for example after SMTP errors).
+            </p>
+          )
+        }
+        warningBullets={clearModal ? clearModalWarnings : []}
+        confirmLabel={clearModal === null ? 'Confirm' : clearModal.scope === 'all' ? 'Clear all' : 'Clear failed'}
+        cancelLabel="Cancel"
+        loading={busy}
+        onCancel={() => !busy && setClearModal(null)}
+        onConfirm={() => clearModal && void executeClearJobs(clearModal.scope)}
+      />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
         <h3 style={{ fontSize: 16, fontWeight: 600, color: '#344054', margin: 0 }}>Outbound delivery jobs</h3>
         {!isReadOnly ? (
@@ -184,10 +232,15 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
             <ActionButton
               text={busy ? '…' : 'Clear failed'}
               color="gray"
-              onClick={() => void clearJobs('failed')}
+              onClick={() => setClearModal({ scope: 'failed' })}
               enabled={!busy}
             />
-            <ActionButton text={busy ? '…' : 'Clear all'} color="black" onClick={() => void clearJobs('all')} enabled={!busy} />
+            <ActionButton
+              text={busy ? '…' : 'Clear all'}
+              color="black"
+              onClick={() => setClearModal({ scope: 'all' })}
+              enabled={!busy}
+            />
           </div>
         ) : null}
       </div>
