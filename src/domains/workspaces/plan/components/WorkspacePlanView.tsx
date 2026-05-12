@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import { ChevronDown, ChevronRight, Flag, Package } from 'lucide-react';
@@ -12,11 +12,25 @@ import {
 } from '../../../../shared/lib/statusCategory';
 import type { PlanActivityApi, PlanMilestoneApi, PlanReleaseApi } from '../model/planApi.types';
 import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
-import { formatDateRangeYmd, getPositionInTimeline, getTimelineColumns } from './planTimelineUtils';
+import PlanTimelineToolbar from './PlanTimelineToolbar';
+import {
+  computeViewEndInclusive,
+  formatDateRangeYmd,
+  formatToolbarColumnLabel,
+  getPositionInTimeline,
+  getTimelineColumns,
+  getTimelineMinWidthPx,
+  getToolbarTimelineColumns,
+  getViewportMidMs,
+  initialCenterMs,
+  panRangeStart,
+  rangeStartForScaleAndCenter,
+  YEAR_COLUMN_MIN_PX,
+  type PlanToolbarScale,
+} from './planTimelineUtils';
 import { KANBAN_COLUMN_COLOR_OPTIONS, PLAN_MARKER_DEFAULT_LINE_COLOR } from '../../../../shared/lib/kanbanColumnColors';
 
 const LEFT_W = 320;
-const TIMELINE_MIN_W = 800;
 const ROW_MIN_W = 1200;
 const DEFAULT_PLAN_MARKER_FORM_LINE = KANBAN_COLUMN_COLOR_OPTIONS[0]!.value;
 
@@ -84,16 +98,52 @@ export default function WorkspacePlanView({
   } | null>(null);
   const pendingDragCommit = useRef<{ activityId: string; startDate: string; dueDate: string } | null>(null);
 
+  const [timelineScale, setTimelineScale] = useState<PlanToolbarScale>('month');
+  const [viewRangeStart, setViewRangeStart] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setViewRangeStart(null);
+    setTimelineScale('month');
+  }, [workspaceId]);
+
+  useLayoutEffect(() => {
+    if (!plan) return;
+    setViewRangeStart((prev) => {
+      if (prev) return prev;
+      const c = initialCenterMs(plan);
+      return rangeStartForScaleAndCenter('month', c);
+    });
+  }, [plan]);
+
   useEffect(() => {
     setExpanded(new Set());
   }, [plan?.activities]);
 
-  const timelineStart = useMemo(() => (plan ? parseUtcYmd(plan.timelineStart) : new Date()), [plan]);
-  const timelineEnd = useMemo(() => (plan ? parseUtcYmd(plan.timelineEnd) : new Date()), [plan]);
-  const timelineColumns = useMemo(
-    () => (plan ? getTimelineColumns(timelineStart, timelineEnd) : []),
-    [plan, timelineStart, timelineEnd]
-  );
+  const timelineStart = useMemo(() => {
+    if (viewRangeStart) return viewRangeStart;
+    return plan ? parseUtcYmd(plan.timelineStart) : new Date();
+  }, [plan, viewRangeStart]);
+
+  const timelineEnd = useMemo(() => {
+    if (viewRangeStart && plan) return computeViewEndInclusive(timelineScale, viewRangeStart);
+    return plan ? parseUtcYmd(plan.timelineEnd) : new Date();
+  }, [plan, viewRangeStart, timelineScale]);
+
+  const timelineColumns = useMemo(() => {
+    if (viewRangeStart) return getToolbarTimelineColumns(timelineScale, viewRangeStart);
+    if (plan) return getTimelineColumns(parseUtcYmd(plan.timelineStart), parseUtcYmd(plan.timelineEnd));
+    return [];
+  }, [plan, viewRangeStart, timelineScale]);
+
+  const timelineMinW = useMemo(() => getTimelineMinWidthPx(viewRangeStart ? timelineScale : 'month'), [timelineScale, viewRangeStart]);
+
+  const rowMinW = useMemo(() => Math.max(ROW_MIN_W, LEFT_W + timelineMinW), [timelineMinW]);
+
+  const headerColumnMinW = useMemo(() => {
+    if (timelineScale === 'year') return YEAR_COLUMN_MIN_PX;
+    if (timelineScale === 'quarter') return 100;
+    return 120;
+  }, [timelineScale]);
 
   const todayPct = useMemo(() => getPositionInTimeline(new Date(), timelineStart, timelineEnd), [timelineStart, timelineEnd]);
 
@@ -346,7 +396,7 @@ export default function WorkspacePlanView({
         style={{
           display: 'flex',
           alignItems: 'center',
-          minWidth: ROW_MIN_W,
+          minWidth: rowMinW,
           borderBottom: '1px solid #EAECF0',
           cursor: 'pointer',
           background: selectedId === activity.id ? '#F2F4F7' : undefined,
@@ -408,7 +458,7 @@ export default function WorkspacePlanView({
             </div>
           </div>
         </div>
-        <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: TIMELINE_MIN_W, minHeight: 56 }}>
+        <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
           <div style={{ position: 'relative', height: 56, width: '100%' }}>
             {timelineColumns.map((_, idx) => (
               <div
@@ -1021,15 +1071,15 @@ export default function WorkspacePlanView({
         <div style={{ padding: 24, color: '#B42318' }}>{error}</div>
       ) : (
         <>
-          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB', flexShrink: 0, minWidth: ROW_MIN_W }}>
+          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB', flexShrink: 0, minWidth: rowMinW }}>
             <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, fontSize: 14, fontWeight: 600 }}>Activity</div>
-            <div style={{ flex: 1, display: 'flex', minWidth: TIMELINE_MIN_W }}>
+            <div style={{ flex: 1, display: 'flex', minWidth: timelineMinW }}>
               {timelineColumns.map((m, i) => (
                 <div
                   key={i}
                   style={{
                     flex: 1,
-                    minWidth: 120,
+                    minWidth: headerColumnMinW,
                     padding: 12,
                     borderRight: i === timelineColumns.length - 1 ? undefined : '1px solid #EAECF0',
                     textAlign: 'center',
@@ -1038,18 +1088,18 @@ export default function WorkspacePlanView({
                     color: '#344054',
                   }}
                 >
-                  {m.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}
+                  {formatToolbarColumnLabel(viewRangeStart ? timelineScale : 'month', m)}
                 </div>
               ))}
             </div>
           </div>
 
-          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7', flexShrink: 0, minWidth: ROW_MIN_W }}>
+          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7', flexShrink: 0, minWidth: rowMinW }}>
             <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
               <Flag size={16} />
               Milestones & releases
             </div>
-            <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: TIMELINE_MIN_W }}>
+            <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: timelineMinW }}>
               {timelineColumns.map((_, idx) => (
                 <div
                   key={`mg-${idx}`}
@@ -1098,7 +1148,7 @@ export default function WorkspacePlanView({
           </div>
 
           <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-            <div style={{ position: 'relative', minWidth: ROW_MIN_W }}>
+            <div style={{ position: 'relative', minWidth: rowMinW }}>
               {activityRows}
               {markerElements.grid}
               <div
@@ -1245,6 +1295,30 @@ export default function WorkspacePlanView({
               </div>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {!loading && !error && plan && viewRangeStart ? (
+        <div
+          style={{
+            position: 'fixed',
+            right: 72,
+            bottom: 16,
+            zIndex: 40,
+            maxWidth: 'calc(100vw - 96px)',
+          }}
+        >
+          <PlanTimelineToolbar
+            scale={timelineScale}
+            onScaleChange={(ns) => {
+              const mid = getViewportMidMs(viewRangeStart, timelineScale);
+              setTimelineScale(ns);
+              setViewRangeStart(rangeStartForScaleAndCenter(ns, mid));
+            }}
+            onPrev={() => setViewRangeStart((r) => (r ? panRangeStart(r, timelineScale, -1) : r))}
+            onNext={() => setViewRangeStart((r) => (r ? panRangeStart(r, timelineScale, 1) : r))}
+            onToday={() => setViewRangeStart(rangeStartForScaleAndCenter(timelineScale, Date.now()))}
+          />
         </div>
       ) : null}
 
