@@ -11,6 +11,7 @@ interface EditUserModalProps {
     email: string;
     globalRole: string;
     emailVerified: boolean;
+    isAccountEnabled?: boolean;
   } | null;
 }
 
@@ -135,6 +136,16 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
             <label htmlFor="editIsActive" style={{ fontSize: 14, cursor: 'pointer' }}>
               Active (Email Verified)
             </label>
+          </div>
+
+          <div style={{ padding: '12px 0', borderTop: '1px solid #EAECF0' }}>
+            <span style={{ ...labelStyle, marginBottom: 4 }}>Login allowed</span>
+            <p style={{ margin: 0, fontSize: 14, color: user.isAccountEnabled === false ? '#B42318' : '#027A48' }}>
+              {user.isAccountEnabled === false ? 'Disabled — user cannot sign in' : 'Enabled'}
+            </p>
+            <p style={{ margin: '6px 0 0', fontSize: 12, color: '#667085' }}>
+              Use the account toggle in the Actions column on Manage Users to change this (you cannot disable your own account).
+            </p>
           </div>
 
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
