@@ -24,7 +24,7 @@ interface ActivityFieldEditorProps {
   hiddenFieldIds?: string[];
   onStartEdit: (fieldId: string, currentValue: any) => void;
   onChangeValue: (value: any) => void;
-  onFieldSave: (fieldId: string, value: any) => void;
+  onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEdit: () => void;
 }
 
@@ -106,7 +106,7 @@ type ActivityFieldGroupProps = {
   users: Array<{ id: string; email: string; fullName?: string }>;
   onStartEdit: (fieldId: string, currentValue: any) => void;
   onChangeValue: (value: any) => void;
-  onFieldSave: (fieldId: string, value: any) => void;
+  onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEdit: () => void;
 };
 

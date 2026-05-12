@@ -16,6 +16,7 @@ import ActionButton from '../../../../shared/components/ActionButton';
 import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import DraggableStatusChip from '../../../../shared/components/DraggableStatusChip';
 import { getToken } from '../../../../shared/lib/auth';
+import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
 
 type BoardColumn = {
   id: string;
@@ -34,19 +35,6 @@ type ActivityStatus = {
   category: string;
   color?: string;
 };
-
-const COLOR_OPTIONS: { name: string; value: string }[] = [
-  { name: 'Gray', value: '#64748b' },
-  { name: 'Blue', value: '#3b82f6' },
-  { name: 'Green', value: '#22c55e' },
-  { name: 'Yellow', value: '#eab308' },
-  { name: 'Orange', value: '#f97316' },
-  { name: 'Red', value: '#ef4444' },
-  { name: 'Purple', value: '#a855f7' },
-  { name: 'Pink', value: '#ec4899' },
-  { name: 'Indigo', value: '#6366f1' },
-  { name: 'Cyan', value: '#06b6d4' },
-];
 
 function mChipId(statusId: string, zone: 'p' | 'c') {
   return zone === 'p' ? `mch:${statusId}:p` : `mch:${statusId}:c`;
@@ -218,7 +206,7 @@ export default function ColumnConfigModal({
         <div style={{ marginBottom: 16 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: '#344054' }}>Column color</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-            {COLOR_OPTIONS.map((c) => (
+            {KANBAN_COLUMN_COLOR_OPTIONS.map((c) => (
               <button
                 key={c.value}
                 type="button"

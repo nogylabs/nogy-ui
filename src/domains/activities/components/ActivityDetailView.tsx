@@ -49,6 +49,8 @@ interface ActivityDetails {
   assignee: { id: string; email: string; fullName?: string } | null;
   createdAt: string;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
 }
 
 interface ActivityDetailViewProps {
@@ -63,7 +65,7 @@ interface ActivityDetailViewProps {
   onStopEditDescription: () => void;
   onStartEditField: (fieldId: string, currentValue: any) => void;
   onChangeFieldValue: (value: any) => void;
-  onFieldSave: (fieldId: string, value: any) => void;
+  onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEditField: () => void;
   validStatuses?: Array<{ id: string; name: string; color?: string }>;
   movingStatus?: boolean;
