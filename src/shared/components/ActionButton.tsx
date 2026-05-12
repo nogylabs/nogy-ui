@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-type ActionButtonColor = 'black' | 'gray';
+type ActionButtonColor = 'black' | 'gray' | 'danger';
 
 type ActionButtonProps = {
   text: string;
@@ -66,6 +66,12 @@ const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {
     background: '#FFFFFF',
     color: '#344054',
     borderColor: '#EAECF0',
+  },
+  /** Aligns with `ConfirmDeleteModal` destructive action. */
+  danger: {
+    background: '#D92D20',
+    color: '#FFFFFF',
+    borderColor: '#D92D20',
   },
 };
 

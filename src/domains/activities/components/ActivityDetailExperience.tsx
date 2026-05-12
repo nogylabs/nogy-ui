@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Plus, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
@@ -69,7 +69,8 @@ type ActivityDetailExperienceProps = {
   onStopEditDescription: () => void;
   onStartEditField: (fieldId: string, currentValue: any) => void;
   onChangeFieldValue: (value: any) => void;
-  onFieldSave: (fieldId: string, value: any) => void;
+  /** Return `false` or Promise<false> when persistence failed (planning dates revert local draft). */
+  onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEditField: () => void;
   onMoveStatus?: (statusId: string) => void;
   onShowWorkflow?: () => void;
@@ -133,6 +134,27 @@ export default function ActivityDetailExperience({
     setCreatingChild(false);
     setCreateChildError(null);
   }, [activity.id, activity.updatedAt]);
+
+  useEffect(() => {
+    setLocalPlanningDates({ startDate: '', dueDate: '' });
+  }, [activity.id, activity.startDate, activity.dueDate]);
+
+  const persistPlanningDate = useCallback(
+    async (which: 'startDate' | 'dueDate', raw: string) => {
+      const next = raw || '';
+      setLocalPlanningDates((d) => ({ ...d, [which]: next }));
+      try {
+        const ret = onFieldSave(which, next || null);
+        const settled = await Promise.resolve(ret);
+        if (settled === false) {
+          setLocalPlanningDates((d) => ({ ...d, [which]: '' }));
+        }
+      } catch {
+        setLocalPlanningDates((d) => ({ ...d, [which]: '' }));
+      }
+    },
+    [onFieldSave]
+  );
 
   const handleCreateChild = async () => {
     const summary = newChildSummary.trim();
@@ -577,7 +599,7 @@ export default function ActivityDetailExperience({
           <LocalDateInput
             label="Start Date"
             value={localPlanningDates.startDate || toDateInputValue(activity.startDate)}
-            onChange={(value) => setLocalPlanningDates((dates) => ({ ...dates, startDate: value }))}
+            onChange={(value) => void persistPlanningDate('startDate', value)}
           />
         )}
         {specialFields.dueDate ? (
@@ -596,7 +618,7 @@ export default function ActivityDetailExperience({
           <LocalDateInput
             label="Due Date"
             value={localPlanningDates.dueDate || toDateInputValue(activity.dueDate)}
-            onChange={(value) => setLocalPlanningDates((dates) => ({ ...dates, dueDate: value }))}
+            onChange={(value) => void persistPlanningDate('dueDate', value)}
           />
         )}
       </RailGroup>
@@ -653,7 +675,7 @@ function RailEditableField(props: {
   editValue: any;
   onStartEdit: (fieldId: string, currentValue: any) => void;
   onChangeValue: (value: any) => void;
-  onFieldSave: (fieldId: string, value: any) => void;
+  onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEdit: () => void;
 }) {
   return (

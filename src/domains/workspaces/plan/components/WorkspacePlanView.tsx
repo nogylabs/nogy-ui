@@ -1,40 +1,38 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as LucideIcons from 'lucide-react';
+import { ChevronDown, ChevronRight, Flag, Package } from 'lucide-react';
+import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActionButton from '../../../../shared/components/ActionButton';
+import ConfirmDeleteModal from '../../../../shared/components/ConfirmDeleteModal';
 import {
-  AlertCircle,
-  CheckSquare,
-  ChevronDown,
-  ChevronRight,
-  FileText,
-  Flag,
-  Layers,
-} from 'lucide-react';
-import type { PlanActivityType, PlanMilestone, PlanRoadmapActivity } from '../model/planView.types';
-import { mockMilestones, mockRoadmapActivities } from '../mock/roadmapMocks';
-import { formatDateRange, getAllActivities, getPositionInTimeline, getTimelineColumns } from './planTimelineUtils';
-import PlanDetailPanelMock from './PlanDetailPanelMock';
+  normalizeStatusCategory,
+  STATUS_CATEGORY_BAR_FILL,
+  STATUS_CATEGORY_META,
+} from '../../../../shared/lib/statusCategory';
+import type { PlanActivityApi, PlanMilestoneApi, PlanReleaseApi } from '../model/planApi.types';
+import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
+import { formatDateRangeYmd, getPositionInTimeline, getTimelineColumns } from './planTimelineUtils';
+import { KANBAN_COLUMN_COLOR_OPTIONS, PLAN_MARKER_DEFAULT_LINE_COLOR } from '../../../../shared/lib/kanbanColumnColors';
 
 const LEFT_W = 320;
 const TIMELINE_MIN_W = 800;
 const ROW_MIN_W = 1200;
+const DEFAULT_PLAN_MARKER_FORM_LINE = KANBAN_COLUMN_COLOR_OPTIONS[0]!.value;
 
-const statusFill: Record<string, string> = {
-  'to-do': '#667085',
-  'in-progress': '#1570EF',
-  done: '#12B76A',
-};
+function parseUtcYmd(ymd: string): Date {
+  const [y, m, d] = ymd.split('-').map((x) => parseInt(x, 10));
+  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
+}
 
-const priorityStyle: Record<string, CSSProperties> = {
-  low: { border: '1px solid #98A2B3', color: '#344054' },
-  medium: { border: '1px solid #84CAFF', color: '#175CD3' },
-  high: { border: '1px solid #FEC84B', color: '#B54708' },
-  critical: { border: '1px solid #FDA29B', color: '#B42318' },
-};
+function addUtcDays(ymd: string, deltaDays: number): string {
+  const t = parseUtcYmd(ymd).getTime() + deltaDays * 86400000;
+  return new Date(t).toISOString().slice(0, 10);
+}
 
-const milestoneStroke: Record<PlanMilestone['type'], string> = {
-  release: '#12B76A',
-  deadline: '#F04438',
-  review: '#1570EF',
-};
+function ymdDiffDays(a: string, b: string): number {
+  return Math.round((parseUtcYmd(b).getTime() - parseUtcYmd(a).getTime()) / 86400000);
+}
 
 /** X position for a % along the timeline track, relative to full row width (matches milestone header %). */
 function timelineXCalc(percentAlongTimeline: number): string {
@@ -42,42 +40,97 @@ function timelineXCalc(percentAlongTimeline: number): string {
   return `calc(${LEFT_W}px + (100% - ${LEFT_W}px) * ${f})`;
 }
 
-function TypeIcon({ type }: { type: PlanActivityType }) {
-  const color: Record<PlanActivityType, string> = {
-    Feature: '#7F56D9',
-    Story: '#079455',
-    Task: '#1570EF',
-    Bug: '#D92D20',
-    'Sub-task': '#667085',
-  };
-  const c = color[type];
-  switch (type) {
-    case 'Feature':
-      return <Layers size={16} color={c} />;
-    case 'Story':
-      return <FileText size={16} color={c} />;
-    case 'Task':
-      return <CheckSquare size={16} color={c} />;
-    case 'Bug':
-      return <AlertCircle size={16} color={c} />;
-    default:
-      return <CheckSquare size={16} color={c} />;
-  }
+function TypeIcon({ icon, color }: { icon: string; color: string }) {
+  const Cmp =
+    (LucideIcons as unknown as Record<string, React.FC<{ size?: number; color?: string; style?: CSSProperties }>>)[icon] ||
+    LucideIcons.Circle;
+  return <Cmp size={16} color={color} style={{ flexShrink: 0 }} />;
 }
 
-export default function WorkspacePlanView({ workspaceName }: { workspaceName?: string }) {
-  const [selected, setSelected] = useState<PlanRoadmapActivity | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['1', '2', '7']));
+type DragPreview = Record<string, { startDate: string; dueDate: string }>;
 
-  const timelineColumns = useMemo(() => getTimelineColumns(), []);
-  const allFlat = useMemo(() => getAllActivities(mockRoadmapActivities), []);
-  const total = allFlat.length;
-  const inProg = allFlat.filter((a) => a.status === 'in-progress').length;
-  const doneC = allFlat.filter((a) => a.status === 'done').length;
-  const overall =
-    allFlat.length > 0 ? Math.round(allFlat.reduce((s, a) => s + a.progress, 0) / allFlat.length) : 0;
+export default function WorkspacePlanView({
+  workspaceId,
+  workspaceName,
+}: {
+  workspaceId?: string;
+  workspaceName?: string;
+}) {
+  const navigate = useNavigate();
+  const {
+    plan,
+    loading,
+    error,
+    reload,
+    capabilities,
+    createMilestone,
+    createRelease,
+    updateMilestone,
+    updateRelease,
+    deleteMilestone,
+    deleteRelease,
+  } = useWorkspacePlan(workspaceId);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [dragPreview, setDragPreview] = useState<DragPreview>({});
+  const dragRef = useRef<{
+    activityId: string;
+    origStart: string;
+    origDue: string;
+    trackLeft: number;
+    trackWidth: number;
+    anchorClientX: number;
+    pointerId: number;
+  } | null>(null);
+  const pendingDragCommit = useRef<{ activityId: string; startDate: string; dueDate: string } | null>(null);
 
-  const todayPct = getPositionInTimeline(new Date());
+  useEffect(() => {
+    setExpanded(new Set());
+  }, [plan?.activities]);
+
+  const timelineStart = useMemo(() => (plan ? parseUtcYmd(plan.timelineStart) : new Date()), [plan]);
+  const timelineEnd = useMemo(() => (plan ? parseUtcYmd(plan.timelineEnd) : new Date()), [plan]);
+  const timelineColumns = useMemo(
+    () => (plan ? getTimelineColumns(timelineStart, timelineEnd) : []),
+    [plan, timelineStart, timelineEnd]
+  );
+
+  const todayPct = useMemo(() => getPositionInTimeline(new Date(), timelineStart, timelineEnd), [timelineStart, timelineEnd]);
+
+  const base = (window as unknown as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL ?? '';
+
+  const patchActivityDates = useCallback(
+    async (activityId: string, startDate: string, dueDate: string) => {
+      const token = localStorage.getItem('token');
+      const r = await fetch(`${base}/api/activities/${activityId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startDate, dueDate }),
+      });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { message?: string; error?: string };
+        throw new Error(j.message || j.error || 'Update failed');
+      }
+    },
+    [base]
+  );
+
+  const effectiveDates = useCallback(
+    (a: PlanActivityApi) => dragPreview[a.id] ?? { startDate: a.startDate, dueDate: a.dueDate },
+    [dragPreview]
+  );
+
+  const barDims = useCallback(
+    (a: PlanActivityApi) => {
+      const { startDate, dueDate } = effectiveDates(a);
+      if (!startDate || !dueDate) return null;
+      const left = getPositionInTimeline(parseUtcYmd(startDate), timelineStart, timelineEnd);
+      const right = getPositionInTimeline(parseUtcYmd(dueDate), timelineStart, timelineEnd);
+      const width = Math.max(0.5, right - left);
+      return { leftPct: left, widthPct: width };
+    },
+    [effectiveDates, timelineStart, timelineEnd]
+  );
 
   const toggle = (id: string) => {
     setExpanded((prev) => {
@@ -88,46 +141,221 @@ export default function WorkspacePlanView({ workspaceName }: { workspaceName?: s
     });
   };
 
-  const barDims = (a: PlanRoadmapActivity) => {
-    const left = getPositionInTimeline(a.startDate);
-    const right = getPositionInTimeline(a.endDate);
-    const width = Math.max(2, right - left);
-    return { leftPct: left, widthPct: width };
+  const [milestoneOpen, setMilestoneOpen] = useState(false);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [milestoneEditingId, setMilestoneEditingId] = useState<string | null>(null);
+  const [releaseEditingId, setReleaseEditingId] = useState<string | null>(null);
+  const [milestoneForm, setMilestoneForm] = useState({
+    name: '',
+    description: '',
+    targetDate: '',
+    lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+  });
+  const [releaseForm, setReleaseForm] = useState({
+    name: '',
+    description: '',
+    startDate: '',
+    releaseDate: '',
+    driverUserId: '',
+    lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+  });
+  const [formErr, setFormErr] = useState<string | null>(null);
+  const [driverOptions, setDriverOptions] = useState<Array<{ userId: string; label: string }>>([]);
+  const [deleteDialog, setDeleteDialog] = useState<null | { kind: 'milestone' | 'release'; id: string; itemLabel: string }>(
+    null
+  );
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  useEffect(() => {
+    if (!workspaceId || (!milestoneOpen && !releaseOpen)) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const r = await fetch(`${base}/api/workspaces/${workspaceId}/members`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!r.ok || cancelled) return;
+        const data = (await r.json()) as {
+          owner: { userId: string; email: string; fullName: string | null };
+          managers: Array<{ userId: string; email: string; fullName: string | null }>;
+          members: Array<{ userId: string; email: string; fullName: string | null }>;
+        };
+        const opts: Array<{ userId: string; label: string }> = [];
+        const seen = new Set<string>();
+        const add = (userId: string, email: string, fullName: string | null, role: string) => {
+          if (seen.has(userId)) return;
+          seen.add(userId);
+          opts.push({ userId, label: `${fullName?.trim() || email} (${role})` });
+        };
+        add(data.owner.userId, data.owner.email, data.owner.fullName, 'Owner');
+        data.managers.forEach((m) => add(m.userId, m.email, m.fullName, 'Manager'));
+        data.members.forEach((m) => add(m.userId, m.email, m.fullName, 'Member'));
+        if (!cancelled) setDriverOptions(opts);
+      } catch {
+        /* ignore — driver list optional */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, milestoneOpen, releaseOpen, base]);
+
+  const canConfigure = capabilities?.canConfigureWorkspace === true;
+
+  const openMilestoneEditor = useCallback(
+    (m: PlanMilestoneApi) => {
+      if (!canConfigure) return;
+      setFormErr(null);
+      setMilestoneEditingId(m.id);
+      setMilestoneForm({
+        name: m.name,
+        description: m.description ?? '',
+        targetDate: m.targetDate,
+        lineColor: m.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR,
+      });
+      setMilestoneOpen(true);
+    },
+    [canConfigure]
+  );
+
+  const openReleaseEditor = useCallback(
+    (r: PlanReleaseApi) => {
+      if (!canConfigure) return;
+      setFormErr(null);
+      setReleaseEditingId(r.id);
+      setReleaseForm({
+        name: r.name,
+        description: r.description ?? '',
+        startDate: r.startDate,
+        releaseDate: r.releaseDate,
+        driverUserId: r.driver?.id ?? '',
+        lineColor: r.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR,
+      });
+      setReleaseOpen(true);
+    },
+    [canConfigure]
+  );
+
+  const onBarPointerDown = (e: React.PointerEvent, a: PlanActivityApi) => {
+    const eff = effectiveDates(a);
+    if (!eff.startDate || !eff.dueDate) return;
+    e.stopPropagation();
+    const barEl = e.currentTarget as HTMLElement;
+    const track = barEl.closest('[data-plan-track]') as HTMLElement;
+    const rect = track.getBoundingClientRect();
+    const d = {
+      activityId: a.id,
+      origStart: eff.startDate,
+      origDue: eff.dueDate,
+      trackLeft: rect.left,
+      trackWidth: Math.max(1, rect.width),
+      anchorClientX: e.clientX,
+      pointerId: e.pointerId,
+    };
+    dragRef.current = d;
+    pendingDragCommit.current = { activityId: a.id, startDate: eff.startDate, dueDate: eff.dueDate };
+    try {
+      barEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const move = (ev: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      const deltaPx = ev.clientX - cur.anchorClientX;
+      const totalMs = timelineEnd.getTime() - timelineStart.getTime();
+      if (totalMs <= 0) return;
+      const deltaMs = (deltaPx / cur.trackWidth) * totalMs;
+      const deltaDays = Math.round(deltaMs / 86400000);
+      const ns = addUtcDays(cur.origStart, deltaDays);
+      const nd = addUtcDays(cur.origDue, deltaDays);
+      if (ymdDiffDays(ns, nd) < 0) return;
+      pendingDragCommit.current = { activityId: cur.activityId, startDate: ns, dueDate: nd };
+      setDragPreview((prev) => ({ ...prev, [cur.activityId]: { startDate: ns, dueDate: nd } }));
+    };
+
+    const end = async (ev: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      dragRef.current = null;
+      try {
+        barEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      const pending = pendingDragCommit.current;
+      pendingDragCommit.current = null;
+      if (!pending) return;
+      if (pending.startDate === cur.origStart && pending.dueDate === cur.origDue) {
+        setDragPreview((prev) => {
+          const n = { ...prev };
+          delete n[cur.activityId];
+          return n;
+        });
+        return;
+      }
+      try {
+        await patchActivityDates(pending.activityId, pending.startDate, pending.dueDate);
+        setDragPreview((prev) => {
+          const n = { ...prev };
+          delete n[cur.activityId];
+          return n;
+        });
+        await reload();
+      } catch {
+        setDragPreview((prev) => {
+          const n = { ...prev };
+          delete n[cur.activityId];
+          return n;
+        });
+        await reload();
+      }
+    };
+
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
   };
 
-  function renderRows(activity: PlanRoadmapActivity): ReactNode[] {
+  function renderRows(activity: PlanActivityApi, level: number): ReactNode[] {
     const rows: ReactNode[] = [];
     const hasChildren = Boolean(activity.children?.length);
     const isExp = expanded.has(activity.id);
-    const level = activity.level ?? 0;
-    const { leftPct, widthPct } = barDims(activity);
-    const isTop = level === 0 && activity.type === 'Feature';
+    const dims = barDims(activity);
+    const cat = normalizeStatusCategory(activity.statusCategory);
+    const barFill = STATUS_CATEGORY_BAR_FILL[cat];
+    const innerPct = activity.innerProgressPct;
 
     rows.push(
       <div
         key={activity.id}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setSelected(activity);
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            setSelectedId(activity.id);
           }
         }}
-        onClick={() => setSelected(activity)}
+        onClick={() => setSelectedId(activity.id)}
         style={{
           display: 'flex',
           alignItems: 'center',
           minWidth: ROW_MIN_W,
           borderBottom: '1px solid #EAECF0',
           cursor: 'pointer',
-          background: selected?.id === activity.id ? '#F2F4F7' : undefined,
+          background: selectedId === activity.id ? '#F2F4F7' : undefined,
         }}
-        onMouseEnter={(e) => {
-          if (selected?.id !== activity.id) (e.currentTarget as HTMLDivElement).style.background = '#F9FAFB';
+        onMouseEnter={(ev) => {
+          if (selectedId !== activity.id) (ev.currentTarget as HTMLDivElement).style.background = '#F9FAFB';
         }}
-        onMouseLeave={(e) => {
-          if (selected?.id !== activity.id) (e.currentTarget as HTMLDivElement).style.background = '';
+        onMouseLeave={(ev) => {
+          if (selectedId !== activity.id) (ev.currentTarget as HTMLDivElement).style.background = '';
         }}
       >
         <div
@@ -145,8 +373,8 @@ export default function WorkspacePlanView({ workspaceName }: { workspaceName?: s
             {hasChildren ? (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={(ev) => {
+                  ev.stopPropagation();
                   toggle(activity.id);
                 }}
                 style={{
@@ -163,27 +391,24 @@ export default function WorkspacePlanView({ workspaceName }: { workspaceName?: s
             ) : (
               <div style={{ width: 20, flexShrink: 0 }} />
             )}
-            <TypeIcon type={activity.type} />
+            <TypeIcon icon={activity.activityTypeIcon} color={activity.activityTypeColor} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span
                   role="presentation"
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(ev) => ev.stopPropagation()}
                   style={{ fontSize: 12, fontFamily: 'monospace', color: '#1570EF', fontWeight: 700 }}
                 >
                   {activity.key}
                 </span>
-                <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 6, padding: '1px 6px', ...priorityStyle[activity.priority] }}>
-                  {activity.priority}
-                </span>
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#101828', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {activity.name}
+                {activity.summary}
               </div>
             </div>
           </div>
         </div>
-        <div style={{ flex: 1, padding: 12, position: 'relative', minWidth: TIMELINE_MIN_W, minHeight: 56 }}>
+        <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: TIMELINE_MIN_W, minHeight: 56 }}>
           <div style={{ position: 'relative', height: 56, width: '100%' }}>
             {timelineColumns.map((_, idx) => (
               <div
@@ -194,265 +419,964 @@ export default function WorkspacePlanView({ workspaceName }: { workspaceName?: s
                   height: 56,
                   width: 1,
                   background: 'rgba(16, 24, 40, 0.08)',
-                  left: `${(idx / timelineColumns.length) * 100}%`,
+                  left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
                 }}
               />
             ))}
-            <div
-              style={{
-                position: 'absolute',
-                top: 4,
-                left: `${leftPct}%`,
-                width: `${widthPct}%`,
-                height: isTop ? 32 : 24,
-                borderRadius: 6,
-                boxShadow: '0 1px 2px rgba(16,24,40,0.08)',
-                zIndex: 2,
-                overflow: 'hidden',
-              }}
-            >
-              <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6 }} />
+            {dims ? (
               <div
+                role="presentation"
+                onPointerDown={(ev) => onBarPointerDown(ev, activity)}
                 style={{
                   position: 'absolute',
-                  inset: 0,
-                  width: `${activity.progress}%`,
-                  background: statusFill[activity.status],
+                  top: 4,
+                  left: `${dims.leftPct}%`,
+                  width: `${dims.widthPct}%`,
+                  height: hasChildren ? 32 : 24,
                   borderRadius: 6,
-                  display: 'flex',
-                  alignItems: 'center',
-                  paddingLeft: 8,
+                  boxShadow: '0 1px 2px rgba(16,24,40,0.08)',
+                  zIndex: 5,
+                  overflow: 'hidden',
+                  touchAction: 'none',
+                  cursor: 'grab',
                 }}
               >
-                {isTop && activity.progress > 20 ? (
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{activity.progress}%</span>
-                ) : null}
+                <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6 }} />
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: `${innerPct}%`,
+                    background: barFill,
+                    borderRadius: 6,
+                    display: 'flex',
+                    alignItems: 'center',
+                    paddingLeft: 8,
+                  }}
+                >
+                  {dims.widthPct > 8 && innerPct > 12 ? (
+                    <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{innerPct}%</span>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            ) : null}
             <div style={{ position: 'absolute', top: 40, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
-              <span style={{ fontWeight: 600 }}>{activity.assignee}</span>
-              <span>•</span>
-              <span>{formatDateRange(activity.startDate, activity.endDate)}</span>
+              <span style={{ fontWeight: 600 }}>{activity.assigneeLabel}</span>
+              {effectiveDates(activity).startDate && effectiveDates(activity).dueDate ? (
+                <>
+                  <span>•</span>
+                  <span>{formatDateRangeYmd(effectiveDates(activity).startDate!, effectiveDates(activity).dueDate!)}</span>
+                </>
+              ) : (
+                <>
+                  <span>•</span>
+                  <span>No schedule</span>
+                </>
+              )}
             </div>
           </div>
         </div>
-      </div>,
+      </div>
     );
 
     if (hasChildren && isExp && activity.children) {
       activity.children.forEach((ch) => {
-        rows.push(...renderRows(ch));
+        rows.push(...renderRows(ch, level + 1));
       });
     }
     return rows;
   }
 
-  const activityRows = mockRoadmapActivities.flatMap((a) => renderRows(a));
+  const activityRows = plan ? plan.activities.flatMap((a) => renderRows(a, 0)) : [];
 
-  return (
-    <div style={{ height: '100%', display: 'flex', overflow: 'hidden' }}>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <div style={{ padding: 24, borderBottom: '1px solid #EAECF0', background: '#FFFFFF', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-            <div>
-              <h1 style={{ fontSize: 24, fontWeight: 600, color: '#101828', margin: 0 }}>Plan</h1>
-              <p style={{ fontSize: 14, color: '#667085', marginTop: 6, marginBottom: 0 }}>
-                Timeline view of workspace activities
-                {workspaceName ? ` · ${workspaceName}` : ''}
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#667085' }}>Status:</span>
-              <Legend dot="#667085" label="To Do" />
-              <Legend dot="#1570EF" label="In Progress" />
-              <Legend dot="#12B76A" label="Done" />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginTop: 16, fontSize: 14, flexWrap: 'wrap' }}>
-            <span>
-              <span style={{ color: '#667085' }}>Total Activities:</span>{' '}
-              <strong style={{ color: '#101828' }}>{total}</strong>
-            </span>
-            <span>
-              <span style={{ color: '#667085' }}>In Progress:</span>{' '}
-              <strong style={{ color: '#1570EF' }}>{inProg}</strong>
-            </span>
-            <span>
-              <span style={{ color: '#667085' }}>Completed:</span>{' '}
-              <strong style={{ color: '#12B76A' }}>{doneC}</strong>
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ color: '#667085' }}>Overall Progress:</span>
-              <span style={{ width: 96, height: 8, background: '#E4E7EC', borderRadius: 99, overflow: 'hidden', display: 'inline-block', verticalAlign: 'middle' }}>
-                <span style={{ display: 'block', height: '100%', width: `${overall}%`, background: '#1570EF', borderRadius: 99 }} />
-              </span>
-              <strong style={{ color: '#1570EF' }}>{overall}%</strong>
-            </span>
-          </div>
-        </div>
+  const markerElements = useMemo(() => {
+    if (!plan) return { header: [] as ReactNode[], grid: [] as ReactNode[] };
 
-        <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB', flexShrink: 0, minWidth: ROW_MIN_W }}>
-          <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, fontSize: 14, fontWeight: 600 }}>Activity</div>
-          <div style={{ flex: 1, display: 'flex', minWidth: TIMELINE_MIN_W }}>
-            {timelineColumns.map((m, i) => (
-              <div
-                key={i}
-                style={{
-                  flex: 1,
-                  minWidth: 120,
-                  padding: 12,
-                  borderRight: i === timelineColumns.length - 1 ? undefined : '1px solid #EAECF0',
-                  textAlign: 'center',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: '#344054',
-                }}
-              >
-                {m.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-              </div>
-            ))}
-          </div>
-        </div>
+    const dashedBg = (stroke: string) =>
+      `repeating-linear-gradient(to bottom, ${stroke} 0px, ${stroke} 5px, transparent 5px, transparent 10px)`;
 
-        <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7', flexShrink: 0, minWidth: ROW_MIN_W }}>
-          <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
-            <Flag size={16} />
-            Milestones
-          </div>
-          <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: TIMELINE_MIN_W }}>
-            {timelineColumns.map((_, idx) => (
-              <div
-                key={`mg-${idx}`}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  width: 1,
-                  background: 'rgba(16, 24, 40, 0.12)',
-                  left: `${(idx / timelineColumns.length) * 100}%`,
-                }}
-              />
-            ))}
-            <div
+    const header = [
+      ...plan.milestones.map((m) => {
+        const pos = getPositionInTimeline(parseUtcYmd(m.targetDate), timelineStart, timelineEnd);
+        const stroke = m.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR;
+        const title = `${m.name} — ${m.targetDate}`;
+        return (
+          <div
+            key={`mh-${m.id}`}
+            style={{
+              position: 'absolute',
+              left: `${pos}%`,
+              top: 0,
+              bottom: 0,
+              zIndex: 2,
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              maxWidth: 220,
+              pointerEvents: 'none',
+            }}
+          >
+            <button
+              type="button"
+              title={title}
+              disabled={!canConfigure}
+              onClick={(e) => {
+                e.stopPropagation();
+                openMilestoneEditor(m);
+              }}
               style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                width: 2,
-                background: '#101828',
-                left: `${todayPct}%`,
-                zIndex: 4,
-                transform: 'translateX(-50%)',
+                position: 'relative',
+                flexShrink: 0,
+                width: 32,
+                height: '100%',
+                margin: 0,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                cursor: canConfigure ? 'pointer' : 'default',
+                pointerEvents: 'auto',
               }}
             >
-              <div
+              <span
                 style={{
                   position: 'absolute',
-                  top: -2,
                   left: '50%',
+                  top: 0,
+                  bottom: 0,
+                  width: 2,
                   transform: 'translateX(-50%)',
-                  background: '#101828',
-                  color: '#fff',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: '2px 6px',
-                  borderRadius: 4,
-                  whiteSpace: 'nowrap',
+                  backgroundImage: dashedBg(stroke),
                 }}
-              >
-                Today
-              </div>
-            </div>
-            {mockMilestones.map((ms) => (
-              <MilestoneMarker key={ms.id} milestone={ms} stroke={milestoneStroke[ms.type]} />
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  width: 14,
+                  height: 14,
+                  transform: 'translate(-50%, -50%) rotate(45deg)',
+                  border: `2px solid ${stroke}`,
+                  background: '#fff',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </button>
+            <span style={markerNameHeaderStyle} title={m.name}>
+              {m.name}
+            </span>
+          </div>
+        );
+      }),
+      ...plan.releases.map((r) => {
+        const pos = getPositionInTimeline(parseUtcYmd(r.releaseDate), timelineStart, timelineEnd);
+        const stroke = r.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR;
+        const drv = r.driver ? ` · Driver: ${r.driver.fullName?.trim() || r.driver.email}` : '';
+        const title = `${r.name} — ${r.startDate} → ${r.releaseDate}${drv}`;
+        return (
+          <div
+            key={`rh-${r.id}`}
+            style={{
+              position: 'absolute',
+              left: `${pos}%`,
+              top: 0,
+              bottom: 0,
+              zIndex: 2,
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              maxWidth: 220,
+              pointerEvents: 'none',
+            }}
+          >
+            <button
+              type="button"
+              title={title}
+              disabled={!canConfigure}
+              onClick={(e) => {
+                e.stopPropagation();
+                openReleaseEditor(r);
+              }}
+              style={{
+                position: 'relative',
+                flexShrink: 0,
+                width: 32,
+                height: '100%',
+                margin: 0,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                cursor: canConfigure ? 'pointer' : 'default',
+                pointerEvents: 'auto',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: 0,
+                  bottom: 0,
+                  width: 2,
+                  transform: 'translateX(-50%)',
+                  backgroundImage: dashedBg(stroke),
+                }}
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  width: 14,
+                  height: 14,
+                  transform: 'translate(-50%, -50%)',
+                  borderRadius: 999,
+                  border: `2px solid ${stroke}`,
+                  background: '#fff',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </button>
+            <span style={markerNameHeaderStyle} title={r.name}>
+              {r.name}
+            </span>
+          </div>
+        );
+      }),
+    ];
+
+    const gridLine = (stroke: string) => ({
+      width: 2,
+      height: '100%' as const,
+      backgroundImage: dashedBg(stroke),
+    });
+
+    const grid = [
+      ...plan.milestones.map((m) => {
+        const pos = getPositionInTimeline(parseUtcYmd(m.targetDate), timelineStart, timelineEnd);
+        const stroke = m.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR;
+        const title = `${m.name} — ${m.targetDate}`;
+        const inner = <div style={gridLine(stroke)} />;
+        return canConfigure ? (
+          <div
+            key={`mg-${m.id}`}
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: timelineXCalc(pos),
+              transform: 'translateX(-50%)',
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 4,
+              pointerEvents: 'none',
+              paddingTop: 4,
+            }}
+          >
+            <button
+              type="button"
+              title={title}
+              onClick={(e) => {
+                e.stopPropagation();
+                openMilestoneEditor(m);
+              }}
+              style={{
+                alignSelf: 'stretch',
+                width: 22,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'stretch',
+                pointerEvents: 'auto',
+                cursor: 'pointer',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+              }}
+            >
+              {inner}
+            </button>
+            <span style={markerNameGridStyle} title={m.name}>
+              {m.name}
+            </span>
+          </div>
+        ) : (
+          <div
+            key={`mg-${m.id}`}
+            title={title}
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: timelineXCalc(pos),
+              transform: 'translateX(-50%)',
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 4,
+              pointerEvents: 'none',
+              paddingTop: 4,
+            }}
+          >
+            <div style={{ width: 2, display: 'flex', justifyContent: 'center', alignSelf: 'stretch', pointerEvents: 'none' }}>{inner}</div>
+            <span style={markerNameGridStyle}>{m.name}</span>
+          </div>
+        );
+      }),
+      ...plan.releases.map((r) => {
+        const pos = getPositionInTimeline(parseUtcYmd(r.releaseDate), timelineStart, timelineEnd);
+        const stroke = r.lineColor || PLAN_MARKER_DEFAULT_LINE_COLOR;
+        const drv = r.driver ? ` · Driver: ${r.driver.fullName?.trim() || r.driver.email}` : '';
+        const title = `${r.name} — release ${r.releaseDate} (starts ${r.startDate})${drv}`;
+        const inner = <div style={gridLine(stroke)} />;
+        return canConfigure ? (
+          <div
+            key={`rg-${r.id}`}
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: timelineXCalc(pos),
+              transform: 'translateX(-50%)',
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 4,
+              pointerEvents: 'none',
+              paddingTop: 4,
+            }}
+          >
+            <button
+              type="button"
+              title={title}
+              onClick={(e) => {
+                e.stopPropagation();
+                openReleaseEditor(r);
+              }}
+              style={{
+                alignSelf: 'stretch',
+                width: 22,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'stretch',
+                pointerEvents: 'auto',
+                cursor: 'pointer',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+              }}
+            >
+              {inner}
+            </button>
+            <span style={markerNameGridStyle} title={r.name}>
+              {r.name}
+            </span>
+          </div>
+        ) : (
+          <div
+            key={`rg-${r.id}`}
+            title={title}
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: timelineXCalc(pos),
+              transform: 'translateX(-50%)',
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 4,
+              pointerEvents: 'none',
+              paddingTop: 4,
+            }}
+          >
+            <div style={{ width: 2, display: 'flex', justifyContent: 'center', alignSelf: 'stretch', pointerEvents: 'none' }}>{inner}</div>
+            <span style={markerNameGridStyle}>{r.name}</span>
+          </div>
+        );
+      }),
+    ];
+
+    return { header, grid };
+  }, [plan, timelineStart, timelineEnd, canConfigure, openMilestoneEditor, openReleaseEditor]);
+
+  const kpis = plan?.kpis;
+
+  const runMarkerDelete = useCallback(async () => {
+    if (!deleteDialog) return;
+    setDeleteLoading(true);
+    try {
+      if (deleteDialog.kind === 'milestone') await deleteMilestone(deleteDialog.id);
+      else await deleteRelease(deleteDialog.id);
+      setDeleteDialog(null);
+      setMilestoneOpen(false);
+      setReleaseOpen(false);
+      setMilestoneEditingId(null);
+      setReleaseEditingId(null);
+      setFormErr(null);
+    } catch (e: unknown) {
+      setFormErr(e instanceof Error ? e.message : 'Delete failed');
+      setDeleteDialog(null);
+    } finally {
+      setDeleteLoading(false);
+    }
+  }, [deleteDialog, deleteMilestone, deleteRelease]);
+
+  const submitMilestone = async () => {
+    setFormErr(null);
+    if (!milestoneForm.name.trim() || !milestoneForm.targetDate) {
+      setFormErr('Name and target date are required.');
+      return;
+    }
+    try {
+      if (milestoneEditingId) {
+        await updateMilestone(milestoneEditingId, {
+          name: milestoneForm.name.trim(),
+          description: milestoneForm.description.trim(),
+          targetDate: milestoneForm.targetDate,
+          lineColor: milestoneForm.lineColor,
+        });
+      } else {
+        await createMilestone({
+          name: milestoneForm.name.trim(),
+          description: milestoneForm.description.trim(),
+          targetDate: milestoneForm.targetDate,
+          lineColor: milestoneForm.lineColor,
+        });
+      }
+      setMilestoneOpen(false);
+      setMilestoneEditingId(null);
+      setMilestoneForm({
+        name: '',
+        description: '',
+        targetDate: '',
+        lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+      });
+    } catch (err: unknown) {
+      setFormErr(err instanceof Error ? err.message : 'Failed');
+    }
+  };
+
+  const submitRelease = async () => {
+    setFormErr(null);
+    if (!releaseForm.name.trim() || !releaseForm.startDate || !releaseForm.releaseDate) {
+      setFormErr('Name, start date, and release date are required.');
+      return;
+    }
+    if (releaseForm.startDate > releaseForm.releaseDate) {
+      setFormErr('Release date must be on or after start date.');
+      return;
+    }
+    try {
+      const bodyCommon = {
+        name: releaseForm.name.trim(),
+        description: releaseForm.description.trim(),
+        startDate: releaseForm.startDate,
+        releaseDate: releaseForm.releaseDate,
+        lineColor: releaseForm.lineColor,
+      };
+      if (releaseEditingId) {
+        await updateRelease(releaseEditingId, {
+          ...bodyCommon,
+          driverId: releaseForm.driverUserId || null,
+        });
+      } else {
+        await createRelease({
+          ...bodyCommon,
+          ...(releaseForm.driverUserId ? { driverId: releaseForm.driverUserId } : {}),
+        });
+      }
+      setReleaseOpen(false);
+      setReleaseEditingId(null);
+      setReleaseForm({
+        name: '',
+        description: '',
+        startDate: '',
+        releaseDate: '',
+        driverUserId: '',
+        lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+      });
+    } catch (err: unknown) {
+      setFormErr(err instanceof Error ? err.message : 'Failed');
+    }
+  };
+
+  const main = (
+    <div style={{ height: '100%', minHeight: 0, display: 'flex', overflow: 'hidden', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+      <div style={{ padding: 24, borderBottom: '1px solid #EAECF0', background: '#FFFFFF', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <h1 style={{ fontSize: 24, fontWeight: 600, color: '#101828', margin: 0 }}>Plan</h1>
+            <p style={{ fontSize: 14, color: '#667085', marginTop: 6, marginBottom: 0 }}>
+              Timeline view of workspace activities
+              {workspaceName ? ` · ${workspaceName}` : ''}
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            {(['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'] as const).map((k) => (
+              <Legend key={k} dot={STATUS_CATEGORY_BAR_FILL[k]} label={STATUS_CATEGORY_META[k].label} />
             ))}
           </div>
         </div>
+        {kpis ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 14, flexWrap: 'wrap' }}>
+              <span>
+                <span style={{ color: '#667085' }}>Total:</span> <strong style={{ color: '#101828' }}>{kpis.totalPlan}</strong>
+              </span>
+              <span>
+                <span style={{ color: '#667085' }}>To do:</span> <strong style={{ color: STATUS_CATEGORY_BAR_FILL.TODO }}>{kpis.todo}</strong>
+              </span>
+              <span>
+                <span style={{ color: '#667085' }}>In progress:</span>{' '}
+                <strong style={{ color: STATUS_CATEGORY_BAR_FILL.IN_PROGRESS }}>{kpis.inProgress}</strong>
+              </span>
+              <span>
+                <span style={{ color: '#667085' }}>Blocked:</span> <strong style={{ color: STATUS_CATEGORY_BAR_FILL.BLOCKED }}>{kpis.blocked}</strong>
+              </span>
+              <span>
+                <span style={{ color: '#667085' }}>Waiting:</span> <strong style={{ color: STATUS_CATEGORY_BAR_FILL.WAITING }}>{kpis.waiting}</strong>
+              </span>
+              <span>
+                <span style={{ color: '#667085' }}>Completed:</span> <strong style={{ color: STATUS_CATEGORY_BAR_FILL.DONE }}>{kpis.completed}</strong>
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ color: '#667085' }}>Overall progress:</span>
+                <span
+                  style={{
+                    width: 96,
+                    height: 8,
+                    background: '#E4E7EC',
+                    borderRadius: 99,
+                    overflow: 'hidden',
+                    display: 'inline-block',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'block',
+                      height: '100%',
+                      width: `${kpis.overallProgressPct}%`,
+                      background: STATUS_CATEGORY_BAR_FILL.DONE,
+                      borderRadius: 99,
+                    }}
+                  />
+                </span>
+                <strong style={{ color: STATUS_CATEGORY_BAR_FILL.DONE }}>{kpis.overallProgressPct}%</strong>
+              </span>
+            </div>
+            {canConfigure ? (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <ActionButton
+                  icon={Flag}
+                  text="Add milestone"
+                  color="gray"
+                  onClick={() => {
+                    setFormErr(null);
+                    setMilestoneEditingId(null);
+                    setMilestoneForm({
+                      name: '',
+                      description: '',
+                      targetDate: '',
+                      lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+                    });
+                    setMilestoneOpen(true);
+                  }}
+                />
+                <ActionButton
+                  icon={Package}
+                  text="Add release"
+                  color="gray"
+                  onClick={() => {
+                    setFormErr(null);
+                    setReleaseEditingId(null);
+                    setReleaseForm({
+                      name: '',
+                      description: '',
+                      startDate: '',
+                      releaseDate: '',
+                      driverUserId: '',
+                      lineColor: DEFAULT_PLAN_MARKER_FORM_LINE,
+                    });
+                    setReleaseOpen(true);
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
-        <div style={{ flex: 1, overflow: 'auto' }}>
-          <div style={{ position: 'relative', minWidth: ROW_MIN_W }}>
-            {activityRows}
-            {mockMilestones.map((ms) => {
-              const pos = getPositionInTimeline(ms.date);
-              const stroke = milestoneStroke[ms.type];
-              return (
+      {loading ? (
+        <div style={{ padding: 24, color: '#667085' }}>Loading plan…</div>
+      ) : error ? (
+        <div style={{ padding: 24, color: '#B42318' }}>{error}</div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB', flexShrink: 0, minWidth: ROW_MIN_W }}>
+            <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, fontSize: 14, fontWeight: 600 }}>Activity</div>
+            <div style={{ flex: 1, display: 'flex', minWidth: TIMELINE_MIN_W }}>
+              {timelineColumns.map((m, i) => (
                 <div
-                  key={`gantt-milestone-${ms.id}`}
-                  title={`${ms.name} — ${ms.date.toLocaleDateString()}`}
+                  key={i}
+                  style={{
+                    flex: 1,
+                    minWidth: 120,
+                    padding: 12,
+                    borderRight: i === timelineColumns.length - 1 ? undefined : '1px solid #EAECF0',
+                    textAlign: 'center',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: '#344054',
+                  }}
+                >
+                  {m.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7', flexShrink: 0, minWidth: ROW_MIN_W }}>
+            <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
+              <Flag size={16} />
+              Milestones & releases
+            </div>
+            <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: TIMELINE_MIN_W }}>
+              {timelineColumns.map((_, idx) => (
+                <div
+                  key={`mg-${idx}`}
                   style={{
                     position: 'absolute',
                     top: 0,
                     bottom: 0,
-                    left: timelineXCalc(pos),
-                    transform: 'translateX(-50%)',
-                    width: 2,
-                    backgroundImage: `repeating-linear-gradient(to bottom, ${stroke} 0px, ${stroke} 5px, transparent 5px, transparent 10px)`,
-                    pointerEvents: 'none',
-                    zIndex: 2,
+                    width: 1,
+                    background: 'rgba(16, 24, 40, 0.12)',
+                    left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
                   }}
                 />
-              );
-            })}
+              ))}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  width: 2,
+                  background: '#101828',
+                  left: `${todayPct}%`,
+                  zIndex: 4,
+                  transform: 'translateX(-50%)',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    background: '#101828',
+                    color: '#fff',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Today
+                </div>
+              </div>
+              {markerElements.header}
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            <div style={{ position: 'relative', minWidth: ROW_MIN_W }}>
+              {activityRows}
+              {markerElements.grid}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  width: 2,
+                  background: '#101828',
+                  pointerEvents: 'none',
+                  zIndex: 4,
+                  left: timelineXCalc(todayPct),
+                  transform: 'translateX(-50%)',
+                }}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {milestoneOpen ? (
+        <div style={overlayWrap}>
+          <div style={overlayCard}>
+            <h3 style={{ marginTop: 0 }}>{milestoneEditingId ? 'Edit milestone' : 'Add milestone'}</h3>
+            <label style={lbl}>Name</label>
+            <input style={inp} value={milestoneForm.name} onChange={(e) => setMilestoneForm((f) => ({ ...f, name: e.target.value }))} />
+            <label style={lbl}>Description</label>
+            <textarea style={{ ...inp, minHeight: 72 }} value={milestoneForm.description} onChange={(e) => setMilestoneForm((f) => ({ ...f, description: e.target.value }))} />
+            <label style={lbl}>Target date</label>
+            <input type="date" style={inp} value={milestoneForm.targetDate} onChange={(e) => setMilestoneForm((f) => ({ ...f, targetDate: e.target.value }))} />
+            <PlanMarkerLineColorField
+              value={milestoneForm.lineColor}
+              onChange={(lineColor) => setMilestoneForm((f) => ({ ...f, lineColor }))}
+            />
+            {formErr ? <p style={{ color: '#B42318', fontSize: 13 }}>{formErr}</p> : null}
             <div
               style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                width: 2,
-                background: '#101828',
-                pointerEvents: 'none',
-                zIndex: 4,
-                left: timelineXCalc(todayPct),
-                transform: 'translateX(-50%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginTop: 16,
+                flexWrap: 'wrap',
               }}
-            />
+            >
+              <div>
+                {milestoneEditingId && canConfigure ? (
+                  <ActionButton
+                    text="Delete"
+                    color="danger"
+                    onClick={() =>
+                      setDeleteDialog({
+                        kind: 'milestone',
+                        id: milestoneEditingId,
+                        itemLabel: milestoneForm.name.trim() || 'Unnamed milestone',
+                      })
+                    }
+                  />
+                ) : null}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <ActionButton
+                  text="Cancel"
+                  color="gray"
+                  onClick={() => {
+                    setMilestoneOpen(false);
+                    setMilestoneEditingId(null);
+                    setFormErr(null);
+                  }}
+                />
+                <ActionButton text="Save" color="black" onClick={() => void submitMilestone()} />
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-      {selected ? <PlanDetailPanelMock activity={selected} onClose={() => setSelected(null)} /> : null}
+      ) : null}
+
+      {releaseOpen ? (
+        <div style={overlayWrap}>
+          <div style={overlayCard}>
+            <h3 style={{ marginTop: 0 }}>{releaseEditingId ? 'Edit release' : 'Add release'}</h3>
+            <label style={lbl}>Name</label>
+            <input style={inp} value={releaseForm.name} onChange={(e) => setReleaseForm((f) => ({ ...f, name: e.target.value }))} />
+            <label style={lbl}>Description</label>
+            <textarea style={{ ...inp, minHeight: 72 }} value={releaseForm.description} onChange={(e) => setReleaseForm((f) => ({ ...f, description: e.target.value }))} />
+            <label style={lbl}>Start date</label>
+            <input type="date" style={inp} value={releaseForm.startDate} onChange={(e) => setReleaseForm((f) => ({ ...f, startDate: e.target.value }))} />
+            <label style={lbl}>Release date</label>
+            <input type="date" style={inp} value={releaseForm.releaseDate} onChange={(e) => setReleaseForm((f) => ({ ...f, releaseDate: e.target.value }))} />
+            <label style={lbl}>Driver</label>
+            <select
+              style={inp}
+              value={releaseForm.driverUserId}
+              onChange={(e) => setReleaseForm((f) => ({ ...f, driverUserId: e.target.value }))}
+            >
+              <option value="">None</option>
+              {driverOptions.map((o) => (
+                <option key={o.userId} value={o.userId}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <PlanMarkerLineColorField
+              value={releaseForm.lineColor}
+              onChange={(lineColor) => setReleaseForm((f) => ({ ...f, lineColor }))}
+            />
+            {formErr ? <p style={{ color: '#B42318', fontSize: 13 }}>{formErr}</p> : null}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginTop: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                {releaseEditingId && canConfigure ? (
+                  <ActionButton
+                    text="Delete"
+                    color="danger"
+                    onClick={() =>
+                      setDeleteDialog({
+                        kind: 'release',
+                        id: releaseEditingId,
+                        itemLabel: releaseForm.name.trim() || 'Unnamed release',
+                      })
+                    }
+                  />
+                ) : null}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <ActionButton
+                  text="Cancel"
+                  color="gray"
+                  onClick={() => {
+                    setReleaseOpen(false);
+                    setReleaseEditingId(null);
+                    setFormErr(null);
+                  }}
+                />
+                <ActionButton text="Save" color="black" onClick={() => void submitRelease()} />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDeleteModal
+        isOpen={deleteDialog !== null}
+        title={deleteDialog?.kind === 'release' ? 'Delete release' : 'Delete milestone'}
+        message={
+          deleteDialog?.kind === 'release'
+            ? 'This permanently removes the release marker from the workspace plan. Activities are not deleted.'
+            : 'This permanently removes the milestone from the workspace plan. Activities are not deleted.'
+        }
+        itemLabel={deleteDialog?.itemLabel ?? ''}
+        requireTypedConfirm
+        loading={deleteLoading}
+        onCancel={() => {
+          if (!deleteLoading) setDeleteDialog(null);
+        }}
+        onConfirm={() => void runMarkerDelete()}
+      />
+    </div>
+  );
+
+  return (
+    <div style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', overflow: 'hidden', flexDirection: 'row' }}>
+      {main}
+      {selectedId && workspaceId ? (
+        <div
+          style={{
+            width: '50%',
+            flexShrink: 0,
+            minHeight: 0,
+            borderLeft: '1px solid #EAECF0',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <ActivityDetailPanel
+            activityId={selectedId}
+            onClose={() => setSelectedId(null)}
+            onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
+
+const overlayWrap: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(16,24,40,0.35)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 50,
+};
+
+const overlayCard: CSSProperties = {
+  background: '#fff',
+  borderRadius: 12,
+  padding: 24,
+  width: 440,
+  maxWidth: '90vw',
+  boxShadow: '0 12px 32px rgba(16,24,40,0.12)',
+};
+
+function PlanMarkerLineColorField({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  return (
+    <>
+      <label style={lbl}>Line color</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+        {KANBAN_COLUMN_COLOR_OPTIONS.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            title={c.name}
+            onClick={() => onChange(c.value)}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              border: value === c.value ? '2px solid #101828' : '1px solid #D0D5DD',
+              background: c.value,
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+const lbl: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: '#344054', marginTop: 10 };
+const inp: CSSProperties = {
+  width: '100%',
+  marginTop: 4,
+  padding: '8px 10px',
+  borderRadius: 8,
+  border: '1px solid #D0D5DD',
+  fontSize: 14,
+};
+
+const markerNameHeaderStyle: CSSProperties = {
+  fontSize: 11,
+  color: '#667085',
+  fontWeight: 500,
+  lineHeight: 1.2,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  flex: 1,
+  minWidth: 0,
+};
+
+const markerNameGridStyle: CSSProperties = {
+  fontSize: 10,
+  color: '#667085',
+  fontWeight: 500,
+  lineHeight: 1.2,
+  maxWidth: 120,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  pointerEvents: 'none',
+};
 
 function Legend({ dot, label }: { dot: string; label: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <span style={{ width: 12, height: 12, borderRadius: 4, background: dot }} />
       <span style={{ fontSize: 12, color: '#344054' }}>{label}</span>
-    </div>
-  );
-}
-
-function MilestoneMarker({ milestone, stroke }: { milestone: PlanMilestone; stroke: string }) {
-  const pos = getPositionInTimeline(milestone.date);
-  return (
-    <div style={{ position: 'absolute', left: `${pos}%`, top: 0, bottom: 0, zIndex: 2, transform: 'translateX(-50%)' }}>
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: '50%',
-          width: 2,
-          transform: 'translateX(-50%)',
-          backgroundImage: `linear-gradient(to bottom, ${stroke} 40%, transparent 40%, transparent 60%, ${stroke} 60%)`,
-          backgroundSize: '2px 8px',
-          backgroundRepeat: 'repeat-y',
-        }}
-      />
-      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
-        <div
-          title={`${milestone.name} — ${milestone.date.toLocaleDateString()}`}
-          style={{
-            width: 14,
-            height: 14,
-            transform: 'rotate(45deg)',
-            border: `2px solid ${stroke}`,
-            background: '#fff',
-            cursor: 'default',
-          }}
-        />
-      </div>
     </div>
   );
 }
