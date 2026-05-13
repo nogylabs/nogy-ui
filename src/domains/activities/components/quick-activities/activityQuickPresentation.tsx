@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 import { User } from 'lucide-react';
+import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 import type { ActivityQuickAssignee, ActivityQuickItem } from './activityQuickTypes';
 
 export function formatRelativeTime(iso: string) {
@@ -36,12 +38,6 @@ export function getStatusBadgeStyles(a: Pick<ActivityQuickItem, 'statusCategory'
   return { bg: '#F8FAFC', fg: '#111827', border: '#E4E7EC' };
 }
 
-/** Same identicon URL + size as `UserSelector` selected value (activity detail assignee). */
-export function assigneeIdenticonSrc(user: { id: string; email: string }) {
-  const seed = encodeURIComponent(user.email || user.id);
-  return `https://api.dicebear.com/9.x/identicon/svg?seed=${seed}`;
-}
-
 const ASSIGNEE_AVATAR_IMG_STYLE: CSSProperties = {
   borderRadius: '50%',
   flexShrink: 0,
@@ -69,14 +65,14 @@ export function AssigneeAvatar({ assignee }: { assignee: ActivityQuickAssignee }
     );
   }
 
-  return (
-    <img
-      src={assigneeIdenticonSrc(assignee)}
-      alt=""
-      width={22}
-      height={22}
-      style={ASSIGNEE_AVATAR_IMG_STYLE}
-    />
-  );
+  return <AssigneeAvatarInner assignee={assignee} />;
 }
 
+function AssigneeAvatarInner({ assignee }: { assignee: NonNullable<ActivityQuickAssignee> }) {
+  const blob = useUserAvatarObjectUrl(assignee.id, assignee.avatarFileId ?? undefined);
+  const src = resolveUserAvatarSrc(
+    { userId: assignee.id, avatarFileId: assignee.avatarFileId ?? undefined },
+    blob,
+  );
+  return <img src={src} alt="" width={22} height={22} style={ASSIGNEE_AVATAR_IMG_STYLE} />;
+}

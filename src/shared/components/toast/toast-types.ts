@@ -15,6 +15,7 @@ export type ToastReporterPayload = {
   id: string;
   email: string;
   fullName?: string | null;
+  avatarFileId?: string | null;
 };
 
 export type ToastPayload = {

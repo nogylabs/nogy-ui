@@ -37,11 +37,13 @@ type Activity = {
     id: string;
     email: string;
     fullName?: string;
+    avatarFileId?: string | null;
   };
   assignee?: {
     id: string;
     email: string;
     fullName?: string;
+    avatarFileId?: string | null;
   } | null;
   updatedAt: string;
 };
@@ -357,6 +359,8 @@ export default function ActivityTable({
                         <UserBadge
                           email={activity.reporter.email}
                           fullName={activity.reporter.fullName}
+                          userId={activity.reporter.id}
+                          avatarFileId={activity.reporter.avatarFileId}
                           size={24}
                           textSize={12}
                         />
@@ -367,6 +371,8 @@ export default function ActivityTable({
                         <UserBadge
                           email={activity.assignee.email}
                           fullName={activity.assignee.fullName}
+                          userId={activity.assignee.id}
+                          avatarFileId={activity.assignee.avatarFileId}
                           size={24}
                           textSize={12}
                         />

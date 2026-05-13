@@ -225,6 +225,8 @@ export default function ToastHost({ toast }: ToastHostProps) {
                 <UserBadge
                   email={toast.reporter.email || '—'}
                   fullName={toast.reporter.fullName}
+                  userId={toast.reporter.id}
+                  avatarFileId={toast.reporter.avatarFileId}
                   size={28}
                   textSize={14}
                   textColor="#374151"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
@@ -40,6 +40,7 @@ export type User = {
   email: string;
   fullName?: string;
   globalRole?: string;
+  avatarFileId?: string | null;
 };
 
 export type CreateActivitySuccessPayload = {
@@ -47,7 +48,7 @@ export type CreateActivitySuccessPayload = {
   activityId: string;
   key: string;
   summary: string;
-  reporter: { id: string; email: string; fullName?: string | null };
+  reporter: { id: string; email: string; fullName?: string | null; avatarFileId?: string | null };
   activityTypeIcon?: string | null;
 };
 
@@ -61,7 +62,7 @@ type UseActivityFormOptions = {
 export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }: UseActivityFormOptions) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [workspaces, setWorkspaces] = useState<any[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [pickerUsers, setPickerUsers] = useState<User[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState('');
   const [activityTypes, setActivityTypes] = useState<ActivityType[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState('');
@@ -88,12 +89,34 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     let cancelled = false;
     void (async () => {
       const list = await fetchActivityPickerUsers(base, selectedWorkspaceId);
-      if (!cancelled) setUsers(list);
+      if (!cancelled) setPickerUsers(list);
     })();
     return () => {
       cancelled = true;
     };
   }, [open, selectedWorkspaceId, base]);
+
+  const users = useMemo(() => {
+    if (!currentUser?.id) return pickerUsers;
+    const idx = pickerUsers.findIndex((u) => u.id === currentUser.id);
+    if (idx < 0) {
+      return [
+        {
+          id: currentUser.id,
+          email: currentUser.email,
+          fullName: currentUser.fullName,
+          globalRole: currentUser.globalRole,
+          avatarFileId: currentUser.avatarFileId ?? null,
+        },
+        ...pickerUsers,
+      ];
+    }
+    return pickerUsers.map((u) =>
+      u.id === currentUser.id
+        ? { ...u, avatarFileId: currentUser.avatarFileId ?? u.avatarFileId ?? null }
+        : u,
+    );
+  }, [pickerUsers, currentUser]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -184,7 +207,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         const prefilledWorkspace = determinePrefilledWorkspace(data);
         setSelectedWorkspaceId(prefilledWorkspace);
       } else {
-        setUsers([]);
+        setPickerUsers([]);
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
@@ -368,6 +391,11 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         id: rid,
         email: emailResolved,
         fullName: fullNameResolved,
+        avatarFileId:
+          (rep as { avatarFileId?: string | null })?.avatarFileId ??
+          fromPicker?.avatarFileId ??
+          fromCurrent?.avatarFileId ??
+          null,
       };
 
       saveLastActivity(selectedWorkspaceId, selectedTypeId);

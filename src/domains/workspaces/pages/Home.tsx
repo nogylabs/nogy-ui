@@ -40,7 +40,14 @@ type ApiRecentActivity = {
   statusName: string;
   statusColor: string | null;
   statusCategory: string;
-  assignee: { id: string; email: string; fullName: string | null } | null;
+  assignee: {
+    id: string;
+    email: string;
+    fullName: string | null;
+    avatarFileId?: string | null;
+    avatarVersion?: string | null;
+    avatarUrl?: string | null;
+  } | null;
   updatedAtIso: string;
   completedAtIso: string | null;
 };

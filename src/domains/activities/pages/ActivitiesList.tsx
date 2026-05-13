@@ -49,11 +49,13 @@ type Activity = {
     id: string;
     email: string;
     fullName?: string;
+    avatarFileId?: string | null;
   };
   assignee?: {
     id: string;
     email: string;
     fullName?: string;
+    avatarFileId?: string | null;
   } | null;
   updatedAt: string;
 };

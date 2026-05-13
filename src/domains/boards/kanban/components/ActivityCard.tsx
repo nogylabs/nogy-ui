@@ -1,6 +1,8 @@
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import * as LucideIcons from 'lucide-react';
+import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 
 type Activity = {
   id: string;
@@ -23,9 +25,31 @@ type Activity = {
     id: string;
     email: string;
     fullName?: string;
+    avatarFileId?: string | null;
   } | null;
   priority?: number | null;
 };
+
+function AssigneeAvatar({
+  assignee,
+}: {
+  assignee: NonNullable<Activity['assignee']>;
+}) {
+  const blob = useUserAvatarObjectUrl(assignee.id, assignee.avatarFileId ?? undefined);
+  const src = resolveUserAvatarSrc(
+    { userId: assignee.id, avatarFileId: assignee.avatarFileId ?? undefined },
+    blob,
+  );
+  return (
+    <img
+      src={src}
+      alt=""
+      width={20}
+      height={20}
+      style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+    />
+  );
+}
 
 const renderIcon = (iconName?: string, size = 16, color?: string) => {
   if (!iconName) return null;
@@ -85,16 +109,6 @@ export default function ActivityCard({
     transform: CSS.Translate.toString(transform),
     opacity: isDragging ? 0.5 : 1,
     cursor: onClick ? 'pointer' : 'grab',
-  };
-
-  const getInitials = (email: string) => {
-    return email
-      .split('@')[0]
-      .split('.')
-      .map((part) => part[0])
-      .join('')
-      .substring(0, 2)
-      .toUpperCase();
   };
 
   const doneLike = activityIsDoneLike(activity) || Boolean(doneColumnTint);
@@ -216,22 +230,7 @@ export default function ActivityCard({
               color: '#667085',
             }}
           >
-            <div
-              style={{
-                width: '20px',
-                height: '20px',
-                borderRadius: '50%',
-                background: '#E5E7EB',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '10px',
-                fontWeight: 500,
-                color: '#344054',
-              }}
-            >
-              {getInitials(activity.assignee.email)}
-            </div>
+            <AssigneeAvatar assignee={activity.assignee} />
             <span
               style={{
                 maxWidth: '100px',

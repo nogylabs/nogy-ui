@@ -49,8 +49,8 @@ type Activity = {
   rank?: string | null;
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { id: string; key: string; name: string; color?: string; category: string };
-  assignee?: { id: string; email: string; fullName?: string } | null;
-  reporter: { id: string; email: string; fullName?: string };
+  assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
+  reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
   priority?: number | null;
   updatedAt: string;
   createdAt: string;

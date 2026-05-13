@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { User, X } from 'lucide-react';
+import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
 
 export type UserSelectorOption = {
   id: string;
   email: string;
   fullName?: string;
+  avatarFileId?: string | null;
 };
+
+function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size: number }) {
+  const blob = useUserAvatarObjectUrl(user.id, user.avatarFileId ?? undefined);
+  const src = resolveUserAvatarSrc({ userId: user.id, avatarFileId: user.avatarFileId ?? undefined }, blob);
+  return <img src={src} alt="" width={size} height={size} style={avatarStyle} />;
+}
 
 type UserSelectorProps = {
   users: UserSelectorOption[];
@@ -87,10 +96,6 @@ export default function UserSelector({
   };
 
   const labelFor = (user: UserSelectorOption) => user.fullName || user.email;
-  const avatarFor = (user: UserSelectorOption) => {
-    const seed = encodeURIComponent(user.email || user.id);
-    return `https://api.dicebear.com/9.x/identicon/svg?seed=${seed}`;
-  };
 
   return (
     <div ref={wrapperRef} style={containerStyle}>
@@ -107,13 +112,7 @@ export default function UserSelector({
         {!multiple ? (
           <div style={singleValueWrapStyle}>
             {selectedSingleUser ? (
-              <img
-                src={avatarFor(selectedSingleUser)}
-                alt={labelFor(selectedSingleUser)}
-                width={22}
-                height={22}
-                style={avatarStyle}
-              />
+              <UserSelectorRowAvatar user={selectedSingleUser} size={22} />
             ) : (
               <span style={avatarPlaceholderStyle}>
                 <User size={12} />
@@ -128,13 +127,7 @@ export default function UserSelector({
             {selectedUsers.length > 0 ? (
               selectedUsers.map((user) => (
                 <span key={user.id} style={chipStyle}>
-                  <img
-                    src={avatarFor(user)}
-                    alt={labelFor(user)}
-                    width={16}
-                    height={16}
-                    style={chipAvatarStyle}
-                  />
+                  <UserSelectorRowAvatar user={user} size={16} />
                   {labelFor(user)}
                 </span>
               ))
@@ -183,13 +176,7 @@ export default function UserSelector({
                     ...(selected ? selectedItemStyle : null),
                   }}
                 >
-                  <img
-                    src={avatarFor(user)}
-                    alt={labelFor(user)}
-                    width={24}
-                    height={24}
-                    style={avatarStyle}
-                  />
+                  <UserSelectorRowAvatar user={user} size={24} />
                   <div style={itemTextWrapStyle}>
                     <span style={{ fontSize: 13, color: '#111827' }}>{labelFor(user)}</span>
                     <span style={{ fontSize: 12, color: '#667085' }}>{user.email}</span>
