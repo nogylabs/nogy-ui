@@ -21,6 +21,8 @@ import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
+import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
+import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
 import ManageUsers from '../../domains/identity/pages/ManageUsers';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
@@ -103,6 +105,13 @@ export default function AppRoutes() {
       <Route element={<AdminRoute />}>
         <Route element={<SettingsLayout />}>
           <Route path="/settings/system" element={<SystemSettings />} />
+          <Route path="/settings/notifications" element={<SystemNotifications />} />
+          <Route path="/settings/notifications/default" element={<SystemNotificationDefaults />} />
+          <Route path="/settings/notifications/defaults" element={<Navigate to="/settings/notifications/default" replace />} />
+          <Route path="/settings/notifications/templates" element={<NotificationTemplates />} />
+          <Route path="/settings/notifications/schemes" element={<NotificationSchemes />} />
+          <Route path="/settings/notification-templates" element={<Navigate to="/settings/notifications/templates" replace />} />
+          <Route path="/settings/notification-schemes" element={<Navigate to="/settings/notifications/schemes" replace />} />
           <Route path="/settings/workspaces" element={<ManageWorkspaces />} />
           <Route path="/settings/users" element={<ManageUsers />} />
           <Route path="/settings/access-requests" element={<AccessRequests />} />
@@ -121,8 +130,6 @@ export default function AppRoutes() {
           <Route path="/settings/activity-screen-schemes" element={<ScreenSchemes />} />
           <Route path="/settings/activity-screen-schemes/new" element={<ScreenSchemeBuilder />} />
           <Route path="/settings/activity-screen-schemes/:id" element={<ScreenSchemeBuilder />} />
-          <Route path="/settings/notification-templates" element={<NotificationTemplates />} />
-          <Route path="/settings/notification-schemes" element={<NotificationSchemes />} />
           <Route path="/settings/activity-statuses" element={<ActivityStatuses />} />
           <Route path="/settings/activity-flows" element={<ActivityFlows />} />
           <Route path="/settings/activity-flows/:id" element={<FlowEditor />} />

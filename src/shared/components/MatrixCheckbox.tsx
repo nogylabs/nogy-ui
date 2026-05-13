@@ -5,18 +5,20 @@ type Props = {
   disabled?: boolean;
   onChange: (next: boolean) => void;
   'aria-label'?: string;
+  title?: string;
 };
 
 /**
  * Compact matrix cell control — matches primary UI chrome (#111827 / #EAECF0) used by ActionButton black/gray.
  */
-export default function MatrixCheckbox({ checked, disabled, onChange, 'aria-label': ariaLabel }: Props) {
+export default function MatrixCheckbox({ checked, disabled, onChange, 'aria-label': ariaLabel, title }: Props) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       aria-label={ariaLabel}
+      title={title}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
       style={{

@@ -1,4 +1,5 @@
 import { CheckCircle, XCircle } from 'lucide-react';
+import ActionButton from '../../../shared/components/ActionButton';
 
 type AccessRequest = {
   id: string;
@@ -147,21 +148,15 @@ export default function AccessRequestDetailModal({
 
           {request.status === 'PENDING' && !decisionStatus && (
             <div style={modalActions}>
-              <button onClick={onSetApprove} style={{ ...modalButton, ...approveButton }}>
-                <CheckCircle size={16} style={{ marginRight: 8 }} />
-                Approve
-              </button>
-              <button onClick={onSetDeny} style={{ ...modalButton, ...denyButton }}>
-                <XCircle size={16} style={{ marginRight: 8 }} />
-                Deny
-              </button>
+              <ActionButton text="Approve" icon={CheckCircle} color="black" onClick={onSetApprove} />
+              <ActionButton text="Deny" icon={XCircle} color="danger" onClick={onSetDeny} />
             </div>
           )}
 
           {decisionStatus && (
             <div style={{ marginTop: 24, padding: 16, background: '#f9fafb', borderRadius: 8 }}>
               <strong style={{ display: 'block', marginBottom: 8 }}>
-                {decisionStatus === 'APPROVED' ? 'Approve' : 'Deny'} Request
+                {decisionStatus === 'APPROVED' ? 'Approve request' : 'Reject request'}
               </strong>
               {decisionStatus === 'APPROVED' && (
                 <div style={{ marginBottom: 12 }}>
@@ -194,23 +189,28 @@ export default function AccessRequestDetailModal({
                   resize: 'vertical',
                 }}
               />
-              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <button
-                  onClick={onConfirmDecision}
-                  disabled={actionLoading !== null}
-                  style={{
-                    ...modalButton,
-                    ...(decisionStatus === 'APPROVED' ? approveButton : denyButton),
-                  }}
-                >
-                  {actionLoading ? 'Processing...' : `Confirm ${decisionStatus === 'APPROVED' ? 'Approval' : 'Denial'}`}
-                </button>
-                <button
+              <div style={decisionFooterActions}>
+                <ActionButton
+                  text="Close"
+                  color="gray"
                   onClick={onCancelDecision}
-                  style={{ ...modalButton, background: '#6b7280', color: 'white' }}
-                >
-                  Cancel
-                </button>
+                  enabled={actionLoading === null}
+                />
+                {decisionStatus === 'APPROVED' ? (
+                  <ActionButton
+                    text={actionLoading !== null ? 'Processing…' : 'Approve'}
+                    color="black"
+                    onClick={onConfirmDecision}
+                    enabled={actionLoading === null}
+                  />
+                ) : (
+                  <ActionButton
+                    text={actionLoading !== null ? 'Processing…' : 'Reject'}
+                    color="danger"
+                    onClick={onConfirmDecision}
+                    enabled={actionLoading === null}
+                  />
+                )}
               </div>
             </div>
           )}
@@ -283,27 +283,16 @@ const statusBadge: React.CSSProperties = {
 
 const modalActions: React.CSSProperties = {
   display: 'flex',
-  gap: 12,
+  gap: 8,
   marginTop: 24,
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
 };
 
-const modalButton: React.CSSProperties = {
-  padding: '10px 20px',
-  border: 'none',
-  borderRadius: 8,
-  cursor: 'pointer',
-  fontSize: 14,
-  fontWeight: 500,
+const decisionFooterActions: React.CSSProperties = {
   display: 'flex',
-  alignItems: 'center',
-};
-
-const approveButton: React.CSSProperties = {
-  background: '#d1fae5',
-  color: '#10b981',
-};
-
-const denyButton: React.CSSProperties = {
-  background: '#fee2e2',
-  color: '#ef4444',
+  gap: 8,
+  marginTop: 12,
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
 };

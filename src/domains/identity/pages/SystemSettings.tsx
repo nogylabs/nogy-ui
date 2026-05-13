@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Edit, Trash2, Save } from 'lucide-react';
-import SMTPConfigModal from '../components/SMTPConfigModal';
+import { Edit, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import BrandingSection from '../components/BrandingSection';
 import RegistrationSection from '../components/RegistrationSection';
 import { getCurrentUser } from '../../../shared/lib/auth';
@@ -34,7 +34,6 @@ export default function SystemSettings() {
   const [editingName, setEditingName] = useState(false);
   const [editingTokenTTL, setEditingTokenTTL] = useState(false);
   const [editingTimezone, setEditingTimezone] = useState(false);
-  const [smtpModalOpen, setSmtpModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logo, setLogo] = useState<string | null>(null);
   const [logoMimeType, setLogoMimeType] = useState<string | null>(null);
@@ -117,30 +116,6 @@ export default function SystemSettings() {
       fetchSettings();
     } catch (error) {
       console.error('Failed to update default timezone:', error);
-      alert('Network error. Please try again.');
-    }
-  };
-
-  const handleDeleteSMTP = async () => {
-    if (!confirm('Are you sure you want to delete SMTP configuration?')) {
-      return;
-    }
-
-    try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const response = await fetch(`${base}/api/system/settings/smtp`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        alert('Failed to delete SMTP configuration');
-        return;
-      }
-
-      fetchSettings();
-    } catch (error) {
-      console.error('Failed to delete SMTP:', error);
       alert('Network error. Please try again.');
     }
   };
@@ -391,73 +366,15 @@ export default function SystemSettings() {
         onExpirationBlur={handleExpirationBlur}
       />
 
-      {/* SMTP Configuration */}
       <div style={sectionStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <h3 style={sectionTitleStyle}>SMTP Configuration</h3>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {!isReadOnly && (
-              <ActionIconButton icon={Edit} onClick={() => setSmtpModalOpen(true)} title="Edit SMTP" />
-            )}
-            {settings?.smtpEnabled && !isReadOnly && (
-              <ActionIconButton icon={Trash2} onClick={handleDeleteSMTP} title="Delete SMTP" color="#F04438" />
-            )}
-          </div>
-        </div>
-
-        {settings?.smtpEnabled ? (
-          <div style={smtpCardStyle}>
-            <div style={smtpRowStyle}>
-              <span style={smtpLabelStyle}>Host:</span>
-              <span>{settings.smtpHost || 'Not configured'}</span>
-            </div>
-            <div style={smtpRowStyle}>
-              <span style={smtpLabelStyle}>Port:</span>
-              <span>{settings.smtpPort || 'Not configured'}</span>
-            </div>
-            <div style={smtpRowStyle}>
-              <span style={smtpLabelStyle}>Username:</span>
-              <span>{settings.smtpUsername ? `${settings.smtpUsername.slice(0, 3)}***` : 'Not configured'}</span>
-            </div>
-            <div style={smtpRowStyle}>
-              <span style={smtpLabelStyle}>From Email:</span>
-              <span>{settings.fromEmail || 'Not configured'}</span>
-            </div>
-            <div style={smtpRowStyle}>
-              <span style={smtpLabelStyle}>From Name:</span>
-              <span>{settings.fromName || 'Not configured'}</span>
-            </div>
-            <div style={{ ...badgeStyle, background: '#ECFDF5', color: '#027A48' }}>
-              ✓ SMTP Enabled
-            </div>
-          </div>
-        ) : (
-          <div style={emptyStateStyle}>
-            <p>SMTP is not configured. Email notifications are disabled.</p>
-            <button onClick={() => setSmtpModalOpen(true)} style={primaryBtnStyle}>
-              Configure SMTP
-            </button>
-          </div>
-        )}
+        <h3 style={sectionTitleStyle}>Email &amp; notifications</h3>
+        <p style={{ fontSize: 14, color: '#667085', marginBottom: 12 }}>
+          SMTP and instance-level notification toggles live under the notifications hub.
+        </p>
+        <Link to="/settings/notifications" style={{ fontSize: 14, fontWeight: 600, color: '#175CD3' }}>
+          Open notifications &amp; email →
+        </Link>
       </div>
-
-      <SMTPConfigModal
-        isOpen={smtpModalOpen}
-        onClose={() => setSmtpModalOpen(false)}
-        onSaved={() => {
-          fetchSettings();
-          setSmtpModalOpen(false);
-        }}
-        currentConfig={settings?.smtpEnabled ? {
-          smtpHost: settings.smtpHost,
-          smtpPort: settings.smtpPort,
-          smtpUsername: settings.smtpUsername,
-          smtpSecure: settings.smtpSecure,
-          fromEmail: settings.fromEmail,
-          fromName: settings.fromName,
-          replyToEmail: settings.replyToEmail,
-        } : undefined}
-      />
     </div>
   );
 }
@@ -465,10 +382,4 @@ export default function SystemSettings() {
 const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 16, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', flex: 1, maxWidth: 300 };
-const smtpCardStyle: React.CSSProperties = { background: '#F9FAFB', padding: 16, borderRadius: 8, display: 'grid', gap: 12 };
-const smtpRowStyle: React.CSSProperties = { display: 'flex', gap: 12, fontSize: 14 };
-const smtpLabelStyle: React.CSSProperties = { fontWeight: 600, color: '#667085', minWidth: 120 };
-const badgeStyle: React.CSSProperties = { padding: '6px 12px', borderRadius: 6, fontSize: 13, fontWeight: 500, width: 'fit-content' };
-const emptyStateStyle: React.CSSProperties = { padding: 32, textAlign: 'center', color: '#667085', background: '#F9FAFB', borderRadius: 8, display: 'grid', gap: 16, justifyItems: 'center' };
-const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
 const cancelTextStyle: React.CSSProperties = { background: 'none', border: 'none', color: '#667085', cursor: 'pointer', fontSize: 14 };
