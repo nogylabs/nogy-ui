@@ -198,12 +198,12 @@ export default function KanbanBoard() {
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?limit=1000`, {
+      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?listMode=flat&limit=1000`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
-        let sortedActivities = data.activities || [];
+        let sortedActivities = data.items ?? data.activities ?? [];
 
         switch (sortBy) {
           case 'rank':

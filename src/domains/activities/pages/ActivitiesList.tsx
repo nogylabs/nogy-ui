@@ -19,7 +19,6 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
-import { sortRootActivitiesNewestFirst } from './activities-list-root-sort';
 
 type Activity = {
   id: string;
@@ -134,13 +133,26 @@ export default function ActivitiesList() {
 
   const [listLoading, setListLoading] = useState(true);
   const [fetchAttempted, setFetchAttempted] = useState(false);
-  const [allActivities, setAllActivities] = useState<Activity[]>([]);
+  /** NG-113: one server page of roots (hierarchy) or flat rows (search). */
+  const [rootRows, setRootRows] = useState<Activity[]>([]);
+  /** NG-113: lazy-loaded direct children per expanded parent id. */
+  const [lazyChildrenByParentId, setLazyChildrenByParentId] = useState<Map<string, Activity[]>>(() => new Map());
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [limit] = useState(50);
+  const hierarchyDisabled = Boolean(q?.trim());
+
+  const mergedActivities = useMemo(() => {
+    const byId = new Map<string, Activity>();
+    for (const r of rootRows) byId.set(r.id, r);
+    for (const arr of lazyChildrenByParentId.values()) {
+      for (const c of arr) byId.set(c.id, c);
+    }
+    return [...byId.values()];
+  }, [rootRows, lazyChildrenByParentId]);
+
   const [hasScheme, setHasScheme] = useState(true);
   const [highlightedActivityId, setHighlightedActivityId] = useState<string | null>(null);
-  const [highlightHandled, setHighlightHandled] = useState(false);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
@@ -171,7 +183,8 @@ export default function ActivitiesList() {
 
   useEffect(() => {
     setFetchAttempted(false);
-    setAllActivities([]);
+    setRootRows([]);
+    setLazyChildrenByParentId(new Map());
   }, [workspaceId]);
 
   useEffect(() => {
@@ -184,6 +197,9 @@ export default function ActivitiesList() {
 
   const debounceActivitiesRef = useRef<number | null>(null);
   const prevWorkspaceForFetch = useRef<string | undefined>(undefined);
+
+  const lazyChildrenRef = useRef(lazyChildrenByParentId);
+  lazyChildrenRef.current = lazyChildrenByParentId;
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -206,20 +222,22 @@ export default function ActivitiesList() {
       if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
 
+  const prevHighlightParamRef = useRef<string | null>(null);
   useEffect(() => {
     const highlightId = searchParams.get('highlight');
-    
-    if (highlightId && !highlightHandled) {
+    if (highlightId && highlightId !== prevHighlightParamRef.current) {
+      prevHighlightParamRef.current = highlightId;
       setHighlightedActivityId(highlightId);
-      setHighlightHandled(true);
-      
       setTimeout(() => {
         setSearchParams({});
       }, 500);
     }
-  }, [searchParams, highlightHandled, setSearchParams]);
+    if (!highlightId) {
+      prevHighlightParamRef.current = null;
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (highlightedActivityId) {
@@ -231,39 +249,60 @@ export default function ActivitiesList() {
     }
   }, [highlightedActivityId]);
 
-  /** NG-112 Phase 2: expand ancestors so a highlighted child row is visible when tree is collapsed. */
+  /** NG-112 / NG-113: expand ancestors so highlighted child row is visible (lazy hierarchy). */
   useEffect(() => {
-    if (!highlightedActivityId || allActivities.length === 0) return;
-    let cur: Activity | undefined = allActivities.find((a) => a.id === highlightedActivityId);
-    const ancestors: string[] = [];
-    while (cur?.parentId) {
-      const pid = cur.parentId;
-      ancestors.push(pid);
-      cur = allActivities.find((a) => a.id === pid);
-    }
-    if (ancestors.length === 0) return;
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      let changed = false;
-      ancestors.forEach((id) => {
-        if (!next.has(id)) {
-          next.add(id);
-          changed = true;
-        }
+    if (!highlightedActivityId || hierarchyDisabled || !workspaceId || rootRows.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      const ancestors: string[] = [];
+      let cur = highlightedActivityId;
+      for (let i = 0; i < 30; i++) {
+        const res = await fetch(`${baseApi}/api/activities/${cur}`, { credentials: 'include', headers });
+        if (!res.ok || cancelled) return;
+        const d = (await res.json()) as { parentId?: string | null; workspaceId?: string };
+        if (d.workspaceId && d.workspaceId !== workspaceId) return;
+        if (!d.parentId) break;
+        ancestors.push(d.parentId);
+        cur = d.parentId;
+      }
+      if (cancelled || ancestors.length === 0) return;
+      const expandIds = [...ancestors].reverse();
+      const map = new Map(lazyChildrenRef.current);
+      for (const pid of expandIds) {
+        if (map.has(pid)) continue;
+        const res = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities/${pid}/children`, {
+          credentials: 'include',
+          headers,
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { items?: Activity[] };
+        map.set(pid, Array.isArray(data.items) ? data.items : []);
+      }
+      if (cancelled) return;
+      setLazyChildrenByParentId(map);
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        expandIds.forEach((id) => next.add(id));
+        return next;
       });
-      return changed ? next : prev;
-    });
-  }, [highlightedActivityId, allActivities]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [highlightedActivityId, hierarchyDisabled, workspaceId, baseApi, rootRows]);
 
   const fetchActivities = async () => {
     if (!workspaceId) return;
     setListLoading(true);
     try {
       const token = localStorage.getItem('token');
+      const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
 
       const schemesRes = await fetch(`${baseApi}/api/workspaces/${workspaceId}/schemes`, {
         credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers,
       });
 
       if (schemesRes.ok) {
@@ -271,9 +310,35 @@ export default function ActivitiesList() {
         setHasScheme(!!schemesData.screenScheme);
       }
 
+      const listMode = hierarchyDisabled ? 'flat' : 'roots';
+      let pageOffset = offset;
+      const highlightInUrl = searchParams.get('highlight');
+
+      if (listMode === 'roots' && highlightInUrl) {
+        const alignQs = new URLSearchParams();
+        alignQs.set('activityId', highlightInUrl);
+        alignQs.set('limit', String(limit));
+        if (assigneeIds) alignQs.set('assigneeIds', assigneeIds);
+        if (reporterIds) alignQs.set('reporterIds', reporterIds);
+        if (typeKeys) alignQs.set('typeKeys', typeKeys);
+        if (statusKeys) alignQs.set('statusKeys', statusKeys);
+        const ar = await fetch(
+          `${baseApi}/api/workspaces/${workspaceId}/activities/highlight-offset?${alignQs.toString()}`,
+          { credentials: 'include', headers },
+        );
+        if (ar.ok) {
+          const jo = (await ar.json()) as { offset?: number };
+          if (typeof jo.offset === 'number' && jo.offset !== pageOffset) {
+            pageOffset = jo.offset;
+            setOffset(jo.offset);
+          }
+        }
+      }
+
       const qs = new URLSearchParams();
-      qs.set('limit', '1000');
-      qs.set('offset', '0');
+      qs.set('listMode', listMode);
+      qs.set('limit', String(limit));
+      qs.set('offset', String(pageOffset));
       if (q) qs.set('q', q);
       if (assigneeIds) qs.set('assigneeIds', assigneeIds);
       if (reporterIds) qs.set('reporterIds', reporterIds);
@@ -282,13 +347,21 @@ export default function ActivitiesList() {
 
       const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
         credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers,
       });
 
       if (!response.ok) throw new Error('Failed to fetch activities');
 
-      const data = await response.json();
-      setAllActivities(data.activities || []);
+      const data = (await response.json()) as {
+        items?: Activity[];
+        activities?: Activity[];
+        total?: number;
+      };
+      const items = data.items ?? data.activities ?? [];
+      setRootRows(Array.isArray(items) ? items : []);
+      setTotal(typeof data.total === 'number' ? data.total : 0);
+      setLazyChildrenByParentId(new Map());
+      setExpandedIds(new Set());
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
@@ -384,8 +457,8 @@ export default function ActivitiesList() {
     try {
       const mode = dropIndicator?.targetId === targetActivityId ? dropIndicator.mode : 'before';
 
-      const dragged = allActivities.find(a => a.id === draggedActivityId);
-      const target = allActivities.find(a => a.id === targetActivityId);
+      const dragged = mergedActivities.find(a => a.id === draggedActivityId);
+      const target = mergedActivities.find(a => a.id === targetActivityId);
       const draggedLevel = dragged?.activityTypeLevel ?? null;
       const targetLevel = target?.activityTypeLevel ?? null;
 
@@ -500,33 +573,25 @@ export default function ActivitiesList() {
   const defaultColumns = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
-  const buildHierarchy = (items: Activity[], expanded: Set<string>) => {
-    const byId = new Map<string, Activity>();
-    const childrenByParent = new Map<string, Activity[]>();
-    const roots: Activity[] = [];
-
-    items.forEach((a) => {
-      byId.set(a.id, a);
-    });
-
-    // preserve stable ordering based on the existing list order
-    items.forEach((a) => {
-      if (a.parentId && byId.has(a.parentId)) {
-        const arr = childrenByParent.get(a.parentId) || [];
-        arr.push(a);
-        childrenByParent.set(a.parentId, arr);
-      } else {
-        roots.push(a);
-      }
-    });
-
-    // NG-112 Phase 2: roots + orphans — newest first by createdAt (presentation-only; children unchanged).
-    const sortedRoots = sortRootActivitiesNewestFirst(roots);
-
+  const buildLazyHierarchy = (
+    roots: Activity[],
+    expanded: Set<string>,
+    childMap: Map<string, Activity[]>,
+    flatMode: boolean,
+  ): Activity[] => {
+    if (flatMode) {
+      return roots.map((a) => ({
+        ...a,
+        treeDepth: 0,
+        treeHasChildren: false,
+        treeExpanded: false,
+      }));
+    }
     const flatten: Activity[] = [];
     const walk = (node: Activity, depth: number) => {
-      const children = childrenByParent.get(node.id) || [];
-      const hasChildren = children.length > 0;
+      const loaded = childMap.get(node.id);
+      const hasChildren =
+        typeof node.treeHasChildren === 'boolean' ? node.treeHasChildren : (loaded?.length ?? 0) > 0;
       const isExpanded = expanded.has(node.id);
       flatten.push({
         ...node,
@@ -534,34 +599,27 @@ export default function ActivitiesList() {
         treeHasChildren: hasChildren,
         treeExpanded: isExpanded,
       });
-      if (hasChildren && isExpanded) {
-        children.forEach((c) => walk(c, depth + 1));
+      if (hasChildren && isExpanded && loaded?.length) {
+        loaded.forEach((c) => walk(c, depth + 1));
       }
     };
-
-    sortedRoots.forEach((r) => walk(r, 0));
+    roots.forEach((r) => walk(r, 0));
     return flatten;
   };
 
   const hierarchyActivities = useMemo(
-    () => buildHierarchy(allActivities, expandedIds),
-    [allActivities, expandedIds]
+    () => buildLazyHierarchy(rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled),
+    [rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled],
   );
-  const totalHierarchy = hierarchyActivities.length;
-  const visibleActivities = useMemo(
-    () => hierarchyActivities.slice(offset, offset + limit),
-    [hierarchyActivities, offset, limit]
-  );
-  const startIndex = Math.min(totalHierarchy, offset + 1);
-  const endIndex = Math.min(offset + limit, totalHierarchy);
+  const visibleActivities = hierarchyActivities;
+  const startIndex = rootRows.length === 0 ? 0 : offset + 1;
+  const endIndex = offset + rootRows.length;
 
   useEffect(() => {
-    setTotal(totalHierarchy);
-    // If collapsing reduces total, clamp offset to last page start.
-    if (offset > 0 && offset >= totalHierarchy) {
-      setOffset(Math.max(0, Math.floor(Math.max(0, totalHierarchy - 1) / limit) * limit));
+    if (total > 0 && offset >= total) {
+      setOffset(Math.max(0, Math.floor((total - 1) / limit) * limit));
     }
-  }, [totalHierarchy, offset, limit]);
+  }, [total, offset, limit]);
 
   const visibleRowIds = useMemo(() => visibleActivities.map((a) => a.id), [visibleActivities]);
   const selectAllChecked =
@@ -591,13 +649,41 @@ export default function ActivitiesList() {
     );
   }
 
-  const toggleTreeExpand = (activityId: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(activityId)) next.delete(activityId);
-      else next.add(activityId);
-      return next;
-    });
+  const toggleTreeExpand = async (activityId: string) => {
+    if (hierarchyDisabled) return;
+    if (expandedIds.has(activityId)) {
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(activityId);
+        return next;
+      });
+      return;
+    }
+    if (!workspaceId) return;
+    try {
+      if (!lazyChildrenByParentId.has(activityId)) {
+        const token = localStorage.getItem('token');
+        const res = await fetch(
+          `${baseApi}/api/workspaces/${workspaceId}/activities/${activityId}/children`,
+          {
+            credentials: 'include',
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          },
+        );
+        if (!res.ok) throw new Error('children fetch failed');
+        const data = (await res.json()) as { items?: Activity[] };
+        const items = Array.isArray(data.items) ? data.items : [];
+        setLazyChildrenByParentId((prev) => new Map(prev).set(activityId, items));
+      }
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(activityId);
+        return next;
+      });
+    } catch (e) {
+      console.error(e);
+      showToast({ variant: 'red', message: 'Failed to load child activities' });
+    }
   };
 
   const detailActivityId = selectedActivityId || expandedActivityId;
@@ -677,11 +763,11 @@ export default function ActivitiesList() {
         csv={csv}
       />
 
-      {listLoading && allActivities.length === 0 ? (
+      {listLoading && rootRows.length === 0 ? (
         <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center', color: '#667085' }}>
           Loading activities…
         </div>
-      ) : allActivities.length === 0 ? (
+      ) : rootRows.length === 0 ? (
         <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center' }}>
           <ListTodo size={48} style={{ color: '#D0D5DD', marginBottom: 16 }} />
           <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, color: '#111827' }}>
@@ -732,7 +818,7 @@ export default function ActivitiesList() {
             setSelectedActivityId(id);
           }}
           onCloneClick={(id) => {
-            const a = allActivities.find((x) => x.id === id);
+            const a = mergedActivities.find((x) => x.id === id);
             setCloneActivityId(id);
             setCloneSummary(a ? `${a.summary} (clone)` : '');
             setCloneDescription(a?.description || '');
@@ -905,17 +991,17 @@ export default function ActivitiesList() {
         title="Delete activity"
         message={
           <p style={{ margin: '12px 0 0' }}>
-            Are you sure you want to delete <strong>"{allActivities.find((a) => a.id === deleteActivityId)?.summary}"</strong>?
+            Are you sure you want to delete <strong>"{mergedActivities.find((a) => a.id === deleteActivityId)?.summary}"</strong>?
           </p>
         }
-        itemLabel={allActivities.find((a) => a.id === deleteActivityId)?.summary || ''}
+        itemLabel={mergedActivities.find((a) => a.id === deleteActivityId)?.summary || ''}
         confirmLabel="Type the activity summary to confirm:"
         confirmButtonLabel="Delete activity"
         loading={deleteLoading}
         warningBullets={
           deleteActivityId
             ? (() => {
-                const children = allActivities.filter((a) => (a.parentId ?? null) === deleteActivityId);
+                const children = mergedActivities.filter((a) => (a.parentId ?? null) === deleteActivityId);
                 return children.length > 0 ? [`Has ${children.length} child activities (delete is blocked until moved/removed).`] : [];
               })()
             : []
