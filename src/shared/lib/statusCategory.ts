@@ -38,3 +38,12 @@ export function statusColorStyles(color: StatusLabelColorKey): { background: str
   return { background: '#F3E8FF', text: '#7E22CE' }; // purple
 }
 
+/** Solid bar / legend dot fills for Plan, Kanban-style bars, insights charts (NG-071) — one map, no per-surface hex duplication. */
+export const STATUS_CATEGORY_BAR_FILL: Record<OperationalStatusCategory, string> = {
+  TODO: '#667085',
+  IN_PROGRESS: '#1570EF',
+  BLOCKED: '#D92D20',
+  WAITING: '#7C3AED',
+  DONE: '#12B76A',
+};
+

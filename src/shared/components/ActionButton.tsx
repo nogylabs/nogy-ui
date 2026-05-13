@@ -72,6 +72,7 @@ const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {
     color: '#FFFFFF',
     borderColor: '#059669',
   },
+  /** Aligns with `ConfirmDeleteModal` destructive action. */
   danger: {
     background: '#D92D20',
     color: '#FFFFFF',

@@ -55,6 +55,8 @@ interface ActivityDetails {
   assignee: { id: string; email: string; fullName?: string } | null;
   createdAt: string;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
 }
 
 export default function ActivityDetailModal({
@@ -77,6 +79,8 @@ export default function ActivityDetailModal({
   const [movingStatus, setMovingStatus] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activityRef = useRef<ActivityDetails | null>(null);
+  activityRef.current = activity;
 
   useEffect(() => {
     fetchActivityDetails();
@@ -162,93 +166,148 @@ export default function ActivityDetailModal({
     }
   };
 
-  const handleFieldSave = async (fieldId: string, value: any) => {
-    if (!activity) return;
+  const handleFieldSave = useCallback(
+    async (fieldId: string, value: any): Promise<boolean> => {
+      const snapshot = activityRef.current;
+      if (!snapshot) return false;
 
-    try {
-      setSaving(true);
-      setSaveStatus('Saving...');
-      
-      const token = localStorage.getItem('token');
-      const fieldKey = activity?.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
+      try {
+        setSaving(true);
+        setSaveStatus('Saving...');
 
-      const isParent = fieldKey === 'PARENT';
-      const parentPayload = { parentId: value && typeof value === 'object' ? value.id : (value || null) };
+        const token = localStorage.getItem('token');
+        const fieldKey = snapshot.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
 
-      const payload = fieldId === 'assigneeId'
-        ? { assigneeId: value || null }
-        : fieldId === 'reporterId'
-          ? { reporterId: value || null }
-          : isParent
-            ? parentPayload
-            : {
-                fieldUpdates: {
-                  [fieldId]: value,
-                },
-              };
+        const isParent = fieldKey === 'PARENT';
+        const parentPayload = { parentId: value && typeof value === 'object' ? value.id : (value || null) };
 
-      const url = isParent
-        ? `${base}/api/activities/${activityId}/parent`
-        : `${base}/api/activities/${activityId}`;
-
-      const response = await fetch(url, {
-        method: 'PATCH',
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (response.ok) {
-        const updated = await response.json().catch(() => null);
-        if (isParent) {
-          setActivity((prev: any) => {
-            if (!prev) return prev;
-            const next = { ...prev, parentId: updated?.parentId ?? parentPayload.parentId, parent: updated?.parent ?? null };
-            if (Array.isArray(next.fields)) {
-              next.fields = next.fields.map((f: any) =>
-                f.fieldKey === 'PARENT'
-                  ? { ...f, value: updated?.parent ?? (parentPayload.parentId ? f.value : null) }
-                  : f
-              );
-            }
-            return next;
-          });
-        } else {
-          const updatedActivity = updated;
-          setActivity(updatedActivity);
+        const nextStartYmd =
+          fieldId === 'startDate'
+            ? (value ? String(value).slice(0, 10) : '')
+            : toYmdFromActivity(snapshot.startDate);
+        const nextDueYmd =
+          fieldId === 'dueDate'
+            ? (value ? String(value).slice(0, 10) : '')
+            : toYmdFromActivity(snapshot.dueDate);
+        if (nextStartYmd && nextDueYmd && nextDueYmd < nextStartYmd) {
+          setSaveStatus('Due date must be on or after start date');
+          setTimeout(() => setSaveStatus(''), 3000);
+          return false;
         }
-        setSaveStatus('Saved');
-        setTimeout(() => setSaveStatus(''), 2000);
-      } else {
+
+        const payload =
+          fieldId === 'assigneeId'
+            ? { assigneeId: value || null }
+            : fieldId === 'reporterId'
+              ? { reporterId: value || null }
+              : fieldId === 'startDate'
+                ? { startDate: value || null }
+                : fieldId === 'dueDate'
+                  ? { dueDate: value || null }
+                  : isParent
+                    ? parentPayload
+                    : {
+                        fieldUpdates: {
+                          [fieldId]: value,
+                        },
+                      };
+
+        const url = isParent
+          ? `${base}/api/activities/${activityId}/parent`
+          : `${base}/api/activities/${activityId}`;
+
+        const response = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (response.ok) {
+          const updated = await response.json().catch(() => null);
+          if (isParent) {
+            setActivity((prev: any) => {
+              if (!prev) return prev;
+              const next = {
+                ...prev,
+                parentId: updated?.parentId ?? parentPayload.parentId,
+                parent: updated?.parent ?? null,
+              };
+              if (Array.isArray(next.fields)) {
+                next.fields = next.fields.map((f: any) =>
+                  f.fieldKey === 'PARENT'
+                    ? { ...f, value: updated?.parent ?? (parentPayload.parentId ? f.value : null) }
+                    : f
+                );
+              }
+              return next;
+            });
+          } else {
+            const updatedActivity = updated;
+            setActivity((prev: any) =>
+              prev && updatedActivity?.id
+                ? {
+                    ...prev,
+                    ...updatedActivity,
+                    fields: prev.fields,
+                    comments: prev.comments,
+                    flow: prev.flow,
+                    workspaceStatuses: prev.workspaceStatuses,
+                  }
+                : updatedActivity
+            );
+          }
+          setSaveStatus('Saved');
+          setTimeout(() => setSaveStatus(''), 2000);
+          return true;
+        }
         setSaveStatus('Error');
         setTimeout(() => setSaveStatus(''), 2000);
+        return false;
+      } catch (error) {
+        console.error('Failed to save field:', error);
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return false;
+      } finally {
+        setSaving(false);
+        setEditingField(null);
+        setEditValue(null);
       }
-    } catch (error) {
-      console.error('Failed to save field:', error);
-      setSaveStatus('Error');
-      setTimeout(() => setSaveStatus(''), 2000);
-    } finally {
-      setSaving(false);
-      setEditingField(null);
-      setEditValue(null);
-    }
-  };
+    },
+    [activityId, base]
+  );
 
-  const debouncedSave = useCallback((fieldId: string, value: any) => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+  const debouncedSave = useCallback(
+    (fieldId: string, value: any) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
 
-    debounceTimerRef.current = setTimeout(() => {
-      handleFieldSave(fieldId, value);
-    }, 500);
-  }, [activity]);
+      debounceTimerRef.current = setTimeout(() => {
+        void handleFieldSave(fieldId, value);
+      }, 500);
+    },
+    [handleFieldSave]
+  );
 
   const handleFieldChange = (fieldId: string, value: any) => {
     setEditValue(value);
     debouncedSave(fieldId, value);
+  };
+
+  /** Planning dates must PATCH immediately (no debounce) so DB and GET stay aligned with the rail UI. */
+  const routeFieldSave = (fieldId: string, value: any): void | Promise<boolean> => {
+    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      return handleFieldSave(fieldId, value);
+    }
+    handleFieldChange(fieldId, value);
   };
 
   const handleDescriptionChange = (value: string) => {
@@ -353,7 +412,7 @@ export default function ActivityDetailModal({
         setEditValue(currentValue);
       }}
       onChangeFieldValue={(value) => setEditValue(value)}
-      onFieldSave={handleFieldChange}
+      onFieldSave={routeFieldSave}
       onCancelEditField={() => {
         setEditingField(null);
         setEditValue(null);
@@ -408,6 +467,18 @@ export default function ActivityDetailModal({
       )}
     </>
   );
+}
+
+function toYmdFromActivity(value: string | Date | null | undefined): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string') {
+    const s = value.length >= 10 ? value.slice(0, 10) : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  return '';
 }
 
 const panelShellStyle: React.CSSProperties = {

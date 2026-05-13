@@ -18,5 +18,18 @@ export default function WorkspacePlanShell() {
       .catch(() => setWorkspaceName(''));
   }, [workspaceId]);
 
-  return <WorkspacePlanView workspaceName={workspaceName} />;
+  return (
+    <div
+      style={{
+        height: 'calc(100vh - 56px)',
+        minHeight: 0,
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+      }}
+    >
+      <WorkspacePlanView workspaceId={workspaceId} workspaceName={workspaceName} />
+    </div>
+  );
 }

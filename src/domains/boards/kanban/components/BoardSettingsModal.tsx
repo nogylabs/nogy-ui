@@ -22,6 +22,7 @@ import ActionButton from '../../../../shared/components/ActionButton';
 import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import DraggableStatusChip from '../../../../shared/components/DraggableStatusChip';
 import { getToken } from '../../../../shared/lib/auth';
+import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
 
 type Board = {
   id: string;
@@ -46,19 +47,6 @@ type ActivityStatus = {
   name: string;
   category: string;
 };
-
-const COLOR_OPTIONS: { name: string; value: string }[] = [
-  { name: 'Gray', value: '#64748b' },
-  { name: 'Blue', value: '#3b82f6' },
-  { name: 'Green', value: '#22c55e' },
-  { name: 'Yellow', value: '#eab308' },
-  { name: 'Orange', value: '#f97316' },
-  { name: 'Red', value: '#ef4444' },
-  { name: 'Purple', value: '#a855f7' },
-  { name: 'Pink', value: '#ec4899' },
-  { name: 'Indigo', value: '#6366f1' },
-  { name: 'Cyan', value: '#06b6d4' },
-];
 
 type ColumnLocal = {
   localKey: string;
@@ -246,7 +234,7 @@ function SortableColumnCard({
         <div style={{ marginTop: 10 }}>
           <span style={{ fontSize: 11, color: '#667085', display: 'block', marginBottom: 6 }}>Column color</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {COLOR_OPTIONS.map((c) => (
+            {KANBAN_COLUMN_COLOR_OPTIONS.map((c) => (
               <button
                 key={c.value}
                 type="button"

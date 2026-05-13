@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
@@ -54,6 +54,8 @@ interface ActivityDetails {
   assignee: { id: string; email: string; fullName?: string } | null;
   createdAt: string;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
 }
 
 export default function Browse() {
@@ -72,6 +74,10 @@ export default function Browse() {
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activityRef = useRef<ActivityDetails | null>(null);
+  const activityIdRef = useRef<string | null>(null);
+  activityRef.current = activity;
+  activityIdRef.current = activityId;
 
   useEffect(() => {
     if (key) {
@@ -198,8 +204,90 @@ export default function Browse() {
     }, 500);
   };
 
+  const patchActivityField = useCallback(async (fieldId: string, value: any): Promise<boolean> => {
+    const act = activityRef.current;
+    const id = activityIdRef.current;
+    if (!act || !id) return false;
+
+    try {
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const nextStartYmd =
+        fieldId === 'startDate'
+          ? (value ? String(value).slice(0, 10) : '')
+          : toYmdFromActivity(act.startDate);
+      const nextDueYmd =
+        fieldId === 'dueDate'
+          ? (value ? String(value).slice(0, 10) : '')
+          : toYmdFromActivity(act.dueDate);
+      if (nextStartYmd && nextDueYmd && nextDueYmd < nextStartYmd) {
+        setSaveStatus('Due date must be on or after start date');
+        setTimeout(() => setSaveStatus(''), 3000);
+        return false;
+      }
+      const payload =
+        fieldId === 'assigneeId'
+          ? { assigneeId: value || null }
+          : fieldId === 'reporterId'
+            ? { reporterId: value || null }
+            : fieldId === 'startDate'
+              ? { startDate: value || null }
+              : fieldId === 'dueDate'
+                ? { dueDate: value || null }
+                : {
+                    fieldUpdates: {
+                      [fieldId]: value,
+                    },
+                  };
+      const response = await fetch(`${base}/api/activities/${id}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        const updated = await response.json().catch(() => null);
+        if (updated?.id) {
+          setActivity((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ...updated,
+                  comments: Array.isArray(prev.comments) ? prev.comments : [],
+                }
+              : null
+          );
+        }
+        setSaveStatus('Saved');
+        setTimeout(() => setSaveStatus(''), 2000);
+        setEditingField(null);
+        return true;
+      }
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+      return false;
+    } catch (error) {
+      console.error('Failed to save field:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+      return false;
+    }
+  }, [base]);
+
   const handleFieldChange = (fieldId: string, value: any) => {
-    if (!activity) return;
+    if (!activityRef.current) return;
+
+    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      void patchActivityField(fieldId, value);
+      return;
+    }
 
     setEditValue(value);
 
@@ -207,38 +295,8 @@ export default function Browse() {
       clearTimeout(debounceTimerRef.current);
     }
 
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        setSaveStatus('Saving...');
-        const token = localStorage.getItem('token');
-        const payload = fieldId === 'assigneeId'
-          ? { assigneeId: value || null }
-          : fieldId === 'reporterId'
-            ? { reporterId: value || null }
-            : {
-                fieldUpdates: {
-                  [fieldId]: value,
-                },
-              };
-        const response = await fetch(`${base}/api/activities/${activityId}`, {
-          method: 'PATCH',
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(payload)
-        });
-
-        if (response.ok) {
-          setSaveStatus('Saved');
-          setTimeout(() => setSaveStatus(''), 2000);
-          setEditingField(null);
-        }
-      } catch (error) {
-        console.error('Failed to save field:', error);
-        setSaveStatus('Error');
-        setTimeout(() => setSaveStatus(''), 2000);
-      }
+    debounceTimerRef.current = setTimeout(() => {
+      void patchActivityField(fieldId, value);
     }, 500);
   };
 
@@ -379,3 +437,15 @@ const emptyStyle: React.CSSProperties = {
   padding: 100,
   gap: 16
 };
+
+function toYmdFromActivity(value: string | Date | null | undefined): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string') {
+    const s = value.length >= 10 ? value.slice(0, 10) : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  return '';
+}
