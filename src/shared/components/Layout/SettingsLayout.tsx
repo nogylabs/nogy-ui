@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -68,6 +68,10 @@ export default function SettingsLayout() {
               <Gauge size={18} />
               {!collapsed && <span>System settings</span>}
             </NavLink>
+            <NavLink end to="/settings/notifications" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notifications & email">
+              <Bell size={18} />
+              {!collapsed && <span>Notifications &amp; email</span>}
+            </NavLink>
             <NavLink to="/settings/users" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Manage Users">
               <Users size={18} />
               {!collapsed && <span>Manage Users</span>}
@@ -133,13 +137,17 @@ export default function SettingsLayout() {
             
             {!collapsed && <div style={separatorStyle} />}
             
-            <NavLink to="/settings/notification-templates" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification Templates">
-              <Bell size={18} />
-              {!collapsed && <span>Notification Templates</span>}
+            <NavLink to="/settings/notifications/default" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Default workspace notification matrix">
+              <Mail size={18} />
+              {!collapsed && <span>Notification defaults</span>}
             </NavLink>
-            <NavLink to="/settings/notification-schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification Schemes">
+            <NavLink to="/settings/notifications/templates" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification templates (placeholder)">
+              <Mails size={18} />
+              {!collapsed && <span>Notification templates</span>}
+            </NavLink>
+            <NavLink to="/settings/notifications/schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notification schemes (placeholder)">
               <ListTree size={18} />
-              {!collapsed && <span>Notification Schemes</span>}
+              {!collapsed && <span>Notification schemes</span>}
             </NavLink>
             
             {!collapsed && <div style={separatorStyle} />}

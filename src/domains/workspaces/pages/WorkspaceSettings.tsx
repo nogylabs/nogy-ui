@@ -5,11 +5,12 @@ import * as LucideIcons from 'lucide-react';
 import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/WorkspaceSettingsWizard';
 import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPanel';
 import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
+import WorkspaceNotificationMatrix from '../components/notification-matrix/WorkspaceNotificationMatrix';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import ActionButton from '../../../shared/components/ActionButton';
 
-const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes']);
-type SettingsTab = 'access' | 'permissions' | 'schemes';
+const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications']);
+type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications';
 
 type WorkspaceSchemes = {
   screenScheme: any;
@@ -218,6 +219,11 @@ export default function WorkspaceSettings() {
             selected={activeTab === 'schemes'}
             onClick={() => setSearchParams({ tab: 'schemes' }, { replace: true })}
           />
+          <ActionToggleButton
+            text="Notifications"
+            selected={activeTab === 'notifications'}
+            onClick={() => setSearchParams({ tab: 'notifications' }, { replace: true })}
+          />
         </div>
       </div>
 
@@ -234,7 +240,7 @@ export default function WorkspaceSettings() {
           }}
         >
           View only. Ask an owner or manager for <strong>Configure workspace</strong> if you need to change members,
-          visibility, the permission matrix, or schemes.
+          visibility, the permission matrix, notification matrix, or schemes.
         </div>
       ) : null}
 
@@ -627,6 +633,17 @@ export default function WorkspaceSettings() {
           {workspaceId ? (
             <PermissionMatrix workspaceId={workspaceId} readOnly={settingsReadOnly} />
           ) : null}
+        </div>
+      ) : null}
+
+      {activeTab === 'notifications' ? (
+        <div style={sectionStyle}>
+          <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Notification role matrix</h3>
+          <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.55, maxWidth: 720 }}>
+            Choose which workspace roles may receive additive email for collaboration events. Primary recipients (for
+            example assignee) are not removed when a role column is off.
+          </p>
+          {workspaceId ? <WorkspaceNotificationMatrix workspaceId={workspaceId} readOnly={settingsReadOnly} /> : null}
         </div>
       ) : null}
       </div>
