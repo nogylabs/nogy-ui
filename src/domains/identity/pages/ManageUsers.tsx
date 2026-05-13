@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Edit, Trash2, Plus, ShieldCheck } from 'lucide-react';
+import { Edit, Trash2, Plus, ShieldCheck, ToggleLeft, ToggleRight } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { getCurrentUser } from '../../../shared/lib/auth';
 
 type User = {
   id: string;
@@ -11,6 +12,8 @@ type User = {
   emailVerified: boolean;
   globalRole: string;
   createdAt: string;
+  /** NG-111 — when omitted (legacy API), treat as true */
+  isAccountEnabled?: boolean;
 };
 
 export default function ManageUsers() {
@@ -22,6 +25,9 @@ export default function ManageUsers() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<string[]>([]);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [accountToggleUserId, setAccountToggleUserId] = useState<string | null>(null);
+
+  const sessionUser = getCurrentUser();
 
   useEffect(() => {
     fetchUsers();
@@ -68,6 +74,35 @@ export default function ManageUsers() {
         setDeleteWarningBullets(bullets);
       })
       .catch(() => {});
+  };
+
+  const accountEnabled = (u: User) => u.isAccountEnabled !== false;
+
+  const handleAccountToggle = async (user: User, nextEnabled: boolean) => {
+    if (user.id === sessionUser?.id) {
+      return;
+    }
+    try {
+      setAccountToggleUserId(user.id);
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const response = await fetch(`${base}/api/system/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isAccountEnabled: nextEnabled }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        alert(data?.message || 'Failed to update account status');
+        return;
+      }
+      await fetchUsers();
+    } catch (e) {
+      console.error(e);
+      alert('Network error. Please try again.');
+    } finally {
+      setAccountToggleUserId(null);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -133,9 +168,20 @@ export default function ManageUsers() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
-                <tr key={user.id} style={rowStyle}>
-                  <td style={cellStyle}>{user.email}</td>
+              {users.map((user) => {
+                const enabled = accountEnabled(user);
+                const isSelf = sessionUser?.id === user.id;
+                const rowDimmed = !enabled;
+                return (
+                <tr key={user.id} style={rowDimmed ? { ...rowStyle, opacity: 0.55 } : rowStyle}>
+                  <td style={cellStyle}>
+                    <div style={{ fontWeight: 500, color: '#111827', opacity: enabled ? 1 : 0.85 }}>
+                      {user.email}
+                      {!enabled && (
+                        <span style={{ fontSize: 12, color: '#F59E0B', marginLeft: 8 }}>(Disabled)</span>
+                      )}
+                    </div>
+                  </td>
                   <td style={cellStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       {(user.globalRole === 'SYSTEM_ADMIN' || user.globalRole === 'ADMIN') && <ShieldCheck size={14} color={user.globalRole === 'SYSTEM_ADMIN' ? "#7C3AED" : "#3B82F6"} />}
@@ -155,13 +201,36 @@ export default function ManageUsers() {
                   </td>
                   <td style={cellStyle}>{new Date(user.createdAt).toLocaleDateString()}</td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+                      {!isSelf &&
+                        (accountToggleUserId === user.id ? (
+                          <span style={{ fontSize: 13, color: '#667085', minWidth: 20 }}>…</span>
+                        ) : enabled ? (
+                          <ActionIconButton
+                            icon={ToggleRight}
+                            onClick={() => handleAccountToggle(user, false)}
+                            title="Disable login for this user"
+                            color="#10B981"
+                          />
+                        ) : (
+                          <ActionIconButton
+                            icon={ToggleLeft}
+                            onClick={() => handleAccountToggle(user, true)}
+                            title="Enable login for this user"
+                          />
+                        ))}
+                      {isSelf && (
+                        <span style={{ fontSize: 12, color: '#98A2B3', marginRight: 4 }} title="You cannot disable your own account">
+                          —
+                        </span>
+                      )}
                       <ActionIconButton icon={Edit} onClick={() => handleEdit(user)} title="Edit user" />
                       <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(user)} title="Delete user" color="#F04438" />
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
