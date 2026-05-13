@@ -19,11 +19,13 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
+import { sortRootActivitiesNewestFirst } from './activities-list-root-sort';
 
 type Activity = {
   id: string;
   key: string;
   summary: string;
+  createdAt?: string;
   description?: string | null;
   rank?: string | null;
   parentId?: string | null;
@@ -223,11 +225,35 @@ export default function ActivitiesList() {
     if (highlightedActivityId) {
       const timeout = setTimeout(() => {
         setHighlightedActivityId(null);
-      }, 10000);
-      
+      }, 5000);
+
       return () => clearTimeout(timeout);
     }
   }, [highlightedActivityId]);
+
+  /** NG-112 Phase 2: expand ancestors so a highlighted child row is visible when tree is collapsed. */
+  useEffect(() => {
+    if (!highlightedActivityId || allActivities.length === 0) return;
+    let cur: Activity | undefined = allActivities.find((a) => a.id === highlightedActivityId);
+    const ancestors: string[] = [];
+    while (cur?.parentId) {
+      const pid = cur.parentId;
+      ancestors.push(pid);
+      cur = allActivities.find((a) => a.id === pid);
+    }
+    if (ancestors.length === 0) return;
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      let changed = false;
+      ancestors.forEach((id) => {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [highlightedActivityId, allActivities]);
 
   const fetchActivities = async () => {
     if (!workspaceId) return;
@@ -494,6 +520,9 @@ export default function ActivitiesList() {
       }
     });
 
+    // NG-112 Phase 2: roots + orphans — newest first by createdAt (presentation-only; children unchanged).
+    const sortedRoots = sortRootActivitiesNewestFirst(roots);
+
     const flatten: Activity[] = [];
     const walk = (node: Activity, depth: number) => {
       const children = childrenByParent.get(node.id) || [];
@@ -510,7 +539,7 @@ export default function ActivitiesList() {
       }
     };
 
-    roots.forEach((r) => walk(r, 0));
+    sortedRoots.forEach((r) => walk(r, 0));
     return flatten;
   };
 

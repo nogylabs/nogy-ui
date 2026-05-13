@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import LucideGlyph from '../../../shared/components/LucideGlyph';
@@ -119,6 +119,21 @@ export default function ActivityTable({
   }, [openMenuForId]);
 
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const highlightScrollDoneRef = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!highlightedActivityId) {
+      highlightScrollDoneRef.current = null;
+      return;
+    }
+    if (highlightScrollDoneRef.current === highlightedActivityId) return;
+    const el = document.querySelector(`[data-activity-row-id="${highlightedActivityId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      highlightScrollDoneRef.current = highlightedActivityId;
+    }
+  }, [highlightedActivityId, activities]);
+
   const derivedHeaderChecked =
     selectAllChecked !== undefined
       ? selectAllChecked
@@ -190,9 +205,18 @@ export default function ActivityTable({
             const isDragging = draggedActivityId === activity.id;
             const isDetailOpen = selectedActivityId === activity.id;
 
+            const rowBackground = isDragging
+              ? '#FFFFFF'
+              : isHighlighted
+                ? '#FEF3C7'
+                : isSelected
+                  ? '#EFF6FF'
+                  : '#FFFFFF';
+
             return (
               <tr 
                 key={activity.id}
+                data-activity-row-id={activity.id}
                 draggable={enableDragAndDrop}
                 onDragStart={enableDragAndDrop ? (e) => onDragStart(e, activity.id) : undefined}
                 onDragOver={
@@ -211,22 +235,15 @@ export default function ActivityTable({
                 onDrop={enableDragAndDrop ? (e) => onDrop(e, activity.id) : undefined}
                 style={{
                   ...tableRowStyle,
-                  background: '#FFFFFF',
-                  ...(isHighlighted ? {
-                    background: '#FEF3C7',
-                    transition: 'background 0.3s ease-out'
-                  } : {}),
-                  ...(isDragging ? {
-                    opacity: 0.5,
-                    background: '#FFFFFF',
-                  } : {}),
-                  ...(isSelected ? {
-                    background: '#EFF6FF',
-                  } : {}),
-                  ...(isDetailOpen ? {
-                    outline: '2px solid #111827',
-                    outlineOffset: '-2px',
-                  } : {}),
+                  background: rowBackground,
+                  opacity: isDragging ? 0.5 : 1,
+                  ...(isHighlighted && !isDragging ? { transition: 'background 0.3s ease-out' } : {}),
+                  ...(isDetailOpen
+                    ? {
+                        outline: '2px solid #111827',
+                        outlineOffset: '-2px',
+                      }
+                    : {}),
                   ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'before'
                     ? { borderTop: '2px solid #111827' }
                     : {}),
@@ -236,12 +253,7 @@ export default function ActivityTable({
                   ...(enableDragAndDrop && dropIndicator?.targetId === activity.id && dropIndicator.mode === 'inside'
                     ? { boxShadow: 'inset 0 0 0 2px rgba(17,24,39,0.35)' }
                     : {}),
-                  cursor: 'pointer'
-                }}
-                ref={(el) => {
-                  if (el && isHighlighted) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }
+                  cursor: 'pointer',
                 }}
               >
                 {enableDragAndDrop ? (
