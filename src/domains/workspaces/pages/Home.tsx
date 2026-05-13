@@ -20,6 +20,7 @@ import {
 import CreateActivityModal from '../../activities/components/CreateActivityModal';
 import QuickActivitiesPanel from '../../activities/components/quick-activities/QuickActivitiesPanel';
 import ActionButton from '../../../shared/components/ActionButton';
+import { showToast } from '../../../shared/components/toast';
 
 type ApiWorkspaceRow = {
   id: string;
@@ -466,7 +467,23 @@ export default function Home() {
         </CardShell>
       </div>
 
-      <CreateActivityModal open={createOpen} onClose={() => setCreateOpen(false)} onSuccess={() => setCreateOpen(false)} />
+      <CreateActivityModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSuccess={(payload) => {
+          setCreateOpen(false);
+          navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
+          showToast({
+            variant: 'green',
+            rich: true,
+            icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
+            title: `${payload.key} created`,
+            subtitle: payload.summary,
+            reporter: payload.reporter,
+            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+          });
+        }}
+      />
     </div>
   );
 }

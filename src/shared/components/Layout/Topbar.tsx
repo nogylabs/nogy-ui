@@ -6,6 +6,7 @@ import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateW
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
 import { logout, getCurrentUser } from '../../lib/auth';
 import ActionButton from '../ActionButton';
+import { showToast } from '../toast';
 
 export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -128,26 +129,23 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
       <CreateActivityModal
         open={createActivityModalOpen}
         onClose={() => setCreateActivityModalOpen(false)}
-        onSuccess={(activityId) => {
+        onSuccess={(payload) => {
           setCreateActivityModalOpen(false);
-          
-          // Redirect to activities page with highlight using full page reload
-          if (workspaceId && activityId) {
-            window.location.href = `${window.location.origin}/workspaces/${workspaceId}/activities?highlight=${activityId}`;
-          } else if (activityId) {
-            // If no workspaceId available, get it from localStorage
-            const lastActivity = localStorage.getItem('nogira_last_activity');
-            if (lastActivity) {
-              try {
-                const parsed = JSON.parse(lastActivity);
-                window.location.href = `${window.location.origin}/workspaces/${parsed.workspaceId}/activities?highlight=${activityId}`;
-              } catch (e) {
-                console.error('Failed to parse last activity:', e);
-              }
-            }
+          const ws = workspaceIdResolved || payload.workspaceId;
+          if (ws && payload.activityId) {
+            navigate(`/workspaces/${ws}/activities?highlight=${payload.activityId}`);
           }
+          showToast({
+            variant: 'green',
+            rich: true,
+            icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
+            title: `${payload.key} created`,
+            subtitle: payload.summary,
+            reporter: payload.reporter,
+            navigateTo: `/workspaces/${ws}/activities/${payload.key}`,
+          });
         }}
-        defaultWorkspaceId={workspaceId}
+        defaultWorkspaceId={workspaceIdResolved}
       />
     </header>
   );

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
+import LucideGlyph from '../../../shared/components/LucideGlyph';
+import UserBadge from '../../../shared/components/UserBadge';
 import { createPortal } from 'react-dom';
 
 type Activity = {
@@ -70,13 +71,6 @@ type ActivityTableProps = {
   onToggleTreeExpand?: (activityId: string) => void;
   dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
   onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
-};
-
-const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
-  if (!iconName) return null;
-  const IconComponent = (LucideIcons as any)[iconName];
-  if (!IconComponent) return <span>{iconName}</span>;
-  return <IconComponent size={16} style={{ color: color || 'currentColor' }} />;
 };
 
 const formatDate = (dateString: string) => {
@@ -289,7 +283,7 @@ export default function ActivityTable({
                     case 'Type':
                       cellContent = (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          {renderIcon(activity.activityType.icon, activity.activityType.color)}
+                          <LucideGlyph name={activity.activityType.icon} size={16} color={activity.activityType.color} />
                           <span style={{ fontSize: 13, fontWeight: 500 }}>
                             {activity.activityType.name}
                           </span>
@@ -348,26 +342,22 @@ export default function ActivityTable({
                       break;
                     case 'Reporter':
                       cellContent = (
-                        <div style={userBadgeStyle}>
-                          <div style={avatarStyle}>
-                            {(activity.reporter.fullName || activity.reporter.email).charAt(0).toUpperCase()}
-                          </div>
-                          <span style={{ fontSize: 12 }}>
-                            {activity.reporter.fullName || activity.reporter.email}
-                          </span>
-                        </div>
+                        <UserBadge
+                          email={activity.reporter.email}
+                          fullName={activity.reporter.fullName}
+                          size={24}
+                          textSize={12}
+                        />
                       );
                       break;
                     case 'Assignee':
                       cellContent = activity.assignee ? (
-                        <div style={userBadgeStyle}>
-                          <div style={avatarStyle}>
-                            {(activity.assignee.fullName || activity.assignee.email).charAt(0).toUpperCase()}
-                          </div>
-                          <span style={{ fontSize: 12 }}>
-                            {activity.assignee.fullName || activity.assignee.email}
-                          </span>
-                        </div>
+                        <UserBadge
+                          email={activity.assignee.email}
+                          fullName={activity.assignee.fullName}
+                          size={24}
+                          textSize={12}
+                        />
                       ) : (
                         <span style={{ fontSize: 12, color: '#667085' }}>Unassigned</span>
                       );
@@ -448,8 +438,6 @@ const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', border
 const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
 const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };
 const tableCellStyle: React.CSSProperties = { padding: '10px 12px' };
-const userBadgeStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
-const avatarStyle: React.CSSProperties = { width: 24, height: 24, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600 };
 const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 500 };
 
 const actionsButtonStyle: React.CSSProperties = {

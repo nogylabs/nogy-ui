@@ -18,6 +18,7 @@ import type { ActivityTypeTagOption } from '../../../shared/components/ActivityT
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import { showToast } from '../../../shared/components/toast';
 
 type Activity = {
   id: string;
@@ -142,7 +143,6 @@ export default function ActivitiesList() {
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ targetId: string; mode: 'before' | 'after' | 'inside' } | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
   const [deleteActivityId, setDeleteActivityId] = useState<string | null>(null);
   const [cloneSummary, setCloneSummary] = useState('');
@@ -376,7 +376,10 @@ export default function ActivitiesList() {
       })();
 
       if (!isAllowed) {
-        setToastMessage('Move blocked: drop inside a parent exactly one level above, or reorder within the same sibling set.');
+        showToast({
+          variant: 'red',
+          message: 'Move blocked: drop inside a parent exactly one level above, or reorder within the same sibling set.',
+        });
         setDraggedActivityId(null);
         setDropIndicator(null);
         return;
@@ -400,12 +403,6 @@ export default function ActivitiesList() {
       setDropIndicator(null);
     }
   };
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2800);
-    return () => clearTimeout(t);
-  }, [toastMessage]);
 
   const toggleActivitySelection = async (activityId: string, hasChildren?: boolean) => {
     if (!workspaceId) return;
@@ -725,26 +722,6 @@ export default function ActivitiesList() {
 
   return (
     <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
-      {toastMessage ? (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 24,
-            right: 24,
-            background: '#111827',
-            color: '#FFFFFF',
-            border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: 10,
-            padding: '10px 12px',
-            fontSize: 13,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
-            zIndex: 9999,
-            maxWidth: 420,
-          }}
-        >
-          {toastMessage}
-        </div>
-      ) : null}
       {showSplitPanel ? (
         <div style={splitRowStyle}>
           <div style={splitLeftStyle}>{listMain}</div>
@@ -872,7 +849,7 @@ export default function ActivitiesList() {
                       });
                       if (!res.ok) {
                         const data = await res.json().catch(() => ({}));
-                        setToastMessage(data?.error || 'Failed to clone activity');
+                        showToast({ variant: 'red', message: data?.error || 'Failed to clone activity' });
                         return;
                       }
                       const data = await res.json();
@@ -880,7 +857,7 @@ export default function ActivitiesList() {
                       await fetchActivities();
                       if (data?.id) setHighlightedActivityId(data.id);
                     } catch (e) {
-                      setToastMessage('Failed to clone activity');
+                      showToast({ variant: 'red', message: 'Failed to clone activity' });
                     } finally {
                       setCloneLoading(false);
                     }
@@ -927,13 +904,13 @@ export default function ActivitiesList() {
             });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
-              setToastMessage(data?.error || 'Failed to delete activity');
+              showToast({ variant: 'red', message: data?.error || 'Failed to delete activity' });
               return;
             }
             setDeleteActivityId(null);
             await fetchActivities();
           } catch {
-            setToastMessage('Failed to delete activity');
+            showToast({ variant: 'red', message: 'Failed to delete activity' });
           } finally {
             setDeleteLoading(false);
           }

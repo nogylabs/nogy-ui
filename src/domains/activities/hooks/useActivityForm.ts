@@ -42,10 +42,19 @@ export type User = {
   globalRole?: string;
 };
 
+export type CreateActivitySuccessPayload = {
+  workspaceId: string;
+  activityId: string;
+  key: string;
+  summary: string;
+  reporter: { id: string; email: string; fullName?: string | null };
+  activityTypeIcon?: string | null;
+};
+
 type UseActivityFormOptions = {
   open: boolean;
   defaultWorkspaceId?: string;
-  onSuccess: (activityId?: string) => void;
+  onSuccess: (payload: CreateActivitySuccessPayload) => void;
   onClose: () => void;
 };
 
@@ -330,12 +339,40 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         throw new Error(error.error || 'Failed to create activity');
       }
 
-      const createdData = await response.json();
-      const activityId = createdData.activity?.id;
+      const createdData = (await response.json()) as {
+        success?: boolean;
+        activity?: {
+          id: string;
+          key: string;
+          summary: string;
+          activityType?: { icon?: string; color?: string; name?: string };
+          reporter?: { id: string; email?: string; fullName?: string | null } | null;
+        };
+      };
+      const act = createdData.activity;
+      if (!act?.id || !act.key) {
+        throw new Error('Invalid create response');
+      }
+
+      const rep = act.reporter;
+      const rid = rep?.id || '';
+      const fromPicker = rid ? users.find((u) => u.id === rid) : undefined;
+      const fromCurrent = currentUser?.id === rid ? currentUser : null;
+      const fullNameResolved =
+        (rep?.fullName && String(rep.fullName).trim()) ||
+        (fromPicker?.fullName && String(fromPicker.fullName).trim()) ||
+        (fromCurrent?.fullName && String(fromCurrent.fullName).trim()) ||
+        null;
+      const emailResolved = rep?.email || fromPicker?.email || fromCurrent?.email || '';
+      const reporterPayload = {
+        id: rid,
+        email: emailResolved,
+        fullName: fullNameResolved,
+      };
 
       saveLastActivity(selectedWorkspaceId, selectedTypeId);
-      
-      setCreatedActivityId(activityId);
+
+      setCreatedActivityId(act.id);
 
       setSummary('');
       setDescription('');
@@ -344,8 +381,15 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       setAssigneeId('');
       setSelectedTypeId('');
       setCustomFieldValues({});
-      
-      onSuccess(activityId);
+
+      onSuccess({
+        workspaceId: selectedWorkspaceId,
+        activityId: act.id,
+        key: act.key,
+        summary: act.summary,
+        reporter: reporterPayload,
+        activityTypeIcon: act.activityType?.icon ?? null,
+      });
       onClose();
     } catch (error: any) {
       console.error('Failed to create activity:', error);
