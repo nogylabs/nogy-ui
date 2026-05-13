@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
-import { logout, getCurrentUser } from '../../lib/auth';
+import { logout, getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
+import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
+import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
+import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import ActionButton from '../ActionButton';
 import { showToast } from '../toast';
 
 export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
+  const [, setIdentityTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
@@ -17,8 +21,21 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
   
+  useEffect(() => {
+    const bump = () => setIdentityTick((n) => n + 1);
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+  }, []);
+
   // Get current user to check admin status
   const currentUser = getCurrentUser();
+  const avatarBlob = useMeAvatarObjectUrl(currentUser?.avatarFileId);
+  const topbarAvatarSrc = currentUser?.id
+    ? resolveUserAvatarSrc(
+        { userId: currentUser.id, avatarFileId: currentUser.avatarFileId ?? null },
+        avatarBlob,
+      )
+    : dicebearIdenticonUrl('anonymous');
   const isSystemAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isAdminOrSystemAdmin = isSystemAdmin || isAdmin;
@@ -92,7 +109,7 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
         {/* Profile dropdown */}
         <div style={{ position: 'relative' }}>
           <img
-            src={`https://api.dicebear.com/9.x/identicon/svg?seed=nogira`}
+            src={topbarAvatarSrc}
             alt="avatar"
             width={32}
             height={32}

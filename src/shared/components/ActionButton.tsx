@@ -10,6 +10,8 @@ type ActionButtonProps = {
   onClick?: () => void;
   type?: 'button' | 'submit' | 'reset';
   title?: string;
+  /** Associate submit button with a `<form id="…">` outside the form tree (e.g. modal footer). */
+  form?: string;
 };
 
 export default function ActionButton({
@@ -20,6 +22,7 @@ export default function ActionButton({
   onClick,
   type = 'button',
   title,
+  form,
 }: ActionButtonProps) {
   const isDisabled = !enabled;
   const variant = colorStyles[color];
@@ -27,6 +30,7 @@ export default function ActionButton({
   return (
     <button
       type={type}
+      form={form}
       onClick={onClick}
       disabled={isDisabled}
       title={title}

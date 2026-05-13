@@ -1,284 +1,642 @@
-import { useEffect, useState } from 'react';
-import { Edit, Save } from 'lucide-react';
-import ActionIconButton from '../../../shared/components/ActionIconButton';
+import { useCallback, useEffect, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Pencil } from 'lucide-react';
+import ActionButton from '../../../shared/components/ActionButton';
+import { refreshCurrentUserFromServer, IDENTITY_USER_UPDATED_EVENT } from '../../../shared/lib/auth';
+import { showToast } from '../../../shared/components/toast';
+import AccountSidebar from '../components/account/AccountSidebar';
+import ChangePasswordModal from '../components/account/ChangePasswordModal';
+import ModalShell from '../components/account/ModalShell';
+import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipTable';
+import type { AccountWorkspaceRow } from '../types/account-workspaces';
+
+const LAYOUT_BREAKPOINT_PX = 1024;
+
+const SHOW_JOINED_AT_COLUMN = true;
 
 type UserProfile = {
   id: string;
   email: string;
-  fullName?: string;
-  timezone?: string;
+  fullName?: string | null;
+  timezone?: string | null;
   globalRole: string;
   emailVerified: boolean;
-  directoryType: string; // INTERNAL or LDAP
+  directoryType: string;
+  isAccountEnabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  avatarFileId?: string | null;
+  avatarUrl?: string | null;
 };
+
+type ModalKind = 'name' | 'timezone' | 'password' | 'avatar' | null;
+
+const TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Paris',
+  'Asia/Tokyo',
+  'Asia/Shanghai',
+  'Australia/Sydney',
+];
+
+function CardShell({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return (
+    <div
+      style={{
+        border: '1px solid #EAECF0',
+        background: '#fff',
+        borderRadius: 10,
+        boxShadow: '0 1px 0 rgba(0,0,0,0.02)',
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function formatMemberDate(iso?: string): string {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  } catch {
+    return '—';
+  }
+}
+
+function globalRoleLabel(role: string): string {
+  switch (role) {
+    case 'SYSTEM_ADMIN':
+      return 'System Administrator';
+    case 'ADMIN':
+      return 'Administrator';
+    default:
+      return 'User';
+  }
+}
+
+function directoryBadgeLabel(directoryType: string): string {
+  return directoryType === 'INTERNAL' ? 'Local directory' : 'External directory';
+}
 
 export default function ManageAccount() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [timezone, setTimezone] = useState('UTC');
-  const [editingName, setEditingName] = useState(false);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [editingTimezone, setEditingTimezone] = useState(false);
+  const [workspaceRows, setWorkspaceRows] = useState<AccountWorkspaceRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [narrow, setNarrow] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < LAYOUT_BREAKPOINT_PX : false,
+  );
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [saving, setSaving] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [draftTz, setDraftTz] = useState('UTC');
+  const [draftAvatarFile, setDraftAvatarFile] = useState<File | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
-  const fetchProfile = async () => {
+  const fetchAccount = useCallback(async () => {
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
-      
-      const response = await fetch(`${base}/api/auth/me`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch profile');
+      const headers: HeadersInit = { Authorization: `Bearer ${token}` };
+      const [meRes, wsRes] = await Promise.all([
+        fetch(`${base}/api/auth/me`, { headers, credentials: 'include' }),
+        fetch(`${base}/api/auth/me/workspaces`, { headers, credentials: 'include' }),
+      ]);
+      if (!meRes.ok) throw new Error('Failed to fetch profile');
+      const me = await meRes.json();
+      setProfile(me);
+      sessionStorage.setItem('currentUser', JSON.stringify(me));
+      window.dispatchEvent(new Event(IDENTITY_USER_UPDATED_EVENT));
+      if (wsRes.ok) {
+        const wsData = await wsRes.json();
+        setWorkspaceRows(Array.isArray(wsData.workspaces) ? wsData.workspaces : []);
+      } else {
+        setWorkspaceRows([]);
       }
-
-      const data = await response.json();
-      setProfile(data);
-      setEmail(data.email);
-      setFullName(data.fullName || '');
-      setTimezone(data.timezone || 'UTC');
-    } catch (error) {
-      console.error('Failed to fetch profile:', error);
+    } catch (e) {
+      console.error(e);
+      setProfile(null);
+      setWorkspaceRows([]);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    void fetchAccount();
+  }, [fetchAccount]);
+
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < LAYOUT_BREAKPOINT_PX);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+    setDraftName(profile.fullName || '');
+    setDraftTz(profile.timezone || 'UTC');
+  }, [profile, modal]);
+
+  const openModal = (k: ModalKind) => {
+    if (!profile) return;
+    if (k === 'name') setDraftName(profile.fullName || '');
+    if (k === 'timezone') setDraftTz(profile.timezone || 'UTC');
+    if (k === 'avatar') setDraftAvatarFile(null);
+    setModal(k);
   };
 
-  const handleSaveName = async () => {
+  const closeModal = () => {
+    setModal(null);
+    setDraftAvatarFile(null);
+  };
+
+  const saveName = async () => {
+    if (!profile) return;
+    setSaving(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
-      
-      const response = await fetch(`${base}/api/auth/me`, {
+      const res = await fetch(`${base}/api/auth/me`, {
         method: 'PATCH',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ fullName }),
+        body: JSON.stringify({ fullName: draftName }),
       });
-
-      if (!response.ok) {
-        alert('Failed to update name');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast({ variant: 'red', message: data?.message || data?.error || 'Could not save name' });
         return;
       }
-
-      setEditingName(false);
-      fetchProfile();
-    } catch (error) {
-      console.error('Failed to update name:', error);
-      alert('Network error. Please try again.');
+      const next = await refreshCurrentUserFromServer();
+      if (next && typeof next === 'object' && 'id' in next) {
+        setProfile(next as UserProfile);
+      }
+      showToast({ variant: 'green', message: 'Name updated' });
+      setModal(null);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleSaveEmail = async () => {
-    // TODO: Email update requires directory check
-    console.log('Save email:', email);
-    setEditingEmail(false);
-  };
-
-  const handleSaveTimezone = async () => {
+  const saveTimezone = async () => {
+    if (!profile) return;
+    setSaving(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
-      
-      const response = await fetch(`${base}/api/auth/me`, {
+      const res = await fetch(`${base}/api/auth/me`, {
         method: 'PATCH',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ timezone }),
+        body: JSON.stringify({ timezone: draftTz }),
       });
-
-      if (!response.ok) {
-        alert('Failed to update timezone');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast({ variant: 'red', message: data?.message || data?.error || 'Could not save timezone' });
         return;
       }
-
-      setEditingTimezone(false);
-      fetchProfile();
-    } catch (error) {
-      console.error('Failed to update timezone:', error);
-      alert('Network error. Please try again.');
+      const next = await refreshCurrentUserFromServer();
+      if (next && typeof next === 'object' && 'id' in next) {
+        setProfile(next as UserProfile);
+      }
+      showToast({ variant: 'green', message: 'Timezone updated' });
+      setModal(null);
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const uploadAvatar = async () => {
+    if (!draftAvatarFile) {
+      showToast({ variant: 'red', message: 'Choose an image first' });
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const fd = new FormData();
+      fd.append('file', draftAvatarFile);
+      const res = await fetch(`${base}/api/auth/me/avatar`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+        body: fd,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast({ variant: 'red', message: err?.error || 'Upload failed' });
+        return;
+      }
+      const next = await refreshCurrentUserFromServer();
+      if (next && typeof next === 'object' && 'id' in next) {
+        setProfile(next as UserProfile);
+      }
+      showToast({ variant: 'green', message: 'Profile photo updated' });
+      closeModal();
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarBusy(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${base}/api/auth/me/avatar`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        showToast({ variant: 'red', message: 'Could not remove photo' });
+        return;
+      }
+      const next = await refreshCurrentUserFromServer();
+      if (next && typeof next === 'object' && 'id' in next) {
+        setProfile(next as UserProfile);
+      }
+      showToast({ variant: 'green', message: 'Profile photo removed' });
+      closeModal();
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const pageStyle: CSSProperties = {
+    padding: '24px 32px',
+    height: '100%',
+    overflow: 'auto',
   };
 
   if (loading) {
-    return <div style={{ padding: 20 }}>Loading profile...</div>;
+    return (
+      <div style={{ ...pageStyle }}>
+        <div style={{ color: '#667085', fontSize: 14 }}>Loading profile…</div>
+      </div>
+    );
   }
 
   if (!profile) {
-    return <div style={{ padding: 20 }}>Failed to load profile</div>;
+    return (
+      <div style={{ ...pageStyle }}>
+        <div style={{ color: '#B42318', fontSize: 14 }}>Failed to load profile</div>
+      </div>
+    );
   }
 
-  const isLocalDirectory = profile.directoryType === 'INTERNAL';
+  const displayName = profile.fullName?.trim() || profile.email.split('@')[0] || '—';
+  const memberSince = formatMemberDate(profile.createdAt);
+  const lastLogin = '—';
+
+  const gridCols = narrow ? '1fr' : 'minmax(260px, 280px) 1fr';
+
+  const nameModalFooter = (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+      <ActionButton text="Cancel" color="gray" onClick={() => setModal(null)} enabled={!saving} />
+      <ActionButton text="Save" color="black" enabled={!saving} onClick={() => void saveName()} />
+    </div>
+  );
+
+  const tzModalFooter = (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+      <ActionButton text="Cancel" color="gray" onClick={() => setModal(null)} enabled={!saving} />
+      <ActionButton text="Save" color="black" enabled={!saving} onClick={() => void saveTimezone()} />
+    </div>
+  );
+
+  const avatarModalFooter = (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+      <ActionButton
+        text="Remove photo"
+        color="gray"
+        enabled={!avatarBusy && Boolean(profile.avatarFileId)}
+        onClick={() => void removeAvatar()}
+      />
+      <ActionButton text="Cancel" color="gray" onClick={closeModal} enabled={!avatarBusy} />
+      <ActionButton text="Upload" color="black" enabled={!avatarBusy && !!draftAvatarFile} onClick={() => void uploadAvatar()} />
+    </div>
+  );
 
   return (
-    <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 24 }}>Manage Account</h2>
-
-      {/* Full Name */}
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Full Name</h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {editingName ? (
-            <>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                style={inputStyle}
-                autoFocus
-              />
-              <ActionIconButton icon={Save} onClick={handleSaveName} title="Save" color="#10B981" size={18} />
-              <button onClick={() => setEditingName(false)} style={cancelTextStyle}>Cancel</button>
-            </>
-          ) : (
-            <>
-              <span style={{ fontSize: 16, fontWeight: 500 }}>{fullName || 'Not set'}</span>
-              <ActionIconButton icon={Edit} onClick={() => setEditingName(true)} title="Edit" />
-            </>
-          )}
+    <div style={pageStyle}>
+      <div style={{ padding: 0, maxWidth: 1180, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', marginBottom: 2 }}>Manage Account</div>
+          <div style={{ fontSize: 13, color: '#667085' }}>Identity, security, preferences, and workspace context.</div>
         </div>
-      </div>
 
-      {/* Email */}
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Email</h3>
-        {isLocalDirectory ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {editingEmail ? (
-              <>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={inputStyle}
-                  autoFocus
-                />
-                <ActionIconButton icon={Save} onClick={handleSaveEmail} title="Save" color="#10B981" size={18} />
-                <button onClick={() => setEditingEmail(false)} style={cancelTextStyle}>Cancel</button>
-              </>
-            ) : (
-              <>
-                <span style={{ fontSize: 16, fontWeight: 500 }}>{email}</span>
-                <ActionIconButton icon={Edit} onClick={() => setEditingEmail(true)} title="Edit" />
-              </>
-            )}
-          </div>
-        ) : (
-          <div>
-            <span style={{ fontSize: 16, fontWeight: 500 }}>{email}</span>
-            <p style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-              Email cannot be changed (managed by external directory)
-            </p>
-          </div>
-        )}
-      </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: gridCols,
+            gap: 18,
+            alignItems: 'start',
+          }}
+        >
+          <AccountSidebar
+            fullName={displayName}
+            email={profile.email}
+            roleLabel={globalRoleLabel(profile.globalRole)}
+            directoryLabel={directoryBadgeLabel(profile.directoryType)}
+            memberSinceLabel={memberSince}
+            lastLoginLabel={lastLogin}
+            avatarSeedUserId={profile.id}
+            avatarFileId={profile.avatarFileId}
+            onChangePhotoClick={() => openModal('avatar')}
+          />
 
-      {/* Timezone */}
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Local Timezone</h3>
-        <p style={{ fontSize: 13, color: '#667085', marginBottom: 12 }}>
-          Used for displaying dates and times in your local timezone
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {editingTimezone ? (
-            <>
-              <select
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                style={inputStyle}
-                autoFocus
+          <main style={{ display: 'grid', gap: 18 }}>
+            <CardShell>
+              <div style={sectionHeaderStyle}>Account settings</div>
+              <div style={{ padding: 16 }}>
+                <div style={sectionTitleStyle}>Identity</div>
+                <div style={sectionSubtitleStyle}>Sign-in name, email, and password</div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                    gap: 14,
+                    marginTop: 4,
+                  }}
+                >
+                  <IdentityCard
+                    title="Full name"
+                    hint="Legal and display name"
+                    value={profile.fullName?.trim() || '—'}
+                    onEdit={() => openModal('name')}
+                  />
+                  <IdentityCard
+                    title="Email address"
+                    hint="Used to sign in and receive notifications"
+                    value={profile.email}
+                    footer={
+                      <p style={{ fontSize: 12, color: '#667085', margin: '8px 0 0' }}>
+                        Email change is deferred to a later release (Phase B / product decision).
+                      </p>
+                    }
+                  />
+                  <IdentityCard
+                    title="Password"
+                    hint="Keep your account secure"
+                    value="••••••••••••"
+                    valueIsMasked
+                    action={
+                      <ActionButton text="Change password" color="black" onClick={() => openModal('password')} />
+                    }
+                  />
+                </div>
+              </div>
+            </CardShell>
+
+            <CardShell style={{ padding: 16 }}>
+              <div style={sectionTitleStyle}>Preferences</div>
+              <div style={sectionSubtitleStyle}>Locale and appearance</div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                  gap: 14,
+                  marginTop: 4,
+                }}
               >
-                <option value="UTC">UTC</option>
-                <option value="America/New_York">America/New_York (EST)</option>
-                <option value="America/Chicago">America/Chicago (CST)</option>
-                <option value="America/Denver">America/Denver (MST)</option>
-                <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
-                <option value="Europe/London">Europe/London (GMT)</option>
-                <option value="Europe/Paris">Europe/Paris (CET)</option>
-                <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
-                <option value="Asia/Shanghai">Asia/Shanghai (CST)</option>
-                <option value="Australia/Sydney">Australia/Sydney (AEST)</option>
-              </select>
-              <ActionIconButton icon={Save} onClick={handleSaveTimezone} title="Save" color="#10B981" size={18} />
-              <button onClick={() => { setEditingTimezone(false); setTimezone(profile.timezone || 'UTC'); }} style={cancelTextStyle}>Cancel</button>
-            </>
-          ) : (
-            <>
-              <span style={{ fontSize: 16, fontWeight: 500 }}>{timezone}</span>
-              <ActionIconButton icon={Edit} onClick={() => setEditingTimezone(true)} title="Edit" />
-            </>
-          )}
+                <PreferenceCard
+                  title="Timezone"
+                  hint="Used for displaying dates and times"
+                  value={profile.timezone || 'UTC'}
+                  onEdit={() => openModal('timezone')}
+                />
+                <PreferenceCard title="Language" hint="Coming soon" value="English (US)" disabled />
+                <PreferenceCard title="Theme" hint="Coming soon" value="System" disabled />
+              </div>
+            </CardShell>
+
+            <CardShell style={{ padding: 16 }}>
+              <div style={sectionTitleStyle}>User information</div>
+              <div style={sectionSubtitleStyle}>Read-only account metadata</div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+                  gap: 14,
+                  border: '1px solid #EAECF0',
+                  borderRadius: 10,
+                  padding: 16,
+                  marginTop: 4,
+                }}
+              >
+                <InfoCell label="Role" value={globalRoleLabel(profile.globalRole)} />
+                <InfoCell
+                  label="Status"
+                  value={profile.emailVerified ? '● Active' : '● Pending'}
+                  valueColor={profile.emailVerified ? '#079455' : '#B54708'}
+                />
+                <InfoCell label="Directory" value={profile.directoryType === 'INTERNAL' ? 'Local' : 'External'} />
+                <InfoCell label="User ID" value={profile.id} small />
+                <InfoCell label="Created" value={memberSince} />
+              </div>
+            </CardShell>
+
+            <WorkspaceMembershipTable rows={workspaceRows} showJoinedAt={SHOW_JOINED_AT_COLUMN} />
+          </main>
         </div>
       </div>
 
-      {/* Account Info (Read-only) */}
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Account Information</h3>
-        <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#667085', fontSize: 14 }}>Role:</span>
-            <span style={{ fontWeight: 500, fontSize: 14 }}>{profile.globalRole === 'SYSTEM_ADMIN' ? 'System Administrator' : 'User'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#667085', fontSize: 14 }}>Status:</span>
-            <span style={{ fontWeight: 500, fontSize: 14 }}>{profile.emailVerified ? 'Active' : 'Pending'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#667085', fontSize: 14 }}>Directory:</span>
-            <span style={{ fontWeight: 500, fontSize: 14 }}>{profile.directoryType === 'INTERNAL' ? 'Local' : 'External (LDAP)'}</span>
-          </div>
+      {modal === 'name' && (
+        <ModalShell title="Edit full name" onClose={() => setModal(null)} footer={nameModalFooter}>
+          <label style={labelStyle} htmlFor="acct-fullname">
+            Full name
+          </label>
+          <input
+            id="acct-fullname"
+            type="text"
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            style={inputStyle}
+            autoFocus
+          />
+        </ModalShell>
+      )}
+
+      {modal === 'timezone' && (
+        <ModalShell title="Timezone" onClose={() => setModal(null)} footer={tzModalFooter}>
+          <label style={labelStyle} htmlFor="acct-tz">
+            Timezone
+          </label>
+          <select id="acct-tz" value={draftTz} onChange={(e) => setDraftTz(e.target.value)} style={inputStyle}>
+            {TIMEZONES.map((tz) => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+          </select>
+        </ModalShell>
+      )}
+
+      {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)} />}
+
+      {modal === 'avatar' && (
+        <ModalShell title="Profile photo" onClose={closeModal} footer={avatarModalFooter}>
+          <p style={{ marginTop: 0, color: '#344054', fontSize: 14 }}>
+            Square images work best. JPEG, PNG, GIF, or WebP up to 5&nbsp;MB.
+          </p>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            style={{ marginTop: 8 }}
+            onChange={(e) => setDraftAvatarFile(e.target.files?.[0] ?? null)}
+          />
+        </ModalShell>
+      )}
+    </div>
+  );
+}
+
+function IdentityCard({
+  title,
+  hint,
+  value,
+  valueIsMasked,
+  onEdit,
+  action,
+  footer,
+}: {
+  title: string;
+  hint: string;
+  value: string;
+  valueIsMasked?: boolean;
+  onEdit?: () => void;
+  action?: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div style={identityCardStyle}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
+        <div>
+          <div style={{ fontWeight: 700, color: '#111827', fontSize: 14 }}>{title}</div>
+          <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>{hint}</div>
         </div>
+        {onEdit ? (
+          <button type="button" onClick={onEdit} style={iconGhostBtnStyle} aria-label={`Edit ${title}`}>
+            <Pencil size={18} color="#667085" />
+          </button>
+        ) : null}
+      </div>
+      {action ? (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
+          <div style={{ fontWeight: 700, color: '#111827', letterSpacing: valueIsMasked ? 2 : undefined }}>{value}</div>
+          {action}
+        </div>
+      ) : (
+        <div style={{ marginTop: 18, fontWeight: 700, color: '#111827', letterSpacing: valueIsMasked ? 2 : undefined }}>
+          {value}
+        </div>
+      )}
+      {footer}
+    </div>
+  );
+}
+
+function PreferenceCard({
+  title,
+  hint,
+  value,
+  onEdit,
+  disabled,
+}: {
+  title: string;
+  hint: string;
+  value: string;
+  onEdit?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div style={{ ...identityCardStyle, opacity: disabled ? 0.75 : 1 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ fontWeight: 700, color: '#111827', fontSize: 14 }}>{title}</div>
+          <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>{hint}</div>
+        </div>
+        {!disabled && onEdit ? (
+          <button type="button" onClick={onEdit} style={iconGhostBtnStyle} aria-label={`Edit ${title}`}>
+            <Pencil size={18} color="#667085" />
+          </button>
+        ) : null}
+      </div>
+      <div style={{ marginTop: 18, fontWeight: 700, color: '#111827' }}>{value}</div>
+    </div>
+  );
+}
+
+function InfoCell({ label, value, valueColor, small }: { label: string; value: string; valueColor?: string; small?: boolean }) {
+  return (
+    <div>
+      <div style={{ fontSize: 12, color: '#667085', marginBottom: 8 }}>{label}</div>
+      <div style={{ fontWeight: 700, color: valueColor || '#111827', fontSize: small ? 12 : 14, wordBreak: 'break-word' }}>
+        {value}
       </div>
     </div>
   );
 }
 
-const sectionStyle: React.CSSProperties = {
-  background: '#fff',
+const sectionHeaderStyle: CSSProperties = {
+  padding: '14px 16px',
+  borderBottom: '1px solid #EAECF0',
+  fontWeight: 700,
+  fontSize: 14,
+  color: '#111827',
+};
+
+const sectionTitleStyle: CSSProperties = {
+  fontSize: 14,
+  fontWeight: 700,
+  color: '#111827',
+  marginBottom: 2,
+};
+
+const sectionSubtitleStyle: CSSProperties = {
+  fontSize: 12,
+  color: '#667085',
+  marginBottom: 10,
+};
+
+const identityCardStyle: CSSProperties = {
   border: '1px solid #EAECF0',
-  borderRadius: 12,
-  padding: 20,
-  marginBottom: 16,
+  borderRadius: 10,
+  padding: 16,
+  minHeight: 112,
+  background: '#fff',
 };
 
-const sectionTitleStyle: React.CSSProperties = {
-  fontSize: 16,
-  fontWeight: 600,
-  marginBottom: 12,
-  color: '#101828',
+const iconGhostBtnStyle: CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
+  padding: 4,
+  flexShrink: 0,
 };
 
-const inputStyle: React.CSSProperties = {
-  padding: '8px 12px',
+const labelStyle: CSSProperties = { display: 'block', fontSize: 13, fontWeight: 600, color: '#344054', marginBottom: 6 };
+
+const inputStyle: CSSProperties = {
+  width: '100%',
+  padding: '10px 12px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
   fontSize: 14,
   outline: 'none',
-  minWidth: 200,
+  boxSizing: 'border-box',
 };
-
-const cancelTextStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  fontSize: 14,
-  color: '#667085',
-  textDecoration: 'underline',
-};
-
