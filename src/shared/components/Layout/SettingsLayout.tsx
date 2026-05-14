@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, GitBranch, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -105,7 +105,7 @@ export default function SettingsLayout() {
             {!collapsed && <div style={separatorStyle} />}
             
             <NavLink to="/settings/activity-flows" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity Flows">
-              <Workflow size={18} />
+              <Replace size={18} />
               {!collapsed && <span>Activity Flows</span>}
             </NavLink>
             <NavLink to="/settings/activity-flow-schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity Flow Schemes">
@@ -153,7 +153,7 @@ export default function SettingsLayout() {
             {!collapsed && <div style={separatorStyle} />}
             
             <NavLink to="/settings/activity-statuses" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity Statuses">
-              <GitBranch size={18} />
+              <Workflow size={18} />
               {!collapsed && <span>Activity Statuses</span>}
             </NavLink>
             

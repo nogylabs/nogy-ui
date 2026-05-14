@@ -67,8 +67,8 @@ export interface DeleteNodeModalProps {
   incomingEdges: Edge[];
   outgoingEdges: Edge[];
   allNodes: Node[];
-  confirmName: string;
-  onConfirmNameChange: (name: string) => void;
+  acknowledged: boolean;
+  onAcknowledgedChange: (v: boolean) => void;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -78,8 +78,8 @@ export function DeleteNodeModal({
   incomingEdges,
   outgoingEdges,
   allNodes,
-  confirmName,
-  onConfirmNameChange,
+  acknowledged,
+  onAcknowledgedChange,
   onConfirm,
   onClose,
 }: DeleteNodeModalProps) {
@@ -99,13 +99,13 @@ export function DeleteNodeModal({
         </div>
 
         <p style={{ fontSize: 14, color: '#344054', marginBottom: 16 }}>
-          Are you sure you want to delete <strong>"{fullName}"</strong>?
+          Remove <strong>{fullName}</strong> from this draft? All transitions connected to this node will be removed.
         </p>
 
         {totalTransitions > 0 && (
           <div style={{ background: '#FEF3F2', padding: '12px', borderRadius: 6, marginBottom: 16 }}>
             <p style={{ fontSize: 13, color: '#B42318', marginBottom: 8, fontWeight: 500 }}>
-              ⚠️ This will also delete {totalTransitions} transition{totalTransitions > 1 ? 's' : ''}:
+              This will also delete {totalTransitions} transition{totalTransitions > 1 ? 's' : ''}:
             </p>
 
             {incomingEdges.length > 0 && (
@@ -122,7 +122,7 @@ export function DeleteNodeModal({
                     return (
                       <li key={edge.id}>
                         {fullSourceName} → {fullName}
-                        {edge.label && <span style={{ opacity: 0.8 }}> ["{edge.label}"]</span>}
+                        {edge.label && <span style={{ opacity: 0.8 }}> [{edge.label}]</span>}
                       </li>
                     );
                   })}
@@ -144,7 +144,7 @@ export function DeleteNodeModal({
                     return (
                       <li key={edge.id}>
                         {fullName} → {fullTargetName}
-                        {edge.label && <span style={{ opacity: 0.8 }}> ["{edge.label}"]</span>}
+                        {edge.label && <span style={{ opacity: 0.8 }}> [{edge.label}]</span>}
                       </li>
                     );
                   })}
@@ -154,19 +154,25 @@ export function DeleteNodeModal({
           </div>
         )}
 
-        <div style={{ marginBottom: 16 }}>
-          <label style={labelStyle}>
-            Type the status name to confirm: <strong>{fullName}</strong>
-          </label>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            fontSize: 14,
+            color: '#344054',
+            marginBottom: 16,
+            cursor: 'pointer',
+          }}
+        >
           <input
-            type="text"
-            value={confirmName}
-            onChange={(e) => onConfirmNameChange(e.target.value)}
-            placeholder="Enter status name"
-            style={inputStyle}
-            autoFocus
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(e) => onAcknowledgedChange(e.target.checked)}
+            style={{ marginTop: 2 }}
           />
-        </div>
+          <span>I understand this node and its connected transitions will be removed from the draft.</span>
+        </label>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={cancelBtnStyle}>
@@ -177,12 +183,12 @@ export function DeleteNodeModal({
             style={{
               ...saveBtnStyle,
               background: '#B42318',
-              opacity: confirmName === fullName ? 1 : 0.5,
-              cursor: confirmName === fullName ? 'pointer' : 'not-allowed',
+              opacity: acknowledged ? 1 : 0.5,
+              cursor: acknowledged ? 'pointer' : 'not-allowed',
             }}
-            disabled={confirmName !== fullName}
+            disabled={!acknowledged}
           >
-            Delete Node
+            Delete node
           </button>
         </div>
       </div>

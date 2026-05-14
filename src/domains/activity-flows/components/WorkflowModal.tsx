@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { X, GitBranch, Info, Expand, Minimize2 } from 'lucide-react';
+import { X, Replace, Info, Expand, Minimize2, Globe } from 'lucide-react';
 import ReactFlow, { Node, Edge, Background, Controls, MarkerType, ReactFlowInstance } from 'reactflow';
 import 'reactflow/dist/style.css';
 import ReadOnlyStatusNode from './FlowNodes/ReadOnlyStatusNode';
@@ -7,7 +7,7 @@ import ReadOnlyStartNode from './FlowNodes/ReadOnlyStartNode';
 
 interface WorkflowModalProps {
   flowId: string;
-  currentStatus: { id: string; name: string; color?: string };
+  currentStatus?: { id: string; name: string; color?: string };
   flowNodes?: any[];
   flowTransitions?: any[];
   onClose: () => void;
@@ -35,7 +35,7 @@ const nodeTypes = {
 
 export default function WorkflowModal({
   flowId,
-  currentStatus,
+  currentStatus = { id: '', name: '—', color: 'gray' },
   flowNodes,
   flowTransitions,
   onClose,
@@ -52,12 +52,8 @@ export default function WorkflowModal({
 
   useEffect(() => {
     if (flowNodes && flowTransitions) {
-      console.log('Processing flow data:', { flowNodes, flowTransitions, currentStatus });
-      
-      // Convert backend nodes to ReactFlow nodes with exact same styling as FlowEditor
       const reactFlowNodes: Node[] = flowNodes.map((node: any) => {
         if (node.isInitial) {
-          // Start Node - using custom ReadOnlyStartNode component
           return {
             id: node.id,
             type: 'startNode',
@@ -65,10 +61,9 @@ export default function WorkflowModal({
             data: {},
           };
         } else {
-          // Status Node - using custom ReadOnlyStatusNode component
           const colors = STATUS_COLORS[node.status?.color as keyof typeof STATUS_COLORS] || STATUS_COLORS.gray;
-          const isCurrentStatus = node.statusId === currentStatus.id;
-          
+          const isCurrentStatus = currentStatus.id && node.statusId === currentStatus.id;
+
           return {
             id: node.id,
             type: 'statusNode',
@@ -78,14 +73,14 @@ export default function WorkflowModal({
               label: node.label,
               description: node.description,
               colors: colors,
-              isCurrentStatus: isCurrentStatus
-            }
+              isCurrentStatus: isCurrentStatus,
+              isGlobalEntry: Boolean(node.isGlobalEntry),
+            },
           };
         }
       });
       setNodes(reactFlowNodes);
 
-      // Convert backend transitions to ReactFlow edges (using same approach as FlowPreviewModal)
       const reactFlowEdges: Edge[] = flowTransitions.map((trans: any) => ({
         id: trans.id,
         source: trans.fromNodeId,
@@ -93,15 +88,13 @@ export default function WorkflowModal({
         sourceHandle: trans.fromPort,
         targetHandle: trans.toPort,
         label: trans.label || '',
-        style: { strokeDasharray: '5,5', stroke: '#667085' },
+        style: { stroke: '#667085', strokeWidth: 2 },
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: '#667085',
         },
       }));
       setEdges(reactFlowEdges);
-
-      console.log('Processed nodes and edges:', { nodes: reactFlowNodes, edges: reactFlowEdges });
       setLoading(false);
     }
   }, [flowNodes, flowTransitions, currentStatus.id]);
@@ -137,8 +130,8 @@ export default function WorkflowModal({
 
   // Calculate canvas height (accounting for header, info bar, and footer)
   const headerHeight = 80; // Approximate header height
-  const infoBarHeight = 60; // Approximate info bar height
-  const footerHeight = 70; // Approximate footer height
+  const infoBarHeight = 60; // single wrap row: stats + inline globe legend chip
+  const footerHeight = 56; // close only
   const canvasHeight = isExpanded 
     ? `calc(90vh - ${headerHeight + infoBarHeight + footerHeight}px)`
     : 500;
@@ -149,13 +142,19 @@ export default function WorkflowModal({
         {/* Header */}
         <div style={modalHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <GitBranch size={20} style={{ color: '#1D4ED8' }} />
+            <Replace size={20} style={{ color: '#1D4ED8' }} aria-hidden />
             <div>
               <h3 style={{ fontSize: 18, fontWeight: 600 }}>
                 {loading ? 'Loading...' : `${flowName || 'Workflow'} ${flowVersion ? `v${flowVersion}` : ''}`}
               </h3>
               <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-                Activity: {activityKey || 'Unknown'} • Status: {flowStatus || 'PUBLISHED'}
+                {activityKey ? (
+                  <>
+                    Activity: <strong>{activityKey}</strong> • Status: {flowStatus || 'PUBLISHED'}
+                  </>
+                ) : (
+                  <>Published workflow preview • Status: {flowStatus || 'PUBLISHED'}</>
+                )}
               </div>
             </div>
           </div>
@@ -177,22 +176,45 @@ export default function WorkflowModal({
           <>
             {/* Info Bar */}
             <div style={{ padding: '16px 24px', borderBottom: '1px solid #EAECF0' }}>
-              <div style={{ 
-                display: 'flex',
-                gap: 24,
-                fontSize: 13,
-                color: '#667085',
-              }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px 24px',
+                  alignItems: 'center',
+                  fontSize: 13,
+                  color: '#667085',
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Info size={14} />
-                  <span><strong>Current Status:</strong> {currentStatus.name}</span>
+                  <Info size={14} aria-hidden />
+                  <span>
+                    <strong>Current Status:</strong> {currentStatus.name || '—'}
+                  </span>
                 </div>
-                <div><strong>Nodes:</strong> {flowNodes?.length || 0}</div>
-                <div><strong>Transitions:</strong> {flowTransitions?.length || 0}</div>
-                <div><strong>Status:</strong> <span style={{ 
-                  color: flowStatus === 'DRAFT' ? '#F59E0B' : '#10B981',
-                  fontWeight: 500,
-                }}>{flowStatus || 'Published'}</span></div>
+                <div>
+                  <strong>Nodes:</strong> {flowNodes?.length || 0}
+                </div>
+                <div>
+                  <strong>Transitions:</strong> {flowTransitions?.length || 0}
+                </div>
+                <div>
+                  <strong>Status:</strong>{' '}
+                  <span
+                    style={{
+                      color: flowStatus === 'DRAFT' ? '#F59E0B' : '#10B981',
+                      fontWeight: 500,
+                    }}
+                  >
+                    {flowStatus || 'Published'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Globe size={16} style={{ color: '#667085', flexShrink: 0, marginTop: 2 }} aria-hidden />
+                  <span>
+                    <strong>Accessible from anywhere</strong>
+                  </span>
+                </div>
               </div>
             </div>
             
@@ -222,10 +244,12 @@ export default function WorkflowModal({
         )}
 
         {/* Footer */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid #EAECF0', textAlign: 'right' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>
-            Close
-          </button>
+        <div style={{ padding: '12px 24px', borderTop: '1px solid #EAECF0' }}>
+          <div style={{ textAlign: 'right' }}>
+            <button type="button" onClick={onClose} style={cancelBtnStyle}>
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

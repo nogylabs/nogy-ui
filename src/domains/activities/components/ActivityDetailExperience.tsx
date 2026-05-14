@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Plus, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Plus, Replace, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ActivityFieldEditor from './ActivityFieldEditor';
@@ -62,6 +62,8 @@ type ActivityDetailExperienceProps = {
   saveStatus: string;
   isEditingDescription: boolean;
   validStatuses?: Array<{ id: string; name: string; color?: string }>;
+  /** From GET …/valid-transitions; used to draw separator between explicit vs global-only targets. */
+  explicitTransitionCount?: number;
   movingStatus?: boolean;
   headerActions?: ReactNode;
   onDescriptionChange: (value: string) => void;
@@ -103,6 +105,7 @@ export default function ActivityDetailExperience({
   saveStatus,
   isEditingDescription,
   validStatuses = [],
+  explicitTransitionCount,
   movingStatus = false,
   headerActions,
   onDescriptionChange,
@@ -529,13 +532,14 @@ export default function ActivityDetailExperience({
             currentStatusId={activity.currentStatus?.id || ''}
             allStatuses={statusOptions}
             validNextStatuses={validStatuses}
+            explicitTransitionCount={explicitTransitionCount}
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
             onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
           />
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
-              icon={GitBranch}
+              icon={Replace}
               color="black"
               enabled={!movingStatus}
               onClick={onShowWorkflow}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Globe } from 'lucide-react';
 import ReactFlow, { Background, Controls, Node as FlowNode, Edge as FlowEdge, MarkerType } from 'reactflow';
 import 'reactflow/dist/style.css';
 
@@ -57,7 +57,7 @@ export default function FlowPreviewModal({ flowId, onClose }: FlowPreviewModalPr
           source: trans.fromNodeId,
           target: trans.toNodeId,
           label: trans.label || '',
-          style: { strokeDasharray: '5,5', stroke: '#667085' },
+          style: { stroke: '#667085', strokeWidth: 2 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: '#667085',
@@ -77,7 +77,7 @@ export default function FlowPreviewModal({ flowId, onClose }: FlowPreviewModalPr
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={modalHeaderStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600 }}>
-            {loading ? 'Loading...' : `${flow?.name} v${flow?.version}`}
+            {loading ? 'Loading...' : `${flow?.name} v${flow?.versionNumber ?? flow?.version ?? '?'}`}
           </h3>
           <button onClick={onClose} style={closeBtnStyle}>
             <X size={20} />
@@ -126,10 +126,30 @@ export default function FlowPreviewModal({ flowId, onClose }: FlowPreviewModalPr
           </>
         )}
 
-        <div style={{ padding: '16px 24px', borderTop: '1px solid #EAECF0', textAlign: 'right' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>
-            Close
-          </button>
+        <div style={{ padding: '12px 24px', borderTop: '1px solid #EAECF0' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              marginBottom: 12,
+              fontSize: 13,
+              color: '#667085',
+            }}
+          >
+            <Globe size={18} style={{ color: '#667085', flexShrink: 0, marginTop: 2 }} aria-hidden />
+            <div>
+              <div style={{ fontWeight: 600, color: '#344054' }}>Accessible from anywhere</div>
+              <div style={{ marginTop: 4 }}>
+                Statuses with this icon can be entered directly from any other status in this workflow.
+              </div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <button onClick={onClose} style={cancelBtnStyle}>
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>
