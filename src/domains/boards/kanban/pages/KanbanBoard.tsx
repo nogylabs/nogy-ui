@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   DndContext,
   closestCenter,
@@ -19,7 +19,8 @@ import KanbanToolbar from '../components/KanbanToolbar';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
-import { getToken } from '../../../../shared/lib/auth';
+import { getCurrentUser, getToken, IDENTITY_USER_UPDATED_EVENT } from '../../../../shared/lib/auth';
+import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-filter';
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import type { StatusTagOption } from '../../../../shared/components/StatusTagSelector';
@@ -32,6 +33,13 @@ import {
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
+}
+
+function qsCsvList(raw: string | null): string[] {
+  return (raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 type ActivityStatus = {
@@ -80,6 +88,8 @@ const SPLIT_PANEL_MIN_WIDTH_PX = 960;
 export default function KanbanBoard() {
   const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [meId, setMeId] = useState<string | null>(() => getCurrentUser()?.id ?? null);
   const [loading, setLoading] = useState(true);
   const [board, setBoard] = useState<Board | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -117,20 +127,53 @@ export default function KanbanBoard() {
   );
 
   useEffect(() => {
+    const onIdentity = () => setMeId(getCurrentUser()?.id ?? null);
+    onIdentity();
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, onIdentity);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, onIdentity);
+  }, []);
+
+  const updateBoardSearchParams = useCallback(
+    (patch: Partial<{ q: string; assigneeIds: string[]; reporterIds: string[]; typeKeys: string[]; statusKeys: string[] }>) => {
+      setSearchParams((prev) => {
+        const n = new URLSearchParams(prev);
+        const applyArr = (key: 'assigneeIds' | 'reporterIds' | 'typeKeys' | 'statusKeys', arr: string[] | undefined) => {
+          if (arr === undefined) return;
+          if (arr.length > 0) n.set(key, csv(arr));
+          else n.delete(key);
+        };
+        if (patch.q !== undefined) {
+          if (patch.q.trim()) n.set('q', patch.q.trim());
+          else n.delete('q');
+        }
+        applyArr('assigneeIds', patch.assigneeIds);
+        applyArr('reporterIds', patch.reporterIds);
+        applyArr('typeKeys', patch.typeKeys);
+        applyArr('statusKeys', patch.statusKeys);
+        n.delete('assignee');
+        n.delete('reporter');
+        return n;
+      }, { replace: true });
+    },
+    [setSearchParams]
+  );
+
+  useEffect(() => {
+    if (!workspaceId || !boardId) return;
+    setBoardActivityFilter(searchParams.get('q') ?? '');
+    setFilterAssigneeIds(qsCsvList(searchParams.get('assigneeIds')));
+    setFilterReporterIds(qsCsvList(searchParams.get('reporterIds')));
+    setFilterTypeKeys(qsCsvList(searchParams.get('typeKeys')));
+    setFilterStatusKeys(qsCsvList(searchParams.get('statusKeys')));
+  }, [searchParams, workspaceId, boardId]);
+
+  useEffect(() => {
     if (workspaceId && boardId) {
       fetchBoard();
       fetchActivities();
       fetchSearchFilterOptions();
       fetchWorkspaceStatuses();
     }
-  }, [workspaceId, boardId]);
-
-  useEffect(() => {
-    setBoardActivityFilter('');
-    setFilterAssigneeIds([]);
-    setFilterReporterIds([]);
-    setFilterTypeKeys([]);
-    setFilterStatusKeys([]);
   }, [workspaceId, boardId]);
 
   const fetchWorkspaceStatuses = async () => {
@@ -277,13 +320,22 @@ export default function KanbanBoard() {
     fetchActivities,
   });
 
+  const resolvedAssigneeFilter = useMemo(
+    () => resolveViewerTokensInIdList(filterAssigneeIds, meId),
+    [filterAssigneeIds, meId]
+  );
+  const resolvedReporterFilter = useMemo(
+    () => resolveViewerTokensInIdList(filterReporterIds, meId),
+    [filterReporterIds, meId]
+  );
+
   const displayActivities = useMemo(() => {
     let list = activities;
-    if (filterAssigneeIds.length > 0) {
-      list = list.filter((a) => a.assignee && filterAssigneeIds.includes(a.assignee.id));
+    if (resolvedAssigneeFilter.length > 0) {
+      list = list.filter((a) => a.assignee && resolvedAssigneeFilter.includes(a.assignee.id));
     }
-    if (filterReporterIds.length > 0) {
-      list = list.filter((a) => filterReporterIds.includes(a.reporter.id));
+    if (resolvedReporterFilter.length > 0) {
+      list = list.filter((a) => resolvedReporterFilter.includes(a.reporter.id));
     }
     if (filterTypeKeys.length > 0) {
       list = list.filter((a) => filterTypeKeys.includes(a.activityType.key));
@@ -309,8 +361,8 @@ export default function KanbanBoard() {
   }, [
     activities,
     boardActivityFilter,
-    filterAssigneeIds,
-    filterReporterIds,
+    resolvedAssigneeFilter,
+    resolvedReporterFilter,
     filterTypeKeys,
     filterStatusKeys,
   ]);
@@ -363,19 +415,35 @@ export default function KanbanBoard() {
           onSettings={() => setShowSettings('settings')}
           onShare={() => setShowSettings('share')}
           boardActivityFilter={boardActivityFilter}
-          onBoardActivityFilterChange={setBoardActivityFilter}
+          onBoardActivityFilterChange={(v) => {
+            setBoardActivityFilter(v);
+            updateBoardSearchParams({ q: v });
+          }}
           filterUsers={catalogUsers}
           filterTypes={catalogTypes}
           filterStatuses={catalogStatuses}
           optionsLoading={searchOptionsLoading}
           filterAssigneeIds={filterAssigneeIds}
-          onFilterAssigneeIdsChange={setFilterAssigneeIds}
+          onFilterAssigneeIdsChange={(ids) => {
+            setFilterAssigneeIds(ids);
+            updateBoardSearchParams({ assigneeIds: ids });
+          }}
           filterReporterIds={filterReporterIds}
-          onFilterReporterIdsChange={setFilterReporterIds}
+          onFilterReporterIdsChange={(ids) => {
+            setFilterReporterIds(ids);
+            updateBoardSearchParams({ reporterIds: ids });
+          }}
           filterTypeKeys={filterTypeKeys}
-          onFilterTypeKeysChange={setFilterTypeKeys}
+          onFilterTypeKeysChange={(keys) => {
+            setFilterTypeKeys(keys);
+            updateBoardSearchParams({ typeKeys: keys });
+          }}
           filterStatusKeys={filterStatusKeys}
-          onFilterStatusKeysChange={setFilterStatusKeys}
+          onFilterStatusKeysChange={(keys) => {
+            setFilterStatusKeys(keys);
+            updateBoardSearchParams({ statusKeys: keys });
+          }}
+          showMyselfFilterOption
           onOpenInSearch={() => {
             const params = new URLSearchParams();
             if (workspaceId) params.set('workspaceIds', workspaceId);

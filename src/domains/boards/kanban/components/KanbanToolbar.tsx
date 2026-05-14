@@ -46,6 +46,8 @@ export interface KanbanToolbarProps {
   onFilterTypeKeysChange: (keys: string[]) => void;
   filterStatusKeys: string[];
   onFilterStatusKeysChange: (keys: string[]) => void;
+  /** NG-099 Ph2b: pinned “Myself” on assignee/reporter filters only. */
+  showMyselfFilterOption?: boolean;
   onOpenInSearch: () => void;
 }
 
@@ -73,6 +75,7 @@ export default function KanbanToolbar({
   onFilterTypeKeysChange,
   filterStatusKeys,
   onFilterStatusKeysChange,
+  showMyselfFilterOption = false,
   onOpenInSearch,
 }: KanbanToolbarProps) {
   const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
@@ -217,6 +220,7 @@ export default function KanbanToolbar({
             multiple
             allowClear
             disabled={optionsLoading}
+            showMyselfFilterOption={showMyselfFilterOption}
           />
         </div>
 
@@ -229,6 +233,7 @@ export default function KanbanToolbar({
             multiple
             allowClear
             disabled={optionsLoading}
+            showMyselfFilterOption={showMyselfFilterOption}
           />
         </div>
 

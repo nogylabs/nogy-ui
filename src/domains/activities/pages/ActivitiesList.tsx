@@ -763,6 +763,7 @@ export default function ActivitiesList() {
         optionsLoading={optionsLoading}
         parseCsv={parseCsv}
         csv={csv}
+        showMyselfFilterOption
       />
 
       {listLoading && rootRows.length === 0 ? (

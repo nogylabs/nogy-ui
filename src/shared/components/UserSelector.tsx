@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { User, X } from 'lucide-react';
 import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
+import { VIEWER_USER_FILTER_TOKEN } from '../lib/viewer-user-filter';
 
 export type UserSelectorOption = {
   id: string;
@@ -11,6 +12,25 @@ export type UserSelectorOption = {
 };
 
 function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size: number }) {
+  if (user.id === VIEWER_USER_FILTER_TOKEN) {
+    return (
+      <span
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          background: '#F2F4F7',
+          color: '#667085',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <User size={Math.max(10, Math.floor(size * 0.45))} />
+      </span>
+    );
+  }
   const blob = useUserAvatarObjectUrl(user.id, user.avatarFileId ?? undefined);
   const src = resolveUserAvatarSrc({ userId: user.id, avatarFileId: user.avatarFileId ?? undefined }, blob);
   return <img src={src} alt="" width={size} height={size} style={avatarStyle} />;
@@ -25,6 +45,8 @@ type UserSelectorProps = {
   allowClear?: boolean;
   multiple?: boolean;
   maxResults?: number;
+  /** NG-099 Ph2b: pinned “Myself” row (token `currentUser`); board/search filters only. */
+  showMyselfFilterOption?: boolean;
 };
 
 export default function UserSelector({
@@ -36,7 +58,20 @@ export default function UserSelector({
   allowClear = true,
   multiple = false,
   maxResults = 80,
+  showMyselfFilterOption = false,
 }: UserSelectorProps) {
+  const mySelfOption = useMemo(
+    (): UserSelectorOption => ({
+      id: VIEWER_USER_FILTER_TOKEN,
+      email: '',
+      fullName: 'Myself',
+    }),
+    []
+  );
+  const catalogUsers = useMemo(
+    () => (showMyselfFilterOption ? [mySelfOption, ...users] : users),
+    [showMyselfFilterOption, mySelfOption, users]
+  );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -47,20 +82,20 @@ export default function UserSelector({
   );
 
   const selectedSingleId = !multiple && typeof value === 'string' ? value : '';
-  const selectedSingleUser = !multiple ? users.find((user) => user.id === selectedSingleId) || null : null;
-  const selectedUsers = multiple ? users.filter((user) => selectedIds.includes(user.id)) : [];
+  const selectedSingleUser = !multiple ? catalogUsers.find((user) => user.id === selectedSingleId) || null : null;
+  const selectedUsers = multiple ? catalogUsers.filter((user) => selectedIds.includes(user.id)) : [];
 
   const filteredUsers = useMemo(() => {
-    if (!query.trim()) return users.slice(0, maxResults);
+    if (!query.trim()) return catalogUsers.slice(0, maxResults);
     const normalized = query.trim().toLowerCase();
-    return users
+    return catalogUsers
       .filter((user) => {
         const fullName = (user.fullName || '').toLowerCase();
         const email = (user.email || '').toLowerCase();
         return fullName.includes(normalized) || email.includes(normalized);
       })
       .slice(0, maxResults);
-  }, [users, query, maxResults]);
+  }, [catalogUsers, query, maxResults]);
 
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {

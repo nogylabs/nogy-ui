@@ -368,6 +368,7 @@ export default function Search() {
         optionsLoading={optionsLoading}
         parseCsv={parseCsv}
         csv={csv}
+        showMyselfFilterOption
       />
 
       {error ? (
