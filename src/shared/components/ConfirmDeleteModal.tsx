@@ -15,6 +15,8 @@ type ConfirmDeleteModalProps = {
   warningBullets?: ConfirmDeleteWarningBullet[];
   confirmButtonLabel?: string;
   loading?: boolean;
+  /** When true, confirm stays disabled even when typed text matches (e.g. purge preview loading). */
+  confirmExtraDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -30,6 +32,7 @@ export default function ConfirmDeleteModal({
   warningBullets = [],
   confirmButtonLabel = 'Delete',
   loading = false,
+  confirmExtraDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDeleteModalProps) {
@@ -41,8 +44,9 @@ export default function ConfirmDeleteModal({
   }, [isOpen]);
 
   const canConfirm = useMemo(
-    () => (requireTypedConfirm ? confirmText === itemLabel : true),
-    [confirmText, itemLabel, requireTypedConfirm]
+    () =>
+      (requireTypedConfirm ? confirmText === itemLabel : true) && !confirmExtraDisabled,
+    [confirmText, itemLabel, requireTypedConfirm, confirmExtraDisabled]
   );
 
   if (!isOpen) return null;
