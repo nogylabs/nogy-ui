@@ -359,6 +359,7 @@ export default function SystemSettings() {
 
       <RegistrationSection
         selfRegistrationEnabled={selfRegistrationEnabled}
+        smtpEnabled={Boolean(settings?.smtpEnabled)}
         expirationDays={expirationDays}
         isReadOnly={isReadOnly}
         onToggleRegistration={handleToggleRegistration}

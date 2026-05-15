@@ -7,6 +7,7 @@ import CreateBoardModal from '../../../domains/boards/shared/components/CreateBo
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
+import { workspaceBoardPath } from '../../lib/kanbanBoardViewerQuery';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -18,7 +19,13 @@ type Workspace = {
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
 };
 
-type Board = { id: string; name: string; type: string; workspaceId: string };
+type Board = {
+  id: string;
+  name: string;
+  type: string;
+  workspaceId: string;
+  defaultAssigneeFilterCurrentUser?: boolean;
+};
 
 type WorkspaceCapabilities = {
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
@@ -325,7 +332,15 @@ export default function Layout() {
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
                         return (
-                          <NavLink key={board.id} to={`/workspaces/${effectiveSelected.id}/boards/${board.id}`} style={({ isActive }) => linkStyle(isActive)}>
+                          <NavLink
+                            key={board.id}
+                            to={workspaceBoardPath(
+                              effectiveSelected.id,
+                              board.id,
+                              board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                            )}
+                            style={({ isActive }) => linkStyle(isActive)}
+                          >
                             <IconComponent size={16} /> {board.name}
                           </NavLink>
                         );
@@ -380,7 +395,16 @@ export default function Layout() {
                   {boards.map((board) => {
                     const IconComponent = getBoardIconComponent(board.type);
                     return (
-                      <NavLink key={board.id} to={`/workspaces/${effectiveSelected.id}/boards/${board.id}`} style={iconOnlyStyle} title={board.name}>
+                      <NavLink
+                        key={board.id}
+                        to={workspaceBoardPath(
+                          effectiveSelected.id,
+                          board.id,
+                          board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                        )}
+                        style={iconOnlyStyle}
+                        title={board.name}
+                      >
                         <IconComponent size={20} />
                       </NavLink>
                     );
@@ -442,7 +466,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
+            navigate(workspaceBoardPath(effectiveSelected.id, boardId, false));
           }}
         />
       )}
