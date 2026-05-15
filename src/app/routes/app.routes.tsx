@@ -56,6 +56,8 @@ import AccessRequests from '../../domains/identity/pages/AccessRequests';
 import PrivateRoute from '../../domains/identity/components/PrivateRoute';
 import AdminRoute from '../../domains/identity/components/AdminRoute';
 import RootRedirect from '../../domains/identity/components/RootRedirect';
+import SetupGate from '../../domains/setup/components/SetupGate';
+import Setup from '../../domains/setup/pages/Setup';
 
 function RedirectReportToInsights() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -66,7 +68,9 @@ function RedirectReportToInsights() {
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route element={<SetupGate />}>
       {/* Public routes */}
+      <Route path="/setup" element={<Setup />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/access-request" element={<AccessRequest />} />
@@ -137,6 +141,7 @@ export default function AppRoutes() {
           <Route path="/settings/activity-flow-schemes/:id" element={<FlowSchemeBuilder />} />
           <Route path="/settings/permission-schemes" element={<PermissionSchemes />} />
         </Route>
+      </Route>
       </Route>
     </Routes>
   );

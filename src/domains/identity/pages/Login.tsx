@@ -49,6 +49,11 @@ export default function Login() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      if (res.status === 503 && data?.setupState) {
+        setError(data?.message || 'Setup is not complete.');
+        navigate('/setup', { replace: true });
+        return;
+      }
       setError(data?.message || 'Login failed');
       return;
     }
