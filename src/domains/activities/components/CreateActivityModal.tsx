@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
-import { useActivityForm } from '../hooks/useActivityForm';
+import { useActivityForm, type CreateActivitySuccessPayload } from '../hooks/useActivityForm';
 import type { ScreenField } from '../hooks/useActivityForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ActivityTypeSelector from './ActivityTypeSelector';
@@ -9,7 +9,7 @@ import UserSelector from '../../../shared/components/UserSelector';
 type CreateActivityModalProps = {
   open: boolean;
   onClose: () => void;
-  onSuccess: (activityId?: string) => void;
+  onSuccess: (payload: CreateActivitySuccessPayload) => void;
   defaultWorkspaceId?: string;
 };
 

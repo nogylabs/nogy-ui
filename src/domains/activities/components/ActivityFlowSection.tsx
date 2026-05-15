@@ -1,4 +1,4 @@
-import { GitBranch } from 'lucide-react';
+import { Replace } from 'lucide-react';
 import StatusSelector from '../../../shared/components/StatusSelector';
 
 interface FlowInfo {
@@ -58,7 +58,7 @@ export default function ActivityFlowSection({
           style={isPage ? pageButtonStyle : modalButtonStyle}
           title="View full workflow"
         >
-          <GitBranch size={16} style={isPage ? { marginRight: 4 } : undefined} />
+          <Replace size={16} style={isPage ? { marginRight: 4 } : undefined} aria-hidden />
           View Flow
         </button>
       </div>

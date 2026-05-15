@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, X } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Maximize2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
+import WorkflowModal from '../components/WorkflowModal';
 
 type ActivityFlow = {
   id: string;
@@ -28,6 +29,14 @@ export default function ActivityFlows() {
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<ConfirmDeleteWarningBullet[]>([]);
+  const [flowPreview, setFlowPreview] = useState<{
+    flowId: string;
+    flowName: string;
+    flowVersion: number;
+    nodes: any[];
+    transitions: any[];
+  } | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -89,6 +98,42 @@ export default function ActivityFlows() {
 
   const handleEdit = (flow: ActivityFlow) => {
     navigate(`/settings/activity-flows/${flow.id}`);
+  };
+
+  const handlePreviewPublished = async (flow: ActivityFlow) => {
+    if (!flow.latestPublishedVersionNumber || flow.latestPublishedVersionNumber < 1) {
+      window.alert('Publish this workflow first to preview the published version.');
+      return;
+    }
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    setPreviewLoadingId(flow.id);
+    try {
+      const response = await fetch(
+        `${base}/api/workspace-settings/activity-flows/${flow.id}?version=${flow.latestPublishedVersionNumber}`,
+        { credentials: 'include', headers }
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        window.alert(data?.message || 'Failed to load published workflow');
+        return;
+      }
+      const data = await response.json();
+      setFlowPreview({
+        flowId: flow.id,
+        flowName: data.name || flow.name,
+        flowVersion: flow.latestPublishedVersionNumber,
+        nodes: data.nodes || [],
+        transitions: data.transitions || [],
+      });
+    } catch (e) {
+      console.error(e);
+      window.alert('Failed to load workflow preview');
+    } finally {
+      setPreviewLoadingId(null);
+    }
   };
 
   const handleDeleteClick = (flow: ActivityFlow) => {
@@ -239,6 +284,12 @@ export default function ActivityFlows() {
                   </td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                      <ActionIconButton
+                        icon={Maximize2}
+                        onClick={() => handlePreviewPublished(flow)}
+                        title="Preview published workflow"
+                        disabled={previewLoadingId === flow.id}
+                      />
                       <ActionIconButton icon={Edit} onClick={() => handleEdit(flow)} title="Edit flow" />
                       <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(flow)} title="Delete flow" color="#B42318" />
                     </div>
@@ -248,6 +299,19 @@ export default function ActivityFlows() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {flowPreview && (
+        <WorkflowModal
+          flowId={flowPreview.flowId}
+          currentStatus={{ id: '', name: '—', color: 'gray' }}
+          flowNodes={flowPreview.nodes}
+          flowTransitions={flowPreview.transitions}
+          flowName={flowPreview.flowName}
+          flowVersion={flowPreview.flowVersion}
+          flowStatus="PUBLISHED"
+          onClose={() => setFlowPreview(null)}
+        />
       )}
 
       <ConfirmDeleteModal

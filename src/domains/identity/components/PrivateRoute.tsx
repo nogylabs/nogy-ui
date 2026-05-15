@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { IDENTITY_USER_UPDATED_EVENT } from '../../../shared/lib/auth';
 
 export default function PrivateRoute() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -31,6 +32,7 @@ export default function PrivateRoute() {
         const user = await response.json();
         // Store user data for later use
         sessionStorage.setItem('currentUser', JSON.stringify(user));
+        window.dispatchEvent(new Event(IDENTITY_USER_UPDATED_EVENT));
         setIsAuthenticated(true);
       } else {
         // Token invalid or expired

@@ -1,6 +1,11 @@
 import { getCurrentUser } from './auth';
 
-export type ActivityPickerUser = { id: string; email: string; fullName?: string };
+export type ActivityPickerUser = {
+  id: string;
+  email: string;
+  fullName?: string;
+  avatarFileId?: string | null;
+};
 
 function isInstanceAdminRole(role: string | undefined): boolean {
   return role === 'ADMIN' || role === 'SYSTEM_ADMIN';
@@ -28,11 +33,14 @@ export async function fetchActivityPickerUsers(
     if (!res.ok) return [];
     const data = await res.json();
     if (!Array.isArray(data)) return [];
-    return data.map((u: { id: string; email: string; fullName?: string | null }) => ({
-      id: u.id,
-      email: u.email,
-      ...(u.fullName != null ? { fullName: u.fullName } : {}),
-    }));
+    return data.map(
+      (u: { id: string; email: string; fullName?: string | null; avatarFileId?: string | null }) => ({
+        id: u.id,
+        email: u.email,
+        ...(u.fullName != null ? { fullName: u.fullName } : {}),
+        ...(u.avatarFileId != null && u.avatarFileId !== '' ? { avatarFileId: u.avatarFileId } : {}),
+      }),
+    );
   }
 
   if (!workspaceId) return [];
@@ -44,19 +52,22 @@ export async function fetchActivityPickerUsers(
   if (!res.ok) return [];
 
   const j = (await res.json()) as {
-    owner?: { userId: string; email: string; fullName?: string | null };
-    managers?: Array<{ userId: string; email: string; fullName?: string | null }>;
-    members?: Array<{ userId: string; email: string; fullName?: string | null }>;
-    guests?: { named?: Array<{ userId: string; email: string; fullName?: string | null }> };
+    owner?: { userId: string; email: string; fullName?: string | null; avatarFileId?: string | null };
+    managers?: Array<{ userId: string; email: string; fullName?: string | null; avatarFileId?: string | null }>;
+    members?: Array<{ userId: string; email: string; fullName?: string | null; avatarFileId?: string | null }>;
+    guests?: {
+      named?: Array<{ userId: string; email: string; fullName?: string | null; avatarFileId?: string | null }>;
+    };
   };
 
   const out: ActivityPickerUser[] = [];
   const seen = new Set<string>();
-  const push = (row: { userId: string; email: string; fullName?: string | null } | undefined) => {
+  const push = (row: { userId: string; email: string; fullName?: string | null; avatarFileId?: string | null } | undefined) => {
     if (!row?.userId || seen.has(row.userId)) return;
     seen.add(row.userId);
     const rowOut: ActivityPickerUser = { id: row.userId, email: row.email };
     if (row.fullName != null) rowOut.fullName = row.fullName;
+    if (row.avatarFileId != null && row.avatarFileId !== '') rowOut.avatarFileId = row.avatarFileId;
     out.push(rowOut);
   };
 

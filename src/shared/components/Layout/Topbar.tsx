@@ -1,13 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog } from 'lucide-react';
+import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
-import { logout, getCurrentUser } from '../../lib/auth';
+import { logout, getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
+import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
+import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
+import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import ActionButton from '../ActionButton';
+import { showToast } from '../toast';
 
-export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
+export default function Topbar({
+  sidebarCollapsed,
+  onOpenOnboardingTasks,
+}: {
+  sidebarCollapsed: boolean;
+  onOpenOnboardingTasks?: () => void;
+}) {
+  const [, setIdentityTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
@@ -16,8 +27,21 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
   
+  useEffect(() => {
+    const bump = () => setIdentityTick((n) => n + 1);
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+  }, []);
+
   // Get current user to check admin status
   const currentUser = getCurrentUser();
+  const avatarBlob = useMeAvatarObjectUrl(currentUser?.avatarFileId);
+  const topbarAvatarSrc = currentUser?.id
+    ? resolveUserAvatarSrc(
+        { userId: currentUser.id, avatarFileId: currentUser.avatarFileId ?? null },
+        avatarBlob,
+      )
+    : dicebearIdenticonUrl('anonymous');
   const isSystemAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isAdminOrSystemAdmin = isSystemAdmin || isAdmin;
@@ -91,7 +115,7 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
         {/* Profile dropdown */}
         <div style={{ position: 'relative' }}>
           <img
-            src={`https://api.dicebear.com/9.x/identicon/svg?seed=nogira`}
+            src={topbarAvatarSrc}
             alt="avatar"
             width={32}
             height={32}
@@ -107,6 +131,18 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
                 <User size={16} /> Manage Account
               </div>
               <div style={menuDivider} />
+              {onOpenOnboardingTasks ? (
+                <div
+                  style={menuItem}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onOpenOnboardingTasks();
+                  }}
+                >
+                  <ListChecks size={16} /> Onboarding tasks
+                </div>
+              ) : null}
+              {onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out
               </div>
@@ -128,26 +164,23 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
       <CreateActivityModal
         open={createActivityModalOpen}
         onClose={() => setCreateActivityModalOpen(false)}
-        onSuccess={(activityId) => {
+        onSuccess={(payload) => {
           setCreateActivityModalOpen(false);
-          
-          // Redirect to activities page with highlight using full page reload
-          if (workspaceId && activityId) {
-            window.location.href = `${window.location.origin}/workspaces/${workspaceId}/activities?highlight=${activityId}`;
-          } else if (activityId) {
-            // If no workspaceId available, get it from localStorage
-            const lastActivity = localStorage.getItem('nogira_last_activity');
-            if (lastActivity) {
-              try {
-                const parsed = JSON.parse(lastActivity);
-                window.location.href = `${window.location.origin}/workspaces/${parsed.workspaceId}/activities?highlight=${activityId}`;
-              } catch (e) {
-                console.error('Failed to parse last activity:', e);
-              }
-            }
+          const ws = workspaceIdResolved || payload.workspaceId;
+          if (ws && payload.activityId) {
+            navigate(`/workspaces/${ws}/activities?highlight=${payload.activityId}`);
           }
+          showToast({
+            variant: 'green',
+            rich: true,
+            icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
+            title: `${payload.key} created`,
+            subtitle: payload.summary,
+            reporter: payload.reporter,
+            navigateTo: `/workspaces/${ws}/activities/${payload.key}`,
+          });
         }}
-        defaultWorkspaceId={workspaceId}
+        defaultWorkspaceId={workspaceIdResolved}
       />
     </header>
   );

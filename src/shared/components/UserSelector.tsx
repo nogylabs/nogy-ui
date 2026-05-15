@@ -1,11 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { User, X } from 'lucide-react';
+import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
+import { VIEWER_USER_FILTER_TOKEN } from '../lib/viewer-user-filter';
 
 export type UserSelectorOption = {
   id: string;
   email: string;
   fullName?: string;
+  avatarFileId?: string | null;
 };
+
+function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size: number }) {
+  if (user.id === VIEWER_USER_FILTER_TOKEN) {
+    return (
+      <span
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          background: '#F2F4F7',
+          color: '#667085',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <User size={Math.max(10, Math.floor(size * 0.45))} />
+      </span>
+    );
+  }
+  const blob = useUserAvatarObjectUrl(user.id, user.avatarFileId ?? undefined);
+  const src = resolveUserAvatarSrc({ userId: user.id, avatarFileId: user.avatarFileId ?? undefined }, blob);
+  return <img src={src} alt="" width={size} height={size} style={avatarStyle} />;
+}
 
 type UserSelectorProps = {
   users: UserSelectorOption[];
@@ -16,6 +45,8 @@ type UserSelectorProps = {
   allowClear?: boolean;
   multiple?: boolean;
   maxResults?: number;
+  /** NG-099 Ph2b: pinned “Myself” row (token `currentUser`); board/search filters only. */
+  showMyselfFilterOption?: boolean;
 };
 
 export default function UserSelector({
@@ -27,7 +58,20 @@ export default function UserSelector({
   allowClear = true,
   multiple = false,
   maxResults = 80,
+  showMyselfFilterOption = false,
 }: UserSelectorProps) {
+  const mySelfOption = useMemo(
+    (): UserSelectorOption => ({
+      id: VIEWER_USER_FILTER_TOKEN,
+      email: '',
+      fullName: 'Myself',
+    }),
+    []
+  );
+  const catalogUsers = useMemo(
+    () => (showMyselfFilterOption ? [mySelfOption, ...users] : users),
+    [showMyselfFilterOption, mySelfOption, users]
+  );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -38,20 +82,20 @@ export default function UserSelector({
   );
 
   const selectedSingleId = !multiple && typeof value === 'string' ? value : '';
-  const selectedSingleUser = !multiple ? users.find((user) => user.id === selectedSingleId) || null : null;
-  const selectedUsers = multiple ? users.filter((user) => selectedIds.includes(user.id)) : [];
+  const selectedSingleUser = !multiple ? catalogUsers.find((user) => user.id === selectedSingleId) || null : null;
+  const selectedUsers = multiple ? catalogUsers.filter((user) => selectedIds.includes(user.id)) : [];
 
   const filteredUsers = useMemo(() => {
-    if (!query.trim()) return users.slice(0, maxResults);
+    if (!query.trim()) return catalogUsers.slice(0, maxResults);
     const normalized = query.trim().toLowerCase();
-    return users
+    return catalogUsers
       .filter((user) => {
         const fullName = (user.fullName || '').toLowerCase();
         const email = (user.email || '').toLowerCase();
         return fullName.includes(normalized) || email.includes(normalized);
       })
       .slice(0, maxResults);
-  }, [users, query, maxResults]);
+  }, [catalogUsers, query, maxResults]);
 
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
@@ -87,10 +131,6 @@ export default function UserSelector({
   };
 
   const labelFor = (user: UserSelectorOption) => user.fullName || user.email;
-  const avatarFor = (user: UserSelectorOption) => {
-    const seed = encodeURIComponent(user.email || user.id);
-    return `https://api.dicebear.com/9.x/identicon/svg?seed=${seed}`;
-  };
 
   return (
     <div ref={wrapperRef} style={containerStyle}>
@@ -107,13 +147,7 @@ export default function UserSelector({
         {!multiple ? (
           <div style={singleValueWrapStyle}>
             {selectedSingleUser ? (
-              <img
-                src={avatarFor(selectedSingleUser)}
-                alt={labelFor(selectedSingleUser)}
-                width={22}
-                height={22}
-                style={avatarStyle}
-              />
+              <UserSelectorRowAvatar user={selectedSingleUser} size={22} />
             ) : (
               <span style={avatarPlaceholderStyle}>
                 <User size={12} />
@@ -128,13 +162,7 @@ export default function UserSelector({
             {selectedUsers.length > 0 ? (
               selectedUsers.map((user) => (
                 <span key={user.id} style={chipStyle}>
-                  <img
-                    src={avatarFor(user)}
-                    alt={labelFor(user)}
-                    width={16}
-                    height={16}
-                    style={chipAvatarStyle}
-                  />
+                  <UserSelectorRowAvatar user={user} size={16} />
                   {labelFor(user)}
                 </span>
               ))
@@ -183,13 +211,7 @@ export default function UserSelector({
                     ...(selected ? selectedItemStyle : null),
                   }}
                 >
-                  <img
-                    src={avatarFor(user)}
-                    alt={labelFor(user)}
-                    width={24}
-                    height={24}
-                    style={avatarStyle}
-                  />
+                  <UserSelectorRowAvatar user={user} size={24} />
                   <div style={itemTextWrapStyle}>
                     <span style={{ fontSize: 13, color: '#111827' }}>{labelFor(user)}</span>
                     <span style={{ fontSize: 12, color: '#667085' }}>{user.email}</span>

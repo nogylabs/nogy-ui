@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
@@ -40,19 +40,29 @@ export type User = {
   email: string;
   fullName?: string;
   globalRole?: string;
+  avatarFileId?: string | null;
+};
+
+export type CreateActivitySuccessPayload = {
+  workspaceId: string;
+  activityId: string;
+  key: string;
+  summary: string;
+  reporter: { id: string; email: string; fullName?: string | null; avatarFileId?: string | null };
+  activityTypeIcon?: string | null;
 };
 
 type UseActivityFormOptions = {
   open: boolean;
   defaultWorkspaceId?: string;
-  onSuccess: (activityId?: string) => void;
+  onSuccess: (payload: CreateActivitySuccessPayload) => void;
   onClose: () => void;
 };
 
 export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }: UseActivityFormOptions) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [workspaces, setWorkspaces] = useState<any[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [pickerUsers, setPickerUsers] = useState<User[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState('');
   const [activityTypes, setActivityTypes] = useState<ActivityType[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState('');
@@ -79,12 +89,34 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     let cancelled = false;
     void (async () => {
       const list = await fetchActivityPickerUsers(base, selectedWorkspaceId);
-      if (!cancelled) setUsers(list);
+      if (!cancelled) setPickerUsers(list);
     })();
     return () => {
       cancelled = true;
     };
   }, [open, selectedWorkspaceId, base]);
+
+  const users = useMemo(() => {
+    if (!currentUser?.id) return pickerUsers;
+    const idx = pickerUsers.findIndex((u) => u.id === currentUser.id);
+    if (idx < 0) {
+      return [
+        {
+          id: currentUser.id,
+          email: currentUser.email,
+          fullName: currentUser.fullName,
+          globalRole: currentUser.globalRole,
+          avatarFileId: currentUser.avatarFileId ?? null,
+        },
+        ...pickerUsers,
+      ];
+    }
+    return pickerUsers.map((u) =>
+      u.id === currentUser.id
+        ? { ...u, avatarFileId: currentUser.avatarFileId ?? u.avatarFileId ?? null }
+        : u,
+    );
+  }, [pickerUsers, currentUser]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -175,7 +207,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         const prefilledWorkspace = determinePrefilledWorkspace(data);
         setSelectedWorkspaceId(prefilledWorkspace);
       } else {
-        setUsers([]);
+        setPickerUsers([]);
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
@@ -330,12 +362,45 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         throw new Error(error.error || 'Failed to create activity');
       }
 
-      const createdData = await response.json();
-      const activityId = createdData.activity?.id;
+      const createdData = (await response.json()) as {
+        success?: boolean;
+        activity?: {
+          id: string;
+          key: string;
+          summary: string;
+          activityType?: { icon?: string; color?: string; name?: string };
+          reporter?: { id: string; email?: string; fullName?: string | null } | null;
+        };
+      };
+      const act = createdData.activity;
+      if (!act?.id || !act.key) {
+        throw new Error('Invalid create response');
+      }
+
+      const rep = act.reporter;
+      const rid = rep?.id || '';
+      const fromPicker = rid ? users.find((u) => u.id === rid) : undefined;
+      const fromCurrent = currentUser?.id === rid ? currentUser : null;
+      const fullNameResolved =
+        (rep?.fullName && String(rep.fullName).trim()) ||
+        (fromPicker?.fullName && String(fromPicker.fullName).trim()) ||
+        (fromCurrent?.fullName && String(fromCurrent.fullName).trim()) ||
+        null;
+      const emailResolved = rep?.email || fromPicker?.email || fromCurrent?.email || '';
+      const reporterPayload = {
+        id: rid,
+        email: emailResolved,
+        fullName: fullNameResolved,
+        avatarFileId:
+          (rep as { avatarFileId?: string | null })?.avatarFileId ??
+          fromPicker?.avatarFileId ??
+          fromCurrent?.avatarFileId ??
+          null,
+      };
 
       saveLastActivity(selectedWorkspaceId, selectedTypeId);
-      
-      setCreatedActivityId(activityId);
+
+      setCreatedActivityId(act.id);
 
       setSummary('');
       setDescription('');
@@ -344,8 +409,15 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       setAssigneeId('');
       setSelectedTypeId('');
       setCustomFieldValues({});
-      
-      onSuccess(activityId);
+
+      onSuccess({
+        workspaceId: selectedWorkspaceId,
+        activityId: act.id,
+        key: act.key,
+        summary: act.summary,
+        reporter: reporterPayload,
+        activityTypeIcon: act.activityType?.icon ?? null,
+      });
       onClose();
     } catch (error: any) {
       console.error('Failed to create activity:', error);

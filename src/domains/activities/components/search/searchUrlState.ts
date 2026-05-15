@@ -22,8 +22,27 @@ export const SEARCH_URL_DEFAULTS: SearchUrlState = {
   statusKeys: '',
 };
 
+function splitCsvTokens(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Merge singular `assignee` / `reporter` with CSV lists (NG-099 Ph2b Q2.3 A). */
 export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
   const get = (k: keyof SearchUrlState) => params.get(k) || '';
+
+  let assigneeParts = splitCsvTokens(get('assigneeIds'));
+  let reporterParts = splitCsvTokens(get('reporterIds'));
+  const assigneeSingular = (params.get('assignee') || '').trim();
+  const reporterSingular = (params.get('reporter') || '').trim();
+  if (assigneeSingular && !assigneeParts.includes(assigneeSingular)) {
+    assigneeParts = [...assigneeParts, assigneeSingular];
+  }
+  if (reporterSingular && !reporterParts.includes(reporterSingular)) {
+    reporterParts = [...reporterParts, reporterSingular];
+  }
 
   return {
     q: get('q'),
@@ -31,8 +50,8 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     pageSize: params.get('pageSize') || SEARCH_URL_DEFAULTS.pageSize,
     cursor: get('cursor'),
     workspaceIds: get('workspaceIds'),
-    assigneeIds: get('assigneeIds'),
-    reporterIds: get('reporterIds'),
+    assigneeIds: assigneeParts.join(','),
+    reporterIds: reporterParts.join(','),
     typeKeys: get('typeKeys'),
     statusKeys: get('statusKeys'),
   };
@@ -43,6 +62,10 @@ export function updateSearchUrlState(params: URLSearchParams, updates: Partial<R
   for (const [k, v] of Object.entries(updates) as Array<[keyof SearchUrlState, string | null]>) {
     if (v == null || v === '') next.delete(k);
     else next.set(k, v);
+  }
+  if ('assigneeIds' in updates || 'reporterIds' in updates) {
+    next.delete('assignee');
+    next.delete('reporter');
   }
   return next;
 }

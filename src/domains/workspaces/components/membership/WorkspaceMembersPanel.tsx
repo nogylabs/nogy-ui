@@ -5,6 +5,8 @@ import ActionButton from '../../../../shared/components/ActionButton';
 import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal';
 import TransferOwnershipModal from './TransferOwnershipModal';
+import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 
 type WorkspaceMembershipRole = 'GUEST' | 'MEMBER' | 'MANAGER';
 
@@ -14,10 +16,16 @@ type MemberRow = {
   fullName: string | null;
   role: WorkspaceMembershipRole;
   createdAt: string;
+  avatarFileId?: string | null;
 };
 
 type MembersResponse = {
-  owner: { userId: string; email: string; fullName: string | null };
+  owner: {
+    userId: string;
+    email: string;
+    fullName: string | null;
+    avatarFileId?: string | null;
+  };
   managers: MemberRow[];
   members: MemberRow[];
   guests: { everyone: boolean; named: MemberRow[] };
@@ -32,9 +40,18 @@ function authHeaders(): HeadersInit {
   return h;
 }
 
-function avatarUrlFor(email: string, id: string): string {
-  const seed = encodeURIComponent(email || id);
-  return `https://api.dicebear.com/9.x/identicon/svg?seed=${seed}`;
+function MemberAvatar({ userId, avatarFileId, size }: { userId: string; avatarFileId?: string | null; size: number }) {
+  const blob = useUserAvatarObjectUrl(userId, avatarFileId ?? undefined);
+  const src = resolveUserAvatarSrc({ userId, avatarFileId: avatarFileId ?? undefined }, blob);
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      style={{ borderRadius: '50%', flexShrink: 0, display: 'block' }}
+    />
+  );
 }
 
 function roleLabel(r: WorkspaceMembershipRole): string {
@@ -117,10 +134,11 @@ export default function WorkspaceMembersPanel({
       if (!res.ok) return;
       const j = await res.json();
       const items: UserSelectorOption[] = (Array.isArray(j?.items) ? j.items : []).map(
-        (u: { id: string; email: string; fullName: string | null }) => ({
+        (u: { id: string; email: string; fullName: string | null; avatarFileId?: string | null }) => ({
           id: u.id,
           email: u.email,
           fullName: u.fullName ?? undefined,
+          avatarFileId: u.avatarFileId ?? null,
         }),
       );
       setDirectoryUsers(items);
@@ -263,13 +281,7 @@ export default function WorkspaceMembersPanel({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-        <img
-          src={avatarUrlFor(m.email, m.userId)}
-          alt=""
-          width={36}
-          height={36}
-          style={{ borderRadius: '50%', flexShrink: 0 }}
-        />
+        <MemberAvatar userId={m.userId} avatarFileId={m.avatarFileId} size={36} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600 }}>{m.fullName || m.email}</div>
           <div style={{ fontSize: 12, color: '#667085' }}>{m.email}</div>
@@ -401,13 +413,7 @@ export default function WorkspaceMembersPanel({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
-            <img
-              src={avatarUrlFor(data.owner.email, data.owner.userId)}
-              alt=""
-              width={40}
-              height={40}
-              style={{ borderRadius: '50%', flexShrink: 0 }}
-            />
+            <MemberAvatar userId={data.owner.userId} avatarFileId={data.owner.avatarFileId} size={40} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600 }}>{data.owner.fullName || data.owner.email}</div>
               <div style={{ fontSize: 13, color: '#667085' }}>{data.owner.email}</div>

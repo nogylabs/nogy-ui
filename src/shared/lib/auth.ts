@@ -1,3 +1,25 @@
+/** Fired after `refreshCurrentUserFromServer` updates `sessionStorage.currentUser`. */
+export const IDENTITY_USER_UPDATED_EVENT = 'nogira-identity-user-updated';
+
+export async function refreshCurrentUserFromServer(): Promise<Record<string, unknown> | null> {
+  const token = localStorage.getItem('token');
+  const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+  if (!token) return null;
+  try {
+    const res = await fetch(`${base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    const user = await res.json();
+    sessionStorage.setItem('currentUser', JSON.stringify(user));
+    window.dispatchEvent(new Event(IDENTITY_USER_UPDATED_EVENT));
+    return user;
+  } catch {
+    return null;
+  }
+}
+
 // Auto-logout when token expires
 export function setupAuthInterceptor() {
   // Intercept all fetch requests globally to attach Authorization and handle 401/403

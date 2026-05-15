@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
 import StatusLabel from './StatusLabel';
 
@@ -13,6 +13,8 @@ type Props = {
   currentStatusId: string;
   allStatuses: StatusOption[];
   validNextStatuses: StatusOption[];
+  /** Count of direct (explicit edge) targets at the start of `validNextStatuses`; enables UI separator before global-only rows. */
+  explicitTransitionCount?: number;
   disabledHint?: string;
   disabled?: boolean;
   onChange: (nextStatusId: string) => void;
@@ -22,6 +24,7 @@ export default function StatusSelector({
   currentStatusId,
   allStatuses,
   validNextStatuses,
+  explicitTransitionCount,
   disabledHint = 'Not accessible from here',
   disabled,
   onChange,
@@ -38,10 +41,35 @@ export default function StatusSelector({
 
   const options = useMemo(() => {
     const rest = allStatuses.filter((s) => s.id !== currentStatusId);
-    const accessible = rest.filter((s) => validIds.has(s.id));
+    const restById = new Map(rest.map((s) => [s.id, s]));
+    // Preserve API order: explicit transitions (α) then global-only (α) — see GET …/valid-transitions (NG-098 Ph 2.2).
+    const accessible: StatusOption[] = [];
+    const seen = new Set<string>();
+    for (const v of validNextStatuses) {
+      if (v.id === currentStatusId || seen.has(v.id)) continue;
+      if (!validIds.has(v.id)) continue;
+      accessible.push(restById.get(v.id) ?? v);
+      seen.add(v.id);
+    }
+    for (const s of rest) {
+      if (validIds.has(s.id) && !seen.has(s.id)) accessible.push(s);
+    }
     const inaccessible = rest.filter((s) => !validIds.has(s.id));
     return { accessible, inaccessible };
-  }, [allStatuses, currentStatusId, validIds]);
+  }, [allStatuses, currentStatusId, validIds, validNextStatuses]);
+
+  const showExplicitGlobalSeparator = useMemo(() => {
+    const n = explicitTransitionCount;
+    if (n == null || n <= 0) return false;
+    return n < options.accessible.length;
+  }, [explicitTransitionCount, options.accessible.length]);
+
+  const separatorStyle: CSSProperties = {
+    height: 1,
+    background: '#E8ECF0',
+    margin: '4px 12px',
+    flexShrink: 0,
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -105,28 +133,32 @@ export default function StatusSelector({
             zIndex: 50,
           }}
         >
-          {options.accessible.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onChange(s.id);
-              }}
-              style={{
-                width: '100%',
-                border: 'none',
-                background: '#fff',
-                padding: '10px 12px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-              }}
-            >
-              <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
-              <span style={{ fontSize: 12, color: '#667085' }}>available</span>
-            </button>
+          {options.accessible.map((s, index) => (
+            <Fragment key={s.id}>
+              {showExplicitGlobalSeparator && index === explicitTransitionCount ? (
+                <div style={separatorStyle} role="separator" aria-hidden />
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onChange(s.id);
+                }}
+                style={{
+                  width: '100%',
+                  border: 'none',
+                  background: '#fff',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                }}
+              >
+                <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
+                <span style={{ fontSize: 12, color: '#667085' }}>available</span>
+              </button>
+            </Fragment>
           ))}
 
           {options.inaccessible.length > 0 && (

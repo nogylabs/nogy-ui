@@ -68,6 +68,7 @@ interface ActivityDetailViewProps {
   onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEditField: () => void;
   validStatuses?: Array<{ id: string; name: string; color?: string }>;
+  explicitTransitionCount?: number;
   movingStatus?: boolean;
   headerActions?: ReactNode;
   onMoveStatus?: (statusId: string) => void;
@@ -89,6 +90,7 @@ export default function ActivityDetailView({
   onFieldSave,
   onCancelEditField,
   validStatuses = [],
+  explicitTransitionCount,
   movingStatus = false,
   headerActions,
   onMoveStatus,
@@ -104,6 +106,7 @@ export default function ActivityDetailView({
       saveStatus={saveStatus}
       isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
+      explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
       headerActions={headerActions}
       onDescriptionChange={onDescriptionChange}

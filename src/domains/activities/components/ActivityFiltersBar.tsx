@@ -25,6 +25,7 @@ export type ActivityFiltersBarProps = {
   optionsLoading: boolean;
   parseCsv: (raw: string | null) => string[];
   csv: (values: string[]) => string;
+  showMyselfFilterOption?: boolean;
 };
 
 export default function ActivityFiltersBar({
@@ -43,6 +44,7 @@ export default function ActivityFiltersBar({
   optionsLoading,
   parseCsv,
   csv,
+  showMyselfFilterOption = false,
 }: ActivityFiltersBarProps) {
   const gridCols = mode === 'global' ? 'repeat(6, minmax(160px, 1fr))' : 'repeat(5, minmax(160px, 1fr))';
 
@@ -87,6 +89,7 @@ export default function ActivityFiltersBar({
             allowClear
             disabled={optionsLoading}
             maxResults={250}
+            showMyselfFilterOption={showMyselfFilterOption}
           />
         </div>
 
@@ -101,6 +104,7 @@ export default function ActivityFiltersBar({
             allowClear
             disabled={optionsLoading}
             maxResults={250}
+            showMyselfFilterOption={showMyselfFilterOption}
           />
         </div>
 

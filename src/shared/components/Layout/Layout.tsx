@@ -5,6 +5,8 @@ import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
+import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
+import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -64,6 +66,8 @@ export default function Layout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
+  const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
+  const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
@@ -81,13 +85,27 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
+    const sync = () => {
+      const u = getCurrentUser();
+      if (!u) {
+        setOnboardingFirstRunOpen(false);
+        return;
+      }
+      setOnboardingFirstRunOpen(u.onboardingFirstRunCompleted !== true);
+    };
+    sync();
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
     if (selectedWorkspaceId) {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       const token = localStorage.getItem('token');
       fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-        .then(r => r.json())
+        .then((r) => r.json())
         .then((data) => setBoards(data || []))
         .catch(() => setBoards([]));
     }
@@ -374,7 +392,7 @@ export default function Layout() {
         )}
       </aside>
       <div style={{ display: 'grid', gridTemplateRows: '56px 1fr' }}>
-        <Topbar sidebarCollapsed={sidebarCollapsed} />
+        <Topbar sidebarCollapsed={sidebarCollapsed} onOpenOnboardingTasks={() => setOnboardingRepeatOpen(true)} />
         <main style={{ overflow: 'auto', background: '#fff' }}>
           {effectiveSelected?.lifecycleStatus === 'ARCHIVED' &&
           location.pathname.startsWith('/workspaces/') ? (
@@ -396,6 +414,16 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <FirstSessionOnboardingModal
+        mode="firstRun"
+        open={onboardingFirstRunOpen}
+        onClose={() => setOnboardingFirstRunOpen(false)}
+      />
+      <FirstSessionOnboardingModal
+        mode="repeat"
+        open={onboardingRepeatOpen}
+        onClose={() => setOnboardingRepeatOpen(false)}
+      />
       <ChatWidget />
       {showCreateBoardModal && effectiveSelected && (
         <CreateBoardModal

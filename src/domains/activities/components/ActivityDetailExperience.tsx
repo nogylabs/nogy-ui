@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, GitBranch, Plus, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Plus, Replace, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ActivityFieldEditor from './ActivityFieldEditor';
@@ -7,13 +7,13 @@ import ActivityFieldRenderer from './ActivityFieldRenderer';
 import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
-import UserSelector from '../../../shared/components/UserSelector';
+import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
 import ActivitySelector from '../../../shared/components/ActivitySelector';
 import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 
-type UserOption = { id: string; email: string; fullName?: string };
+type UserOption = UserSelectorOption;
 
 type DetailField = {
   fieldId: string;
@@ -62,6 +62,8 @@ type ActivityDetailExperienceProps = {
   saveStatus: string;
   isEditingDescription: boolean;
   validStatuses?: Array<{ id: string; name: string; color?: string }>;
+  /** From GET …/valid-transitions; used to draw separator between explicit vs global-only targets. */
+  explicitTransitionCount?: number;
   movingStatus?: boolean;
   headerActions?: ReactNode;
   onDescriptionChange: (value: string) => void;
@@ -103,6 +105,7 @@ export default function ActivityDetailExperience({
   saveStatus,
   isEditingDescription,
   validStatuses = [],
+  explicitTransitionCount,
   movingStatus = false,
   headerActions,
   onDescriptionChange,
@@ -126,6 +129,31 @@ export default function ActivityDetailExperience({
   const [creatingChild, setCreatingChild] = useState(false);
   const [createChildError, setCreateChildError] = useState<string | null>(null);
   const fields: DetailField[] = activity.fields || [];
+
+  const selectorUsers = useMemo((): UserSelectorOption[] => {
+    const byId = new Map<string, UserSelectorOption>();
+    for (const u of users) {
+      byId.set(u.id, {
+        id: u.id,
+        email: u.email,
+        fullName: u.fullName,
+        avatarFileId: u.avatarFileId ?? null,
+      });
+    }
+    const overlay = (node: { id?: string; email?: string; fullName?: string | null; avatarFileId?: string | null } | null | undefined) => {
+      if (!node?.id) return;
+      const prev = byId.get(node.id) ?? { id: node.id, email: node.email || '', fullName: node.fullName ?? undefined };
+      byId.set(node.id, {
+        ...prev,
+        email: node.email || prev.email,
+        fullName: node.fullName ?? prev.fullName,
+        avatarFileId: node.avatarFileId ?? prev.avatarFileId ?? null,
+      });
+    };
+    overlay(activity?.reporter);
+    overlay(activity?.assignee);
+    return [...byId.values()];
+  }, [users, activity?.reporter, activity?.assignee]);
 
   useEffect(() => {
     setChildActivities(Array.isArray(activity.children) ? activity.children : []);
@@ -504,13 +532,14 @@ export default function ActivityDetailExperience({
             currentStatusId={activity.currentStatus?.id || ''}
             allStatuses={statusOptions}
             validNextStatuses={validStatuses}
+            explicitTransitionCount={explicitTransitionCount}
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
             onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
           />
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
-              icon={GitBranch}
+              icon={Replace}
               color="black"
               enabled={!movingStatus}
               onClick={onShowWorkflow}
@@ -543,7 +572,7 @@ export default function ActivityDetailExperience({
 
           <PropertyLabel label="Assignee" />
           <UserSelector
-            users={users}
+            users={selectorUsers}
             value={activity.assignee?.id || null}
             onChange={(value) => onFieldSave('assigneeId', typeof value === 'string' ? value : null)}
             placeholder="Unassigned"
@@ -551,7 +580,7 @@ export default function ActivityDetailExperience({
 
           <PropertyLabel label="Reporter" />
           <UserSelector
-            users={users}
+            users={selectorUsers}
             value={activity.reporter?.id || null}
             onChange={(value) => onFieldSave('reporterId', typeof value === 'string' ? value : null)}
             placeholder={reporterLabel}
@@ -562,7 +591,7 @@ export default function ActivityDetailExperience({
             <RailEditableField
               label="Priority"
               field={specialFields.priority}
-              users={users}
+              users={selectorUsers}
               editingField={editingField}
               editValue={editValue}
               onStartEdit={onStartEditField}
@@ -587,7 +616,7 @@ export default function ActivityDetailExperience({
           <RailEditableField
             label="Start Date"
             field={specialFields.startDate}
-            users={users}
+            users={selectorUsers}
             editingField={editingField}
             editValue={editValue}
             onStartEdit={onStartEditField}
@@ -606,7 +635,7 @@ export default function ActivityDetailExperience({
           <RailEditableField
             label="Due Date"
             field={specialFields.dueDate}
-            users={users}
+            users={selectorUsers}
             editingField={editingField}
             editValue={editValue}
             onStartEdit={onStartEditField}
@@ -636,7 +665,7 @@ export default function ActivityDetailExperience({
         hiddenFieldIds={hiddenFieldIds}
         editingField={editingField}
         editValue={editValue}
-        users={users}
+        users={selectorUsers}
         saveStatus={saveStatus}
         variant="page"
         onStartEdit={onStartEditField}
@@ -670,7 +699,7 @@ function StatusHistorySection({ items }: { items: Array<{ status: string; date: 
 function RailEditableField(props: {
   label: string;
   field: DetailField;
-  users: UserOption[];
+  users: UserSelectorOption[];
   editingField: string | null;
   editValue: any;
   onStartEdit: (fieldId: string, currentValue: any) => void;

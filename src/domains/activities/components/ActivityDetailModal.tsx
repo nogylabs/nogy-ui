@@ -76,6 +76,7 @@ export default function ActivityDetailModal({
   const [showWorkflow, setShowWorkflow] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string>('');
   const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
+  const [explicitTransitionCount, setExplicitTransitionCount] = useState<number | undefined>(undefined);
   const [movingStatus, setMovingStatus] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,6 +122,9 @@ export default function ActivityDetailModal({
       if (response.ok) {
         const data = await response.json();
         setValidStatuses(data.validStatuses || []);
+        setExplicitTransitionCount(
+          typeof data.explicitTransitionCount === 'number' ? data.explicitTransitionCount : undefined,
+        );
       }
     } catch (error) {
       console.error('Failed to fetch valid transitions:', error);
@@ -391,6 +395,7 @@ export default function ActivityDetailModal({
       saveStatus={saveStatus}
       isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
+      explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
       headerActions={(
         <div style={headerActionsStyle}>

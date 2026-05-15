@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
+import WorkspacePurgeProgress, { type WorkspacePurgeStepLine } from '../components/WorkspacePurgeProgress';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
@@ -32,6 +33,19 @@ const getWorkspaceIcon = (type: string) => {
     default:
       return <FolderCode size={16} />;
   }
+};
+
+type PurgePreviewDto = {
+  eligible: boolean;
+  blockReason?: string;
+  counts: {
+    activities: number;
+    boards: number;
+    memberships: number;
+    attachmentLinks: number;
+    childWorkspaces: number;
+  };
+  warningLines: string[];
 };
 
 type LinkedSchemes = {
@@ -62,6 +76,18 @@ function authHeaders(): HeadersInit {
   return headers;
 }
 
+function purgeSchemeBulletsFallback(w: Workspace): string[] {
+  const ls = w.linkedSchemes;
+  const lines: string[] = [
+    'Purging removes workspace-owned data in the database (activities, boards, memberships, matrix, etc.).',
+    'Review global scheme catalog entries separately if your process requires manual cleanup of shared definitions.',
+  ];
+  if (ls?.screenScheme?.name) lines.push(`Screen scheme (linked): ${ls.screenScheme.name}`);
+  if (ls?.activityTypeScheme?.name) lines.push(`Activity type scheme (linked): ${ls.activityTypeScheme.name}`);
+  if (ls?.activityFlowSchema?.name) lines.push(`Flow schema (linked): ${ls.activityFlowSchema.name}`);
+  return lines;
+}
+
 export default function ManageWorkspaces() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,8 +97,15 @@ export default function ManageWorkspaces() {
   const [editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
   const [archiveWorkspace, setArchiveWorkspace] = useState<Workspace | null>(null);
   const [purgeWorkspace, setPurgeWorkspace] = useState<Workspace | null>(null);
+  const [purgePreview, setPurgePreview] = useState<PurgePreviewDto | null>(null);
+  const [purgePreviewLoading, setPurgePreviewLoading] = useState(false);
+  const [purgePreviewError, setPurgePreviewError] = useState<string | null>(null);
   const [archiveLoading, setArchiveLoading] = useState(false);
-  const [purgeLoading, setPurgeLoading] = useState(false);
+  const [purgeProgressOpen, setPurgeProgressOpen] = useState(false);
+  const [purgeProgressName, setPurgeProgressName] = useState('');
+  const [purgeProgressSteps, setPurgeProgressSteps] = useState<WorkspacePurgeStepLine[]>([]);
+  const [purgeProgressRequesting, setPurgeProgressRequesting] = useState(false);
+  const [purgeProgressError, setPurgeProgressError] = useState<string | null>(null);
   const [restoreLoadingId, setRestoreLoadingId] = useState<string | null>(null);
 
   const fetchWorkspaces = useCallback(async () => {
@@ -133,17 +166,59 @@ export default function ManageWorkspaces() {
     }
   };
 
-  const purgeSchemeBullets = (w: Workspace): string[] => {
-    const ls = w.linkedSchemes;
-    const lines: string[] = [
-      'Purging removes workspace-owned data in the database (activities, boards, memberships, matrix, etc.).',
-      'Review global scheme catalog entries separately if your process requires manual cleanup of shared definitions.',
-    ];
-    if (ls?.screenScheme?.name) lines.push(`Screen scheme (linked): ${ls.screenScheme.name}`);
-    if (ls?.activityTypeScheme?.name) lines.push(`Activity type scheme (linked): ${ls.activityTypeScheme.name}`);
-    if (ls?.activityFlowSchema?.name) lines.push(`Flow schema (linked): ${ls.activityFlowSchema.name}`);
-    return lines;
-  };
+  useEffect(() => {
+    if (!purgeWorkspace) {
+      setPurgePreview(null);
+      setPurgePreviewError(null);
+      setPurgePreviewLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    setPurgePreview(null);
+    setPurgePreviewError(null);
+    setPurgePreviewLoading(true);
+    void (async () => {
+      try {
+        const res = await fetch(`${base}/api/workspaces/${purgeWorkspace.id}/purge-preview`, {
+          credentials: 'include',
+          headers: authHeaders(),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok) {
+          setPurgePreviewError(
+            typeof data?.message === 'string' ? data.message : `Preview failed (${res.status})`
+          );
+          return;
+        }
+        if (data?.preview && Array.isArray(data.preview.warningLines)) {
+          setPurgePreview(data.preview as PurgePreviewDto);
+        } else {
+          setPurgePreviewError('Invalid preview response');
+        }
+      } catch (e) {
+        if (!cancelled) setPurgePreviewError('Could not load purge preview');
+      } finally {
+        if (!cancelled) setPurgePreviewLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [purgeWorkspace]);
+
+  const purgeWarningBullets = useMemo((): string[] => {
+    if (!purgeWorkspace) return [];
+    if (purgePreviewLoading) return ['Loading purge preview…'];
+    if (purgePreviewError) {
+      return [purgePreviewError, ...purgeSchemeBulletsFallback(purgeWorkspace)];
+    }
+    if (purgePreview?.warningLines?.length) return purgePreview.warningLines;
+    return purgeSchemeBulletsFallback(purgeWorkspace);
+  }, [purgePreview, purgePreviewError, purgePreviewLoading, purgeWorkspace]);
+
+  const purgeConfirmExtraDisabled = purgePreviewLoading || purgePreview?.eligible === false;
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading workspaces...</div>;
@@ -151,6 +226,20 @@ export default function ManageWorkspaces() {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {purgeProgressOpen ? (
+        <WorkspacePurgeProgress
+          workspaceName={purgeProgressName}
+          steps={purgeProgressSteps}
+          isRequesting={purgeProgressRequesting}
+          error={purgeProgressError}
+          onClose={() => {
+            setPurgeProgressOpen(false);
+            setPurgeProgressSteps([]);
+            setPurgeProgressError(null);
+            setPurgeProgressRequesting(false);
+          }}
+        />
+      ) : null}
       <div style={headerWrapStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <h2 style={{ fontSize: 20, fontWeight: 700, color: '#111827', margin: 0 }}>Manage workspaces</h2>
@@ -354,34 +443,45 @@ export default function ManageWorkspaces() {
           </div>
         }
         itemLabel={purgeWorkspace?.name || ''}
-        warningBullets={purgeWorkspace ? purgeSchemeBullets(purgeWorkspace) : []}
-        confirmButtonLabel={purgeLoading ? 'Deleting…' : 'Delete permanently'}
-        loading={purgeLoading}
+        warningBullets={purgeWarningBullets}
+        confirmExtraDisabled={purgeConfirmExtraDisabled}
+        confirmButtonLabel="Delete permanently"
+        loading={false}
         onCancel={() => {
-          if (purgeLoading) return;
           setPurgeWorkspace(null);
         }}
         onConfirm={async () => {
           if (!purgeWorkspace) return;
+          const w = purgeWorkspace;
+          setPurgeWorkspace(null);
+          setPurgeProgressName(w.name);
+          setPurgeProgressSteps([]);
+          setPurgeProgressError(null);
+          setPurgeProgressRequesting(true);
+          setPurgeProgressOpen(true);
           try {
-            setPurgeLoading(true);
             const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-            const response = await fetch(`${base}/api/workspaces/${purgeWorkspace.id}`, {
+            const response = await fetch(`${base}/api/workspaces/${w.id}`, {
               method: 'DELETE',
               credentials: 'include',
               headers: authHeaders(),
             });
+            const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-              const data = await response.json().catch(() => ({}));
-              console.error('Failed to purge workspace:', data);
+              setPurgeProgressError(
+                typeof data?.message === 'string' ? data.message : `Delete failed (${response.status})`
+              );
+              setPurgeProgressRequesting(false);
               return;
             }
-            setPurgeWorkspace(null);
+            const rawSteps = data?.steps;
+            setPurgeProgressSteps(Array.isArray(rawSteps) ? rawSteps : []);
+            setPurgeProgressRequesting(false);
             await fetchWorkspaces();
           } catch (err) {
             console.error('Purge workspace error:', err);
-          } finally {
-            setPurgeLoading(false);
+            setPurgeProgressError('Network error. Please try again.');
+            setPurgeProgressRequesting(false);
           }
         }}
       />

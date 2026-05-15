@@ -4,6 +4,7 @@ import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
 import AuthPageLayout from '../components/auth/AuthPageLayout';
 import { authInput, authButton, authButtonDisabled } from '../components/auth/AuthStyles';
 import PasswordValidator from '../components/auth/PasswordValidator';
+import { isPasswordValid } from '../lib/passwordRules';
 
 export default function ResetPassword() {
   const { token } = useParams<{ token: string }>();
@@ -50,17 +51,6 @@ export default function ResetPassword() {
 
     validateToken();
   }, [token]);
-
-  // Password validation helper
-  const isPasswordValid = (pwd: string): boolean => {
-    return (
-      pwd.length >= 8 &&
-      /[a-z]/.test(pwd) &&
-      /[A-Z]/.test(pwd) &&
-      /[0-9]/.test(pwd) &&
-      /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pwd)
-    );
-  };
 
   // Check if passwords match
   const passwordsMatch = password && confirmPassword && password === confirmPassword;

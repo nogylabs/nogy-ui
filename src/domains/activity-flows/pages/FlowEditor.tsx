@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactFlow, {
   Node,
@@ -35,7 +35,7 @@ const nodeTypes = {
 
 const defaultEdgeOptions = {
   animated: true,
-  style: { strokeDasharray: '5,5', stroke: '#667085' },
+  style: { stroke: '#667085', strokeWidth: 2 },
   markerEnd: {
     type: MarkerType.ArrowClosed,
     color: '#667085',
@@ -85,6 +85,12 @@ function FlowEditorInner() {
   const [nodes, setNodes, onNodesChangeBase] = useNodesState([]);
   const [edges, setEdges, onEdgesChangeBase] = useEdgesState([]);
 
+  /** Latest graph for handlers wired during async `fetchFlow` (avoids stale `nodes`/`edges` closure). */
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  nodesRef.current = nodes;
+  edgesRef.current = edges;
+
   const onNodesChange = useCallback((changes: any) => {
     onNodesChangeBase(changes);
     const hasRealChange = changes.some((c: any) => c.type === 'position' || c.type === 'remove');
@@ -107,7 +113,7 @@ function FlowEditorInner() {
     incomingEdges: Edge[];
     outgoingEdges: Edge[];
   } | null>(null);
-  const [deleteNodeConfirmName, setDeleteNodeConfirmName] = useState('');
+  const [deleteNodeAcknowledged, setDeleteNodeAcknowledged] = useState(false);
   const [unsavedWarningModal, setUnsavedWarningModal] = useState(false);
   const [validationModal, setValidationModal] = useState<string[] | null>(null);
   const [publishSuccessModal, setPublishSuccessModal] = useState(false);
@@ -140,39 +146,41 @@ function FlowEditorInner() {
       if (data.nodes) {
         const reactFlowNodes: Node[] = data.nodes.map((node: any) => {
           const nodeId = node.id;
+          const baseData = {
+            status: node.status,
+            label: node.label || '',
+            description: node.description,
+            isInitial: node.isInitial,
+            isGlobalEntry: node.statusId ? Boolean(node.isGlobalEntry) : false,
+            onDelete: () => handleDeleteNode(nodeId),
+            onDescriptionChange: (desc: string) => {
+              setNodes((nds) =>
+                nds.map((n) =>
+                  n.id === node.id ? { ...n, data: { ...n.data, description: desc } } : n
+                )
+              );
+              setHasUnsavedChanges(true);
+            },
+            onLabelChange: (label: string) => {
+              setNodes((nds) =>
+                nds.map((n) => (n.id === node.id ? { ...n, data: { ...n.data, label } } : n))
+              );
+              setHasUnsavedChanges(true);
+            },
+            onIsGlobalEntryChange: (v: boolean) => {
+              setNodes((nds) =>
+                nds.map((n) =>
+                  n.id === nodeId ? { ...n, data: { ...n.data, isGlobalEntry: v } } : n
+                )
+              );
+              setHasUnsavedChanges(true);
+            },
+          };
           return {
             id: nodeId,
             type: node.statusId ? 'statusNode' : 'startNode',
             position: { x: node.posX, y: node.posY },
-            data: {
-              status: node.status,
-              label: node.label || '',
-              description: node.description,
-              isInitial: node.isInitial,
-              onDelete: () => handleDeleteNode(nodeId),
-              onDescriptionChange: (desc: string) => {
-                setNodes((nds) =>
-                  nds.map((n) => {
-                    if (n.id === node.id) {
-                      return { ...n, data: { ...n.data, description: desc, onDelete: n.data.onDelete, onDescriptionChange: n.data.onDescriptionChange, onLabelChange: n.data.onLabelChange } };
-                    }
-                    return n;
-                  })
-                );
-                setHasUnsavedChanges(true);
-              },
-              onLabelChange: (label: string) => {
-                setNodes((nds) =>
-                  nds.map((n) => {
-                    if (n.id === node.id) {
-                      return { ...n, data: { ...n.data, label, onDelete: n.data.onDelete, onDescriptionChange: n.data.onDescriptionChange, onLabelChange: n.data.onLabelChange } };
-                    }
-                    return n;
-                  })
-                );
-                setHasUnsavedChanges(true);
-              },
-            },
+            data: baseData,
           };
         });
         setNodes(reactFlowNodes);
@@ -187,7 +195,7 @@ function FlowEditorInner() {
           targetHandle: trans.toPort,
           label: trans.label || '',
           animated: true,
-          style: { strokeDasharray: '5,5', stroke: '#667085' },
+          style: { stroke: '#667085', strokeWidth: 2 },
           markerEnd: { type: MarkerType.ArrowClosed, color: '#667085' },
         }));
         setEdges(reactFlowEdges);
@@ -227,7 +235,7 @@ function FlowEditorInner() {
         ...connection,
         id: `edge-${Date.now()}`,
         animated: true,
-        style: { strokeDasharray: '5,5', stroke: '#667085' },
+        style: { stroke: '#667085', strokeWidth: 2 },
         markerEnd: { type: MarkerType.ArrowClosed, color: '#667085' },
       };
       setEdges((eds) => [...eds, newEdge as Edge]);
@@ -245,7 +253,7 @@ function FlowEditorInner() {
           id: oldEdge.id,
           label: oldEdge.label,
           animated: true,
-          style: { strokeDasharray: '5,5', stroke: '#667085' },
+          style: { stroke: '#667085', strokeWidth: 2 },
           markerEnd: { type: MarkerType.ArrowClosed, color: '#667085' },
         };
         return [...filtered, newEdge as Edge];
@@ -279,7 +287,7 @@ function FlowEditorInner() {
           setNodes((nds) =>
             nds.map((n) => {
               if (n.id === existingNodesWithStatus[0].id) {
-                return { ...n, data: { ...n.data, label: 'A', onDelete: n.data.onDelete, onDescriptionChange: n.data.onDescriptionChange, onLabelChange: n.data.onLabelChange } };
+                return { ...n, data: { ...n.data, label: 'A' } };
               }
               return n;
             })
@@ -303,26 +311,27 @@ function FlowEditorInner() {
           label: autoLabel,
           description: status.defaultDescription,
           isInitial: false,
+          isGlobalEntry: true,
           onDelete: () => handleDeleteNode(nodeId),
           onDescriptionChange: (desc: string) => {
             setNodes((nds) =>
-              nds.map((n) => {
-                if (n.id === nodeId) {
-                  return { ...n, data: { ...n.data, description: desc, onDelete: n.data.onDelete, onDescriptionChange: n.data.onDescriptionChange, onLabelChange: n.data.onLabelChange } };
-                }
-                return n;
-              })
+              nds.map((n) =>
+                n.id === nodeId ? { ...n, data: { ...n.data, description: desc } } : n
+              )
             );
             setHasUnsavedChanges(true);
           },
           onLabelChange: (label: string) => {
             setNodes((nds) =>
-              nds.map((n) => {
-                if (n.id === nodeId) {
-                  return { ...n, data: { ...n.data, label, onDelete: n.data.onDelete, onDescriptionChange: n.data.onDescriptionChange, onLabelChange: n.data.onLabelChange } };
-                }
-                return n;
-              })
+              nds.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, label } } : n))
+            );
+            setHasUnsavedChanges(true);
+          },
+          onIsGlobalEntryChange: (v: boolean) => {
+            setNodes((nds) =>
+              nds.map((n) =>
+                n.id === nodeId ? { ...n, data: { ...n.data, isGlobalEntry: v } } : n
+              )
             );
             setHasUnsavedChanges(true);
           },
@@ -349,6 +358,7 @@ function FlowEditorInner() {
         id: node.id,
         statusId: node.data?.status?.id || null,
         isInitial: node.data?.isInitial || false,
+        isGlobalEntry: node.data?.isInitial ? false : Boolean(node.data?.isGlobalEntry),
         label: node.data?.label || '',
         description: node.data?.description || '',
         posX: Math.round(node.position.x),
@@ -362,7 +372,7 @@ function FlowEditorInner() {
         fromPort: edge.sourceHandle || 'RIGHT_CENTER',
         toPort: edge.targetHandle || 'LEFT_CENTER',
         label: edge.label || '',
-        style: 'DASHED',
+        style: 'SOLID',
       }));
 
       await fetch(`${base}/api/workspace-settings/activity-flows/${flow.id}`, {
@@ -400,7 +410,7 @@ function FlowEditorInner() {
     const nonStartNodes = nodes.filter((n) => n.type !== 'startNode');
     for (const node of nonStartNodes) {
       const incoming = edges.filter((e) => e.target === node.id);
-      if (incoming.length === 0) {
+      if (incoming.length === 0 && !node.data?.isGlobalEntry) {
         const statusName = node.data?.status?.name || 'Unknown';
         errors.push(`Status "${statusName}" has no incoming transitions`);
       }
@@ -470,30 +480,26 @@ function FlowEditorInner() {
   };
 
   const handleDeleteNode = useCallback((nodeId: string) => {
-    const node = nodes.find((n) => n.id === nodeId);
+    const node = nodesRef.current.find((n) => n.id === nodeId);
     if (!node) return;
     if (node.type === 'startNode') {
       alert('Cannot delete the Start node');
       return;
     }
-    const incomingEdges = edges.filter((e) => e.target === nodeId);
-    const outgoingEdges = edges.filter((e) => e.source === nodeId);
+    const incomingEdges = edgesRef.current.filter((e) => e.target === nodeId);
+    const outgoingEdges = edgesRef.current.filter((e) => e.source === nodeId);
     setDeleteNodeModal({ node, incomingEdges, outgoingEdges });
-    setDeleteNodeConfirmName('');
-  }, [nodes, edges]);
+    setDeleteNodeAcknowledged(false);
+  }, []);
 
   const confirmDeleteNode = async () => {
-    if (!deleteNodeModal) return;
-    const statusName = deleteNodeModal.node.data?.status?.name || '';
-    const nodeLabel = deleteNodeModal.node.data?.label || '';
-    const fullName = nodeLabel ? `${statusName} (${nodeLabel})` : statusName;
-    if (deleteNodeConfirmName !== fullName) return;
+    if (!deleteNodeModal || !deleteNodeAcknowledged) return;
 
     const nodeId = deleteNodeModal.node.id;
     setNodes((nds) => nds.filter((n) => n.id !== nodeId));
     setEdges((eds) => eds.filter((e) => e.source !== nodeId && e.target !== nodeId));
     setDeleteNodeModal(null);
-    setDeleteNodeConfirmName('');
+    setDeleteNodeAcknowledged(false);
     setHasUnsavedChanges(true);
   };
 
@@ -610,10 +616,13 @@ function FlowEditorInner() {
           incomingEdges={deleteNodeModal.incomingEdges}
           outgoingEdges={deleteNodeModal.outgoingEdges}
           allNodes={nodes}
-          confirmName={deleteNodeConfirmName}
-          onConfirmNameChange={setDeleteNodeConfirmName}
+          acknowledged={deleteNodeAcknowledged}
+          onAcknowledgedChange={setDeleteNodeAcknowledged}
           onConfirm={confirmDeleteNode}
-          onClose={() => setDeleteNodeModal(null)}
+          onClose={() => {
+            setDeleteNodeModal(null);
+            setDeleteNodeAcknowledged(false);
+          }}
         />
       )}
 

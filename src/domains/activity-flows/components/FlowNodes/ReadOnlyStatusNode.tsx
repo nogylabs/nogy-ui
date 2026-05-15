@@ -1,5 +1,7 @@
 import { memo } from 'react';
+import type { CSSProperties } from 'react';
 import { Handle, Position } from 'reactflow';
+import { Globe } from 'lucide-react';
 
 const STATUS_COLORS = {
   gray: { background: '#F3F4F6', text: '#374151', border: 'rgba(55, 65, 81, 0.4)' },
@@ -16,6 +18,7 @@ type ReadOnlyStatusNodeProps = {
     description: string;
     colors: { background: string; text: string; border?: string };
     isCurrentStatus?: boolean;
+    isGlobalEntry?: boolean;
   };
   selected: boolean;
 };
@@ -34,24 +37,23 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
         boxShadow: data.isCurrentStatus ? `0 0 0 2px ${colors.background}` : '0 2px 4px rgba(0,0,0,0.1)',
       }}
     >
-      {/* Header */}
       <div style={{ ...headerStyle, background: colors.background, color: colors.text }}>
-        <div style={{ fontWeight: 600, fontSize: 14 }}>
+        <div style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>
           {data.status?.name || 'Unknown'}
           {data.label && <span style={{ marginLeft: 6, fontSize: 12, opacity: 0.8 }}>({data.label})</span>}
         </div>
+        {data.isGlobalEntry ? (
+          <Globe size={16} strokeWidth={2} style={{ color: colors.text, flexShrink: 0, opacity: 0.9 }} aria-hidden />
+        ) : null}
       </div>
 
-      {/* Description */}
       <div style={bodyStyle}>
         <div style={{ fontSize: 13, color: '#667085' }}>
           {truncatedDescription || 'No description'}
         </div>
       </div>
 
-      {/* 12 Connection Ports - Hidden but functional for edge connections */}
       <>
-        {/* Top ports - stacked source and target */}
         <Handle type="target" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Top} id="TOP_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
         <Handle type="target" position={Position.Top} id="TOP_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
@@ -59,7 +61,6 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
         <Handle type="target" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Top} id="TOP_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
 
-        {/* Right ports - stacked source and target */}
         <Handle type="target" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Right} id="RIGHT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
         <Handle type="target" position={Position.Right} id="RIGHT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
@@ -67,7 +68,6 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
         <Handle type="target" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Right} id="RIGHT_BOTTOM" style={{ ...handleStyle, top: '75%', opacity: 0, background: colors.text }} />
 
-        {/* Bottom ports - stacked source and target */}
         <Handle type="target" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Bottom} id="BOTTOM_LEFT" style={{ ...handleStyle, left: '25%', opacity: 0, background: colors.text }} />
         <Handle type="target" position={Position.Bottom} id="BOTTOM_CENTER" style={{ ...handleStyle, left: '50%', opacity: 0, background: colors.text }} />
@@ -75,7 +75,6 @@ const ReadOnlyStatusNode = memo(({ data, selected }: ReadOnlyStatusNodeProps) =>
         <Handle type="target" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Bottom} id="BOTTOM_RIGHT" style={{ ...handleStyle, left: '75%', opacity: 0, background: colors.text }} />
 
-        {/* Left ports - stacked source and target */}
         <Handle type="target" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
         <Handle type="source" position={Position.Left} id="LEFT_TOP" style={{ ...handleStyle, top: '25%', opacity: 0, background: colors.text }} />
         <Handle type="target" position={Position.Left} id="LEFT_CENTER" style={{ ...handleStyle, top: '50%', opacity: 0, background: colors.text }} />
@@ -91,8 +90,7 @@ ReadOnlyStatusNode.displayName = 'ReadOnlyStatusNode';
 
 export default ReadOnlyStatusNode;
 
-// Styles - exact same as StatusNode.tsx
-const nodeContainerStyle: React.CSSProperties = {
+const nodeContainerStyle: CSSProperties = {
   background: '#fff',
   border: '2px solid #EAECF0',
   borderRadius: 8,
@@ -101,20 +99,21 @@ const nodeContainerStyle: React.CSSProperties = {
   overflow: 'hidden',
 };
 
-const headerStyle: React.CSSProperties = {
+const headerStyle: CSSProperties = {
   padding: '10px 12px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  gap: 8,
   borderBottom: '1px solid rgba(0,0,0,0.1)',
 };
 
-const bodyStyle: React.CSSProperties = {
+const bodyStyle: CSSProperties = {
   padding: '12px',
   minHeight: 60,
 };
 
-const handleStyle: React.CSSProperties = {
+const handleStyle: CSSProperties = {
   width: 10,
   height: 10,
   border: '2px solid #fff',
