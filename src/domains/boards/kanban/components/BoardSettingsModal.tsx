@@ -23,13 +23,16 @@ import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import DraggableStatusChip from '../../../../shared/components/DraggableStatusChip';
 import { getToken } from '../../../../shared/lib/auth';
 import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
+import MatrixCheckbox from '../../../../shared/components/MatrixCheckbox';
+import { isDefaultAssigneeFilterCurrentUser } from '../../../../shared/lib/kanbanBoardConfiguration';
 
 type Board = {
   id: string;
   name: string;
   type: string;
   workspaceId: string;
-  configuration: any;
+  configuration: unknown;
+  defaultAssigneeFilterCurrentUser?: boolean;
   columns: Array<{
     id: string;
     name: string;
@@ -282,6 +285,11 @@ export default function BoardSettingsModal({
   onBoardUpdated: () => void;
 }) {
   const [boardName, setBoardName] = useState(board.name);
+  const [defaultAssigneeFilter, setDefaultAssigneeFilter] = useState(
+    () =>
+      board.defaultAssigneeFilterCurrentUser ??
+      isDefaultAssigneeFilterCurrentUser(board.configuration)
+  );
   const initialColumns: ColumnLocal[] = useMemo(
     () =>
       board.columns
@@ -412,7 +420,10 @@ export default function BoardSettingsModal({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ name: boardName }),
+        body: JSON.stringify({
+          name: boardName,
+          configuration: { defaultAssigneeFilterCurrentUser: defaultAssigneeFilter },
+        }),
       });
 
       const originalById = new Map(board.columns.map((c) => [c.id, c]));
@@ -551,6 +562,22 @@ export default function BoardSettingsModal({
               marginBottom: 20,
             }}
           />
+
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20, maxWidth: 560 }}>
+            <MatrixCheckbox
+              checked={defaultAssigneeFilter}
+              onChange={setDefaultAssigneeFilter}
+              aria-label="Default assignee filter: current user"
+              title="When enabled, sidebar links open this board filtered to activities assigned to you"
+            />
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>Default assignee filter (myself)</div>
+              <div style={{ fontSize: 12, color: '#667085', marginTop: 4, lineHeight: 1.45 }}>
+                When enabled, opening this board from the workspace sidebar includes assigneeIds=currentUser in the
+                URL. Users can still clear the filter on the board.
+              </div>
+            </div>
+          </div>
 
           <DndContext
             sensors={sensors}

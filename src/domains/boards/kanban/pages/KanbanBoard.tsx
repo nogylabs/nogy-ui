@@ -703,13 +703,14 @@ function Column({
         width: '280px',
         minWidth: '280px',
         background,
-        border: '1px solid #EAECF0',
         borderRadius: '8px',
         display: 'flex',
         flexDirection: 'column',
         opacity: isOver && canDrop ? 0.8 : 1,
-        borderColor: isOver && canDrop ? '#3B82F6' : '#EAECF0',
-        borderTop: column.color ? `4px solid ${column.color}` : undefined,
+        borderTop: column.color ? `4px solid ${column.color}` : '1px solid #EAECF0',
+        borderRight: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderBottom: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderLeft: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
         boxSizing: 'border-box',
       }}
     >
