@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog } from 'lucide-react';
+import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
@@ -11,7 +11,13 @@ import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import ActionButton from '../ActionButton';
 import { showToast } from '../toast';
 
-export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
+export default function Topbar({
+  sidebarCollapsed,
+  onOpenOnboardingTasks,
+}: {
+  sidebarCollapsed: boolean;
+  onOpenOnboardingTasks?: () => void;
+}) {
   const [, setIdentityTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -125,6 +131,18 @@ export default function Topbar({ sidebarCollapsed }: { sidebarCollapsed: boolean
                 <User size={16} /> Manage Account
               </div>
               <div style={menuDivider} />
+              {onOpenOnboardingTasks ? (
+                <div
+                  style={menuItem}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onOpenOnboardingTasks();
+                  }}
+                >
+                  <ListChecks size={16} /> Onboarding tasks
+                </div>
+              ) : null}
+              {onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out
               </div>
