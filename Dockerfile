@@ -1,5 +1,6 @@
+# syntax=docker/dockerfile:1
 # Frontend Dockerfile for NoGira UI
-FROM node:20-alpine AS build
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 
 WORKDIR /app
 
@@ -11,12 +12,12 @@ ENV CI=true
 # Minimal system deps for cross-platform compatibility (optional)
 RUN apk add --no-cache git ca-certificates
 
-# Use buildx-provided TARGETARCH to map to npm arch flag
-ARG TARGETARCH
-ENV TARGETARCH=${TARGETARCH}
+# Match npm native deps to the build stage CPU (BUILDPLATFORM), not final image arch
+ARG BUILDARCH
+ENV BUILDARCH=${BUILDARCH}
 
 COPY package*.json ./
-RUN ARCH_FLAG="$( [ "$TARGETARCH" = "amd64" ] && echo x64 || echo arm64 )" \
+RUN ARCH_FLAG="$( [ "$BUILDARCH" = "amd64" ] && echo x64 || echo arm64 )" \
     && echo "Installing deps for arch=$ARCH_FLAG" \
     && npm ci --platform=linux --arch=$ARCH_FLAG
 
