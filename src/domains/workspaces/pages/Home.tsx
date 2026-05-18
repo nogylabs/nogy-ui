@@ -56,12 +56,12 @@ type HomeSummary = {
   workspaceCount: number;
   totalActivities: number;
   activeActivities: number;
-  teamMembers: number;
+  activeUsers: number;
   completedThisWeek: number;
   statFooters: {
     totalActivitiesPercent: number;
     workspacesDelta: number;
-    teamDelta: number;
+    activeUsersDelta: number;
     completedWeekPercent: number;
   };
   topWorkspaces: ApiWorkspaceRow[];
@@ -191,6 +191,14 @@ export default function Home() {
 
   const stats = useMemo(() => {
     const s = summary;
+    const activeUsers =
+      s?.activeUsers ??
+      (s as HomeSummary & { teamMembers?: number } | null)?.teamMembers ??
+      0;
+    const activeUsersDelta =
+      s?.statFooters.activeUsersDelta ??
+      (s?.statFooters as { teamDelta?: number } | undefined)?.teamDelta ??
+      0;
     const StatsIcon = {
       Activity,
       Users,
@@ -220,11 +228,11 @@ export default function Home() {
         color: '#6D28D9',
       },
       {
-        title: 'Team Members',
-        value: s ? String(s.teamMembers) : '0',
-        extraHint: 'Teams coming soon',
-        deltaText: foot ? formatFooterInt(foot.teamDelta) : '+0',
-        deltaNonNegative: true,
+        title: 'Active Users',
+        value: s ? String(activeUsers) : '—',
+        extraHint: null as string | null,
+        deltaText: foot ? formatFooterInt(activeUsersDelta) : '—',
+        deltaNonNegative: foot ? activeUsersDelta >= 0 : false,
         icon: StatsIcon.Users,
         color: '#027A48',
       },
@@ -428,7 +436,7 @@ export default function Home() {
           <QuickActivitiesPanel
             title="Recent Activities"
             subtitle="Latest updates across your workspaces"
-            viewAllHref="/home/filters"
+            viewAllHref="/home/search?sort=updatedAt%3Adesc"
             maxRows={3}
             activities={summary.recentActivities}
           />
