@@ -536,7 +536,7 @@ export default function BoardSettingsModal({
           }}
         >
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#111827' }}>Configure Kanban board</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#111827' }}>Configure columns in board</h2>
             <p style={{ margin: '6px 0 0', fontSize: 13, color: '#667085' }}>
               Drag columns to reorder · Drag statuses onto a column (or pool to unassign) · inspired by NoGiraSample
             </p>

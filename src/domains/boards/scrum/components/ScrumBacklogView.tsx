@@ -1,0 +1,530 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import { Play, Plus, X } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import ActionButton from '../../../../shared/components/ActionButton';
+import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
+import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
+import ScrumTaskCard from './ScrumTaskCard';
+import CloseSprintModal from './modals/CloseSprintModal';
+import StartSprintModal from './modals/StartSprintModal';
+
+const BACKLOG_DROP = 'scrum-drop-backlog';
+const SPRINT_DROP = 'scrum-drop-sprint';
+
+type Props = {
+  sprints: ScrumSprint[];
+  tasks: ScrumTask[];
+  team: ScrumTeamMember[];
+  onUpdateSprints: (s: ScrumSprint[]) => void;
+  onUpdateTasks: (t: ScrumTask[]) => void;
+  onCloseWithReview: (sprint: ScrumSprint) => void;
+};
+
+export default function ScrumBacklogView({
+  sprints,
+  tasks,
+  team,
+  onUpdateSprints,
+  onUpdateTasks,
+  onCloseWithReview,
+}: Props) {
+  const [showStart, setShowStart] = useState(false);
+  const [showClose, setShowClose] = useState(false);
+  const [selectedBacklog, setSelectedBacklog] = useState<Set<string>>(new Set());
+  const [selectedSprint, setSelectedSprint] = useState<Set<string>>(new Set());
+  const [filterBacklogAssignees, setFilterBacklogAssignees] = useState<Set<string>>(new Set());
+  const [filterSprintAssignees, setFilterSprintAssignees] = useState<Set<string>>(new Set());
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  const activeSprint = sprints.find((s) => s.status === 'active');
+  const planningSprint = sprints.find((s) => s.status === 'planning');
+
+  const backlogTasks = useMemo(() => tasks.filter((t) => !t.sprintId), [tasks]);
+  const sprintTasks = useMemo(
+    () => (activeSprint ? tasks.filter((t) => t.sprintId === activeSprint.id) : []),
+    [tasks, activeSprint]
+  );
+
+  const visibleBacklog = filterByAssignees(backlogTasks, filterBacklogAssignees);
+  const visibleSprint = filterByAssignees(sprintTasks, filterSprintAssignees);
+
+  const moveTasks = (ids: string[], toSprint: boolean) => {
+    const targetId = toSprint ? activeSprint?.id ?? planningSprint?.id : undefined;
+    if (toSprint && !targetId) return;
+    onUpdateTasks(
+      tasks.map((t) => (ids.includes(t.id) ? { ...t, sprintId: toSprint ? targetId : undefined } : t))
+    );
+    setSelectedBacklog(new Set());
+    setSelectedSprint(new Set());
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveDragId(null);
+    const { active, over } = event;
+    if (!over) return;
+    const task = tasks.find((t) => t.id === active.id);
+    if (!task) return;
+    const selectedIds = task.sprintId
+      ? selectedSprint.has(task.id)
+        ? Array.from(selectedSprint)
+        : [task.id]
+      : selectedBacklog.has(task.id)
+        ? Array.from(selectedBacklog)
+        : [task.id];
+
+    if (over.id === SPRINT_DROP && !task.sprintId && (activeSprint || planningSprint)) {
+      moveTasks(selectedIds, true);
+    } else if (over.id === BACKLOG_DROP && task.sprintId) {
+      moveTasks(selectedIds, false);
+    }
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id));
+  };
+
+  const dragTask = activeDragId ? tasks.find((t) => t.id === activeDragId) : null;
+  const dragCount = dragTask?.sprintId
+    ? selectedSprint.has(dragTask.id)
+      ? selectedSprint.size
+      : 1
+    : dragTask && selectedBacklog.has(dragTask.id)
+      ? selectedBacklog.size
+      : 1;
+
+  const handleStartSprint = (data: {
+    name: string;
+    durationWeeks: number;
+    goal: string;
+    startDate: string;
+    endDate: string;
+  }) => {
+    if (!planningSprint) return;
+    const planningTasks = tasks.filter((t) => t.sprintId === planningSprint.id);
+    onUpdateSprints(
+      sprints.map((s) => {
+        if (s.id === planningSprint.id) {
+          return {
+            ...s,
+            name: data.name,
+            goal: data.goal,
+            durationWeeks: data.durationWeeks,
+            status: 'active' as const,
+            startDate: data.startDate,
+            endDate: data.endDate,
+            totalTasks: planningTasks.length,
+            completedTasks: planningTasks.filter((t) => t.done || t.status === 'done').length,
+          };
+        }
+        if (s.status === 'active') return { ...s, status: 'completed' as const };
+        return s;
+      })
+    );
+    setShowStart(false);
+  };
+
+  const memberByName = (name: string) => team.find((m) => m.name === name);
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+    >
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', background: '#F9FAFB' }}>
+        <BacklogColumn
+          title="Sprint Backlog"
+          tasks={visibleBacklog}
+          team={team}
+          selected={selectedBacklog}
+          filterAssignees={filterBacklogAssignees}
+          onToggleAssigneeFilter={(name) =>
+            toggleAssigneeFilter(name, filterBacklogAssignees, setFilterBacklogAssignees)
+          }
+          onToggle={(id) => toggleSet(id, selectedBacklog, setSelectedBacklog)}
+          dropId={BACKLOG_DROP}
+          actionLabel="Add"
+          actionIcon={Plus}
+          onAction={() => moveTasks(Array.from(selectedBacklog), true)}
+          actionDisabled={selectedBacklog.size === 0 || (!activeSprint && !planningSprint)}
+          memberByName={memberByName}
+        />
+        <SprintColumn
+          activeSprint={activeSprint}
+          tasks={visibleSprint}
+          team={team}
+          selected={selectedSprint}
+          filterAssignees={filterSprintAssignees}
+          onToggleAssigneeFilter={(name) =>
+            toggleAssigneeFilter(name, filterSprintAssignees, setFilterSprintAssignees)
+          }
+          onToggle={(id) => toggleSet(id, selectedSprint, setSelectedSprint)}
+          dropId={SPRINT_DROP}
+          onStart={() => setShowStart(true)}
+          onClose={() => setShowClose(true)}
+          onCompleteReview={() => activeSprint && onCloseWithReview(activeSprint)}
+          onRemove={() => moveTasks(Array.from(selectedSprint), false)}
+          removeDisabled={selectedSprint.size === 0}
+          memberByName={memberByName}
+        />
+      </div>
+
+      <DragOverlay>
+        {dragTask ? (
+          <ScrumTaskCard
+            task={dragTask}
+            selected
+            onToggleSelect={() => {}}
+            dragCount={dragCount}
+            assigneeUserId={dragTask.assigneeId}
+            assigneeEmail={memberByName(dragTask.assigneeName)?.email}
+          />
+        ) : null}
+      </DragOverlay>
+
+      {showStart && (
+        <StartSprintModal defaultName={planningSprint?.name} onClose={() => setShowStart(false)} onStart={handleStartSprint} />
+      )}
+      {showClose && activeSprint && (
+        <CloseSprintModal
+          sprint={activeSprint}
+          onClose={() => setShowClose(false)}
+          onCloseSprint={() => setShowClose(false)}
+          onCloseWithReview={() => {
+            setShowClose(false);
+            onCloseWithReview(activeSprint);
+          }}
+        />
+      )}
+    </DndContext>
+  );
+}
+
+function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => void) {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  update(next);
+}
+
+function filterByAssignees(list: ScrumTask[], selected: Set<string>) {
+  if (selected.size === 0) return list;
+  return list.filter((t) => selected.has(t.assigneeName));
+}
+
+function toggleAssigneeFilter(name: string, current: Set<string>, update: (s: Set<string>) => void) {
+  const next = new Set(current);
+  if (next.has(name)) next.delete(name);
+  else next.add(name);
+  update(next);
+}
+
+function BacklogColumn({
+  title,
+  tasks,
+  team,
+  selected,
+  filterAssignees,
+  onToggleAssigneeFilter,
+  onToggle,
+  dropId,
+  actionLabel,
+  actionIcon: ActionIcon,
+  onAction,
+  actionDisabled,
+  memberByName,
+}: {
+  title: string;
+  tasks: ScrumTask[];
+  team: ScrumTeamMember[];
+  selected: Set<string>;
+  filterAssignees: Set<string>;
+  onToggleAssigneeFilter: (name: string) => void;
+  onToggle: (id: string) => void;
+  dropId: string;
+  actionLabel: string;
+  actionIcon: typeof Plus;
+  onAction: () => void;
+  actionDisabled: boolean;
+  memberByName: (name: string) => ScrumTeamMember | undefined;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: dropId });
+  const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', borderRight: '1px solid #EAECF0', minWidth: 0 }}>
+      <ColumnHeader
+        title={title}
+        tasks={tasks}
+        storyPoints={storyPoints}
+        team={team}
+        filterAssignees={filterAssignees}
+        onToggleAssigneeFilter={onToggleAssigneeFilter}
+        actionLabel={actionLabel}
+        actionIcon={ActionIcon}
+        onAction={onAction}
+        actionDisabled={actionDisabled}
+      />
+      <div
+        ref={setNodeRef}
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: 16,
+          background: isOver ? '#EFF8FF' : 'transparent',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {tasks.map((t) => (
+            <ScrumTaskCard
+              key={t.id}
+              task={t}
+              selected={selected.has(t.id)}
+              onToggleSelect={() => onToggle(t.id)}
+              dragCount={selected.has(t.id) ? selected.size : 1}
+              assigneeUserId={t.assigneeId ?? memberByName(t.assigneeName)?.userId}
+              assigneeEmail={memberByName(t.assigneeName)?.email}
+            />
+          ))}
+          {tasks.length === 0 && <p style={{ fontSize: 13, color: '#98A2B3', margin: 0 }}>No activities</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SprintColumn({
+  activeSprint,
+  tasks,
+  team,
+  selected,
+  filterAssignees,
+  onToggleAssigneeFilter,
+  onToggle,
+  dropId,
+  onStart,
+  onClose,
+  onCompleteReview,
+  onRemove,
+  removeDisabled,
+  memberByName,
+}: {
+  activeSprint?: ScrumSprint;
+  tasks: ScrumTask[];
+  team: ScrumTeamMember[];
+  selected: Set<string>;
+  filterAssignees: Set<string>;
+  onToggleAssigneeFilter: (name: string) => void;
+  onToggle: (id: string) => void;
+  dropId: string;
+  onStart: () => void;
+  onClose: () => void;
+  onCompleteReview: () => void;
+  onRemove: () => void;
+  removeDisabled: boolean;
+  memberByName: (name: string) => ScrumTeamMember | undefined;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: dropId });
+  const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ padding: '16px 16px 0', borderBottom: '1px solid #EAECF0', background: '#fff' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{activeSprint ? activeSprint.name : 'No Active Sprint'}</h2>
+            {activeSprint && (
+              <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, border: '1px solid #12B76A', color: '#027A48' }}>
+                active
+              </span>
+            )}
+          </div>
+          <ActionButton
+            text="Remove"
+            icon={X}
+            color="gray"
+            onClick={onRemove}
+            enabled={!removeDisabled}
+          />
+        </div>
+        {activeSprint && (
+          <ColumnHeader
+            title=""
+            hideTitle
+            tasks={tasks}
+            storyPoints={storyPoints}
+            team={team}
+            filterAssignees={filterAssignees}
+            onToggleAssigneeFilter={onToggleAssigneeFilter}
+          />
+        )}
+      </div>
+      <div
+        ref={setNodeRef}
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: 16,
+          background: isOver ? '#EFF8FF' : '#fff',
+        }}
+      >
+        {activeSprint ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {tasks.map((t) => (
+              <ScrumTaskCard
+                key={t.id}
+                task={t}
+                selected={selected.has(t.id)}
+                onToggleSelect={() => onToggle(t.id)}
+                dragCount={selected.has(t.id) ? selected.size : 1}
+                assigneeUserId={t.assigneeId ?? memberByName(t.assigneeName)?.userId}
+                assigneeEmail={memberByName(t.assigneeName)?.email}
+              />
+            ))}
+            {tasks.length === 0 && <p style={{ fontSize: 13, color: '#98A2B3', margin: 0 }}>No activities in sprint</p>}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#667085' }}>
+            <div style={{ textAlign: 'center' }}>
+              <p style={{ marginBottom: 16 }}>No active sprint</p>
+              <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} />
+            </div>
+          </div>
+        )}
+      </div>
+      <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: '#fff' }}>
+        {activeSprint ? (
+          <>
+            <ActionButton text="Close Sprint" color="gray" onClick={onClose} />
+            <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
+          </>
+        ) : (
+          <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ColumnHeader({
+  title,
+  hideTitle,
+  tasks,
+  storyPoints,
+  team,
+  filterAssignees,
+  onToggleAssigneeFilter,
+  actionLabel,
+  actionIcon: ActionIcon,
+  onAction,
+  actionDisabled,
+}: {
+  title: string;
+  hideTitle?: boolean;
+  tasks: ScrumTask[];
+  storyPoints: number;
+  team: ScrumTeamMember[];
+  filterAssignees: Set<string>;
+  onToggleAssigneeFilter: (name: string) => void;
+  actionLabel?: string;
+  actionIcon?: typeof Plus;
+  onAction?: () => void;
+  actionDisabled?: boolean;
+}) {
+  const filterActive = filterAssignees.size > 0;
+
+  return (
+    <div style={{ padding: hideTitle ? '0 0 12px' : '16px 16px 12px', borderBottom: hideTitle ? 'none' : '1px solid #EAECF0', background: '#fff' }}>
+      {!hideTitle && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{title}</h2>
+          {actionLabel && ActionIcon && onAction ? (
+            <ActionButton text={actionLabel} icon={ActionIcon} color="gray" onClick={onAction} enabled={!actionDisabled} />
+          ) : null}
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {team.map((m) => {
+            const selected = filterAssignees.has(m.name);
+            return (
+              <AssigneeAvatar
+                key={m.id}
+                member={m}
+                selected={selected}
+                dimmed={filterActive && !selected}
+                onClick={() => onToggleAssigneeFilter(m.name)}
+              />
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 12, fontSize: 13, color: '#667085' }}>
+          <span>{tasks.length} Activities</span>
+          <span>{storyPoints} Stories</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AssigneeAvatar({
+  member,
+  selected,
+  dimmed,
+  onClick,
+}: {
+  member: ScrumTeamMember;
+  selected: boolean;
+  dimmed?: boolean;
+  onClick: () => void;
+}) {
+  const blob = useUserAvatarObjectUrl(member.userId, member.avatarFileId ?? undefined);
+  const src = member.userId
+    ? resolveUserAvatarSrc({ userId: member.userId, avatarFileId: member.avatarFileId ?? undefined }, blob)
+    : undefined;
+  const initials = member.name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={member.name}
+      style={{
+        width: 32,
+        height: 32,
+        borderRadius: '50%',
+        padding: 0,
+        border: selected ? '2px solid #3B82F6' : '2px solid transparent',
+        boxShadow: selected ? '0 0 0 2px #EFF8FF' : 'none',
+        opacity: dimmed ? 0.4 : selected ? 1 : 0.85,
+        cursor: 'pointer',
+        overflow: 'hidden',
+        background: '#E4E7EC',
+      }}
+    >
+      {src ? (
+        <img src={src} alt="" width={32} height={32} style={{ display: 'block', objectFit: 'cover' }} />
+      ) : (
+        <span style={{ fontSize: 11, fontWeight: 600, color: '#475467', lineHeight: '28px' }}>{initials}</span>
+      )}
+    </button>
+  );
+}

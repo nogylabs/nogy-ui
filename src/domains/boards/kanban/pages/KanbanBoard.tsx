@@ -17,6 +17,7 @@ import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
+import ScrumBoard from '../../scrum/pages/ScrumBoard';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
 import { getCurrentUser, getToken, IDENTITY_USER_UPDATED_EVENT } from '../../../../shared/lib/auth';
@@ -381,6 +382,10 @@ export default function KanbanBoard() {
         <p>Board not found</p>
       </div>
     );
+  }
+
+  if (board.type === 'SCRUM') {
+    return <ScrumBoard workspaceId={workspaceId!} boardId={boardId!} initialBoard={board} />;
   }
 
   if (board.type !== 'KANBAN') {
