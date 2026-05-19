@@ -5,6 +5,7 @@ import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
+import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
 import { workspaceBoardPath } from '../../lib/kanbanBoardViewerQuery';
@@ -244,7 +245,7 @@ export default function Layout() {
               onClick={() => navigate('/home')}
               style={brandButtonStyle}
             >
-              <span style={brandMarkStyle}>N</span>
+              <NogiraBrandMark size={24} borderRadius={6} />
               <span>NoGira</span>
             </button>
           )}
@@ -495,19 +496,6 @@ const brandButtonStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 8,
   color: '#111827',
-};
-
-const brandMarkStyle: React.CSSProperties = {
-  width: 24,
-  height: 24,
-  borderRadius: 6,
-  background: '#111827',
-  color: '#fff',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: 12,
-  fontWeight: 700,
 };
 
 const sidebarToggleStyle: React.CSSProperties = {
