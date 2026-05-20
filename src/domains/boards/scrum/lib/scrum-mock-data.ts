@@ -43,6 +43,7 @@ export const INITIAL_SPRINTS: ScrumSprint[] = [
 export const INITIAL_TASKS: ScrumTask[] = [
   {
     id: 'DEV-1454',
+    key: 'DEV-1454',
     title: 'Export Comment to project',
     description: 'Add export functionality for comments',
     assigneeName: 'Sarah Johnson',
@@ -53,6 +54,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-1455',
+    key: 'DEV-1455',
     title: 'Document the project',
     description: 'Create comprehensive project documentation',
     assigneeName: 'Mike Chen',
@@ -63,6 +65,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-1456',
+    key: 'DEV-1456',
     title: 'Integrate Webpack into project',
     description: 'Set up Webpack build configuration',
     assigneeName: 'Emily Davis',
@@ -73,6 +76,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-2001',
+    key: 'DEV-2001',
     title: 'Sprint board column mapping',
     description: 'Align SCRUM active sprint with Kanban columns',
     assigneeName: 'Sarah Johnson',
@@ -84,6 +88,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-2002',
+    key: 'DEV-2002',
     title: 'Ceremony modal flow',
     description: 'Close with review phases',
     assigneeName: 'Mike Chen',
@@ -95,6 +100,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-2003',
+    key: 'DEV-2003',
     title: 'Metrics overview cards',
     description: 'PDF page 7 layout',
     assigneeName: 'Emily Davis',
@@ -106,6 +112,7 @@ export const INITIAL_TASKS: ScrumTask[] = [
   },
   {
     id: 'DEV-2004',
+    key: 'DEV-2004',
     title: 'Fix login redirect',
     description: 'Regression from NG-116',
     assigneeName: 'James Wilson',

@@ -8,6 +8,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { resolveBoardColumnColor } from '../../shared/board-column-colors';
 import ActivityCard from '../../kanban/components/ActivityCard';
 import {
   getActivitiesForColumn,
@@ -158,7 +159,10 @@ function KanbanColumn({
         display: 'flex',
         flexDirection: 'column',
         opacity: isOver && canDrop ? 0.8 : 1,
-        borderTop: column.color ? `4px solid ${column.color}` : '1px solid #EAECF0',
+        borderTop: (() => {
+          const c = resolveBoardColumnColor(column);
+          return c ? `4px solid ${c}` : '1px solid #EAECF0';
+        })(),
         border: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
         boxSizing: 'border-box',
       }}

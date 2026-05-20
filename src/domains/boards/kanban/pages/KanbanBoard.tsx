@@ -19,6 +19,8 @@ import KanbanToolbar from '../components/KanbanToolbar';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
 import ScrumBoard from '../../scrum/pages/ScrumBoard';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
+import { formatBoardToolbarTitle } from '../../shared/board-display';
+import { resolveBoardColumnColor } from '../../shared/board-column-colors';
 import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
 import { getCurrentUser, getToken, IDENTITY_USER_UPDATED_EVENT } from '../../../../shared/lib/auth';
 import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-filter';
@@ -93,6 +95,7 @@ export default function KanbanBoard() {
   const [meId, setMeId] = useState<string | null>(() => getCurrentUser()?.id ?? null);
   const [loading, setLoading] = useState(true);
   const [board, setBoard] = useState<Board | null>(null);
+  const [workspaceSlug, setWorkspaceSlug] = useState('');
   const [activities, setActivities] = useState<Activity[]>([]);
   const [validStatuses, setValidStatuses] = useState<Record<string, ActivityStatus[]>>({});
   const [workspaceStatuses, setWorkspaceStatuses] = useState<ActivityStatus[]>([]);
@@ -174,6 +177,12 @@ export default function KanbanBoard() {
       fetchActivities();
       fetchSearchFilterOptions();
       fetchWorkspaceStatuses();
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      fetch(`${base}/api/workspaces/${workspaceId}`, { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((ws) => setWorkspaceSlug(ws?.slug ?? ''))
+        .catch(console.error);
     }
   }, [workspaceId, boardId]);
 
@@ -407,7 +416,7 @@ export default function KanbanBoard() {
     <BoardLayoutShell
       toolbar={
         <KanbanToolbar
-          boardName={board.name}
+          boardName={formatBoardToolbarTitle(workspaceSlug, board.name)}
           sortBy={sortBy}
           showSortMenu={showSortMenu}
           onBack={() => navigate(`/workspaces/${workspaceId}`)}
@@ -712,7 +721,10 @@ function Column({
         display: 'flex',
         flexDirection: 'column',
         opacity: isOver && canDrop ? 0.8 : 1,
-        borderTop: column.color ? `4px solid ${column.color}` : '1px solid #EAECF0',
+        borderTop: (() => {
+          const c = resolveBoardColumnColor(column);
+          return c ? `4px solid ${c}` : '1px solid #EAECF0';
+        })(),
         borderRight: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
         borderBottom: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
         borderLeft: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',

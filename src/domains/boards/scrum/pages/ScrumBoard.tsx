@@ -11,8 +11,10 @@ import type { UserSelectorOption } from '../../../../shared/components/UserSelec
 import type { ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import type { StatusTagOption } from '../../../../shared/components/StatusTagSelector';
 import { createDndHandlers, SortOption } from '../../kanban/lib/kanban-dnd';
-import type { ScrumViewMode, ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
-import { INITIAL_SPRINTS, INITIAL_TASKS_WITH_ASSIGNEES, INITIAL_TEAM } from '../lib/scrum-mock-data';
+import type { ScrumViewMode, ScrumSprint, ScrumTask } from '../lib/scrum-types';
+import { formatBoardToolbarTitle } from '../../shared/board-display';
+import { fetchWorkspaceSlug } from '../api/scrum-api';
+import { useScrumBoardData } from '../hooks/useScrumBoardData';
 import ScrumBacklogView from '../components/ScrumBacklogView';
 import ScrumMetricsView from '../components/ScrumMetricsView';
 import ScrumActiveSprintView from '../components/ScrumActiveSprintView';
@@ -73,9 +75,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<ScrumViewMode>('backlog');
   const [board, setBoard] = useState<Board>(initialBoard);
-  const [sprints, setSprints] = useState<ScrumSprint[]>(() => INITIAL_SPRINTS.map((s) => ({ ...s })));
-  const [tasks, setTasks] = useState<ScrumTask[]>(() => INITIAL_TASKS_WITH_ASSIGNEES.map((t) => ({ ...t })));
-  const [team] = useState<ScrumTeamMember[]>(INITIAL_TEAM);
+  const [workspaceSlug, setWorkspaceSlug] = useState('');
+  const scrum = useScrumBoardData(boardId, workspaceId);
+  const boardToolbarTitle = formatBoardToolbarTitle(workspaceSlug, board.name);
   const [reviewSprint, setReviewSprint] = useState<ScrumSprint | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,6 +201,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     fetchWorkspaceStatuses();
     fetchSearchFilterOptions();
     fetchActivities();
+    void fetchWorkspaceSlug(workspaceId).then(setWorkspaceSlug).catch(console.error);
   }, [workspaceId, boardId]);
 
   const getValidTransitions = async (activityId: string) => {
@@ -256,18 +259,19 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     );
   }, [activities, resolvedAssigneeFilter, resolvedReporterFilter, filterTypeKeys, filterStatusKeys, boardActivityFilter]);
 
-  const activeSprint = sprints.find((s) => s.status === 'active');
-  const sprintActivityKeys = new Set(
-    tasks.filter((t) => t.sprintId === activeSprint?.id).map((t) => t.id)
+  const activeSprintActivityIds = useMemo(
+    () => new Set(scrum.sprintTasks.map((t) => t.id)),
+    [scrum.sprintTasks],
   );
+
   const sprintActivities = useMemo(() => {
-    const matched = displayActivities.filter((a) => sprintActivityKeys.has(a.key));
-    return matched.length > 0 ? matched : displayActivities;
-  }, [displayActivities, sprintActivityKeys]);
+    if (!scrum.activeSprint) return [];
+    return displayActivities.filter((a) => activeSprintActivityIds.has(a.id));
+  }, [displayActivities, activeSprintActivityIds, scrum.activeSprint]);
 
   const toolbar = (
     <KanbanToolbar
-      boardName={board.name}
+      boardName={boardToolbarTitle}
       sortBy={sortBy}
       showSortMenu={showSortMenu}
       onBack={() => navigate(`/workspaces/${workspaceId}`)}
@@ -322,25 +326,50 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   );
 
   let body: ReactNode;
-  if (loading && viewMode === 'activeSprint') {
+  if ((loading || scrum.loading) && viewMode === 'activeSprint') {
     body = <p style={{ padding: 24 }}>Loading activities…</p>;
   } else if (viewMode === 'backlog') {
-    body = (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <ScrumBacklogView
-          sprints={sprints}
-          tasks={tasks}
-          team={team}
-          onUpdateSprints={setSprints}
-          onUpdateTasks={setTasks}
-          onCloseWithReview={(s) => setReviewSprint(s)}
-        />
+    body = scrum.loading ? (
+      <p style={{ padding: 24 }}>Loading backlog…</p>
+    ) : (
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <ScrumBacklogView
+            sprints={scrum.sprints}
+            backlogTasks={scrum.backlogTasks}
+            sprintTasks={scrum.sprintTasks}
+            team={scrum.team}
+            activeSprint={scrum.activeSprint}
+            planningSprint={scrum.planningSprint}
+            onAddToSprint={scrum.addToSprint}
+            onRemoveFromSprint={scrum.removeFromSprint}
+            onStartSprint={scrum.startSprint}
+            onCloseWithReview={(s) => setReviewSprint(s)}
+            workspaceId={workspaceId}
+            storyPointsFieldId={scrum.storyPointsFieldId}
+            assigneeOptions={scrum.assigneeOptions}
+            assigneePickerUsers={scrum.assigneePickerUsers}
+            onTaskUpdated={() => void scrum.refresh()}
+            selectedActivityId={expandedActivityId}
+            onActivityClick={setExpandedActivityId}
+          />
+        </div>
+        {useSplitDetailPanel && expandedActivityId && (
+          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
+            <ActivityDetailPanel
+              activityId={expandedActivityId}
+              onClose={() => setExpandedActivityId(null)}
+              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+            />
+          </div>
+        )}
       </div>
     );
   } else if (viewMode === 'metrics') {
+    const metricsTasks: ScrumTask[] = [...scrum.backlogTasks, ...scrum.sprintTasks];
     body = (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <ScrumMetricsView sprints={sprints} tasks={tasks} team={team} />
+        <ScrumMetricsView sprints={scrum.sprints} tasks={metricsTasks} team={scrum.team} />
       </div>
     );
   } else {
@@ -374,7 +403,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       <BoardLayoutShell toolbar={toolbar}>
         {body}
       </BoardLayoutShell>
-      {expandedActivityId && !useSplitDetailPanel && viewMode === 'activeSprint' && (
+      {expandedActivityId && !useSplitDetailPanel && (viewMode === 'activeSprint' || viewMode === 'backlog') && (
         <ActivityDetailModal
           activityId={expandedActivityId}
           onClose={() => setExpandedActivityId(null)}
@@ -400,21 +429,12 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       {reviewSprint && (
         <SprintReviewModal
           sprint={reviewSprint}
-          tasks={tasks}
-          team={team}
+          tasks={[...scrum.backlogTasks, ...scrum.sprintTasks]}
+          team={scrum.team}
           onClose={() => setReviewSprint(null)}
-          onComplete={(rollover) => {
-            const sid = reviewSprint.id;
-            setTasks((prev) =>
-              prev.map((t) => {
-                if (t.sprintId !== sid || t.done || t.status === 'done') return t.sprintId === sid ? { ...t, sprintId: undefined } : t;
-                if (rollover === 'backlog') return { ...t, sprintId: undefined };
-                const planning = sprints.find((s) => s.status === 'planning');
-                return planning ? { ...t, sprintId: planning.id } : { ...t, sprintId: undefined };
-              })
-            );
-            setSprints((prev) => prev.map((s) => (s.id === sid ? { ...s, status: 'completed' as const } : s)));
+          onComplete={() => {
             setReviewSprint(null);
+            void scrum.refresh();
           }}
         />
       )}

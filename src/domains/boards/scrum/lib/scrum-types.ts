@@ -16,15 +16,19 @@ export interface ScrumSprint {
 
 export interface ScrumTask {
   id: string;
+  key: string;
   title: string;
   description: string;
   assigneeName: string;
   assigneeId?: string;
+  assigneeAvatarFileId?: string | null;
   priority: 'low' | 'medium' | 'high' | 'critical';
   storyPoints: number;
   status: string;
   sprintId?: string;
   type: 'feature' | 'bug' | 'task' | 'story';
+  activityTypeIcon?: string | null;
+  activityTypeColor?: string | null;
   done?: boolean;
 }
 
