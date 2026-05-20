@@ -17,13 +17,14 @@ import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarO
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
 import ScrumTaskCard from './ScrumTaskCard';
-import CloseSprintModal from './modals/CloseSprintModal';
+import { buildNextSprintName } from '../lib/sprint-name';
 import StartSprintModal from './modals/StartSprintModal';
 
 const BACKLOG_DROP = 'scrum-drop-backlog';
 const SPRINT_DROP = 'scrum-drop-sprint';
 
 type Props = {
+  boardName: string;
   sprints: ScrumSprint[];
   backlogTasks: ScrumTask[];
   sprintTasks: ScrumTask[];
@@ -32,6 +33,13 @@ type Props = {
   activeSprint?: ScrumSprint;
   onAddToSprint: (activityIds: string[]) => Promise<void>;
   onRemoveFromSprint: (activityIds: string[]) => Promise<void>;
+  onCreatePlannedSprint: (data: {
+    name: string;
+    durationWeeks: number;
+    goal: string;
+    startDate: string;
+    endDate: string;
+  }) => Promise<void>;
   onStartSprint: (data: {
     name: string;
     durationWeeks: number;
@@ -50,6 +58,7 @@ type Props = {
 };
 
 export default function ScrumBacklogView({
+  boardName,
   sprints,
   backlogTasks,
   sprintTasks,
@@ -58,6 +67,7 @@ export default function ScrumBacklogView({
   activeSprint,
   onAddToSprint,
   onRemoveFromSprint,
+  onCreatePlannedSprint,
   onStartSprint,
   onCloseWithReview,
   workspaceId,
@@ -68,8 +78,12 @@ export default function ScrumBacklogView({
   selectedActivityId = null,
   onActivityClick,
 }: Props) {
+  const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
-  const [showClose, setShowClose] = useState(false);
+  const defaultNewName = useMemo(
+    () => buildNextSprintName(boardName, sprints.map((s) => s.name)),
+    [boardName, sprints],
+  );
   const [selectedBacklog, setSelectedBacklog] = useState<Set<string>>(new Set());
   const [selectedSprint, setSelectedSprint] = useState<Set<string>>(new Set());
   const [filterBacklogAssignees, setFilterBacklogAssignees] = useState<Set<string>>(new Set());
@@ -130,6 +144,17 @@ export default function ScrumBacklogView({
     if (dragInSprint) return selectedSprint.has(dragTask.id) ? selectedSprint.size : 1;
     return selectedBacklog.has(dragTask.id) ? selectedBacklog.size : 1;
   })();
+
+  const handleCreateSprint = async (data: {
+    name: string;
+    durationWeeks: number;
+    goal: string;
+    startDate: string;
+    endDate: string;
+  }) => {
+    await onCreatePlannedSprint(data);
+    setShowNewSprint(false);
+  };
 
   const handleStartSprint = async (data: {
     name: string;
@@ -192,8 +217,8 @@ export default function ScrumBacklogView({
           onActivityClick={onActivityClick}
           onToggle={(id) => toggleSet(id, selectedSprint, setSelectedSprint)}
           dropId={SPRINT_DROP}
+          onCreateSprint={() => setShowNewSprint(true)}
           onStart={() => setShowStart(true)}
-          onClose={() => setShowClose(true)}
           onCompleteReview={() => activeSprint && onCloseWithReview(activeSprint)}
           onRemove={() => moveTasks(Array.from(selectedSprint), false)}
           removeDisabled={selectedSprint.size === 0}
@@ -221,22 +246,35 @@ export default function ScrumBacklogView({
         ) : null}
       </DragOverlay>
 
-      {showStart && (
-        <StartSprintModal defaultName={planningSprint?.name} onClose={() => setShowStart(false)} onStart={handleStartSprint} />
+      {showNewSprint && (
+        <StartSprintModal
+          mode="new"
+          defaultName={defaultNewName}
+          defaultGoal=""
+          onClose={() => setShowNewSprint(false)}
+          onStart={handleCreateSprint}
+        />
       )}
-      {showClose && activeSprint && (
-        <CloseSprintModal
-          sprint={activeSprint}
-          onClose={() => setShowClose(false)}
-          onCloseSprint={() => setShowClose(false)}
-          onCloseWithReview={() => {
-            setShowClose(false);
-            onCloseWithReview(activeSprint);
-          }}
+      {showStart && planningSprint && (
+        <StartSprintModal
+          mode="start"
+          defaultName={planningSprint.name}
+          defaultGoal={planningSprint.goal}
+          onClose={() => setShowStart(false)}
+          onStart={handleStartSprint}
         />
       )}
     </DndContext>
   );
+}
+
+function formatSprintDateRange(start?: string, end?: string): string | null {
+  if (!start && !end) return null;
+  const fmt = (iso: string) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  if (start && end) return `${fmt(start)} – ${fmt(end)}`;
+  if (start) return fmt(start);
+  return end ? fmt(end) : null;
 }
 
 function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => void) {
@@ -360,8 +398,8 @@ function SprintColumn({
   onToggleAssigneeFilter,
   onToggle,
   dropId,
+  onCreateSprint,
   onStart,
-  onClose,
   onCompleteReview,
   onRemove,
   removeDisabled,
@@ -383,8 +421,8 @@ function SprintColumn({
   onToggleAssigneeFilter: (userId: string) => void;
   onToggle: (id: string) => void;
   dropId: string;
+  onCreateSprint: () => void;
   onStart: () => void;
-  onClose: () => void;
   onCompleteReview: () => void;
   onRemove: () => void;
   removeDisabled: boolean;
@@ -401,27 +439,33 @@ function SprintColumn({
   const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
   const columnSprint = activeSprint ?? planningSprint;
   const statusBadge = activeSprint ? 'active' : planningSprint ? 'planning' : null;
+  const dateRangeLabel = columnSprint ? formatSprintDateRange(columnSprint.startDate, columnSprint.endDate) : null;
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <div style={{ padding: '16px 16px 0', borderBottom: '1px solid #EAECF0', background: '#fff' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
-              {columnSprint ? columnSprint.name : 'No Active Sprint'}
-            </h2>
-            {statusBadge && (
-              <span
-                style={{
-                  fontSize: 11,
-                  padding: '2px 8px',
-                  borderRadius: 4,
-                  border: `1px solid ${statusBadge === 'active' ? '#12B76A' : '#98A2B3'}`,
-                  color: statusBadge === 'active' ? '#027A48' : '#475467',
-                }}
-              >
-                {statusBadge}
-              </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+                {columnSprint ? columnSprint.name : 'No sprint'}
+              </h2>
+              {statusBadge && (
+                <span
+                  style={{
+                    fontSize: 11,
+                    padding: '2px 8px',
+                    borderRadius: 4,
+                    border: `1px solid ${statusBadge === 'active' ? '#12B76A' : '#98A2B3'}`,
+                    color: statusBadge === 'active' ? '#027A48' : '#475467',
+                  }}
+                >
+                  {statusBadge}
+                </span>
+              )}
+            </div>
+            {dateRangeLabel && (
+              <span style={{ fontSize: 13, color: '#667085' }}>{dateRangeLabel}</span>
             )}
           </div>
           <ActionButton
@@ -474,17 +518,14 @@ function SprintColumn({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#667085' }}>
             <div style={{ textAlign: 'center' }}>
               <p style={{ marginBottom: 16 }}>No sprint yet</p>
-              <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} />
+              <ActionButton text="Create Sprint" icon={Plus} color="black" onClick={onCreateSprint} />
             </div>
           </div>
         )}
       </div>
       <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: '#fff' }}>
         {activeSprint ? (
-          <>
-            <ActionButton text="Close Sprint" color="gray" onClick={onClose} />
-            <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
-          </>
+          <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
         ) : (
           <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} enabled={!!planningSprint} />
         )}

@@ -10,9 +10,11 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { ChevronLeft, GripVertical, Lightbulb, MessageSquare, Plus, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import ActionButton from '../../../../../shared/components/ActionButton';
+import { createRetroCardApi, fetchRetroCards, updateRetroCardApi } from '../../api/scrum-api';
+import { retroColumnFromApi, retroColumnToApi } from '../../lib/scrum-retro-columns';
 import type { RetroCard, RetroColumnKey } from '../../lib/scrum-types';
 
 const RETRO_COLUMN_DEFS: {
@@ -31,13 +33,14 @@ const RETRO_COLUMN_DEFS: {
 ];
 
 type Props = {
-  cards: RetroCard[];
-  onCardsChange: (cards: RetroCard[]) => void;
+  sprintId: string;
   onComplete: () => void;
   onBack: () => void;
 };
 
-export default function RetroBoardPhase({ cards, onCardsChange, onComplete, onBack }: Props) {
+export default function RetroBoardPhase({ sprintId, onComplete, onBack }: Props) {
+  const [cards, setCards] = useState<RetroCard[]>([]);
+  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Record<RetroColumnKey, string>>({
     wentWell: '',
     toImprove: '',
@@ -47,10 +50,38 @@ export default function RetroBoardPhase({ cards, onCardsChange, onComplete, onBa
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const addCard = (col: RetroColumnKey) => {
+  const loadCards = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await fetchRetroCards(sprintId);
+      setCards(
+        rows.map((r) => ({
+          id: r.id,
+          column: retroColumnFromApi(r.columnKey),
+          text: r.content,
+          votes: 0,
+        })),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [sprintId]);
+
+  useEffect(() => {
+    void loadCards();
+  }, [loadCards]);
+
+  const addCard = async (col: RetroColumnKey) => {
     const text = draft[col].trim();
     if (!text) return;
-    onCardsChange([...cards, { id: `r-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, column: col, text, votes: 0 }]);
+    const created = await createRetroCardApi(sprintId, {
+      columnKey: retroColumnToApi(col),
+      content: text,
+    });
+    setCards((prev) => [
+      ...prev,
+      { id: created.id, column: retroColumnFromApi(created.columnKey), text: created.content, votes: 0 },
+    ]);
     setDraft((d) => ({ ...d, [col]: '' }));
   };
 
@@ -61,7 +92,10 @@ export default function RetroBoardPhase({ cards, onCardsChange, onComplete, onBa
     const cardId = String(active.id);
     const targetCol = RETRO_COLUMN_DEFS.find((c) => c.dropId === over.id)?.key;
     if (!targetCol) return;
-    onCardsChange(cards.map((c) => (c.id === cardId ? { ...c, column: targetCol } : c)));
+    const card = cards.find((c) => c.id === cardId);
+    if (!card || card.column === targetCol) return;
+    setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, column: targetCol } : c)));
+    void updateRetroCardApi(sprintId, cardId, { columnKey: retroColumnToApi(targetCol) });
   };
 
   const activeCard = activeId ? cards.find((c) => c.id === activeId) : null;
@@ -75,6 +109,7 @@ export default function RetroBoardPhase({ cards, onCardsChange, onComplete, onBa
     >
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#667085' }}>
         Share your thoughts. Add cards and drag them between columns.
+        {loading ? ' Loading…' : ''}
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 16 }}>
@@ -85,7 +120,7 @@ export default function RetroBoardPhase({ cards, onCardsChange, onComplete, onBa
             cards={cards.filter((c) => c.column === col.key)}
             draft={draft[col.key]}
             onDraftChange={(v) => setDraft((d) => ({ ...d, [col.key]: v }))}
-            onAdd={() => addCard(col.key)}
+            onAdd={() => void addCard(col.key)}
           />
         ))}
       </div>

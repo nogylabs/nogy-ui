@@ -148,6 +148,94 @@ export async function fetchWorkspaceSlug(workspaceId: string): Promise<string> {
   return data.slug ?? '';
 }
 
+export type RolloverTarget = 'BACKLOG' | 'NEXT_SPRINT';
+
+export async function completeSprintApi(
+  sprintId: string,
+  body: { rolloverTarget: RolloverTarget },
+  withReview = false,
+): Promise<{ sprint: ApiSprint; rolloverTarget: RolloverTarget; targetPlannedSprintId: string | null }> {
+  const path = withReview ? 'complete-with-review' : 'complete';
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/${path}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export type ApiRetroCard = {
+  id: string;
+  sprintId: string;
+  columnKey: string;
+  content: string;
+  isAnonymous: boolean;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function fetchRetroCards(sprintId: string): Promise<ApiRetroCard[]> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/retro/cards`, { headers: authHeaders() });
+  const data = await parseJson<{ items: ApiRetroCard[] }>(res);
+  return data.items ?? [];
+}
+
+export async function createRetroCardApi(
+  sprintId: string,
+  body: { columnKey: string; content: string; isAnonymous?: boolean },
+): Promise<ApiRetroCard> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/retro/cards`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export async function updateRetroCardApi(
+  sprintId: string,
+  cardId: string,
+  body: { columnKey?: string; content?: string; isAnonymous?: boolean },
+): Promise<ApiRetroCard> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/retro/cards/${cardId}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export async function deleteRetroCardApi(sprintId: string, cardId: string): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/retro/cards/${cardId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await parseJson(res);
+}
+
+export async function moveActivityToDone(activityId: string, statusId: string): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ statusId }),
+  });
+  await parseJson(res);
+}
+
+export async function fetchValidTransitions(activityId: string): Promise<
+  Array<{ id: string; key: string; name: string; category: string }>
+> {
+  const res = await fetch(`${apiBase()}/api/activities/${activityId}/valid-transitions`, {
+    headers: authHeaders(),
+  });
+  const data = await parseJson<{
+    validStatuses?: Array<{ id: string; key: string; name: string; category: string }>;
+    statuses?: Array<{ id: string; key: string; name: string; category: string }>;
+  }>(res);
+  return data.validStatuses ?? data.statuses ?? [];
+}
+
 export async function fetchWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberRow[]> {
   const res = await fetch(`${apiBase()}/api/workspaces/${workspaceId}/members`, { headers: authHeaders() });
   const data = await parseJson<{

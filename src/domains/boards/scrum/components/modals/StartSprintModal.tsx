@@ -10,7 +10,9 @@ export type StartSprintFormData = {
 };
 
 type StartSprintModalProps = {
+  mode?: 'new' | 'start';
   defaultName?: string;
+  defaultGoal?: string;
   onClose: () => void;
   onStart: (data: StartSprintFormData) => void;
 };
@@ -38,9 +40,16 @@ function addWeeks(isoDate: string, weeks: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export default function StartSprintModal({ defaultName = 'Sprint', onClose, onStart }: StartSprintModalProps) {
+export default function StartSprintModal({
+  mode = 'start',
+  defaultName = 'Sprint',
+  defaultGoal = '',
+  onClose,
+  onStart,
+}: StartSprintModalProps) {
+  const isNew = mode === 'new';
   const [name, setName] = useState(defaultName);
-  const [goal, setGoal] = useState('');
+  const [goal, setGoal] = useState(defaultGoal);
   const [durationPreset, setDurationPreset] = useState<DurationPreset>('2');
   const [customWeeks, setCustomWeeks] = useState(2);
   const [startDate, setStartDate] = useState(todayIso);
@@ -55,9 +64,15 @@ export default function StartSprintModal({ defaultName = 'Sprint', onClose, onSt
     setEndDate(addWeeks(startDate, durationWeeks));
   }, [startDate, durationWeeks]);
 
+  useEffect(() => {
+    setName(defaultName);
+    setGoal(defaultGoal);
+  }, [defaultName, defaultGoal]);
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim() || !goal.trim()) return;
+    if (!name.trim()) return;
+    if (!isNew && !goal.trim()) return;
     onStart({
       name: name.trim(),
       durationWeeks,
@@ -87,9 +102,11 @@ export default function StartSprintModal({ defaultName = 'Sprint', onClose, onSt
         onClick={(e) => e.stopPropagation()}
         style={{ background: '#fff', borderRadius: 10, padding: 24, width: 'min(480px, 92vw)' }}
       >
-        <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 600 }}>Start Sprint</h2>
+        <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 600 }}>{isNew ? 'New Sprint' : 'Start Sprint'}</h2>
         <p style={{ margin: '0 0 20px', fontSize: 14, color: '#667085' }}>
-          Configure sprint name, duration, and dates (similar to Jira).
+          {isNew
+            ? 'Create a planned sprint with name, duration, and dates.'
+            : 'Configure sprint dates and goal, then start the planned sprint.'}
         </p>
 
         <label style={labelStyle} htmlFor="sprint-name">
@@ -168,13 +185,19 @@ export default function StartSprintModal({ defaultName = 'Sprint', onClose, onSt
           onChange={(e) => setGoal(e.target.value)}
           rows={3}
           style={{ ...inputStyle, resize: 'vertical' }}
-          placeholder="What is the main objective of this sprint?"
-          required
+          placeholder={isNew ? 'Optional sprint goal' : 'What is the main objective of this sprint?'}
+          required={!isNew}
         />
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20 }}>
           <ActionButton text="Cancel" color="gray" onClick={onClose} />
-          <ActionButton text="Start Sprint" color="black" type="submit" form="start-sprint-form" enabled={Boolean(name.trim() && goal.trim())} />
+          <ActionButton
+            text={isNew ? 'Create Sprint' : 'Start Sprint'}
+            color="black"
+            type="submit"
+            form="start-sprint-form"
+            enabled={Boolean(name.trim() && (isNew || goal.trim()))}
+          />
         </div>
       </form>
     </div>

@@ -18,7 +18,9 @@ import { useScrumBoardData } from '../hooks/useScrumBoardData';
 import ScrumBacklogView from '../components/ScrumBacklogView';
 import ScrumMetricsView from '../components/ScrumMetricsView';
 import ScrumActiveSprintView from '../components/ScrumActiveSprintView';
+import CloseSprintModal from '../components/modals/CloseSprintModal';
 import SprintReviewModal from '../components/modals/SprintReviewModal';
+import type { RolloverTarget } from '../api/scrum-api';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -79,6 +81,11 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const scrum = useScrumBoardData(boardId, workspaceId);
   const boardToolbarTitle = formatBoardToolbarTitle(workspaceSlug, board.name);
   const [reviewSprint, setReviewSprint] = useState<ScrumSprint | null>(null);
+  const [closeSprintState, setCloseSprintState] = useState<{
+    sprint: ScrumSprint;
+    rollover: 'next' | 'backlog';
+  } | null>(null);
+  const [closeSaving, setCloseSaving] = useState(false);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [workspaceStatuses, setWorkspaceStatuses] = useState<ActivityStatus[]>([]);
@@ -335,6 +342,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <ScrumBacklogView
+            boardName={board.name}
             sprints={scrum.sprints}
             backlogTasks={scrum.backlogTasks}
             sprintTasks={scrum.sprintTasks}
@@ -343,6 +351,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             planningSprint={scrum.planningSprint}
             onAddToSprint={scrum.addToSprint}
             onRemoveFromSprint={scrum.removeFromSprint}
+            onCreatePlannedSprint={scrum.createPlannedSprint}
             onStartSprint={scrum.startSprint}
             onCloseWithReview={(s) => setReviewSprint(s)}
             workspaceId={workspaceId}
@@ -432,9 +441,35 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           tasks={[...scrum.backlogTasks, ...scrum.sprintTasks]}
           team={scrum.team}
           onClose={() => setReviewSprint(null)}
-          onComplete={() => {
+          onSkipToClose={(rollover) => {
+            setCloseSprintState({ sprint: reviewSprint, rollover });
             setReviewSprint(null);
-            void scrum.refresh();
+          }}
+          onCompleteCeremony={async (rollover) => {
+            const target: RolloverTarget = rollover === 'next' ? 'NEXT_SPRINT' : 'BACKLOG';
+            await scrum.completeSprint(reviewSprint.id, target, true);
+            setReviewSprint(null);
+          }}
+        />
+      )}
+      {closeSprintState && (
+        <CloseSprintModal
+          sprint={closeSprintState.sprint}
+          tasks={scrum.sprintTasks}
+          team={scrum.team}
+          rolloverTarget={closeSprintState.rollover === 'next' ? 'NEXT_SPRINT' : 'BACKLOG'}
+          saving={closeSaving}
+          onClose={() => setCloseSprintState(null)}
+          onConfirmClose={async () => {
+            setCloseSaving(true);
+            try {
+              const target: RolloverTarget =
+                closeSprintState.rollover === 'next' ? 'NEXT_SPRINT' : 'BACKLOG';
+              await scrum.completeSprint(closeSprintState.sprint.id, target, false);
+              setCloseSprintState(null);
+            } finally {
+              setCloseSaving(false);
+            }
           }}
         />
       )}

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import ActionButton from '../../../../../shared/components/ActionButton';
 import UserBadge from '../../../../../shared/components/UserBadge';
+import { fetchValidTransitions, moveActivityToDone } from '../../api/scrum-api';
 import type { ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
 import CeremonyMembersProgress from './CeremonyMembersProgress';
 import IncompleteActivitiesModal from './IncompleteActivitiesModal';
@@ -28,17 +29,28 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
       ? Math.round((memberTasks.filter((t) => completed.has(t.id)).length / memberTasks.length) * 100)
       : 0;
 
+  const markDoneOnServer = async (taskId: string) => {
+    const transitions = await fetchValidTransitions(taskId);
+    const doneStatus = transitions.find((s) => s.category === 'DONE');
+    if (!doneStatus) return;
+    await moveActivityToDone(taskId, doneStatus.id);
+  };
+
   const toggle = (id: string) => {
+    const wasChecked = completed.has(id);
     setCompleted((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    if (!wasChecked) void markDoneOnServer(id);
   };
 
   const markAllDone = () => {
+    const unchecked = memberTasks.filter((t) => !completed.has(t.id));
     setCompleted((prev) => new Set([...prev, ...memberTasks.map((t) => t.id)]));
+    void Promise.all(unchecked.map((t) => markDoneOnServer(t.id)));
   };
 
   const finishOrNext = () => {

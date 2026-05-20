@@ -1,40 +1,69 @@
 import type { CSSProperties } from 'react';
-import type { ScrumSprint } from '../../lib/scrum-types';
+import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
 import ActionButton from '../../../../../shared/components/ActionButton';
+import { computeSprintPerformance } from '../../lib/scrum-metrics-calculations';
+import SprintPerformanceReportPanel from '../metrics/SprintPerformanceReportPanel';
+import type { RolloverTarget } from '../../api/scrum-api';
 
 export default function CloseSprintModal({
   sprint,
+  tasks,
+  team,
+  rolloverTarget,
   onClose,
-  onCloseSprint,
-  onCloseWithReview,
+  onConfirmClose,
+  saving = false,
 }: {
   sprint: ScrumSprint;
+  tasks: ScrumTask[];
+  team: ScrumTeamMember[];
+  rolloverTarget: RolloverTarget;
   onClose: () => void;
-  onCloseSprint: () => void;
-  onCloseWithReview: () => void;
+  onConfirmClose: () => void | Promise<void>;
+  saving?: boolean;
 }) {
-  const pct = sprint.totalTasks > 0 ? Math.round((sprint.completedTasks / sprint.totalTasks) * 100) : 0;
+  const performance = computeSprintPerformance(tasks);
+  const rolloverLabel = rolloverTarget === 'NEXT_SPRINT' ? 'next planned sprint' : 'backlog';
+
   return (
-    <div style={overlay}>
+    <div style={overlay} onClick={onClose} role="presentation">
       <div style={panel} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 600 }}>Close Sprint</h2>
-        <p style={{ margin: '0 0 16px', fontSize: 14, color: '#667085' }}>{sprint.name}</p>
-        <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, marginBottom: 20 }}>
-          <p style={{ margin: '0 0 8px', fontSize: 14 }}><strong>Goal:</strong> {sprint.goal || '—'}</p>
-          <p style={{ margin: '0 0 8px', fontSize: 14 }}><strong>Progress:</strong> {sprint.completedTasks}/{sprint.totalTasks} tasks ({pct}%)</p>
-          {sprint.startDate && sprint.endDate && (
-            <p style={{ margin: 0, fontSize: 14 }}><strong>Dates:</strong> {sprint.startDate} → {sprint.endDate}</p>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <ActionButton text="Cancel" color="gray" onClick={onClose} />
-          <ActionButton text="Close Sprint" color="black" onClick={onCloseSprint} />
-          <ActionButton text="Close with Review" color="green" onClick={onCloseWithReview} />
+        <p style={{ margin: '0 0 16px', fontSize: 14, color: '#667085' }}>
+          {sprint.name} — review performance, then close. Incomplete work moves to the {rolloverLabel}.
+        </p>
+        <SprintPerformanceReportPanel
+          sprint={sprint}
+          performance={performance}
+          teamSize={team.length}
+          totalTaskCount={tasks.length}
+          hideReportHeader
+        />
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20, flexWrap: 'wrap' }}>
+          <ActionButton text="Cancel" color="gray" onClick={onClose} enabled={!saving} />
+          <ActionButton text="Close Sprint" color="black" onClick={() => void onConfirmClose()} enabled={!saving} />
         </div>
       </div>
     </div>
   );
 }
 
-const overlay: CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 };
-const panel: CSSProperties = { background: '#fff', borderRadius: 8, padding: 24, width: 'min(520px, 90vw)' };
+const overlay: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(0,0,0,0.55)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 2200,
+  padding: 16,
+};
+
+const panel: CSSProperties = {
+  background: '#fff',
+  borderRadius: 10,
+  padding: 24,
+  width: 'min(960px, 96vw)',
+  maxHeight: '90vh',
+  overflow: 'auto',
+};

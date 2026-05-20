@@ -2,7 +2,7 @@ import { CheckCircle } from 'lucide-react';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import ActionButton from '../../../../../shared/components/ActionButton';
-import type { CeremonyConfig, RetroCard, ScrumSprint, ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
+import type { CeremonyConfig, ScrumSprint, ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
 import { DEFAULT_CEREMONY_CONFIG } from '../../lib/scrum-mock-data';
 import CeremonyPhaseCard from '../ceremony/CeremonyPhaseCard';
 import CeremonyPhaseHeader from '../ceremony/CeremonyPhaseHeader';
@@ -19,7 +19,8 @@ type Props = {
   team: ScrumTeamMember[];
   config?: CeremonyConfig;
   onClose: () => void;
-  onComplete: (rollover: 'next' | 'backlog') => void;
+  onSkipToClose: (rollover: 'next' | 'backlog') => void;
+  onCompleteCeremony: (rollover: 'next' | 'backlog') => void | Promise<void>;
 };
 
 const PHASE_HEADERS: Record<Exclude<Phase, 'intro' | 'done'>, { title: string; description: string; timerKey?: keyof CeremonyConfig }> = {
@@ -45,14 +46,15 @@ export default function SprintReviewModal({
   team,
   config = DEFAULT_CEREMONY_CONFIG,
   onClose,
-  onComplete,
+  onSkipToClose,
+  onCompleteCeremony,
 }: Props) {
   const [phase, setPhase] = useState<Phase>('intro');
-  const [retroCards, setRetroCards] = useState<RetroCard[]>([]);
   const [pendingRollover, setPendingRollover] = useState<'next' | 'backlog'>('backlog');
   const [showSkipIncomplete, setShowSkipIncomplete] = useState(false);
 
   const sprintTasks = tasks.filter((t) => t.sprintId === sprint.id);
+  const incompleteCount = sprintTasks.filter((t) => !t.done && t.status !== 'done').length;
 
   const overlay: CSSProperties = {
     position: 'fixed',
@@ -74,11 +76,20 @@ export default function SprintReviewModal({
   };
 
   const phaseHeader = phase !== 'intro' && phase !== 'done' ? PHASE_HEADERS[phase] : null;
-  const timerMinutes =
-    phaseHeader?.timerKey != null ? config[phaseHeader.timerKey] : undefined;
+  const timerMinutes = phaseHeader?.timerKey != null ? config[phaseHeader.timerKey] : undefined;
+
+  const finishCeremony = async (rollover: 'next' | 'backlog') => {
+    await onCompleteCeremony(rollover);
+    setPhase('done');
+  };
+
+  const dismissCeremony = () => {
+    setShowSkipIncomplete(false);
+    onClose();
+  };
 
   return (
-    <div role="dialog" aria-modal style={overlay} onClick={onClose}>
+    <div role="dialog" aria-modal style={overlay}>
       <div style={panel} onClick={(e) => e.stopPropagation()}>
         {phaseHeader && (
           <CeremonyPhaseHeader
@@ -119,7 +130,8 @@ export default function SprintReviewModal({
                 onClick={() => setPhase('retro')}
               />
             </div>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <ActionButton text="Cancel" color="gray" onClick={onClose} />
               <ActionButton text="Skip ceremony" color="gray" onClick={() => setShowSkipIncomplete(true)} />
               <ActionButton text="Start ceremony" color="black" onClick={() => setPhase('taskReview')} />
             </div>
@@ -143,6 +155,7 @@ export default function SprintReviewModal({
             sprint={sprint}
             tasks={sprintTasks}
             team={team}
+            placeholder
             onNext={() => setPhase('retro')}
             onBack={() => setPhase('taskReview')}
           />
@@ -150,13 +163,9 @@ export default function SprintReviewModal({
 
         {phase === 'retro' && (
           <RetroBoardPhase
-            cards={retroCards}
-            onCardsChange={setRetroCards}
+            sprintId={sprint.id}
             onBack={() => setPhase('performance')}
-            onComplete={() => {
-              onComplete(pendingRollover);
-              setPhase('done');
-            }}
+            onComplete={() => void finishCeremony(pendingRollover)}
           />
         )}
 
@@ -183,18 +192,18 @@ export default function SprintReviewModal({
         )}
 
         {phase !== 'done' && phase !== 'intro' && (
-          <button type="button" onClick={onClose} style={{ marginTop: 16, background: 'none', border: 'none', color: '#667085', cursor: 'pointer', fontSize: 13 }}>
-            Cancel ceremony
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 16 }}>
+            <ActionButton text="Cancel" color="gray" onClick={dismissCeremony} />
+          </div>
         )}
 
         {showSkipIncomplete && (
           <IncompleteActivitiesModal
-            count={sprintTasks.filter((t) => !t.done && t.status !== 'done').length}
+            count={incompleteCount}
             onClose={() => setShowSkipIncomplete(false)}
             onContinue={(dest) => {
               setShowSkipIncomplete(false);
-              onComplete(dest);
+              onSkipToClose(dest);
               onClose();
             }}
           />

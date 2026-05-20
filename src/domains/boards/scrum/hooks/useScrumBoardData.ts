@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   addActivitiesToSprint,
+  completeSprintApi,
   createBoardSprint,
   fetchBacklogActivities,
+  type RolloverTarget,
   fetchBoardSprints,
   fetchSprintActivities,
   fetchStoryPointsFieldId,
@@ -47,12 +49,7 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
         fetchActivityPickerUsers(base, workspaceId),
       ]);
 
-      let resolvedSprints = sprintList;
-      const hasOpen = resolvedSprints.some((s) => s.status === 'PLANNED' || s.status === 'ACTIVE');
-      if (!hasOpen) {
-        const created = await createBoardSprint(boardId, { name: 'Sprint 1' });
-        resolvedSprints = [...resolvedSprints, created];
-      }
+      const resolvedSprints = sprintList;
 
       const focus = resolvedSprints.find((s) => s.status === 'ACTIVE') ?? resolvedSprints.find((s) => s.status === 'PLANNED');
       const sprintActs = focus ? await fetchSprintActivities(focus.id) : [];
@@ -126,6 +123,19 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
     [activeSprintApi, planningSprintApi, refresh],
   );
 
+  const createPlannedSprint = useCallback(
+    async (data: { name: string; goal: string; startDate: string; endDate: string }) => {
+      await createBoardSprint(boardId, {
+        name: data.name,
+        goal: data.goal,
+        startDate: data.startDate,
+        endDate: data.endDate,
+      });
+      await refresh();
+    },
+    [boardId, refresh],
+  );
+
   const startSprint = useCallback(
     async (data: { name: string; goal: string; startDate: string; endDate: string }) => {
       const target = planningSprintApi;
@@ -134,6 +144,14 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
       await refresh();
     },
     [planningSprintApi, refresh],
+  );
+
+  const completeSprint = useCallback(
+    async (sprintId: string, rolloverTarget: RolloverTarget, withReview = false) => {
+      await completeSprintApi(sprintId, { rolloverTarget }, withReview);
+      await refresh();
+    },
+    [refresh],
   );
 
   return {
@@ -151,6 +169,9 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
     assigneePickerUsers,
     addToSprint,
     removeFromSprint,
+    createPlannedSprint,
     startSprint,
+    completeSprint,
+    apiSprints: sprints,
   };
 }
