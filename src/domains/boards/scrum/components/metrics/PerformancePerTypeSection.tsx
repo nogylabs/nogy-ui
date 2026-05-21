@@ -1,5 +1,6 @@
 import { Bug, CheckSquare, FileText } from 'lucide-react';
-import type { TypePerformanceStat } from '../../lib/scrum-metrics-calculations';
+import type { TypePerformanceStat } from '../../lib/scrum-metrics-types';
+import type { MetricsDisplayUnit } from '../../lib/scrum-metrics-unit';
 import { metricsCard, metricsSectionTitle } from './metrics-styles';
 import MetricsProgressBar from './MetricsProgressBar';
 
@@ -13,12 +14,14 @@ const typeColors = {
 
 type Props = {
   typeStats: TypePerformanceStat[];
+  unit?: MetricsDisplayUnit;
   compact?: boolean;
   emptyMessage?: string;
 };
 
 export default function PerformancePerTypeSection({
   typeStats,
+  unit = 'activities',
   compact = false,
   emptyMessage = 'No tasks in this sprint',
 }: Props) {
@@ -61,11 +64,15 @@ export default function PerformancePerTypeSection({
                   <span style={{ fontSize: compact ? 12 : 14, fontWeight: 500, textTransform: 'capitalize' }}>{stat.type}</span>
                 </div>
                 <span style={{ fontSize: compact ? 11 : 13, fontWeight: 500, flexShrink: 0 }}>
-                  {stat.completed}/{stat.count} ({stat.rate.toFixed(0)}%)
-                  {!compact && ` · ${stat.points} pts`}
+                  {unit === 'storyPoints'
+                    ? `${stat.points}/${stat.totalPoints} pts (${stat.ratePoints.toFixed(0)}%)`
+                    : `${stat.completed}/${stat.count} (${stat.rate.toFixed(0)}%)`}
                 </span>
               </div>
-              <MetricsProgressBar value={stat.rate} height={compact ? 6 : 8} />
+              <MetricsProgressBar
+                value={unit === 'storyPoints' ? stat.ratePoints : stat.rate}
+                height={compact ? 6 : 8}
+              />
             </div>
           );
         })}

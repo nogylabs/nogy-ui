@@ -51,6 +51,8 @@ export type ScrumActivityDto = {
     addedAfterStart: boolean;
     storyPointsSnapshot: number | null;
   } | null;
+  /** Present when listed with `scope=historical` (metrics expand). */
+  doneInSprint?: boolean;
 };
 
 export async function fetchBoardSprints(boardId: string): Promise<ApiSprint[]> {
@@ -78,6 +80,16 @@ export async function fetchBacklogActivities(boardId: string): Promise<ScrumActi
 
 export async function fetchSprintActivities(sprintId: string): Promise<ScrumActivityDto[]> {
   const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/activities`, { headers: authHeaders() });
+  const data = await parseJson<{ items: ScrumActivityDto[] }>(res);
+  return data.items ?? [];
+}
+
+/** Full sprint scope for COMPLETED sprints (includes removed-at-close memberships). */
+export async function fetchSprintActivitiesHistorical(sprintId: string): Promise<ScrumActivityDto[]> {
+  const res = await fetch(
+    `${apiBase()}/api/sprints/${sprintId}/activities?scope=historical`,
+    { headers: authHeaders() },
+  );
   const data = await parseJson<{ items: ScrumActivityDto[] }>(res);
   return data.items ?? [];
 }
@@ -149,6 +161,74 @@ export async function fetchWorkspaceSlug(workspaceId: string): Promise<string> {
 }
 
 export type RolloverTarget = 'BACKLOG' | 'NEXT_SPRINT';
+
+export type CommittedPerformanceBucketsDto = {
+  committedTasks: number;
+  creepTasks: number;
+  committedCompleted: number;
+  committedNotCompleted: number;
+  creepCompleted: number;
+  creepNotCompleted: number;
+  committedCompletedPct: number;
+  committedNotCompletedPct: number;
+  creepCompletedPct: number;
+  creepNotCompletedPct: number;
+  total: number;
+};
+
+export type SprintMetricsOverviewDto = {
+  avgVelocity: number;
+  overallCompletionPct: number;
+  overallCompletionPointsPct: number;
+  totalSprints: number;
+  completedSprints: number;
+  teamSize: number;
+};
+
+export type SprintMetricsDto = {
+  sprintId: string;
+  name: string;
+  status: string;
+  goal: string | null;
+  durationWeeks: number;
+  velocityPoints: number;
+  totalScopePoints: number;
+  completionRate: number;
+  completionRatePoints: number;
+  teamSize: number;
+  totalTaskCount: number;
+  totalStoryPoints: number;
+  completedStoryPoints: number;
+  velocityPct: number;
+  taskCompletionPct: number;
+  performanceByType: Array<{
+    type: string;
+    label: string;
+    completed: number;
+    total: number;
+    completedPoints: number;
+    totalPoints: number;
+    points: number;
+    rate: number;
+    ratePoints: number;
+  }>;
+  committedPerformance: {
+    activities: CommittedPerformanceBucketsDto;
+    storyPoints: CommittedPerformanceBucketsDto;
+  };
+};
+
+export async function fetchSprintMetricsOverview(boardId: string): Promise<SprintMetricsOverviewDto> {
+  const res = await fetch(`${apiBase()}/api/boards/${boardId}/sprint-metrics/overview`, {
+    headers: authHeaders(),
+  });
+  return parseJson(res);
+}
+
+export async function fetchSprintMetrics(sprintId: string): Promise<SprintMetricsDto> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/metrics`, { headers: authHeaders() });
+  return parseJson(res);
+}
 
 export async function completeSprintApi(
   sprintId: string,
@@ -236,16 +316,41 @@ export async function fetchValidTransitions(activityId: string): Promise<
   return data.validStatuses ?? data.statuses ?? [];
 }
 
-export async function fetchWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberRow[]> {
-  const res = await fetch(`${apiBase()}/api/workspaces/${workspaceId}/members`, { headers: authHeaders() });
-  const data = await parseJson<{
-    members?: Array<{ userId: string; email: string; fullName?: string | null; avatarFileId?: string | null; role?: string }>;
-  }>(res);
-  return (data.members ?? []).map((m) => ({
+type WorkspaceMembersApiRow = {
+  userId: string;
+  email: string;
+  fullName?: string | null;
+  avatarFileId?: string | null;
+  role?: string;
+};
+
+function mapWorkspaceMemberRow(m: WorkspaceMembersApiRow, role: string): WorkspaceMemberRow {
+  return {
     userId: m.userId,
     email: m.email,
     fullName: m.fullName,
     avatarFileId: m.avatarFileId,
-    role: m.role,
-  }));
+    role,
+  };
+}
+
+/** Owner, managers, and members (excludes guests) — for backlog filters and team roster. */
+export async function fetchWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberRow[]> {
+  const res = await fetch(`${apiBase()}/api/workspaces/${workspaceId}/members`, { headers: authHeaders() });
+  const data = await parseJson<{
+    owner?: WorkspaceMembersApiRow;
+    managers?: WorkspaceMembersApiRow[];
+    members?: WorkspaceMembersApiRow[];
+  }>(res);
+  const rows: WorkspaceMemberRow[] = [];
+  if (data.owner?.userId) {
+    rows.push(mapWorkspaceMemberRow(data.owner, 'OWNER'));
+  }
+  for (const m of data.managers ?? []) {
+    rows.push(mapWorkspaceMemberRow(m, 'MANAGER'));
+  }
+  for (const m of data.members ?? []) {
+    rows.push(mapWorkspaceMemberRow(m, 'MEMBER'));
+  }
+  return rows;
 }

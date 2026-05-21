@@ -1,9 +1,11 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
 import ActionButton from '../../../../../shared/components/ActionButton';
-import { computeSprintPerformance } from '../../lib/scrum-metrics-calculations';
-import SprintPerformanceReportPanel from '../metrics/SprintPerformanceReportPanel';
+import { fetchSprintMetrics } from '../../api/scrum-api';
+import { apiMetricsToPerformanceSnapshot } from '../../lib/scrum-metrics-adapter';
+import type { SprintPerformanceSnapshot } from '../../lib/scrum-metrics-types';
 import type { RolloverTarget } from '../../api/scrum-api';
+import SprintPerformanceReportPanel from '../metrics/SprintPerformanceReportPanel';
 
 export default function CloseSprintModal({
   sprint,
@@ -22,7 +24,32 @@ export default function CloseSprintModal({
   onConfirmClose: () => void | Promise<void>;
   saving?: boolean;
 }) {
-  const performance = computeSprintPerformance(tasks);
+  const [performance, setPerformance] = useState<SprintPerformanceSnapshot | null>(null);
+  const [totalTaskCount, setTotalTaskCount] = useState(tasks.length);
+  const [teamSize, setTeamSize] = useState(team.length);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    void fetchSprintMetrics(sprint.id)
+      .then((dto) => {
+        if (cancelled) return;
+        setPerformance(apiMetricsToPerformanceSnapshot(dto));
+        setTotalTaskCount(dto.totalTaskCount);
+        setTeamSize(dto.teamSize);
+      })
+      .catch(() => {
+        if (!cancelled) setPerformance(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sprint.id]);
+
   const rolloverLabel = rolloverTarget === 'NEXT_SPRINT' ? 'next planned sprint' : 'backlog';
 
   return (
@@ -32,16 +59,27 @@ export default function CloseSprintModal({
         <p style={{ margin: '0 0 16px', fontSize: 14, color: '#667085' }}>
           {sprint.name} — review performance, then close. Incomplete work moves to the {rolloverLabel}.
         </p>
-        <SprintPerformanceReportPanel
-          sprint={sprint}
-          performance={performance}
-          teamSize={team.length}
-          totalTaskCount={tasks.length}
-          hideReportHeader
-        />
+        {loading ? (
+          <p style={{ fontSize: 14, color: '#667085' }}>Loading performance report…</p>
+        ) : performance ? (
+          <SprintPerformanceReportPanel
+            sprint={sprint}
+            performance={performance}
+            teamSize={teamSize}
+            totalTaskCount={totalTaskCount}
+            hideReportHeader
+          />
+        ) : (
+          <p style={{ fontSize: 14, color: '#B42318' }}>Could not load sprint metrics.</p>
+        )}
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20, flexWrap: 'wrap' }}>
           <ActionButton text="Cancel" color="gray" onClick={onClose} enabled={!saving} />
-          <ActionButton text="Close Sprint" color="black" onClick={() => void onConfirmClose()} enabled={!saving} />
+          <ActionButton
+            text="Close Sprint"
+            color="black"
+            onClick={() => void onConfirmClose()}
+            enabled={!saving && !loading && !!performance}
+          />
         </div>
       </div>
     </div>

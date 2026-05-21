@@ -18,6 +18,7 @@ import { useScrumBoardData } from '../hooks/useScrumBoardData';
 import ScrumBacklogView from '../components/ScrumBacklogView';
 import ScrumMetricsView from '../components/ScrumMetricsView';
 import ScrumActiveSprintView from '../components/ScrumActiveSprintView';
+import BoardShareModal from '../../shared/BoardShareModal';
 import CloseSprintModal from '../components/modals/CloseSprintModal';
 import SprintReviewModal from '../components/modals/SprintReviewModal';
 import type { RolloverTarget } from '../api/scrum-api';
@@ -95,6 +96,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const [meId, setMeId] = useState<string | null>(() => getCurrentUser()?.id ?? null);
   const [catalogUsers, setCatalogUsers] = useState<UserSelectorOption[]>([]);
   const [catalogTypes, setCatalogTypes] = useState<ActivityTypeTagOption[]>([]);
@@ -289,7 +291,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       onToggleSortMenu={() => setShowSortMenu(!showSortMenu)}
       onCloseSortMenu={() => setShowSortMenu(false)}
       onSettings={() => setShowSettings(true)}
-      onShare={() => {}}
+      onShare={() => setShowShare(true)}
       boardActivityFilter={boardActivityFilter}
       onBoardActivityFilterChange={(v) => {
         setBoardActivityFilter(v);
@@ -367,6 +369,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
             <ActivityDetailPanel
               activityId={expandedActivityId}
+              boardId={boardId}
               onClose={() => setExpandedActivityId(null)}
               onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
             />
@@ -375,10 +378,28 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       </div>
     );
   } else if (viewMode === 'metrics') {
-    const metricsTasks: ScrumTask[] = [...scrum.backlogTasks, ...scrum.sprintTasks];
     body = (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <ScrumMetricsView sprints={scrum.sprints} tasks={metricsTasks} team={scrum.team} />
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
+        <ScrumMetricsView
+          boardId={boardId}
+          sprints={scrum.sprints}
+          team={scrum.team}
+          workspaceId={workspaceId}
+          storyPointsFieldId={scrum.storyPointsFieldId}
+          assigneePickerUsers={scrum.assigneePickerUsers}
+          selectedActivityId={expandedActivityId}
+          onActivityClick={setExpandedActivityId}
+        />
+        {useSplitDetailPanel && expandedActivityId && (
+          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
+            <ActivityDetailPanel
+              activityId={expandedActivityId}
+              boardId={boardId}
+              onClose={() => setExpandedActivityId(null)}
+              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+            />
+          </div>
+        )}
       </div>
     );
   } else {
@@ -398,6 +419,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
             <ActivityDetailPanel
               activityId={expandedActivityId}
+              boardId={boardId}
               onClose={() => setExpandedActivityId(null)}
               onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
             />
@@ -412,11 +434,20 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       <BoardLayoutShell toolbar={toolbar}>
         {body}
       </BoardLayoutShell>
-      {expandedActivityId && !useSplitDetailPanel && (viewMode === 'activeSprint' || viewMode === 'backlog') && (
+      {expandedActivityId && !useSplitDetailPanel && (
         <ActivityDetailModal
           activityId={expandedActivityId}
+          boardId={boardId}
           onClose={() => setExpandedActivityId(null)}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+        />
+      )}
+      {showShare && (
+        <BoardShareModal
+          boardId={boardId}
+          boardName={board.name}
+          users={catalogUsers}
+          onClose={() => setShowShare(false)}
         />
       )}
       {showSettings && (

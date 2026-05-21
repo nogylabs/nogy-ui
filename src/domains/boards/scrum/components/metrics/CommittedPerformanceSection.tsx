@@ -1,8 +1,11 @@
-import type { CommittedPerformanceStats } from '../../lib/scrum-metrics-calculations';
+import type { CommittedPerformanceStats } from '../../lib/scrum-metrics-types';
+import type { MetricsDisplayUnit } from '../../lib/scrum-metrics-unit';
+import { formatBucketValue } from '../../lib/scrum-metrics-unit';
 import { metricsCard, metricsSectionTitle } from './metrics-styles';
 
 type Props = {
   committed: CommittedPerformanceStats;
+  unit?: MetricsDisplayUnit;
   compact?: boolean;
 };
 
@@ -35,8 +38,9 @@ function Legend({ color, text, compact }: { color: string; text: string; compact
   );
 }
 
-export default function CommittedPerformanceSection({ committed, compact = false }: Props) {
+export default function CommittedPerformanceSection({ committed, unit = 'activities', compact = false }: Props) {
   const { total } = committed;
+  const fmt = (n: number) => formatBucketValue(n, unit);
   const body =
     total <= 0 ? (
       <p style={{ margin: 0, fontSize: 13, color: '#98A2B3', textAlign: 'center', padding: compact ? '24px 0' : '8px 0' }}>
@@ -51,10 +55,10 @@ export default function CommittedPerformanceSection({ committed, compact = false
           <BarSegment width={committed.creepNotCompletedPct} color="#F59E0B" label={committed.creepNotCompleted} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 6 : 10 }}>
-          <Legend compact={compact} color="#12B76A" text={`Committed & Completed (${committed.committedCompleted})`} />
-          <Legend compact={compact} color="#EF4444" text={`Committed & Not Completed (${committed.committedNotCompleted})`} />
-          <Legend compact={compact} color="#3B82F6" text={`Creep & Completed (${committed.creepCompleted})`} />
-          <Legend compact={compact} color="#F59E0B" text={`Creep & Not Completed (${committed.creepNotCompleted})`} />
+          <Legend compact={compact} color="#12B76A" text={`Committed & Completed (${fmt(committed.committedCompleted)})`} />
+          <Legend compact={compact} color="#EF4444" text={`Committed & Not Completed (${fmt(committed.committedNotCompleted)})`} />
+          <Legend compact={compact} color="#3B82F6" text={`Creep & Completed (${fmt(committed.creepCompleted)})`} />
+          <Legend compact={compact} color="#F59E0B" text={`Creep & Not Completed (${fmt(committed.creepNotCompleted)})`} />
         </div>
       </>
     );

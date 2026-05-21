@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { SprintPerformanceSnapshot } from '../../lib/scrum-metrics-calculations';
+import type { SprintPerformanceSnapshot } from '../../lib/scrum-metrics-types';
 import type { ScrumSprint } from '../../lib/scrum-types';
 import CommittedPerformanceSection from './CommittedPerformanceSection';
 import PerformancePerTypeSection from './PerformancePerTypeSection';

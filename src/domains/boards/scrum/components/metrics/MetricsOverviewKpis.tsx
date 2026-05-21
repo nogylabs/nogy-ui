@@ -1,12 +1,19 @@
 import { Award, Calendar, Target, Users } from 'lucide-react';
-import type { BoardMetricsOverview } from '../../lib/scrum-metrics-calculations';
+import type { BoardMetricsOverview } from '../../lib/scrum-metrics-types';
+import type { MetricsDisplayUnit } from '../../lib/scrum-metrics-unit';
 import MetricsKpiCard from './MetricsKpiCard';
 
 type Props = {
   overview: BoardMetricsOverview;
+  unit: MetricsDisplayUnit;
 };
 
-export default function MetricsOverviewKpis({ overview }: Props) {
+export default function MetricsOverviewKpis({ overview, unit }: Props) {
+  const completionPct =
+    unit === 'storyPoints' ? overview.overallCompletionPointsPct : overview.overallCompletionPct;
+  const completionSub =
+    unit === 'storyPoints' ? 'Story points across all sprints' : 'Activities across all sprints';
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
       <MetricsKpiCard
@@ -22,8 +29,8 @@ export default function MetricsOverviewKpis({ overview }: Props) {
         iconBg="#ECFDF3"
         iconColor="#12B76A"
         label="Completion Rate"
-        value={`${overview.overallCompletionPct.toFixed(0)}%`}
-        sub="Across all sprints"
+        value={`${completionPct.toFixed(0)}%`}
+        sub={completionSub}
       />
       <MetricsKpiCard
         icon={Calendar}

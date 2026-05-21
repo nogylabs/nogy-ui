@@ -10,6 +10,8 @@ interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  /** When set, activity GET includes sprint membership on this board (SPRINT field display). */
+  boardId?: string;
   /** `panel` = embedded right rail (no overlay); default full-screen modal */
   presentation?: ActivityDetailPresentation;
 }
@@ -63,6 +65,7 @@ export default function ActivityDetailModal({
   activityId,
   onClose,
   onExpand,
+  boardId,
   presentation = 'modal',
 }: ActivityDetailModalProps) {
   const isPanel = presentation === 'panel';
@@ -85,13 +88,14 @@ export default function ActivityDetailModal({
 
   useEffect(() => {
     fetchActivityDetails();
-  }, [activityId]);
+  }, [activityId, boardId]);
 
   const fetchActivityDetails = async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${activityId}`, {
+      const boardQuery = boardId ? `?boardId=${encodeURIComponent(boardId)}` : '';
+      const response = await fetch(`${base}/api/activities/${activityId}${boardQuery}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 

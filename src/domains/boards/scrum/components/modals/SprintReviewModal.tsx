@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import ActionButton from '../../../../../shared/components/ActionButton';
 import type { CeremonyConfig, ScrumSprint, ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
-import { DEFAULT_CEREMONY_CONFIG } from '../../lib/scrum-mock-data';
+import { DEFAULT_CEREMONY_CONFIG } from '../../lib/ceremony-config';
 import CeremonyPhaseCard from '../ceremony/CeremonyPhaseCard';
 import CeremonyPhaseHeader from '../ceremony/CeremonyPhaseHeader';
 import IncompleteActivitiesModal from '../ceremony/IncompleteActivitiesModal';
@@ -153,9 +153,7 @@ export default function SprintReviewModal({
         {phase === 'performance' && (
           <PerformanceReportPhase
             sprint={sprint}
-            tasks={sprintTasks}
             team={team}
-            placeholder
             onNext={() => setPhase('retro')}
             onBack={() => setPhase('taskReview')}
           />

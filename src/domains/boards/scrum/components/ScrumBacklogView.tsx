@@ -9,8 +9,15 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Play, Plus, X } from 'lucide-react';
+import { Play, Plus, UserRound, X } from 'lucide-react';
 import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  UNASSIGNED_FILTER_ID,
+  buildSprintAssigneeFilterOptions,
+  filterTasksByAssigneeAvatars,
+  isUnassignedFilterId,
+  withUnassignedFilterOption,
+} from '../lib/scrum-assignee-filters';
 import ActionButton from '../../../../shared/components/ActionButton';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
@@ -92,8 +99,18 @@ export default function ScrumBacklogView({
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const visibleBacklog = filterByAssignees(backlogTasks, filterBacklogAssignees);
-  const visibleSprint = filterByAssignees(sprintTasks, filterSprintAssignees);
+  const backlogFilterOptions = useMemo(
+    () => withUnassignedFilterOption(assigneeOptions),
+    [assigneeOptions],
+  );
+  const sprintFilterOptions = useMemo(
+    () =>
+      withUnassignedFilterOption(buildSprintAssigneeFilterOptions(sprintTasks, assigneePickerUsers)),
+    [sprintTasks, assigneePickerUsers],
+  );
+
+  const visibleBacklog = filterTasksByAssigneeAvatars(backlogTasks, filterBacklogAssignees);
+  const visibleSprint = filterTasksByAssigneeAvatars(sprintTasks, filterSprintAssignees);
 
   const moveTasks = async (ids: string[], toSprint: boolean) => {
     if (ids.length === 0) return;
@@ -187,7 +204,7 @@ export default function ScrumBacklogView({
           onToggleAssigneeFilter={(userId) =>
             toggleAssigneeFilter(userId, filterBacklogAssignees, setFilterBacklogAssignees)
           }
-          filterMemberOptions={assigneeOptions}
+          filterMemberOptions={backlogFilterOptions}
           selectedActivityId={selectedActivityId}
           onActivityClick={onActivityClick}
           onToggle={(id) => toggleSet(id, selectedBacklog, setSelectedBacklog)}
@@ -212,7 +229,7 @@ export default function ScrumBacklogView({
           onToggleAssigneeFilter={(userId) =>
             toggleAssigneeFilter(userId, filterSprintAssignees, setFilterSprintAssignees)
           }
-          filterMemberOptions={assigneeOptions}
+          filterMemberOptions={sprintFilterOptions}
           selectedActivityId={selectedActivityId}
           onActivityClick={onActivityClick}
           onToggle={(id) => toggleSet(id, selectedSprint, setSelectedSprint)}
@@ -282,11 +299,6 @@ function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => voi
   if (next.has(id)) next.delete(id);
   else next.add(id);
   update(next);
-}
-
-function filterByAssignees(list: ScrumTask[], selectedUserIds: Set<string>) {
-  if (selectedUserIds.size === 0) return list;
-  return list.filter((t) => t.assigneeId != null && selectedUserIds.has(t.assigneeId));
 }
 
 function toggleAssigneeFilter(userId: string, current: Set<string>, update: (s: Set<string>) => void) {
@@ -606,12 +618,12 @@ function AssigneeFilterAvatar({
   dimmed?: boolean;
   onClick: () => void;
 }) {
-  const blob = useUserAvatarObjectUrl(member.id, member.avatarFileId ?? undefined);
-  const src = resolveUserAvatarSrc(
-    { userId: member.id, avatarFileId: member.avatarFileId ?? undefined },
-    blob,
-  );
-  const displayName = member.fullName?.trim() || member.email;
+  const isUnassigned = isUnassignedFilterId(member.id);
+  const blob = useUserAvatarObjectUrl(isUnassigned ? undefined : member.id, member.avatarFileId ?? undefined);
+  const src = isUnassigned
+    ? null
+    : resolveUserAvatarSrc({ userId: member.id, avatarFileId: member.avatarFileId ?? undefined }, blob);
+  const displayName = isUnassigned ? 'Unassigned' : member.fullName?.trim() || member.email;
   const initials = displayName
     .split(' ')
     .map((n) => n[0])
@@ -623,6 +635,7 @@ function AssigneeFilterAvatar({
       type="button"
       onClick={onClick}
       title={displayName}
+      aria-label={displayName}
       style={{
         width: 32,
         height: 32,
@@ -633,10 +646,15 @@ function AssigneeFilterAvatar({
         opacity: dimmed ? 0.4 : selected ? 1 : 0.85,
         cursor: 'pointer',
         overflow: 'hidden',
-        background: '#E4E7EC',
+        background: isUnassigned ? '#F2F4F7' : '#E4E7EC',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
     >
-      {src ? (
+      {isUnassigned ? (
+        <UserRound size={18} color="#667085" aria-hidden />
+      ) : src ? (
         <img src={src} alt="" width={32} height={32} style={{ display: 'block', objectFit: 'cover' }} />
       ) : (
         <span style={{ fontSize: 11, fontWeight: 600, color: '#475467', lineHeight: '28px' }}>{initials}</span>

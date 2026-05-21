@@ -35,7 +35,9 @@ export function activityToScrumTask(activity: ScrumActivityDto, sprintId?: strin
     type: mapActivityTypeKey(activity.activityType.key),
     activityTypeIcon: activity.activityType.icon ?? null,
     activityTypeColor: activity.activityType.color ?? null,
-    done: activity.currentStatus.category === 'DONE',
+    done:
+      activity.doneInSprint ??
+      activity.currentStatus.category === 'DONE',
   };
 }
 

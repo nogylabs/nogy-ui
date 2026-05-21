@@ -1,5 +1,6 @@
 import { Award, CheckSquare, Clock, Target, Users } from 'lucide-react';
-import type { SprintPerformanceSnapshot } from '../../lib/scrum-metrics-calculations';
+import type { SprintPerformanceSnapshot } from '../../lib/scrum-metrics-types';
+import type { MetricsDisplayUnit } from '../../lib/scrum-metrics-unit';
 import type { ScrumSprint } from '../../lib/scrum-types';
 import MetricsKpiCard from './MetricsKpiCard';
 
@@ -8,6 +9,7 @@ type Props = {
   performance: SprintPerformanceSnapshot;
   teamSize: number;
   totalTaskCount: number;
+  unit?: MetricsDisplayUnit;
   layout?: 'ceremony' | 'compact';
 };
 
@@ -16,9 +18,12 @@ export default function SprintPerformanceKpiGrid({
   performance,
   teamSize,
   totalTaskCount,
+  unit = 'activities',
   layout = 'ceremony',
 }: Props) {
-  const { completedStoryPoints, totalStoryPoints, taskCompletionPct, completedTasks } = performance;
+  const { completedStoryPoints, totalStoryPoints, taskCompletionPct, velocityPct, completedTasks } =
+    performance;
+  const completionPct = unit === 'storyPoints' ? velocityPct : taskCompletionPct;
   const size = layout === 'compact' ? 'compact' : 'default';
   const TeamIcon = layout === 'compact' ? Users : CheckSquare;
 
@@ -36,8 +41,11 @@ export default function SprintPerformanceKpiGrid({
       iconBg: '#ECFDF3',
       iconColor: '#12B76A',
       label: 'Completion',
-      value: `${taskCompletionPct.toFixed(0)}%`,
-      sub: `${completedTasks.length}/${totalTaskCount} tasks`,
+      value: `${completionPct.toFixed(0)}%`,
+      sub:
+        unit === 'storyPoints'
+          ? `${completedStoryPoints}/${totalStoryPoints} pts`
+          : `${completedTasks.length}/${totalTaskCount} tasks`,
     },
     {
       icon: TeamIcon,

@@ -19,6 +19,8 @@ type Props = {
   dragCount?: number;
   isDetailSelected?: boolean;
   onCardClick?: () => void;
+  /** Metrics expand: same card chrome without checkbox, drag, or inline edits. */
+  readOnly?: boolean;
 };
 
 export default function ScrumTaskCard({
@@ -32,10 +34,12 @@ export default function ScrumTaskCard({
   dragCount = 1,
   isDetailSelected = false,
   onCardClick,
+  readOnly = false,
 }: Props) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
     data: { taskId: task.id, sprintId: task.sprintId },
+    disabled: readOnly,
   });
 
   const [storyPoints, setStoryPoints] = useState(task.storyPoints);
@@ -139,28 +143,30 @@ export default function ScrumTaskCard({
     border: `1px solid ${selected || isDetailSelected ? '#3B82F6' : '#EAECF0'}`,
     borderRadius: 8,
     background: selected || isDetailSelected ? '#EFF8FF' : task.done ? '#F0FDF4' : '#fff',
-    cursor: 'grab',
+    cursor: readOnly ? 'default' : 'grab',
     opacity: isDragging ? 0.55 : 1,
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     position: 'relative',
   };
 
   return (
-    <div ref={setNodeRef} style={style} {...listeners} {...attributes}>
+    <div ref={setNodeRef} style={style} {...(readOnly ? {} : { ...listeners, ...attributes })}>
       {isDragging && dragCount > 1 && (
         <span style={dragBadgeStyle}>{dragCount}</span>
       )}
-      <input
-        type="checkbox"
-        checked={selected}
-        onChange={(e) => {
-          e.stopPropagation();
-          onToggleSelect();
-        }}
-        onClick={(e) => e.stopPropagation()}
-        style={{ flexShrink: 0 }}
-      />
-      <GripVertical size={14} color="#98A2B3" style={{ flexShrink: 0 }} />
+      {!readOnly && (
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={(e) => {
+            e.stopPropagation();
+            onToggleSelect();
+          }}
+          onClick={(e) => e.stopPropagation()}
+          style={{ flexShrink: 0 }}
+        />
+      )}
+      {!readOnly && <GripVertical size={14} color="#98A2B3" style={{ flexShrink: 0 }} />}
       <LucideGlyph
         name={task.activityTypeIcon}
         size={16}
@@ -220,7 +226,9 @@ export default function ScrumTaskCard({
       >
         {task.title}
       </span>
-      {editingPoints ? (
+      {readOnly ? (
+        <span style={pointsButtonStyle}>{storyPoints}</span>
+      ) : editingPoints ? (
         <input
           ref={pointsInputRef}
           type="number"
@@ -256,37 +264,49 @@ export default function ScrumTaskCard({
         </button>
       )}
       <div ref={assigneeMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
-        <button
-          type="button"
-          title="Change assignee"
-          disabled={saving}
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowAssigneeMenu((v) => !v);
-          }}
-          style={avatarButtonStyle}
-        >
-          {avatarSrc ? (
+        {readOnly ? (
+          avatarSrc ? (
             <img src={avatarSrc} alt="" width={24} height={24} style={{ borderRadius: '50%', objectFit: 'cover' }} />
           ) : (
             <span style={avatarFallbackStyle}>{initials}</span>
-          )}
-        </button>
-        {showAssigneeMenu && (
-          <UserSelectorMenu
-            users={assigneePickerUsers}
-            value={assigneeId ?? null}
-            onChange={(v) => void saveAssignee(typeof v === 'string' ? v : null)}
-            allowClear
-            disabled={saving}
-            onRequestClose={() => setShowAssigneeMenu(false)}
-            style={assigneePickerMenuStyle}
-          />
+          )
+        ) : (
+          <>
+            <button
+              type="button"
+              title="Change assignee"
+              disabled={saving}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowAssigneeMenu((v) => !v);
+              }}
+              style={avatarButtonStyle}
+            >
+              {avatarSrc ? (
+                <img src={avatarSrc} alt="" width={24} height={24} style={{ borderRadius: '50%', objectFit: 'cover' }} />
+              ) : (
+                <span style={avatarFallbackStyle}>{initials}</span>
+              )}
+            </button>
+            {showAssigneeMenu && (
+              <UserSelectorMenu
+                users={assigneePickerUsers}
+                value={assigneeId ?? null}
+                onChange={(v) => void saveAssignee(typeof v === 'string' ? v : null)}
+                allowClear
+                disabled={saving}
+                onRequestClose={() => setShowAssigneeMenu(false)}
+                style={assigneePickerMenuStyle}
+              />
+            )}
+          </>
         )}
       </div>
-      <button type="button" style={ghostBtn} onClick={(e) => e.stopPropagation()} aria-label="More">
-        <MoreVertical size={14} color="#98A2B3" />
-      </button>
+      {!readOnly && (
+        <button type="button" style={ghostBtn} onClick={(e) => e.stopPropagation()} aria-label="More">
+          <MoreVertical size={14} color="#98A2B3" />
+        </button>
+      )}
     </div>
   );
 }
