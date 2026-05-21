@@ -53,6 +53,7 @@ export type ScrumActivityDto = {
   } | null;
   /** Present when listed with `scope=historical` (metrics expand). */
   doneInSprint?: boolean;
+  completedAt?: string | null;
 };
 
 export async function fetchBoardSprints(boardId: string): Promise<ApiSprint[]> {
@@ -72,15 +73,64 @@ export async function createBoardSprint(
   return parseJson(res);
 }
 
-export async function fetchBacklogActivities(boardId: string): Promise<ScrumActivityDto[]> {
-  const res = await fetch(`${apiBase()}/api/boards/${boardId}/backlog-activities`, { headers: authHeaders() });
-  const data = await parseJson<{ items: ScrumActivityDto[] }>(res);
-  return data.items ?? [];
+export type ScrumActivityPage = {
+  items: ScrumActivityDto[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+};
+
+export type ScrumListQueryParams = {
+  limit?: number;
+  offset?: number;
+  assigneeIds?: string[];
+  search?: string;
+  signal?: AbortSignal;
+};
+
+function buildListQueryString(params?: ScrumListQueryParams): string {
+  const sp = new URLSearchParams();
+  if (params?.limit != null) sp.set('limit', String(params.limit));
+  if (params?.offset != null) sp.set('offset', String(params.offset));
+  if (params?.search?.trim()) sp.set('search', params.search.trim());
+  if (params?.assigneeIds?.length) sp.set('assigneeIds', params.assigneeIds.join(','));
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
 }
 
+export async function fetchBacklogActivitiesPage(
+  boardId: string,
+  params?: ScrumListQueryParams,
+): Promise<ScrumActivityPage> {
+  const res = await fetch(
+    `${apiBase()}/api/boards/${boardId}/backlog-activities${buildListQueryString(params)}`,
+    { headers: authHeaders(), signal: params?.signal },
+  );
+  return parseJson(res);
+}
+
+export async function fetchSprintActivitiesPage(
+  sprintId: string,
+  params?: ScrumListQueryParams,
+): Promise<ScrumActivityPage> {
+  const res = await fetch(
+    `${apiBase()}/api/sprints/${sprintId}/activities${buildListQueryString(params)}`,
+    { headers: authHeaders(), signal: params?.signal },
+  );
+  return parseJson(res);
+}
+
+/** First page only — prefer `fetchBacklogActivitiesPage` for backlog UI. */
+export async function fetchBacklogActivities(boardId: string): Promise<ScrumActivityDto[]> {
+  const page = await fetchBacklogActivitiesPage(boardId, { limit: 50, offset: 0 });
+  return page.items ?? [];
+}
+
+/** Full sprint list when no pagination query (metrics / legacy). */
 export async function fetchSprintActivities(sprintId: string): Promise<ScrumActivityDto[]> {
   const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/activities`, { headers: authHeaders() });
-  const data = await parseJson<{ items: ScrumActivityDto[] }>(res);
+  const data = await parseJson<ScrumActivityPage>(res);
   return data.items ?? [];
 }
 

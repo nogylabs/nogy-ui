@@ -26,7 +26,7 @@ type Props = {
 const PHASE_HEADERS: Record<Exclude<Phase, 'intro' | 'done'>, { title: string; description: string; timerKey?: keyof CeremonyConfig }> = {
   taskReview: {
     title: 'Activities Review',
-    description: "Review each team member's completed activities",
+    description: "Review sprint activities per assignee (open first, then completed)",
     timerKey: 'taskReviewMinutes',
   },
   performance: {
@@ -112,7 +112,7 @@ export default function SprintReviewModal({
                 step={1}
                 title="Activities Review"
                 durationLabel={`${config.taskReviewMinutes} min`}
-                description="Review each team member's completed activities"
+                description="Review sprint activities per assignee (open first, then completed)"
                 onClick={() => setPhase('taskReview')}
               />
               <CeremonyPhaseCard

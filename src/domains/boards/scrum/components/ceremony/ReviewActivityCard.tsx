@@ -9,6 +9,7 @@ type Props = {
 };
 
 export default function ReviewActivityCard({ task, checked, onToggle }: Props) {
+  const alreadyDone = !!task.done;
   return (
     <label
       style={{
@@ -28,6 +29,7 @@ export default function ReviewActivityCard({ task, checked, onToggle }: Props) {
           <span style={tagStyle}>{task.id}</span>
           <span style={tagStyle}>{task.storyPoints} pts</span>
           <span style={tagStyle}>{task.type}</span>
+          {alreadyDone && <span style={{ ...tagStyle, color: '#027A48', borderColor: '#A6F4C5' }}>Done</span>}
         </div>
         <h5
           style={{

@@ -30,6 +30,8 @@ export interface ScrumTask {
   activityTypeIcon?: string | null;
   activityTypeColor?: string | null;
   done?: boolean;
+  /** ISO timestamp for completed activities (ceremony sort). */
+  completedAt?: string | null;
 }
 
 export interface ScrumTeamMember {

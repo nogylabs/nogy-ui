@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addActivitiesToSprint,
   completeSprintApi,
   createBoardSprint,
-  fetchBacklogActivities,
-  type RolloverTarget,
+  fetchBacklogActivitiesPage,
   fetchBoardSprints,
   fetchSprintActivities,
+  fetchSprintActivitiesPage,
   fetchStoryPointsFieldId,
   fetchWorkspaceMembers,
   removeActivitiesFromSprint,
   startSprintApi,
   type ApiSprint,
+  type RolloverTarget,
   type ScrumActivityDto,
 } from '../api/scrum-api';
 import { fetchActivityPickerUsers } from '../../../../shared/lib/activityUserOptions';
@@ -19,44 +20,186 @@ import { activityToScrumTask, apiSprintToUi, membersToTeam } from '../lib/scrum-
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
 
+const BACKLOG_PAGE_SIZE = 50;
+/** Sprint column assignee filter uses paginated API once (no See More in UI). */
+const SPRINT_FILTER_FETCH_LIMIT = 100;
+
 const apiBase = () => (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL;
 
-export function useScrumBoardData(boardId: string, workspaceId: string) {
+type PageState = {
+  items: ScrumActivityDto[];
+  total: number;
+  hasMore: boolean;
+  loading: boolean;
+  loadingMore: boolean;
+};
+
+function emptyPageState(): PageState {
+  return { items: [], total: 0, hasMore: false, loading: false, loadingMore: false };
+}
+
+function dedupeAppend(prev: ScrumActivityDto[], next: ScrumActivityDto[]): ScrumActivityDto[] {
+  const seen = new Set(prev.map((p) => p.id));
+  const merged = [...prev];
+  for (const row of next) {
+    if (!seen.has(row.id)) {
+      seen.add(row.id);
+      merged.push(row);
+    }
+  }
+  return merged;
+}
+
+function assigneeIdsFromSet(set: Set<string>): string[] {
+  return [...set];
+}
+
+export function useScrumBoardData(
+  boardId: string,
+  workspaceId: string,
+  options?: { backlogSearch?: string },
+) {
+  const backlogSearch = options?.backlogSearch?.trim() ?? '';
+
   const [sprints, setSprints] = useState<ApiSprint[]>([]);
-  const [backlogActivities, setBacklogActivities] = useState<ScrumActivityDto[]>([]);
-  const [sprintActivities, setSprintActivities] = useState<ScrumActivityDto[]>([]);
+  const [backlogPage, setBacklogPage] = useState<PageState>(emptyPageState);
+  const [sprintPage, setSprintPage] = useState<PageState>(emptyPageState);
+  const [backlogAssigneeFilter, setBacklogAssigneeFilter] = useState<Set<string>>(new Set());
+  const [sprintAssigneeFilter, setSprintAssigneeFilter] = useState<Set<string>>(new Set());
   const [team, setTeam] = useState<ScrumTeamMember[]>([]);
   const [storyPointsFieldId, setStoryPointsFieldId] = useState<string | null>(null);
   const [assigneeOptions, setAssigneeOptions] = useState<UserSelectorOption[]>([]);
   const [assigneePickerUsers, setAssigneePickerUsers] = useState<UserSelectorOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [bootLoading, setBootLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const backlogAbortRef = useRef<AbortController | null>(null);
+  const sprintAbortRef = useRef<AbortController | null>(null);
 
   const activeSprintApi = useMemo(() => sprints.find((s) => s.status === 'ACTIVE'), [sprints]);
   const planningSprintApi = useMemo(() => sprints.find((s) => s.status === 'PLANNED'), [sprints]);
   const focusSprintApi = activeSprintApi ?? planningSprintApi;
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const fetchBacklog = useCallback(
+    async (offset: number, append: boolean) => {
+      backlogAbortRef.current?.abort();
+      const controller = new AbortController();
+      backlogAbortRef.current = controller;
+
+      if (append) {
+        setBacklogPage((p) => ({ ...p, loadingMore: true }));
+      } else {
+        setBacklogPage((p) => ({ ...p, loading: true, loadingMore: false }));
+      }
+
+      try {
+        const page = await fetchBacklogActivitiesPage(boardId, {
+          limit: BACKLOG_PAGE_SIZE,
+          offset,
+          search: backlogSearch || undefined,
+          assigneeIds: assigneeIdsFromSet(backlogAssigneeFilter),
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+
+        setBacklogPage((prev) => ({
+          items: append ? dedupeAppend(prev.items, page.items) : page.items,
+          total: page.total,
+          hasMore: page.hasMore,
+          loading: false,
+          loadingMore: false,
+        }));
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        console.error(e);
+        setError(e instanceof Error ? e.message : 'Failed to load backlog');
+        setBacklogPage((p) => ({ ...p, loading: false, loadingMore: false }));
+      }
+    },
+    [boardId, backlogSearch, backlogAssigneeFilter],
+  );
+
+  const fetchSprint = useCallback(
+    async (sprintId: string) => {
+      sprintAbortRef.current?.abort();
+      const controller = new AbortController();
+      sprintAbortRef.current = controller;
+
+      setSprintPage((p) => ({ ...p, loading: true, loadingMore: false }));
+
+      const assigneeIds = assigneeIdsFromSet(sprintAssigneeFilter);
+
+      try {
+        if (assigneeIds.length > 0) {
+          const page = await fetchSprintActivitiesPage(sprintId, {
+            limit: SPRINT_FILTER_FETCH_LIMIT,
+            offset: 0,
+            assigneeIds,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          setSprintPage({
+            items: page.items,
+            total: page.total,
+            hasMore: false,
+            loading: false,
+            loadingMore: false,
+          });
+        } else {
+          const items = await fetchSprintActivities(sprintId);
+          if (controller.signal.aborted) return;
+          setSprintPage({
+            items,
+            total: items.length,
+            hasMore: false,
+            loading: false,
+            loadingMore: false,
+          });
+        }
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        console.error(e);
+        setError(e instanceof Error ? e.message : 'Failed to load sprint activities');
+        setSprintPage((p) => ({ ...p, loading: false, loadingMore: false }));
+      }
+    },
+    [sprintAssigneeFilter],
+  );
+
+  const loadBacklogFirst = useCallback(() => {
+    void fetchBacklog(0, false);
+  }, [fetchBacklog]);
+
+  const loadBacklogMore = useCallback(() => {
+    setBacklogPage((p) => {
+      void fetchBacklog(p.items.length, true);
+      return { ...p, loadingMore: true };
+    });
+  }, [fetchBacklog]);
+
+  const loadSprintFirst = useCallback(
+    (sprintId: string | undefined) => {
+      if (!sprintId) {
+        setSprintPage(emptyPageState());
+        return;
+      }
+      void fetchSprint(sprintId);
+    },
+    [fetchSprint],
+  );
+
+  const refreshMeta = useCallback(async () => {
+    setBootLoading(true);
     setError(null);
     try {
       const base = apiBase();
-      const [sprintList, backlog, members, spFieldId, pickerUsers] = await Promise.all([
+      const [sprintList, members, spFieldId, pickerUsers] = await Promise.all([
         fetchBoardSprints(boardId),
-        fetchBacklogActivities(boardId),
         fetchWorkspaceMembers(workspaceId),
         fetchStoryPointsFieldId(workspaceId),
         fetchActivityPickerUsers(base, workspaceId),
       ]);
-
-      const resolvedSprints = sprintList;
-
-      const focus = resolvedSprints.find((s) => s.status === 'ACTIVE') ?? resolvedSprints.find((s) => s.status === 'PLANNED');
-      const sprintActs = focus ? await fetchSprintActivities(focus.id) : [];
-
-      setSprints(resolvedSprints);
-      setBacklogActivities(backlog);
-      setSprintActivities(sprintActs);
+      setSprints(sprintList);
       setTeam(membersToTeam(members));
       setStoryPointsFieldId(spFieldId);
       setAssigneePickerUsers(pickerUsers);
@@ -70,23 +213,31 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
       );
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : 'Failed to load scrum board data');
+      setError(e instanceof Error ? e.message : 'Failed to load scrum board');
     } finally {
-      setLoading(false);
+      setBootLoading(false);
     }
   }, [boardId, workspaceId]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void refreshMeta();
+  }, [refreshMeta]);
+
+  useEffect(() => {
+    void fetchBacklog(0, false);
+  }, [fetchBacklog]);
+
+  useEffect(() => {
+    loadSprintFirst(focusSprintApi?.id);
+  }, [focusSprintApi?.id, loadSprintFirst, sprintAssigneeFilter]);
 
   const uiSprints = useMemo(
     () =>
       sprints.map((s) => {
-        const count = s.id === focusSprintApi?.id ? sprintActivities.length : 0;
+        const count = s.id === focusSprintApi?.id ? sprintPage.items.length : 0;
         return apiSprintToUi(s, count);
       }),
-    [sprints, focusSprintApi?.id, sprintActivities.length],
+    [sprints, focusSprintApi?.id, sprintPage.items.length],
   );
 
   const activeSprint = uiSprints.find((s) => s.status === 'active');
@@ -94,33 +245,70 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
   const focusSprintId = focusSprintApi?.id;
 
   const backlogTasks = useMemo(
-    () => backlogActivities.map((a) => activityToScrumTask(a)),
-    [backlogActivities],
+    () => backlogPage.items.map((a) => activityToScrumTask(a)),
+    [backlogPage.items],
   );
 
   const sprintTasks = useMemo(
-    () => sprintActivities.map((a) => activityToScrumTask(a, focusSprintId)),
-    [sprintActivities, focusSprintId],
+    () => sprintPage.items.map((a) => activityToScrumTask(a, focusSprintId)),
+    [sprintPage.items, focusSprintId],
   );
+
+  const patchTaskInLists = useCallback((activityId: string, patch: Partial<ScrumActivityDto>) => {
+    const apply = (rows: ScrumActivityDto[]) =>
+      rows.map((r) => (r.id === activityId ? { ...r, ...patch } : r));
+    setBacklogPage((p) => ({ ...p, items: apply(p.items) }));
+    setSprintPage((p) => ({ ...p, items: apply(p.items) }));
+  }, []);
 
   const addToSprint = useCallback(
     async (activityIds: string[]) => {
       const target = activeSprintApi ?? planningSprintApi;
       if (!target || activityIds.length === 0) return;
-      await addActivitiesToSprint(target.id, activityIds);
-      await refresh();
+      const idSet = new Set(activityIds);
+
+      setBacklogPage((p) => ({
+        ...p,
+        items: p.items.filter((a) => !idSet.has(a.id)),
+        total: Math.max(0, p.total - activityIds.length),
+      }));
+
+      const added = await addActivitiesToSprint(target.id, activityIds);
+      setSprintPage((p) => ({
+        ...p,
+        items: dedupeAppend(p.items, added),
+        total: p.total + added.length,
+      }));
     },
-    [activeSprintApi, planningSprintApi, refresh],
+    [activeSprintApi, planningSprintApi],
   );
 
   const removeFromSprint = useCallback(
     async (activityIds: string[]) => {
       const target = activeSprintApi ?? planningSprintApi;
       if (!target || activityIds.length === 0) return;
+      const idSet = new Set(activityIds);
+      const removedRows = sprintPage.items.filter((a) => idSet.has(a.id));
+
+      setSprintPage((p) => ({
+        ...p,
+        items: p.items.filter((a) => !idSet.has(a.id)),
+        total: Math.max(0, p.total - activityIds.length),
+      }));
+
       await removeActivitiesFromSprint(target.id, activityIds);
-      await refresh();
+
+      if (removedRows.length > 0) {
+        setBacklogPage((p) => ({
+          ...p,
+          items: dedupeAppend(p.items, removedRows),
+          total: p.total + removedRows.length,
+        }));
+      } else {
+        void fetchBacklog(0, false);
+      }
     },
-    [activeSprintApi, planningSprintApi, refresh],
+    [activeSprintApi, planningSprintApi, sprintPage.items, fetchBacklog],
   );
 
   const createPlannedSprint = useCallback(
@@ -131,9 +319,10 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
         startDate: data.startDate,
         endDate: data.endDate,
       });
-      await refresh();
+      await refreshMeta();
+      loadSprintFirst(focusSprintApi?.id);
     },
-    [boardId, refresh],
+    [boardId, refreshMeta, focusSprintApi?.id, loadSprintFirst],
   );
 
   const startSprint = useCallback(
@@ -141,18 +330,30 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
       const target = planningSprintApi;
       if (!target) return;
       await startSprintApi(target.id, { startDate: data.startDate, endDate: data.endDate });
-      await refresh();
+      await refreshMeta();
+      void fetchBacklog(0, false);
+      void fetchSprint(target.id);
     },
-    [planningSprintApi, refresh],
+    [planningSprintApi, refreshMeta, fetchBacklog, fetchSprint],
   );
 
   const completeSprint = useCallback(
     async (sprintId: string, rolloverTarget: RolloverTarget, withReview = false) => {
       await completeSprintApi(sprintId, { rolloverTarget }, withReview);
-      await refresh();
+      await refreshMeta();
+      void fetchBacklog(0, false);
+      loadSprintFirst(focusSprintApi?.id);
     },
-    [refresh],
+    [refreshMeta, fetchBacklog, loadSprintFirst, focusSprintApi?.id],
   );
+
+  const refresh = useCallback(async () => {
+    await refreshMeta();
+    void fetchBacklog(0, false);
+    loadSprintFirst(focusSprintApi?.id);
+  }, [refreshMeta, fetchBacklog, loadSprintFirst, focusSprintApi?.id]);
+
+  const loading = bootLoading || backlogPage.loading || sprintPage.loading;
 
   return {
     loading,
@@ -173,5 +374,21 @@ export function useScrumBoardData(boardId: string, workspaceId: string) {
     startSprint,
     completeSprint,
     apiSprints: sprints,
+    backlog: {
+      visibleCount: backlogPage.items.length,
+      total: backlogPage.total,
+      hasMore: backlogPage.hasMore,
+      loadingMore: backlogPage.loadingMore,
+      loadMore: loadBacklogMore,
+      assigneeFilter: backlogAssigneeFilter,
+      setAssigneeFilter: setBacklogAssigneeFilter,
+    },
+    sprint: {
+      total: sprintPage.total,
+      loading: sprintPage.loading,
+      assigneeFilter: sprintAssigneeFilter,
+      setAssigneeFilter: setSprintAssigneeFilter,
+    },
+    patchTaskInLists,
   };
 }

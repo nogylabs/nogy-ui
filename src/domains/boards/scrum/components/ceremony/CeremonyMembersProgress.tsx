@@ -7,12 +7,16 @@ type Props = {
   team: ScrumTeamMember[];
   tasks: ScrumTask[];
   completedIds: Set<string>;
+  matchMember?: (task: ScrumTask, member: ScrumTeamMember) => boolean;
 };
 
-export default function CeremonyMembersProgress({ team, tasks, completedIds }: Props) {
+export default function CeremonyMembersProgress({ team, tasks, completedIds, matchMember }: Props) {
+  const taskForMember = (t: ScrumTask, m: ScrumTeamMember) =>
+    matchMember ? matchMember(t, m) : t.assigneeName === m.name;
+
   const total = team.length;
   const reviewed = team.filter((m) => {
-    const memberTasks = tasks.filter((t) => t.assigneeName === m.name);
+    const memberTasks = tasks.filter((t) => taskForMember(t, m));
     if (memberTasks.length === 0) return true;
     return memberTasks.every((t) => completedIds.has(t.id) || t.done);
   }).length;
@@ -29,7 +33,7 @@ export default function CeremonyMembersProgress({ team, tasks, completedIds }: P
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {team.map((m) => {
-          const memberTasks = tasks.filter((t) => t.assigneeName === m.name);
+          const memberTasks = tasks.filter((t) => taskForMember(t, m));
           const doneCount = memberTasks.filter((t) => completedIds.has(t.id) || t.done).length;
           const memberPct = memberTasks.length > 0 ? Math.round((doneCount / memberTasks.length) * 100) : 100;
           return <MemberChip key={m.id} member={m} pct={memberPct} count={doneCount} total={memberTasks.length} />;

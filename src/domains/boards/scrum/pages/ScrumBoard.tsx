@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import KanbanToolbar from '../../kanban/components/KanbanToolbar';
@@ -79,7 +79,6 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const [viewMode, setViewMode] = useState<ScrumViewMode>('backlog');
   const [board, setBoard] = useState<Board>(initialBoard);
   const [workspaceSlug, setWorkspaceSlug] = useState('');
-  const scrum = useScrumBoardData(boardId, workspaceId);
   const boardToolbarTitle = formatBoardToolbarTitle(workspaceSlug, board.name);
   const [reviewSprint, setReviewSprint] = useState<ScrumSprint | null>(null);
   const [closeSprintState, setCloseSprintState] = useState<{
@@ -103,6 +102,23 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const [catalogStatuses, setCatalogStatuses] = useState<StatusTagOption[]>([]);
   const [searchOptionsLoading, setSearchOptionsLoading] = useState(true);
   const [boardActivityFilter, setBoardActivityFilter] = useState('');
+  const [debouncedBacklogSearch, setDebouncedBacklogSearch] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedBacklogSearch(boardActivityFilter.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [boardActivityFilter]);
+
+  const scrum = useScrumBoardData(boardId, workspaceId, { backlogSearch: debouncedBacklogSearch });
+
+  const toggleAssigneeFilter = (setter: Dispatch<SetStateAction<Set<string>>>, userId: string) => {
+    setter((current) => {
+      const next = new Set(current);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  };
+
   const [filterAssigneeIds, setFilterAssigneeIds] = useState<string[]>([]);
   const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
   const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
@@ -363,6 +379,23 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             onTaskUpdated={() => void scrum.refresh()}
             selectedActivityId={expandedActivityId}
             onActivityClick={setExpandedActivityId}
+            backlogAssigneeFilter={scrum.backlog.assigneeFilter}
+            onToggleBacklogAssigneeFilter={(userId) =>
+              toggleAssigneeFilter(scrum.backlog.setAssigneeFilter, userId)
+            }
+            sprintAssigneeFilter={scrum.sprint.assigneeFilter}
+            onToggleSprintAssigneeFilter={(userId) =>
+              toggleAssigneeFilter(scrum.sprint.setAssigneeFilter, userId)
+            }
+            backlogPagination={{
+              visibleCount: scrum.backlog.visibleCount,
+              total: scrum.backlog.total,
+              hasMore: scrum.backlog.hasMore,
+              loadingMore: scrum.backlog.loadingMore,
+              onLoadMore: scrum.backlog.loadMore,
+            }}
+            sprintActivityTotal={scrum.sprint.total}
+            sprintLoading={scrum.sprint.loading}
           />
         </div>
         {useSplitDetailPanel && expandedActivityId && (

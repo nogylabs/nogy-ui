@@ -5,6 +5,11 @@ import ActionButton from '../../../../../shared/components/ActionButton';
 import UserBadge from '../../../../../shared/components/UserBadge';
 import { fetchValidTransitions, moveActivityToDone } from '../../api/scrum-api';
 import type { ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
+import {
+  buildTaskReviewRoster,
+  sortTasksForMemberReview,
+  taskMatchesReviewMember,
+} from '../../lib/task-review-utils';
 import CeremonyMembersProgress from './CeremonyMembersProgress';
 import IncompleteActivitiesModal from './IncompleteActivitiesModal';
 import ReviewActivityCard from './ReviewActivityCard';
@@ -17,13 +22,18 @@ type Props = {
 };
 
 export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) {
-  const shuffled = useMemo(() => [...team].sort(() => Math.random() - 0.5), [team]);
+  const reviewRoster = useMemo(() => buildTaskReviewRoster(tasks, team), [tasks, team]);
+  const shuffled = useMemo(() => [...reviewRoster].sort(() => Math.random() - 0.5), [reviewRoster]);
   const [memberIndex, setMemberIndex] = useState(0);
   const [completed, setCompleted] = useState<Set<string>>(() => new Set(tasks.filter((t) => t.done).map((t) => t.id)));
   const [showIncomplete, setShowIncomplete] = useState(false);
 
   const current = shuffled[memberIndex];
-  const memberTasks = current ? tasks.filter((t) => t.assigneeName === current.name) : [];
+  const memberTasks = useMemo(() => {
+    if (!current) return [];
+    const scoped = tasks.filter((t) => taskMatchesReviewMember(t, current));
+    return sortTasksForMemberReview(scoped, completed);
+  }, [tasks, current, completed]);
   const completionPct =
     memberTasks.length > 0
       ? Math.round((memberTasks.filter((t) => completed.has(t.id)).length / memberTasks.length) * 100)
@@ -48,8 +58,9 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
   };
 
   const markAllDone = () => {
-    const unchecked = memberTasks.filter((t) => !completed.has(t.id));
-    setCompleted((prev) => new Set([...prev, ...memberTasks.map((t) => t.id)]));
+    const unchecked = memberTasks.filter((t) => !completed.has(t.id) && !t.done);
+    if (unchecked.length === 0) return;
+    setCompleted((prev) => new Set([...prev, ...unchecked.map((t) => t.id)]));
     void Promise.all(unchecked.map((t) => markDoneOnServer(t.id)));
   };
 
@@ -66,7 +77,7 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
   if (!current) {
     return (
       <div style={{ textAlign: 'center', padding: 24 }}>
-        <p style={{ color: '#667085' }}>No team members to review</p>
+        <p style={{ color: '#667085' }}>No sprint activities to review</p>
         <ActionButton text="Skip" color="gray" onClick={onSkip} />
       </div>
     );
@@ -74,7 +85,7 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
 
   return (
     <div>
-      <CeremonyMembersProgress team={shuffled} tasks={tasks} completedIds={completed} />
+      <CeremonyMembersProgress team={shuffled} tasks={tasks} completedIds={completed} matchMember={taskMatchesReviewMember} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

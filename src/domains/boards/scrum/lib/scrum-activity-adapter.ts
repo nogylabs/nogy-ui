@@ -38,6 +38,7 @@ export function activityToScrumTask(activity: ScrumActivityDto, sprintId?: strin
     done:
       activity.doneInSprint ??
       activity.currentStatus.category === 'DONE',
+    completedAt: activity.completedAt ?? null,
   };
 }
 
