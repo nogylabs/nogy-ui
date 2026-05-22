@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { User, X } from 'lucide-react';
 import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
@@ -36,6 +36,147 @@ function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size:
   return <img src={src} alt="" width={size} height={size} style={avatarStyle} />;
 }
 
+function labelFor(user: UserSelectorOption) {
+  return user.fullName || user.email;
+}
+
+export type UserSelectorMenuProps = {
+  users: UserSelectorOption[];
+  value: string | string[] | null | undefined;
+  onChange: (value: string | string[] | null) => void;
+  disabled?: boolean;
+  allowClear?: boolean;
+  multiple?: boolean;
+  maxResults?: number;
+  showMyselfFilterOption?: boolean;
+  style?: CSSProperties;
+  searchPlaceholder?: string;
+  onRequestClose?: () => void;
+};
+
+/** Searchable user list (Create Activity assignee dropdown). Reused for inline popovers (NG-501.3). */
+export function UserSelectorMenu({
+  users,
+  value,
+  onChange,
+  disabled = false,
+  allowClear = true,
+  multiple = false,
+  maxResults = 80,
+  showMyselfFilterOption = false,
+  style,
+  searchPlaceholder = 'Search by name or email...',
+  onRequestClose,
+}: UserSelectorMenuProps) {
+  const mySelfOption = useMemo(
+    (): UserSelectorOption => ({
+      id: VIEWER_USER_FILTER_TOKEN,
+      email: '',
+      fullName: 'Myself',
+    }),
+    [],
+  );
+  const catalogUsers = useMemo(
+    () => (showMyselfFilterOption ? [mySelfOption, ...users] : users),
+    [showMyselfFilterOption, mySelfOption, users],
+  );
+  const [query, setQuery] = useState('');
+
+  const selectedIds = useMemo(
+    () => (multiple ? (Array.isArray(value) ? value : []) : []),
+    [multiple, value],
+  );
+  const selectedSingleId = !multiple && typeof value === 'string' ? value : '';
+
+  const filteredUsers = useMemo(() => {
+    if (!query.trim()) return catalogUsers.slice(0, maxResults);
+    const normalized = query.trim().toLowerCase();
+    return catalogUsers
+      .filter((user) => {
+        const fullName = (user.fullName || '').toLowerCase();
+        const email = (user.email || '').toLowerCase();
+        return fullName.includes(normalized) || email.includes(normalized);
+      })
+      .slice(0, maxResults);
+  }, [catalogUsers, query, maxResults]);
+
+  const toggleMultiUser = (userId: string) => {
+    if (disabled) return;
+    const current = Array.isArray(value) ? value : [];
+    const next = current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId];
+    onChange(next);
+  };
+
+  const selectSingleUser = (userId: string) => {
+    if (disabled) return;
+    onChange(userId || null);
+    setQuery('');
+    onRequestClose?.();
+  };
+
+  const clearSelection = () => {
+    if (disabled || !allowClear) return;
+    onChange(multiple ? [] : null);
+    setQuery('');
+    onRequestClose?.();
+  };
+
+  return (
+    <div style={{ ...dropdownStyle, ...style }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={searchPlaceholder}
+        style={searchStyle}
+        autoFocus
+        disabled={disabled}
+      />
+      <div style={listStyle}>
+        {allowClear && !multiple ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={clearSelection}
+            style={{
+              ...itemStyle,
+              ...(!selectedSingleId ? selectedItemStyle : null),
+            }}
+          >
+            <span style={avatarPlaceholderStyle}>
+              <User size={12} />
+            </span>
+            <div style={itemTextWrapStyle}>
+              <span style={{ fontSize: 13, color: '#111827' }}>Unassigned</span>
+            </div>
+          </button>
+        ) : null}
+        {filteredUsers.map((user) => {
+          const selected = multiple ? selectedIds.includes(user.id) : user.id === selectedSingleId;
+          return (
+            <button
+              key={user.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => (multiple ? toggleMultiUser(user.id) : selectSingleUser(user.id))}
+              style={{
+                ...itemStyle,
+                ...(selected ? selectedItemStyle : null),
+              }}
+            >
+              <UserSelectorRowAvatar user={user} size={24} />
+              <div style={itemTextWrapStyle}>
+                <span style={{ fontSize: 13, color: '#111827' }}>{labelFor(user)}</span>
+                <span style={{ fontSize: 12, color: '#667085' }}>{user.email}</span>
+              </div>
+            </button>
+          );
+        })}
+        {filteredUsers.length === 0 ? <div style={emptyStyle}>No users found</div> : null}
+      </div>
+    </div>
+  );
+}
+
 type UserSelectorProps = {
   users: UserSelectorOption[];
   value: string | string[] | null | undefined;
@@ -66,36 +207,23 @@ export default function UserSelector({
       email: '',
       fullName: 'Myself',
     }),
-    []
+    [],
   );
   const catalogUsers = useMemo(
     () => (showMyselfFilterOption ? [mySelfOption, ...users] : users),
-    [showMyselfFilterOption, mySelfOption, users]
+    [showMyselfFilterOption, mySelfOption, users],
   );
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   const selectedIds = useMemo(
     () => (multiple ? (Array.isArray(value) ? value : []) : []),
-    [multiple, value]
+    [multiple, value],
   );
 
   const selectedSingleId = !multiple && typeof value === 'string' ? value : '';
   const selectedSingleUser = !multiple ? catalogUsers.find((user) => user.id === selectedSingleId) || null : null;
   const selectedUsers = multiple ? catalogUsers.filter((user) => selectedIds.includes(user.id)) : [];
-
-  const filteredUsers = useMemo(() => {
-    if (!query.trim()) return catalogUsers.slice(0, maxResults);
-    const normalized = query.trim().toLowerCase();
-    return catalogUsers
-      .filter((user) => {
-        const fullName = (user.fullName || '').toLowerCase();
-        const email = (user.email || '').toLowerCase();
-        return fullName.includes(normalized) || email.includes(normalized);
-      })
-      .slice(0, maxResults);
-  }, [catalogUsers, query, maxResults]);
 
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
@@ -108,29 +236,10 @@ export default function UserSelector({
     return () => document.removeEventListener('mousedown', onOutsideClick);
   }, []);
 
-  const toggleMultiUser = (userId: string) => {
-    if (disabled) return;
-    const current = Array.isArray(value) ? value : [];
-    const next = current.includes(userId)
-      ? current.filter((id) => id !== userId)
-      : [...current, userId];
-    onChange(next);
-  };
-
-  const selectSingleUser = (userId: string) => {
-    if (disabled) return;
-    onChange(userId || null);
-    setOpen(false);
-    setQuery('');
-  };
-
   const clearSelection = () => {
     if (disabled || !allowClear) return;
     onChange(multiple ? [] : null);
-    setQuery('');
   };
-
-  const labelFor = (user: UserSelectorOption) => user.fullName || user.email;
 
   return (
     <div ref={wrapperRef} style={containerStyle}>
@@ -189,42 +298,19 @@ export default function UserSelector({
         )}
       </div>
 
-      {open && !disabled && (
-        <div style={dropdownStyle}>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name or email..."
-            style={searchStyle}
-            autoFocus
-          />
-          <div style={listStyle}>
-            {filteredUsers.map((user) => {
-              const selected = multiple ? selectedIds.includes(user.id) : user.id === selectedSingleId;
-              return (
-                <button
-                  key={user.id}
-                  type="button"
-                  onClick={() => (multiple ? toggleMultiUser(user.id) : selectSingleUser(user.id))}
-                  style={{
-                    ...itemStyle,
-                    ...(selected ? selectedItemStyle : null),
-                  }}
-                >
-                  <UserSelectorRowAvatar user={user} size={24} />
-                  <div style={itemTextWrapStyle}>
-                    <span style={{ fontSize: 13, color: '#111827' }}>{labelFor(user)}</span>
-                    <span style={{ fontSize: 12, color: '#667085' }}>{user.email}</span>
-                  </div>
-                </button>
-              );
-            })}
-            {filteredUsers.length === 0 ? (
-              <div style={emptyStyle}>No users found</div>
-            ) : null}
-          </div>
-        </div>
-      )}
+      {open && !disabled ? (
+        <UserSelectorMenu
+          users={users}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          allowClear={allowClear}
+          multiple={multiple}
+          maxResults={maxResults}
+          showMyselfFilterOption={showMyselfFilterOption}
+          onRequestClose={() => setOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -302,10 +388,6 @@ const chipStyle: React.CSSProperties = {
   padding: '2px 8px',
 };
 
-const chipAvatarStyle: React.CSSProperties = {
-  borderRadius: '50%',
-};
-
 const clearButtonStyle: React.CSSProperties = {
   border: 'none',
   background: 'transparent',
@@ -335,6 +417,7 @@ const searchStyle: React.CSSProperties = {
   outline: 'none',
   fontSize: 13,
   padding: '10px 12px',
+  boxSizing: 'border-box',
 };
 
 const listStyle: React.CSSProperties = {

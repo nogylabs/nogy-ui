@@ -21,7 +21,11 @@ export default function CreateBoardModal({
 
   const keyPart = (workspaceSlug || '').trim() || workspaceId.slice(0, 8);
   const keyDisplay = keyPart.toUpperCase();
-  const previewFullName = [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
+  /** Stored name is always `boardName` only (no workspace key prefix). Preview matches persisted value for SCRUM; Kanban shows display convention. */
+  const previewFullName =
+    boardType?.key === 'SCRUM'
+      ? boardName.trim()
+      : [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
 
   const handleCreate = async () => {
     if (!boardName.trim()) {
