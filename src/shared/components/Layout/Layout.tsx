@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
@@ -33,6 +33,9 @@ type WorkspaceCapabilities = {
   canAccessWorkspaceSettings: boolean;
   canConfigureWorkspace: boolean;
   canManageBoards: boolean;
+  canViewWiki?: boolean;
+  canEditWiki?: boolean;
+  canManageWiki?: boolean;
 };
 
 // Helper function to get workspace type icon
@@ -329,6 +332,7 @@ export default function Layout() {
                       <NavLink to={`/workspaces/${effectiveSelected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
+                      <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
                       <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
