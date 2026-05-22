@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import WikiTree from '../components/WikiTree';
-import WikiPrimitiveEditor from '../components/WikiPrimitiveEditor';
+import WikiPageEditor from '../components/WikiPageEditor';
 import {
   createWikiPage,
   deleteWikiPage,
@@ -156,7 +156,17 @@ export default function WorkspaceWikiPage() {
           onDelete={handleDelete}
         />
       </aside>
-      <main style={{ flex: 1, padding: 20, overflow: 'auto', minWidth: 0 }}>
+      <main
+        style={{
+          flex: 1,
+          padding: 20,
+          minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: pageId && page ? 'hidden' : 'auto',
+        }}
+      >
         {loading && <p>Loading wiki…</p>}
         {error && <p style={{ color: '#B42318' }}>{error}</p>}
         {!loading && !error && !pageId && (
@@ -168,7 +178,7 @@ export default function WorkspaceWikiPage() {
           </div>
         )}
         {!loading && !error && pageId && page && (
-          <WikiPrimitiveEditor
+          <WikiPageEditor
             page={page}
             canEdit={!!caps.canEditWiki}
             onSave={handleSave}
