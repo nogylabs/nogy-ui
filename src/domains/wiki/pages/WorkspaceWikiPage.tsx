@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, Plus } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import WikiTree from '../components/WikiTree';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
 import WikiPageEditor from '../components/WikiPageEditor';
+import WikiSidebarSearch from '../components/WikiSidebarSearch';
+import WikiCreatePageModal from '../components/WikiCreatePageModal';
+import WikiEmptyState from '../components/WikiEmptyState';
+import WikiAttachmentPanel from '../components/WikiAttachmentPanel';
 import {
   createWikiPage,
   deleteWikiPage,
+  duplicateWikiPage,
   fetchWikiPage,
   fetchWikiTree,
   updateWikiPage,
   type WikiPage,
   type WikiTreeNode,
 } from '../api/wiki-api';
+import { buildWikiBreadcrumbs, findFirstTreePageId } from '../utils/wiki-tree';
+import '../styles/wiki-shell.css';
 
 type Caps = {
   canViewWiki?: boolean;
@@ -26,6 +35,11 @@ export default function WorkspaceWikiPage() {
   const [caps, setCaps] = useState<Caps>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createParentId, setCreateParentId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
@@ -40,17 +54,24 @@ export default function WorkspaceWikiPage() {
   }, [workspaceId]);
 
   const loadTree = useCallback(async () => {
-    if (!workspaceId) return;
+    if (!workspaceId) return [] as WikiTreeNode[];
     const t = await fetchWikiTree(workspaceId);
     setTree(t);
+    return t;
   }, [workspaceId]);
 
-  const loadPage = useCallback(
-    async (id: string) => {
-      const p = await fetchWikiPage(id);
-      setPage(p);
+  const loadPage = useCallback(async (id: string) => {
+    const p = await fetchWikiPage(id);
+    setPage(p);
+    return p;
+  }, []);
+
+  const goToPage = useCallback(
+    (id: string) => {
+      if (!workspaceId) return;
+      navigate(`/workspaces/${workspaceId}/wiki/${id}`);
     },
-    []
+    [workspaceId, navigate]
   );
 
   const refresh = useCallback(async () => {
@@ -59,57 +80,78 @@ export default function WorkspaceWikiPage() {
     setError(null);
     try {
       await loadCaps();
-      await loadTree();
+      const t = await loadTree();
       if (pageId) {
         await loadPage(pageId);
       } else {
         setPage(null);
+        const first = findFirstTreePageId(t);
+        if (first) {
+          navigate(`/workspaces/${workspaceId}/wiki/${first}`, { replace: true });
+        }
       }
-    } catch (e: any) {
-      setError(e?.message || 'Failed to load wiki');
+    } catch (e: unknown) {
+      setError((e as Error)?.message || 'Failed to load wiki');
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, pageId, loadCaps, loadTree, loadPage]);
+  }, [workspaceId, pageId, loadCaps, loadTree, loadPage, navigate]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
-  const goToPage = (id: string) => {
-    if (!workspaceId) return;
-    navigate(`/workspaces/${workspaceId}/wiki/${id}`);
+  const openCreate = (parentPageId: string | null) => {
+    setCreateParentId(parentPageId);
+    setCreateOpen(true);
   };
 
-  const handleCreate = async (parentPageId: string | null) => {
+  const handleCreate = async (title: string) => {
     if (!workspaceId) return;
-    const title = window.prompt('Page title');
-    if (!title?.trim()) return;
     try {
       const created = await createWikiPage({
         workspaceId,
-        parentPageId,
-        title: title.trim(),
-        contentMarkdown: `# ${title.trim()}\n\n`,
+        parentPageId: createParentId,
+        title,
+        contentMarkdown: `# ${title}\n\n`,
       });
+      setCreateOpen(false);
       await loadTree();
       goToPage(created.id);
-    } catch (e: any) {
-      alert(e?.message || 'Create failed');
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Create failed');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this page and all child pages?')) return;
+  const handleDuplicate = async (id: string) => {
     try {
-      await deleteWikiPage(id);
+      const created = await duplicateWikiPage(id);
       await loadTree();
-      if (pageId === id && workspaceId) {
+      goToPage(created.id);
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Duplicate failed');
+    }
+  };
+
+  const requestDelete = (id: string, title: string) => {
+    setDeleteTarget({ id, title });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteWikiPage(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadTree();
+      if (pageId === deleteTarget.id && workspaceId) {
         navigate(`/workspaces/${workspaceId}/wiki`);
         setPage(null);
       }
-    } catch (e: any) {
-      alert(e?.message || 'Delete failed');
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Delete failed');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -124,68 +166,96 @@ export default function WorkspaceWikiPage() {
     await loadTree();
   };
 
+  const crumbs = pageId ? buildWikiBreadcrumbs(tree, pageId) : [];
+
   if (!workspaceId) {
     return <p>Select a workspace.</p>;
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        height: 'calc(100vh - 56px)',
-        minHeight: 0,
-        overflow: 'hidden',
-      }}
-    >
-      <aside
-        style={{
-          width: 280,
-          borderRight: '1px solid #EAECF0',
-          overflow: 'auto',
-          flexShrink: 0,
-          background: '#FCFCFD',
-        }}
-      >
-        <WikiTree
-          nodes={tree}
-          selectedPageId={pageId}
-          canEdit={!!caps.canEditWiki}
-          canManage={!!caps.canManageWiki}
-          onSelect={goToPage}
-          onCreateChild={handleCreate}
-          onDelete={handleDelete}
-        />
-      </aside>
-      <main
-        style={{
-          flex: 1,
-          padding: 20,
-          minWidth: 0,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: pageId && page ? 'hidden' : 'auto',
-        }}
-      >
-        {loading && <p>Loading wiki…</p>}
-        {error && <p style={{ color: '#B42318' }}>{error}</p>}
-        {!loading && !error && !pageId && (
-          <div>
-            <h2 style={{ margin: '0 0 8px' }}>Workspace Wiki</h2>
-            <p style={{ color: '#667085' }}>
-              Select a page from the tree or create a new page to start documenting.
-            </p>
+    <div className="wiki-shell">
+      <aside className="wiki-sidebar">
+        <div className="wiki-sidebar-header">
+          <div className="wiki-sidebar-title-row">
+            <BookOpen size={16} className="wiki-sidebar-book-icon" />
+            <span>Wiki</span>
+            {caps.canEditWiki && (
+              <button
+                type="button"
+                className="wiki-sidebar-icon-btn"
+                title="New page"
+                onClick={() => openCreate(null)}
+              >
+                <Plus size={14} />
+              </button>
+            )}
           </div>
-        )}
-        {!loading && !error && pageId && page && (
+          <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
+        </div>
+        <div className="wiki-sidebar-tree">
+          {!loading && (
+            <WikiTree
+              nodes={tree}
+              selectedPageId={pageId}
+              canEdit={!!caps.canEditWiki}
+              canManage={!!caps.canManageWiki}
+              onSelect={goToPage}
+              onCreateChild={openCreate}
+              onDuplicate={handleDuplicate}
+              onDelete={requestDelete}
+            />
+          )}
+        </div>
+        <div className="wiki-sidebar-footer">
+          <WikiSidebarFooterNewPage canEdit={!!caps.canEditWiki} onCreate={() => openCreate(null)} />
+        </div>
+      </aside>
+
+      <div className="wiki-main">
+        {loading && <p style={{ padding: 20 }}>Loading wiki…</p>}
+        {error && <p style={{ padding: 20, color: '#B42318' }}>{error}</p>}
+        {!loading && !error && !pageId && <WikiEmptyState />}
+        {!loading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
+        {!loading && !error && page && (
           <WikiPageEditor
             page={page}
             canEdit={!!caps.canEditWiki}
+            canManage={!!caps.canManageWiki}
+            crumbs={crumbs}
+            attachmentsOpen={attachmentsOpen}
+            onToggleAttachments={() => setAttachmentsOpen((v) => !v)}
+            onNavigate={goToPage}
             onSave={handleSave}
+            onDeletePage={() => requestDelete(page.id, page.title)}
           />
         )}
-        {!loading && !error && pageId && !page && <p>Page not found.</p>}
-      </main>
+      </div>
+
+      <WikiCreatePageModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreate}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={!!deleteTarget}
+        title="Delete wiki page"
+        message={
+          <>
+            This will soft-delete <strong>{deleteTarget?.title}</strong> and all child pages.
+            Attachments will be removed from the page.
+          </>
+        }
+        itemLabel={deleteTarget?.title ?? ''}
+        warningBullets={[
+          'Child pages in the subtree will also be deleted.',
+          'This action cannot be undone from the UI in MVP1.',
+        ]}
+        confirmButtonLabel="Delete page"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

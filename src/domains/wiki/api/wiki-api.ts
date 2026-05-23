@@ -97,6 +97,17 @@ export async function updateWikiPage(
   return data.page;
 }
 
+export async function duplicateWikiPage(pageId: string): Promise<WikiPage> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/duplicate`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to duplicate page');
+  const data = await res.json();
+  return data.page;
+}
+
 export async function deleteWikiPage(pageId: string): Promise<void> {
   const res = await fetch(`${base()}/api/wiki/pages/${pageId}`, {
     method: 'DELETE',
