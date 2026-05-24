@@ -101,6 +101,39 @@ export function uploadWikiAttachment(
   });
 }
 
+export function replaceWikiAttachmentContent(
+  attachmentId: string,
+  file: Blob,
+  fileName: string,
+  mimeType: string
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const token = localStorage.getItem('token');
+    const xhr = new XMLHttpRequest();
+    const form = new FormData();
+    form.append('file', file, fileName);
+
+    xhr.open('PUT', `${apiBase()}/api/wiki/attachments/${attachmentId}/content`);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+        return;
+      }
+      try {
+        const err = JSON.parse(xhr.responseText);
+        reject(new Error((err as { error?: string }).error || 'Failed to replace attachment'));
+      } catch {
+        reject(new Error('Failed to replace attachment'));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Failed to replace attachment'));
+    xhr.send(form);
+  });
+}
+
 export async function deleteWikiAttachment(attachmentId: string): Promise<void> {
   const response = await fetch(`${apiBase()}/api/wiki/attachments/${attachmentId}`, {
     method: 'DELETE',

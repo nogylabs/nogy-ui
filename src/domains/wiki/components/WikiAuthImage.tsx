@@ -1,18 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchWikiAttachmentBlob } from '../api/wiki-attachments-api';
 import {
   isInternalWikiAttachmentSrc,
   parseWikiAttachmentIdFromSrc,
 } from '../utils/wiki-insert-markup';
+import { cropToObjectPosition } from '../../../shared/rich-document/image/rich-image-layout';
 
 type Props = {
   src: string;
   alt?: string;
   width?: string | number;
   height?: string | number;
+  cropX?: string | number;
+  cropY?: string | number;
+  cropWidth?: string | number;
+  cropHeight?: string | number;
+  onClick?: (e: React.MouseEvent<HTMLImageElement>) => void;
+  style?: React.CSSProperties;
 };
 
-export default function WikiAuthImage({ src, alt, width, height }: Props) {
+export default function WikiAuthImage({
+  src,
+  alt,
+  width,
+  height,
+  cropX,
+  cropY,
+  cropWidth,
+  cropHeight,
+  onClick,
+  style,
+}: Props) {
   const [objectUrl, setObjectUrl] = useState<string | undefined>();
 
   useEffect(() => {
@@ -52,7 +70,32 @@ export default function WikiAuthImage({ src, alt, width, height }: Props) {
     return null;
   }
 
-  const w = width != null ? String(width) : undefined;
+  const w =
+    width != null && String(width).trim() !== ''
+      ? Math.round(Number(width)) || undefined
+      : undefined;
+  const widthPx = w != null && w > 0 ? `${w}px` : undefined;
+
+  const cropStyle = useMemo(() => {
+    if (
+      cropX == null ||
+      cropY == null ||
+      cropWidth == null ||
+      cropHeight == null
+    ) {
+      return undefined;
+    }
+    const crop = {
+      x: Number(cropX),
+      y: Number(cropY),
+      width: Number(cropWidth),
+      height: Number(cropHeight),
+    };
+    return {
+      objectFit: 'cover' as const,
+      objectPosition: cropToObjectPosition(crop),
+    };
+  }, [cropX, cropY, cropWidth, cropHeight]);
 
   if (!objectUrl) {
     return (
@@ -61,7 +104,7 @@ export default function WikiAuthImage({ src, alt, width, height }: Props) {
         aria-label={alt ?? 'Loading image'}
         style={{
           display: 'inline-block',
-          width: w ?? '120px',
+          width: widthPx ?? '120px',
           minHeight: 48,
           background: '#F2F4F7',
           borderRadius: 4,
@@ -77,7 +120,14 @@ export default function WikiAuthImage({ src, alt, width, height }: Props) {
       width={w}
       height={height != null ? String(height) : undefined}
       loading="lazy"
-      style={{ maxWidth: '100%', height: 'auto' }}
+      style={{
+        maxWidth: '100%',
+        height: 'auto',
+        ...(widthPx ? { width: widthPx } : null),
+        ...cropStyle,
+        ...style,
+      }}
+      onClick={onClick}
     />
   );
 }

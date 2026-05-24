@@ -22,6 +22,7 @@ type Props = {
   editorRef: React.RefObject<WikiEditorHandle | null>;
   onInsertTable: () => void;
   onInsertLink: () => void;
+  onInsertImage: () => void;
 };
 
 function ToolbarButton({
@@ -53,7 +54,12 @@ function Separator() {
   return <div className="wiki-format-toolbar-sep" aria-hidden />;
 }
 
-export default function WikiFormatToolbar({ editorRef, onInsertTable, onInsertLink }: Props) {
+export default function WikiFormatToolbar({
+  editorRef,
+  onInsertTable,
+  onInsertLink,
+  onInsertImage,
+}: Props) {
   const run = (command: string, payload?: Record<string, unknown>) => {
     editorRef.current?.exec(command, payload);
     editorRef.current?.focus();
@@ -78,7 +84,7 @@ export default function WikiFormatToolbar({ editorRef, onInsertTable, onInsertLi
       <ToolbarButton icon={Minus} label="Horizontal rule" onClick={() => run('hr')} />
       <ToolbarButton icon={Table} label="Insert table" onClick={onInsertTable} />
       <ToolbarButton icon={Link} label="Insert link" onClick={onInsertLink} />
-      <ToolbarButton icon={Image} label="Insert image" onClick={() => run('addImage')} />
+      <ToolbarButton icon={Image} label="Insert image" onClick={onInsertImage} />
     </div>
   );
 }

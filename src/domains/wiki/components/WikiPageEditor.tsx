@@ -9,8 +9,20 @@ import WikiEditorTabs, { type WikiEditorTab } from './WikiEditorTabs';
 import WikiFormatToolbar from './WikiFormatToolbar';
 import WikiInsertTableModal from './WikiInsertTableModal';
 import WikiInsertLinkModal from './WikiInsertLinkModal';
+import WikiInsertImageModal from './WikiInsertImageModal';
 import WikiTableContextBar from './WikiTableContextBar';
+import WikiImageOverlay from './WikiImageOverlay';
+import WikiImageCropModal from './WikiImageCropModal';
+import WikiImageLightbox from './WikiImageLightbox';
 import WikiAttachmentPanel from './WikiAttachmentPanel';
+import { fetchWikiAttachmentBlob } from '../api/wiki-attachments-api';
+import {
+  getWikiImagePersistSrc,
+  parseWikiImageCropFromElement,
+} from '../utils/wiki-editor-image-hydrate';
+import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
+import { isAllowedExternalImageSrc } from '../utils/wiki-image-markdown';
+import '../styles/wiki-image-editor.css';
 import {
   isLargeWikiDocument,
   normalizeWikiMarkdown,
@@ -68,17 +80,48 @@ export default function WikiPageEditor({
   const [versionConflict, setVersionConflict] = useState(false);
   const [tableModalOpen, setTableModalOpen] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
   const [activeTableCell, setActiveTableCell] = useState<HTMLTableCellElement | null>(null);
+  const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
+  const [cropTarget, setCropTarget] = useState<HTMLImageElement | null>(null);
+  const [cropModalSrc, setCropModalSrc] = useState<string | null>(null);
+  const cropModalBlobRef = useRef<string | null>(null);
+  const cropAttachmentIdRef = useRef<string | null>(null);
+  const [cropInitialRect, setCropInitialRect] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const lightboxBlobRef = useRef<string | null>(null);
   const editorHandleRef = useRef<WikiEditorHandle>(null);
+  const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!activeTableCell) return;
+    if (!activeTableCell && !activeImage) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveTableCell(null);
+      if (e.key === 'Escape') {
+        setActiveTableCell(null);
+        setActiveImage(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeTableCell]);
+  }, [activeTableCell, activeImage]);
+
+  useEffect(() => {
+    return () => {
+      if (lightboxBlobRef.current) {
+        URL.revokeObjectURL(lightboxBlobRef.current);
+        lightboxBlobRef.current = null;
+      }
+      if (cropModalBlobRef.current) {
+        URL.revokeObjectURL(cropModalBlobRef.current);
+        cropModalBlobRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setSnapshot(buildSnapshot(page));
@@ -89,7 +132,18 @@ export default function WikiPageEditor({
     setMode('view');
     setEditTab('editor');
     setActiveTableCell(null);
+    setActiveImage(null);
+    setCropTarget(null);
+    setCropModalSrc(null);
+    setLightboxSrc(null);
   }, [page.id, page.title, page.contentMarkdown, page.versionNumber]);
+
+  useEffect(() => {
+    const el = markdownTextareaRef.current;
+    if (!el || editTab !== 'markdown' || mode !== 'edit') return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(el.scrollHeight, 384)}px`;
+  }, [editMarkdown, editTab, mode]);
 
   const currentSnapshot = useMemo((): Snapshot => {
     const content =
@@ -108,13 +162,14 @@ export default function WikiPageEditor({
   );
 
   const handleEdit = () => {
-    const seed = snapshot.contentMarkdown;
+    const seed = normalizeWikiMarkdown(snapshot.contentMarkdown);
     setEditorInitialMarkdown(seed);
     setEditMarkdown(seed);
     setTitle(snapshot.title);
     setEditTab('editor');
     setEditSession((n) => n + 1);
     setActiveTableCell(null);
+    setActiveImage(null);
     setMode('edit');
   };
 
@@ -124,6 +179,7 @@ export default function WikiPageEditor({
     setMode('view');
     setEditTab('editor');
     setActiveTableCell(null);
+    setActiveImage(null);
     setError(null);
     setVersionConflict(false);
   };
@@ -133,22 +189,27 @@ export default function WikiPageEditor({
   }, []);
 
   const handleTabChange = (tab: WikiEditorTab) => {
-    if (tab === 'markdown' && editTab === 'editor') {
-      const md = editorHandleRef.current?.getMarkdown() ?? editMarkdown;
-      setEditMarkdown(md);
-    }
-    if (tab === 'editor' && editTab === 'markdown') {
-      setEditorInitialMarkdown(editMarkdown);
-      setEditSession((n) => n + 1);
-    }
-    setEditTab(tab);
-    setActiveTableCell(null);
+    void (async () => {
+      if (tab === 'markdown' && editTab === 'editor') {
+        const md = (await editorHandleRef.current?.flushMarkdownForTab()) ?? editMarkdown;
+        setEditMarkdown(md);
+      }
+      if (tab === 'editor' && editTab === 'markdown') {
+        const normalized = normalizeWikiMarkdown(editMarkdown);
+        setEditMarkdown(normalized);
+        setEditorInitialMarkdown(normalized);
+        setEditSession((n) => n + 1);
+      }
+      setEditTab(tab);
+      setActiveTableCell(null);
+      setActiveImage(null);
+    })();
   };
 
   const handleSave = async () => {
     const rawMd =
       mode === 'edit' && editTab === 'editor'
-        ? editorHandleRef.current?.getMarkdown() ?? editMarkdown
+        ? (await editorHandleRef.current?.flushMarkdownForTab()) ?? editMarkdown
         : editMarkdown;
     const payload = {
       title: title.trim(),
@@ -163,6 +224,7 @@ export default function WikiPageEditor({
       setMode('view');
       setEditTab('editor');
       setActiveTableCell(null);
+      setActiveImage(null);
     } catch (e: unknown) {
       const err = e as { message?: string; code?: string };
       const msg = err?.message || 'Save failed';
@@ -215,6 +277,7 @@ export default function WikiPageEditor({
               editorRef={editorHandleRef}
               onInsertTable={() => setTableModalOpen(true)}
               onInsertLink={() => setLinkModalOpen(true)}
+              onInsertImage={() => setImageModalOpen(true)}
             />
           )}
         </>
@@ -232,7 +295,26 @@ export default function WikiPageEditor({
                 <h1 className="wiki-view-title">{page.title}</h1>
                 <WikiPageMeta page={page} tags={[]} />
                 <hr className="wiki-meta-divider" />
-                <WikiMarkdownView markdown={viewMarkdown} />
+                <WikiMarkdownView
+                  markdown={viewMarkdown}
+                  onImageClick={(src) => {
+                    void (async () => {
+                      const attachmentId = parseWikiAttachmentIdFromSrc(src);
+                      if (attachmentId) {
+                        try {
+                          const blob = await fetchWikiAttachmentBlob(attachmentId, 'original');
+                          if (lightboxBlobRef.current) URL.revokeObjectURL(lightboxBlobRef.current);
+                          lightboxBlobRef.current = URL.createObjectURL(blob);
+                          setLightboxSrc(lightboxBlobRef.current);
+                          return;
+                        } catch {
+                          /* fall through */
+                        }
+                      }
+                      setLightboxSrc(src);
+                    })();
+                  }}
+                />
               </>
             ) : (
               <>
@@ -251,15 +333,19 @@ export default function WikiPageEditor({
                       initialMarkdown={editorInitialMarkdown}
                       onMarkdownChange={handleEditorChange}
                       onTableCellClick={setActiveTableCell}
+                      onImageClick={setActiveImage}
                     />
                   </div>
                 ) : (
-                  <textarea
-                    className="wiki-markdown-source"
-                    value={editMarkdown}
-                    spellCheck={false}
-                    onChange={(e) => setEditMarkdown(e.target.value)}
-                  />
+                  <div className="wiki-markdown-mount">
+                    <textarea
+                      ref={markdownTextareaRef}
+                      className="wiki-markdown-source"
+                      value={editMarkdown}
+                      spellCheck={false}
+                      onChange={(e) => setEditMarkdown(e.target.value)}
+                    />
+                  </div>
                 )}
               </>
             )}
@@ -272,11 +358,65 @@ export default function WikiPageEditor({
         )}
       </div>
 
-      {mode === 'edit' && editTab === 'editor' && activeTableCell && (
+      {mode === 'edit' && editTab === 'editor' && activeTableCell && !activeImage && (
         <WikiTableContextBar
           cell={activeTableCell}
           editorRef={editorHandleRef}
           onClose={() => setActiveTableCell(null)}
+        />
+      )}
+
+      {mode === 'edit' && editTab === 'editor' && activeImage && (
+        <WikiImageOverlay
+          image={activeImage}
+          editorRef={editorHandleRef}
+          onClose={() => setActiveImage(null)}
+          onLightbox={(src) => {
+            if (lightboxBlobRef.current) URL.revokeObjectURL(lightboxBlobRef.current);
+            if (src.startsWith('blob:')) {
+              lightboxBlobRef.current = src;
+            } else {
+              lightboxBlobRef.current = null;
+            }
+            setLightboxSrc(src);
+          }}
+          onCrop={(img) => {
+            void (async () => {
+              const persistSrc = getWikiImagePersistSrc(img);
+              const attachmentId = parseWikiAttachmentIdFromSrc(persistSrc);
+              const externalSrc =
+                !attachmentId && isAllowedExternalImageSrc(persistSrc) ? persistSrc : null;
+              if (!attachmentId && !externalSrc) {
+                showToast({ variant: 'red', message: 'Crop is not supported for this image URL' });
+                return;
+              }
+              cropAttachmentIdRef.current = attachmentId;
+              const existing = parseWikiImageCropFromElement(img);
+              setCropInitialRect(
+                existing
+                  ? { x: existing.x, y: existing.y, w: existing.width, h: existing.height }
+                  : null
+              );
+              setCropTarget(img);
+              setActiveImage(null);
+              if (externalSrc) {
+                setCropModalSrc(img.src.startsWith('blob:') ? externalSrc : img.src || externalSrc);
+                return;
+              }
+              try {
+                const blob = await fetchWikiAttachmentBlob(attachmentId!, 'original');
+                if (cropModalBlobRef.current) {
+                  URL.revokeObjectURL(cropModalBlobRef.current);
+                }
+                cropModalBlobRef.current = URL.createObjectURL(blob);
+                setCropModalSrc(cropModalBlobRef.current);
+              } catch {
+                showToast({ variant: 'red', message: 'Could not load image for crop' });
+                setCropTarget(null);
+                cropAttachmentIdRef.current = null;
+              }
+            })();
+          }}
         />
       )}
 
@@ -299,6 +439,54 @@ export default function WikiPageEditor({
           });
         }}
       />
+      <WikiInsertImageModal
+        open={imageModalOpen}
+        pageId={page.id}
+        onClose={() => setImageModalOpen(false)}
+        onInsert={({ imageUrl, alt }) => {
+          editorHandleRef.current?.insertWikiImage({ imageUrl, alt });
+        }}
+      />
+      <WikiImageCropModal
+        open={!!cropTarget && !!cropModalSrc}
+        src={cropModalSrc ?? ''}
+        initialCrop={cropInitialRect}
+        onClose={() => {
+          setCropTarget(null);
+          setCropModalSrc(null);
+          setCropInitialRect(null);
+          cropAttachmentIdRef.current = null;
+          if (cropModalBlobRef.current) {
+            URL.revokeObjectURL(cropModalBlobRef.current);
+            cropModalBlobRef.current = null;
+          }
+        }}
+        onApply={(crop) => {
+          if (!cropTarget) return;
+          editorHandleRef.current?.patchImageFromElement(cropTarget, { crop });
+          setCropTarget(null);
+          setCropModalSrc(null);
+          setCropInitialRect(null);
+          cropAttachmentIdRef.current = null;
+          if (cropModalBlobRef.current) {
+            URL.revokeObjectURL(cropModalBlobRef.current);
+            cropModalBlobRef.current = null;
+          }
+          showToast({ variant: 'green', message: 'Crop applied' });
+        }}
+      />
+      {lightboxSrc && (
+        <WikiImageLightbox
+          src={lightboxSrc}
+          onClose={() => {
+            if (lightboxBlobRef.current) {
+              URL.revokeObjectURL(lightboxBlobRef.current);
+              lightboxBlobRef.current = null;
+            }
+            setLightboxSrc(null);
+          }}
+        />
+      )}
     </>
   );
 }
