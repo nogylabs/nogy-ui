@@ -4,6 +4,8 @@ import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
+import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
+import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
 
 interface ActivityDetails {
   id: string;
@@ -56,6 +58,7 @@ interface ActivityDetails {
   updatedAt: string;
   startDate?: string | null;
   dueDate?: string | null;
+  activityTypeLevel?: number | null;
 }
 
 export default function Browse() {
@@ -79,6 +82,15 @@ export default function Browse() {
   const activityIdRef = useRef<string | null>(null);
   activityRef.current = activity;
   activityIdRef.current = activityId;
+
+  const reloadActivity = useCallback(async () => {
+    if (key) await fetchActivityByKey();
+  }, [key]);
+
+  const typeChange = useActivityTypeChange({
+    activityId: activityId || '',
+    onSuccess: reloadActivity,
+  });
 
   useEffect(() => {
     if (key) {
@@ -355,6 +367,12 @@ export default function Browse() {
           explicitTransitionCount={explicitTransitionCount}
           movingStatus={movingStatus}
           onMoveStatus={handleMoveStatus}
+          onChangeActivityType={
+            activityId
+              ? (typeId, typeName) => void typeChange.handleSelectType(typeId, typeName)
+              : undefined
+          }
+          typeChangeDisabled={typeChange.saving}
           headerActions={(
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Back">
@@ -368,6 +386,17 @@ export default function Browse() {
           onShowWorkflow={() => setShowWorkflow(true)}
         />
       </div>
+
+      <ActivityChangeTypeStatusModal
+        open={typeChange.statusModalOpen}
+        activityKey={activity.key}
+        targetTypeName={typeChange.pendingTypeName}
+        statuses={typeChange.targetStatuses}
+        initialStatusId={activity.currentStatus?.id}
+        saving={typeChange.saving}
+        onConfirm={typeChange.confirmStatus}
+        onCancel={typeChange.cancelStatusModal}
+      />
 
       {/* Workflow Modal */}
       {showWorkflow && activity.flow && (

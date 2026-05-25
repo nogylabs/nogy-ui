@@ -12,6 +12,7 @@ import ActivitySelector from '../../../shared/components/ActivitySelector';
 import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
+import ActivityTypeIdPicker from './ActivityTypeIdPicker';
 
 type UserOption = UserSelectorOption;
 
@@ -76,6 +77,9 @@ type ActivityDetailExperienceProps = {
   onCancelEditField: () => void;
   onMoveStatus?: (statusId: string) => void;
   onShowWorkflow?: () => void;
+  /** NG-401: click type label → change type (same scheme level). */
+  onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
+  typeChangeDisabled?: boolean;
 };
 
 const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: string; tags: string[] }> = {
@@ -117,6 +121,8 @@ export default function ActivityDetailExperience({
   onCancelEditField,
   onMoveStatus,
   onShowWorkflow,
+  onChangeActivityType,
+  typeChangeDisabled = false,
 }: ActivityDetailExperienceProps) {
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(3);
   const [localPlanningDates, setLocalPlanningDates] = useState({ startDate: '', dueDate: '' });
@@ -352,7 +358,22 @@ export default function ActivityDetailExperience({
           >
             {activity.key}
           </button>
-          <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
+          {onChangeActivityType && activity.workspaceId ? (
+            <ActivityTypeIdPicker
+              variant="badge"
+              workspaceId={activity.workspaceId}
+              level={activity.activityTypeLevel ?? null}
+              value={activity.activityType?.id || ''}
+              onChange={(typeId, typeName) => {
+                if (typeId === activity.activityType?.id) return;
+                onChangeActivityType(typeId, typeName);
+              }}
+              disabled={typeChangeDisabled}
+              placeholder={activity.activityType?.name || 'Activity'}
+            />
+          ) : (
+            <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
+          )}
         </div>
         <h2 style={titleStyle}>{activity.summary}</h2>
         <p style={summaryStyle}>{activity.summary}</p>

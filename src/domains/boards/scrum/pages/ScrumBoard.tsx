@@ -22,6 +22,7 @@ import BoardShareModal from '../../shared/BoardShareModal';
 import CloseSprintModal from '../components/modals/CloseSprintModal';
 import SprintReviewModal from '../components/modals/SprintReviewModal';
 import type { RolloverTarget } from '../api/scrum-api';
+import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -109,6 +110,30 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   }, [boardActivityFilter]);
 
   const scrum = useScrumBoardData(boardId, workspaceId, { backlogSearch: debouncedBacklogSearch });
+
+  const fetchActivities = async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
+    try {
+      const token = getToken();
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?listMode=flat&limit=1000`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setActivities(data.items ?? data.activities ?? []);
+      }
+    } finally {
+      if (!opts?.silent) setLoading(false);
+    }
+  };
+
+  const refreshFromDetailPanel = useCallback(() => {
+    void scrum.refresh();
+    void fetchActivities({ silent: true });
+  }, [scrum.refresh, workspaceId]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   const toggleAssigneeFilter = (setter: Dispatch<SetStateAction<Set<string>>>, userId: string) => {
     setter((current) => {
@@ -202,23 +227,6 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       }
     } finally {
       setSearchOptionsLoading(false);
-    }
-  };
-
-  const fetchActivities = async () => {
-    setLoading(true);
-    try {
-      const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?listMode=flat&limit=1000`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setActivities(data.items ?? data.activities ?? []);
-      }
-    } finally {
-      setLoading(false);
     }
   };
 

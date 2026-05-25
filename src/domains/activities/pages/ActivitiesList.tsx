@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
@@ -19,6 +19,7 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
+import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 
 type Activity = {
   id: string;
@@ -295,9 +296,9 @@ export default function ActivitiesList() {
     };
   }, [highlightedActivityId, hierarchyDisabled, workspaceId, baseApi, rootRows]);
 
-  const fetchActivities = async () => {
+  const fetchActivities = async (opts?: { silent?: boolean }) => {
     if (!workspaceId) return;
-    setListLoading(true);
+    if (!opts?.silent) setListLoading(true);
     try {
       const token = localStorage.getItem('token');
       const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
@@ -362,15 +363,23 @@ export default function ActivitiesList() {
       const items = data.items ?? data.activities ?? [];
       setRootRows(Array.isArray(items) ? items : []);
       setTotal(typeof data.total === 'number' ? data.total : 0);
-      setLazyChildrenByParentId(new Map());
-      setExpandedIds(new Set());
+      if (!opts?.silent) {
+        setLazyChildrenByParentId(new Map());
+        setExpandedIds(new Set());
+      }
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
-      setListLoading(false);
+      if (!opts?.silent) setListLoading(false);
       setFetchAttempted(true);
     }
   };
+
+  const refreshFromDetailPanel = useCallback(() => {
+    void fetchActivities({ silent: true });
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   const fetchPreferences = async () => {
     try {

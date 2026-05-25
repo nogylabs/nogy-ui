@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
@@ -15,6 +15,7 @@ import ActivityFiltersBar from '../components/ActivityFiltersBar';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
+import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 
 export default function Search() {
   const { state: url, update: updateUrl } = useSearchUrlState();
@@ -131,15 +132,17 @@ export default function Search() {
     setSelectedIds([]);
   }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
 
-  const fetchItems = (immediate: boolean) => {
+  const fetchItems = (immediate: boolean, opts?: { silent?: boolean }) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const run = async () => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
-      setLoading(true);
-      setError(null);
+      if (!opts?.silent) {
+        setLoading(true);
+        setError(null);
+      }
       try {
         const token = localStorage.getItem('token');
         if (cursor && nextPageCacheRef.current[cursor]) {
@@ -163,13 +166,19 @@ export default function Search() {
         if (e?.name === 'AbortError') return;
         setError(e?.message || 'Failed to load search results');
       } finally {
-        setLoading(false);
+        if (!opts?.silent) setLoading(false);
       }
     };
 
     if (immediate) void run();
     else debounceRef.current = window.setTimeout(run, 300);
   };
+
+  const refreshFromDetailPanel = useCallback(() => {
+    fetchItems(true, { silent: true });
+  }, [queryUrl, cursor]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   useEffect(() => {
     // Debounced (300ms) + cancellation to avoid flicker/races/stale results.

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import { ChevronDown, ChevronRight, Flag, Package } from 'lucide-react';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../../shared/components/ConfirmDeleteModal';
 import {
@@ -84,6 +85,7 @@ export default function WorkspacePlanView({
     deleteMilestone,
     deleteRelease,
   } = useWorkspacePlan(workspaceId);
+  useActivityUpdatedSync(reload);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dragPreview, setDragPreview] = useState<DragPreview>({});

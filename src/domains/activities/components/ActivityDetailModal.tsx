@@ -3,6 +3,9 @@ import { X, ExternalLink } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
+import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
+import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
+import { emitActivityUpdated } from '../lib/activity-updated-bridge';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -19,6 +22,8 @@ interface ActivityDetailModalProps {
 interface ActivityDetails {
   id: string;
   key: string;
+  workspaceId?: string;
+  activityTypeLevel?: number | null;
   summary: string;
   description: string | null;
   activityType: {
@@ -86,11 +91,7 @@ export default function ActivityDetailModal({
   const activityRef = useRef<ActivityDetails | null>(null);
   activityRef.current = activity;
 
-  useEffect(() => {
-    fetchActivityDetails();
-  }, [activityId, boardId]);
-
-  const fetchActivityDetails = async () => {
+  const fetchActivityDetails = useCallback(async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
@@ -114,7 +115,23 @@ export default function ActivityDetailModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [activityId, boardId, base]);
+
+  const notifyHostViews = useCallback(() => {
+    emitActivityUpdated({ activityId });
+  }, [activityId]);
+
+  const typeChange = useActivityTypeChange({
+    activityId,
+    onSuccess: async () => {
+      await fetchActivityDetails();
+      notifyHostViews();
+    },
+  });
+
+  useEffect(() => {
+    void fetchActivityDetails();
+  }, [fetchActivityDetails]);
 
   const fetchValidTransitions = async () => {
     try {
@@ -160,6 +177,7 @@ export default function ActivityDetailModal({
         });
         setSaveStatus('Saved');
         fetchValidTransitions();
+        notifyHostViews();
         setTimeout(() => setSaveStatus(''), 2000);
       } else {
         setSaveStatus('Error');
@@ -268,6 +286,7 @@ export default function ActivityDetailModal({
             );
           }
           setSaveStatus('Saved');
+          notifyHostViews();
           setTimeout(() => setSaveStatus(''), 2000);
           return true;
         }
@@ -285,7 +304,7 @@ export default function ActivityDetailModal({
         setEditValue(null);
       }
     },
-    [activityId, base]
+    [activityId, base, notifyHostViews]
   );
 
   const debouncedSave = useCallback(
@@ -346,6 +365,7 @@ export default function ActivityDetailModal({
 
         if (response.ok) {
           setSaveStatus('Saved');
+          notifyHostViews();
           setTimeout(() => setSaveStatus(''), 2000);
         }
       } catch (error) {
@@ -428,6 +448,21 @@ export default function ActivityDetailModal({
       }}
       onMoveStatus={handleMoveStatus}
       onShowWorkflow={() => setShowWorkflow(true)}
+      onChangeActivityType={(typeId, typeName) => void typeChange.handleSelectType(typeId, typeName)}
+      typeChangeDisabled={typeChange.saving}
+    />
+  );
+
+  const statusModal = (
+    <ActivityChangeTypeStatusModal
+      open={typeChange.statusModalOpen}
+      activityKey={activity?.key}
+      targetTypeName={typeChange.pendingTypeName}
+      statuses={typeChange.targetStatuses}
+      initialStatusId={activity?.currentStatus?.id}
+      saving={typeChange.saving}
+      onConfirm={typeChange.confirmStatus}
+      onCancel={typeChange.cancelStatusModal}
     />
   );
 
@@ -435,6 +470,7 @@ export default function ActivityDetailModal({
     return (
       <>
         {body}
+        {statusModal}
         {showWorkflow && activity.flow && (
           <WorkflowModal
             flowId={activity.flow.id}
@@ -459,6 +495,7 @@ export default function ActivityDetailModal({
           {body}
         </div>
       </div>
+      {statusModal}
 
       {/* Workflow Modal */}
       {showWorkflow && activity.flow && (
