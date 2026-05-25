@@ -1,0 +1,133 @@
+@import './wiki-content.css';
+
+/* NG-512 / NG-514 — Toast WYSIWYG shell; body typography from wiki-content.css */
+.wiki-editor-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-defaultUI {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-defaultUI-toolbar,
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-toolbar,
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-mode-switch,
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-md-tab-container {
+  display: none !important;
+}
+
+.wiki-editor-root .toastui-editor-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wiki-editor-root .toastui-editor-main-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.wiki-editor-root .toastui-editor-md-container,
+.wiki-editor-root .toastui-editor-ww-container {
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+}
+
+.wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  outline: none;
+  min-height: 384px;
+  caret-color: #101828;
+}
+
+.wiki-editor-root.wiki-editor-embedded .ProseMirror .toastui-editor-md-delimiter {
+  display: none !important;
+}
+
+/* Toast default table header color override */
+.wiki-editor-root.wiki-editor-embedded .toastui-editor-contents table th {
+  background: #f2f4f7 !important;
+  color: #101828 !important;
+}
+
+.wiki-editor-root.wiki-editor-embedded .ProseMirror td:hover,
+.wiki-editor-root.wiki-editor-embedded .ProseMirror th:hover {
+  background: rgba(3, 2, 19, 0.06) !important;
+  cursor: pointer;
+}
+
+.wiki-editor-root.wiki-editor-embedded .ProseMirror td,
+.wiki-editor-root.wiki-editor-embedded .ProseMirror th {
+  min-width: 80px;
+}
+
+/* Toast popups (link / image fallback) */
+.wiki-editor-root .toastui-editor-popup {
+  border-radius: 8px;
+  border: 1px solid #eaecf0;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+}
+
+.wiki-editor-root .toastui-editor-popup-body input[type='text'] {
+  border-radius: 8px;
+  border: 1px solid #d0d5dd;
+  font-size: 13px;
+  height: 36px;
+}
+
+.wiki-editor-root .toastui-editor-popup-body input[type='text']:focus {
+  outline: 2px solid rgba(3, 2, 19, 0.15);
+  border-color: #030213;
+}
+
+.wiki-editor-root .toastui-editor-popup-body .toastui-editor-button-container {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.wiki-editor-root .toastui-editor-ok-button {
+  min-width: auto !important;
+  height: auto !important;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  background: #030213 !important;
+  border: 1px solid #030213 !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+.wiki-editor-root .toastui-editor-ok-button:hover {
+  background: rgba(3, 2, 19, 0.88) !important;
+}
+
+.wiki-editor-root .toastui-editor-close-button {
+  min-width: auto !important;
+  height: auto !important;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  border: 1px solid #eaecf0 !important;
+  color: #344054 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  margin-right: 0 !important;
+}
+
+.wiki-editor-root .toastui-editor-close-button:hover {
+  background: #f9fafb !important;
+}

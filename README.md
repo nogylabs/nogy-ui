@@ -8,16 +8,14 @@ React + TypeScript app (Vite).
 #### Setup
 ```bash
 npm install
-cp .env.example .env
 ```
+
+Local Docker and `REACT_APP_*`: **`nogira-handbook/.env.example`** + `./scripts/cicd-pipeline-local.sh --deploy`.
 
 #### Scripts
 - `npm run dev`: Start Vite dev server on port 3001
 - `npm run build`: Type-check and build to `dist/`
 - `npm start`: Serve `dist/` with `serve` on `${PORT:-3001}`
-
-#### Environment
-See `.env.example` for required variables.
 
 #### Local Run
 ```bash

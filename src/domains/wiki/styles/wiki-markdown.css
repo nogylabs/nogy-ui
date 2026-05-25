@@ -1,0 +1,6 @@
+@import './wiki-content.css';
+
+/* View shell — page title stays outside .wiki-content (matches edit title field). */
+.wiki-markdown-view {
+  max-width: none;
+}

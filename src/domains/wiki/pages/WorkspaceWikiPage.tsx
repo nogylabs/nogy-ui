@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, Plus } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
+import WikiPageEditor from '../components/WikiPageEditor';
+import WikiSidebarSearch from '../components/WikiSidebarSearch';
+import WikiCreatePageModal from '../components/WikiCreatePageModal';
+import WikiEmptyState from '../components/WikiEmptyState';
+import WikiAttachmentPanel from '../components/WikiAttachmentPanel';
+import {
+  createWikiPage,
+  deleteWikiPage,
+  duplicateWikiPage,
+  fetchWikiPage,
+  fetchWikiTree,
+  updateWikiPage,
+  type WikiPage,
+  type WikiTreeNode,
+} from '../api/wiki-api';
+import { buildWikiBreadcrumbs, findFirstTreePageId } from '../utils/wiki-tree';
+import '../styles/wiki-shell.css';
+
+type Caps = {
+  canViewWiki?: boolean;
+  canEditWiki?: boolean;
+  canManageWiki?: boolean;
+};
+
+export default function WorkspaceWikiPage() {
+  const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
+  const navigate = useNavigate();
+  const [tree, setTree] = useState<WikiTreeNode[]>([]);
+  const [page, setPage] = useState<WikiPage | null>(null);
+  const [caps, setCaps] = useState<Caps>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createParentId, setCreateParentId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+
+  const loadCaps = useCallback(async () => {
+    if (!workspaceId) return;
+    const token = localStorage.getItem('token');
+    const res = await fetch(`${base()}/api/workspaces/${workspaceId}/capabilities`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (res.ok) setCaps(await res.json());
+  }, [workspaceId]);
+
+  const loadTree = useCallback(async () => {
+    if (!workspaceId) return [] as WikiTreeNode[];
+    const t = await fetchWikiTree(workspaceId);
+    setTree(t);
+    return t;
+  }, [workspaceId]);
+
+  const loadPage = useCallback(async (id: string) => {
+    const p = await fetchWikiPage(id);
+    setPage(p);
+    return p;
+  }, []);
+
+  const goToPage = useCallback(
+    (id: string) => {
+      if (!workspaceId) return;
+      navigate(`/workspaces/${workspaceId}/wiki/${id}`);
+    },
+    [workspaceId, navigate]
+  );
+
+  const refresh = useCallback(async () => {
+    if (!workspaceId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await loadCaps();
+      const t = await loadTree();
+      if (pageId) {
+        await loadPage(pageId);
+      } else {
+        setPage(null);
+        const first = findFirstTreePageId(t);
+        if (first) {
+          navigate(`/workspaces/${workspaceId}/wiki/${first}`, { replace: true });
+        }
+      }
+    } catch (e: unknown) {
+      setError((e as Error)?.message || 'Failed to load wiki');
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId, pageId, loadCaps, loadTree, loadPage, navigate]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const openCreate = (parentPageId: string | null) => {
+    setCreateParentId(parentPageId);
+    setCreateOpen(true);
+  };
+
+  const handleCreate = async (title: string) => {
+    if (!workspaceId) return;
+    try {
+      const created = await createWikiPage({
+        workspaceId,
+        parentPageId: createParentId,
+        title,
+        contentMarkdown: `# ${title}\n\n`,
+      });
+      setCreateOpen(false);
+      await loadTree();
+      goToPage(created.id);
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Create failed');
+    }
+  };
+
+  const handleDuplicate = async (id: string) => {
+    try {
+      const created = await duplicateWikiPage(id);
+      await loadTree();
+      goToPage(created.id);
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Duplicate failed');
+    }
+  };
+
+  const requestDelete = (id: string, title: string) => {
+    setDeleteTarget({ id, title });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteWikiPage(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadTree();
+      if (pageId === deleteTarget.id && workspaceId) {
+        navigate(`/workspaces/${workspaceId}/wiki`);
+        setPage(null);
+      }
+    } catch (e: unknown) {
+      alert((e as Error)?.message || 'Delete failed');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleSave = async (payload: {
+    title: string;
+    contentMarkdown: string;
+    lastKnownVersionNumber: number;
+  }) => {
+    if (!page) return;
+    const updated = await updateWikiPage(page.id, payload);
+    setPage(updated);
+    await loadTree();
+  };
+
+  const crumbs = pageId ? buildWikiBreadcrumbs(tree, pageId) : [];
+
+  if (!workspaceId) {
+    return <p>Select a workspace.</p>;
+  }
+
+  return (
+    <div className="wiki-shell">
+      <aside className="wiki-sidebar">
+        <div className="wiki-sidebar-header">
+          <div className="wiki-sidebar-title-row">
+            <BookOpen size={16} className="wiki-sidebar-book-icon" />
+            <span>Wiki</span>
+            {caps.canEditWiki && (
+              <button
+                type="button"
+                className="wiki-sidebar-icon-btn"
+                title="New page"
+                onClick={() => openCreate(null)}
+              >
+                <Plus size={14} />
+              </button>
+            )}
+          </div>
+          <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
+        </div>
+        <div className="wiki-sidebar-tree">
+          {!loading && (
+            <WikiTree
+              nodes={tree}
+              selectedPageId={pageId}
+              canEdit={!!caps.canEditWiki}
+              canManage={!!caps.canManageWiki}
+              onSelect={goToPage}
+              onCreateChild={openCreate}
+              onDuplicate={handleDuplicate}
+              onDelete={requestDelete}
+            />
+          )}
+        </div>
+        <div className="wiki-sidebar-footer">
+          <WikiSidebarFooterNewPage canEdit={!!caps.canEditWiki} onCreate={() => openCreate(null)} />
+        </div>
+      </aside>
+
+      <div className="wiki-main">
+        {loading && <p style={{ padding: 20 }}>Loading wiki…</p>}
+        {error && <p style={{ padding: 20, color: '#B42318' }}>{error}</p>}
+        {!loading && !error && !pageId && <WikiEmptyState />}
+        {!loading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
+        {!loading && !error && page && (
+          <WikiPageEditor
+            page={page}
+            canEdit={!!caps.canEditWiki}
+            canManage={!!caps.canManageWiki}
+            crumbs={crumbs}
+            attachmentsOpen={attachmentsOpen}
+            onToggleAttachments={() => setAttachmentsOpen((v) => !v)}
+            onNavigate={goToPage}
+            onSave={handleSave}
+            onDeletePage={() => requestDelete(page.id, page.title)}
+          />
+        )}
+      </div>
+
+      <WikiCreatePageModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreate}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={!!deleteTarget}
+        title="Delete wiki page"
+        message={
+          <>
+            This will soft-delete <strong>{deleteTarget?.title}</strong> and all child pages.
+            Attachments will be removed from the page.
+          </>
+        }
+        itemLabel={deleteTarget?.title ?? ''}
+        warningBullets={[
+          'Child pages in the subtree will also be deleted.',
+          'This action cannot be undone from the UI in MVP1.',
+        ]}
+        confirmButtonLabel="Delete page"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}

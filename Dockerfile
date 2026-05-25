@@ -16,7 +16,7 @@ RUN apk add --no-cache git ca-certificates
 ARG BUILDARCH
 ENV BUILDARCH=${BUILDARCH}
 
-COPY package*.json ./
+COPY package*.json .npmrc ./
 RUN ARCH_FLAG="$( [ "$BUILDARCH" = "amd64" ] && echo x64 || echo arm64 )" \
     && echo "Installing deps for arch=$ARCH_FLAG" \
     && npm ci --platform=linux --arch=$ARCH_FLAG

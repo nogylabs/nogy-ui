@@ -17,6 +17,7 @@ import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivit
 import Settings from '../../domains/workspaces/pages/Settings';
 import WorkspaceInsightsShell from '../../domains/workspaces/pages/WorkspaceInsightsShell';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
+import WorkspaceWikiPage from '../../domains/wiki/pages/WorkspaceWikiPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
@@ -99,6 +100,9 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
           <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />
           <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
+          <Route path="/workspaces/:workspaceId/wiki" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/wiki/:pageId" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/wiki/:pageId/:slug" element={<WorkspaceWikiPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
           <Route path="/account" element={<ManageAccount />} />
