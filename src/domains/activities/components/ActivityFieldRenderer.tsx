@@ -1,6 +1,9 @@
 import React from 'react';
 import UserSelector from '../../../shared/components/UserSelector';
 import ActivitySelector, { ActivitySelectorItem } from '../../../shared/components/ActivitySelector';
+import PriorityOptionSelector from '../../../shared/components/PriorityOptionSelector';
+import PriorityOptionLabel from '../../../shared/components/PriorityOptionLabel';
+import LabelsSelector from '../../../shared/components/LabelsSelector';
 
 interface Field {
   fieldId: string;
@@ -34,6 +37,20 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 6, 
   fontSize: 14, 
   outline: 'none' 
+};
+
+const dateInputStyle: React.CSSProperties = {
+  width: '100%',
+  minHeight: 38,
+  padding: '8px 10px',
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  background: '#fff',
+  color: '#344054',
+  fontSize: 13,
+  fontFamily: 'inherit',
+  outline: 'none',
+  boxSizing: 'border-box',
 };
 
 const textareaStyle: React.CSSProperties = { 
@@ -70,6 +87,44 @@ export default function ActivityFieldRenderer({
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';
   const displayValue = formatDisplayValue(field, users);
+
+  if (field.fieldKey === 'PRIORITY' && (field.fieldType === 'PRIORITY' || field.fieldType === 'SINGLE_SELECT')) {
+    const optionId = typeof (isEditing ? value : field.value) === 'string' ? (isEditing ? value : field.value) : null;
+    return (
+      <PriorityOptionSelector
+        value={optionId}
+        options={(field.options || []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          color: option.color,
+        }))}
+        disabled={!field.isEditable}
+        onChange={(id) => {
+          onChange(id);
+          onCommit(id);
+        }}
+      />
+    );
+  }
+
+  if (field.fieldKey === 'LABELS' || field.uiHint === 'TAGS') {
+    const labels = normalizeLabelsValue(isEditing ? value : field.value);
+    return (
+      <LabelsSelector
+        value={labels}
+        suggestions={(field.options || []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          color: option.color,
+        }))}
+        disabled={!field.isEditable}
+        onChange={(next) => {
+          onChange(next);
+          onCommit(next);
+        }}
+      />
+    );
+  }
 
   // Read-only display for non-editable fields
   if (!field.isEditable) {
@@ -205,7 +260,7 @@ export default function ActivityFieldRenderer({
             onCommit(e.target.value);
           }}
           onKeyDown={(e) => onKeyDown(e, value)}
-          style={inputStyle}
+          style={dateInputStyle}
           autoFocus
         />
       );
@@ -220,7 +275,7 @@ export default function ActivityFieldRenderer({
             onCommit(e.target.value);
           }}
           onKeyDown={(e) => onKeyDown(e, value)}
-          style={inputStyle}
+          style={dateInputStyle}
           autoFocus
         />
       );
@@ -335,7 +390,11 @@ function formatDisplayValue(
   }
 
   if (field.fieldType === 'SINGLE_SELECT') {
-    return field.options?.find((option) => option.id === field.value)?.label || String(field.value);
+    const option = field.options?.find((opt) => opt.id === field.value);
+    if (option) {
+      return <PriorityOptionLabel label={option.label} color={option.color} size={16} />;
+    }
+    return String(field.value);
   }
 
   if (field.fieldType === 'MULTI_SELECT') {
@@ -391,6 +450,14 @@ const readonlyStyle: React.CSSProperties = {
   fontSize: 13,
   color: '#344054',
 };
+
+function normalizeLabelsValue(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.split(',').map((item) => item.trim()).filter(Boolean);
+  }
+  return [];
+}
 
 const chipStyle: React.CSSProperties = {
   display: 'inline-flex',

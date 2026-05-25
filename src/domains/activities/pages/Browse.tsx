@@ -6,6 +6,7 @@ import ActivityDetailView from '../components/ActivityDetailView';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
+import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
 
 interface ActivityDetails {
   id: string;
@@ -183,6 +184,49 @@ export default function Browse() {
     }
   };
 
+  const handleSummarySave = useCallback(
+    async (summary: string): Promise<boolean> => {
+      const id = activityIdRef.current;
+      if (!id) return false;
+      try {
+        setSaveStatus('Saving...');
+        const token = localStorage.getItem('token');
+        const response = await fetch(`${base}/api/activities/${id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ summary }),
+        });
+        if (!response.ok) {
+          setSaveStatus('Error');
+          setTimeout(() => setSaveStatus(''), 2000);
+          return false;
+        }
+        const updated = await response.json().catch(() => null);
+        setActivity((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(updated?.id ? updated : {}),
+                summary: updated?.summary ?? summary,
+              }
+            : null
+        );
+        setSaveStatus('Saved');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return true;
+      } catch (error) {
+        console.error('Failed to save summary:', error);
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return false;
+      }
+    },
+    [base]
+  );
+
   const handleDescriptionChange = (value: string) => {
     if (!activity) return;
     
@@ -241,6 +285,7 @@ export default function Browse() {
         setTimeout(() => setSaveStatus(''), 3000);
         return false;
       }
+      const fieldKey = act.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
       const payload =
         fieldId === 'assigneeId'
           ? { assigneeId: value || null }
@@ -250,11 +295,15 @@ export default function Browse() {
               ? { startDate: value || null }
               : fieldId === 'dueDate'
                 ? { dueDate: value || null }
-                : {
-                    fieldUpdates: {
-                      [fieldId]: value,
-                    },
-                  };
+                : fieldId === 'tags'
+                  ? { tags: Array.isArray(value) ? value : [] }
+                  : fieldKey === 'PRIORITY'
+                    ? { priorityOptionId: value || null }
+                    : {
+                        fieldUpdates: {
+                          [fieldId]: value,
+                        },
+                      };
       const response = await fetch(`${base}/api/activities/${id}`, {
         method: 'PATCH',
         headers: {
@@ -267,15 +316,39 @@ export default function Browse() {
       if (response.ok) {
         const updated = await response.json().catch(() => null);
         if (updated?.id) {
-          setActivity((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  ...updated,
-                  comments: Array.isArray(prev.comments) ? prev.comments : [],
-                }
-              : null
-          );
+          const usedFieldUpdates =
+            fieldId !== 'assigneeId' &&
+            fieldId !== 'reporterId' &&
+            fieldId !== 'startDate' &&
+            fieldId !== 'dueDate' &&
+            fieldId !== 'tags' &&
+            fieldKey !== 'PRIORITY';
+          setActivity((prev) => {
+            if (!prev) return null;
+            let next = {
+              ...prev,
+              ...updated,
+              ...(fieldId === 'tags' && Array.isArray(value) ? { tags: value } : {}),
+              comments: Array.isArray(prev.comments) ? prev.comments : [],
+              fields: prev.fields,
+            };
+            if (fieldId === 'startDate' || fieldId === 'dueDate') {
+              next = mergeNativePlanningDate(next, fieldId, value ? String(value) : null);
+            } else if (fieldKey === 'PRIORITY') {
+              next = {
+                ...next,
+                priorityOptionId: value || null,
+                fields: Array.isArray(next.fields)
+                  ? next.fields.map((f: any) =>
+                      f.fieldKey === 'PRIORITY' ? { ...f, value: value || null } : f,
+                    )
+                  : next.fields,
+              };
+            } else if (usedFieldUpdates) {
+              next = mergeActivityFieldValue(next, fieldId, value);
+            }
+            return next;
+          });
         }
         setSaveStatus('Saved');
         setTimeout(() => setSaveStatus(''), 2000);
@@ -296,7 +369,7 @@ export default function Browse() {
   const handleFieldChange = (fieldId: string, value: any) => {
     if (!activityRef.current) return;
 
-    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+    if (fieldId === 'startDate' || fieldId === 'dueDate' || fieldId === 'tags') {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -353,6 +426,7 @@ export default function Browse() {
           onDescriptionChange={handleDescriptionChange}
           onStartEditDescription={() => setIsEditingDescription(true)}
           onStopEditDescription={() => setIsEditingDescription(false)}
+          onSummarySave={handleSummarySave}
           onStartEditField={(fieldId, currentValue) => {
             setEditingField(fieldId);
             setEditValue(currentValue);

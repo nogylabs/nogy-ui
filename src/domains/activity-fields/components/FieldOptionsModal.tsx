@@ -10,6 +10,8 @@ export interface FieldOptionsModalProps {
 }
 
 export default function FieldOptionsModal({ field, onClose }: FieldOptionsModalProps) {
+  const isPriorityField = field.key === 'PRIORITY';
+
   const [options, setOptions] = useState(field.options || []);
   const [newLabel, setNewLabel] = useState('');
   const [newColor, setNewColor] = useState('#6C8EBF');
@@ -71,8 +73,38 @@ export default function FieldOptionsModal({ field, onClose }: FieldOptionsModalP
   };
 
   useEffect(() => {
-    fetchOptions();
-  }, []);
+    if (!isPriorityField) fetchOptions();
+  }, [isPriorityField]);
+
+  if (isPriorityField) {
+    return (
+      <div style={overlayStyle} onClick={onClose}>
+        <div style={{ ...modalStyle, maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+          <div style={modalHeaderStyle}>
+            <h3 style={{ fontSize: 18, fontWeight: 600 }}>Manage Options - {field.name}</h3>
+            <button onClick={onClose} style={closeBtnStyle}>
+              <X size={20} />
+            </button>
+          </div>
+          <p style={{ fontSize: 14, color: '#475467', lineHeight: 1.55, marginBottom: 16 }}>
+            Priority options (name, color, weight, default) are managed on the{' '}
+            <strong>Default field settings</strong> page — not as generic field options.
+          </p>
+          <a
+            href="/settings/activity-fields/default"
+            style={{ color: '#026AA2', fontWeight: 600, fontSize: 14 }}
+            onClick={(e) => {
+              e.preventDefault();
+              onClose();
+              window.location.href = '/settings/activity-fields/default';
+            }}
+          >
+            Open Default field settings →
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={overlayStyle} onClick={onClose}>

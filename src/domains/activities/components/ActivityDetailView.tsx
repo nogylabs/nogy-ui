@@ -75,6 +75,7 @@ interface ActivityDetailViewProps {
   onShowWorkflow: () => void;
   onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
   typeChangeDisabled?: boolean;
+  onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
 }
 
 export default function ActivityDetailView({
@@ -99,6 +100,7 @@ export default function ActivityDetailView({
   onShowWorkflow,
   onChangeActivityType,
   typeChangeDisabled,
+  onSummarySave,
 }: ActivityDetailViewProps) {
   return (
     <ActivityDetailExperience
@@ -124,6 +126,7 @@ export default function ActivityDetailView({
       onShowWorkflow={onShowWorkflow}
       onChangeActivityType={onChangeActivityType}
       typeChangeDisabled={typeChangeDisabled}
+      onSummarySave={onSummarySave}
     />
   );
 }

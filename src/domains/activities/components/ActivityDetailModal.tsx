@@ -6,6 +6,7 @@ import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOption
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
 import { emitActivityUpdated } from '../lib/activity-updated-bridge';
+import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -230,13 +231,17 @@ export default function ActivityDetailModal({
                 ? { startDate: value || null }
                 : fieldId === 'dueDate'
                   ? { dueDate: value || null }
-                  : isParent
-                    ? parentPayload
-                    : {
-                        fieldUpdates: {
-                          [fieldId]: value,
-                        },
-                      };
+                  : fieldId === 'tags'
+                    ? { tags: Array.isArray(value) ? value : [] }
+                    : fieldKey === 'PRIORITY'
+                      ? { priorityOptionId: value || null }
+                      : isParent
+                        ? parentPayload
+                        : {
+                            fieldUpdates: {
+                              [fieldId]: value,
+                            },
+                          };
 
         const url = isParent
           ? `${base}/api/activities/${activityId}/parent`
@@ -272,18 +277,46 @@ export default function ActivityDetailModal({
             });
           } else {
             const updatedActivity = updated;
-            setActivity((prev: any) =>
-              prev && updatedActivity?.id
-                ? {
-                    ...prev,
-                    ...updatedActivity,
-                    fields: prev.fields,
-                    comments: prev.comments,
-                    flow: prev.flow,
-                    workspaceStatuses: prev.workspaceStatuses,
-                  }
-                : updatedActivity
-            );
+            const usedFieldUpdates =
+              fieldId !== 'assigneeId' &&
+              fieldId !== 'reporterId' &&
+              fieldId !== 'startDate' &&
+              fieldId !== 'dueDate' &&
+              fieldId !== 'tags' &&
+              fieldKey !== 'PRIORITY';
+            setActivity((prev: any) => {
+              if (!prev) return updatedActivity;
+              let next =
+                prev && updatedActivity?.id
+                  ? {
+                      ...prev,
+                      ...updatedActivity,
+                      fields: prev.fields,
+                      comments: prev.comments,
+                      flow: prev.flow,
+                      workspaceStatuses: prev.workspaceStatuses,
+                    }
+                  : prev;
+              if (fieldId === 'tags' && Array.isArray(value)) {
+                next = { ...next, tags: value };
+              }
+              if (fieldId === 'startDate' || fieldId === 'dueDate') {
+                next = mergeNativePlanningDate(next, fieldId, value ? String(value) : null);
+              } else if (fieldKey === 'PRIORITY') {
+                next = {
+                  ...next,
+                  priorityOptionId: value || null,
+                  fields: Array.isArray(next.fields)
+                    ? next.fields.map((f: any) =>
+                        f.fieldKey === 'PRIORITY' ? { ...f, value: value || null } : f,
+                      )
+                    : next.fields,
+                };
+              } else if (usedFieldUpdates) {
+                next = mergeActivityFieldValue(next, fieldId, value);
+              }
+              return next;
+            });
           }
           setSaveStatus('Saved');
           notifyHostViews();
@@ -327,7 +360,7 @@ export default function ActivityDetailModal({
 
   /** Planning dates must PATCH immediately (no debounce) so DB and GET stay aligned with the rail UI. */
   const routeFieldSave = (fieldId: string, value: any): void | Promise<boolean> => {
-    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+    if (fieldId === 'startDate' || fieldId === 'dueDate' || fieldId === 'tags') {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -336,6 +369,50 @@ export default function ActivityDetailModal({
     }
     handleFieldChange(fieldId, value);
   };
+
+  const handleSummarySave = useCallback(
+    async (summary: string): Promise<boolean> => {
+      if (!activity) return false;
+      try {
+        setSaving(true);
+        setSaveStatus('Saving...');
+        const token = localStorage.getItem('token');
+        const response = await fetch(`${base}/api/activities/${activityId}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ summary }),
+        });
+        if (!response.ok) {
+          setSaveStatus('Error');
+          setTimeout(() => setSaveStatus(''), 2000);
+          return false;
+        }
+        const updated = await response.json().catch(() => null);
+        setActivity((prev: any) =>
+          prev && updated?.id
+            ? { ...prev, ...updated, summary: updated.summary ?? summary }
+            : prev
+              ? { ...prev, summary }
+              : null
+        );
+        setSaveStatus('Saved');
+        notifyHostViews();
+        setTimeout(() => setSaveStatus(''), 2000);
+        return true;
+      } catch (error) {
+        console.error('Failed to save summary:', error);
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [activity, activityId, base, notifyHostViews]
+  );
 
   const handleDescriptionChange = (value: string) => {
     if (!activity) return;
@@ -450,6 +527,7 @@ export default function ActivityDetailModal({
       onShowWorkflow={() => setShowWorkflow(true)}
       onChangeActivityType={(typeId, typeName) => void typeChange.handleSelectType(typeId, typeName)}
       typeChangeDisabled={typeChange.saving}
+      onSummarySave={handleSummarySave}
     />
   );
 
