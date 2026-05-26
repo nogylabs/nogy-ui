@@ -10,6 +10,10 @@ import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
 import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import ActionButton from '../ActionButton';
 import { showToast } from '../toast';
+import {
+  fetchWorkspaceCreationPolicy,
+  type WorkspaceCreationPolicy,
+} from '../../lib/workspaceCreationPolicy';
 
 export default function Topbar({
   sidebarCollapsed,
@@ -22,6 +26,7 @@ export default function Topbar({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
+  const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
   const navigate = useNavigate();
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
@@ -31,6 +36,10 @@ export default function Topbar({
     const bump = () => setIdentityTick((n) => n + 1);
     window.addEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
     return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+  }, []);
+
+  useEffect(() => {
+    void fetchWorkspaceCreationPolicy().then(setCreationPolicy);
   }, []);
 
   // Get current user to check admin status
@@ -46,13 +55,28 @@ export default function Topbar({
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isAdminOrSystemAdmin = isSystemAdmin || isAdmin;
 
+  const userCanCreateWorkspace = Boolean(creationPolicy?.canCreate);
+  const manageWorkspacesPath = isAdminOrSystemAdmin ? '/settings/workspaces' : '/home/workspaces';
+
+  const toggleSettingsMenu = () => {
+    setProfileOpen(false);
+    setSettingsOpen((open) => !open);
+  };
+
+  const toggleProfileMenu = () => {
+    setSettingsOpen(false);
+    setProfileOpen((open) => !open);
+  };
+
   const handleMenuClick = (path: string) => {
     setSettingsOpen(false);
+    setProfileOpen(false);
     navigate(path);
   };
 
   const handleProfileClick = (path: string) => {
     setProfileOpen(false);
+    setSettingsOpen(false);
     navigate(path);
   };
 
@@ -78,22 +102,36 @@ export default function Topbar({
         </div>
 
         <div style={{ position: 'relative' }}>
-          <button onClick={() => setSettingsOpen(!settingsOpen)} style={iconBtnStyle}>
+          <button type="button" onClick={toggleSettingsMenu} style={iconBtnStyle} aria-expanded={settingsOpen}>
             <SettingsIcon size={20} />
           </button>
           {settingsOpen && (
             <div style={dropdownStyle} onMouseLeave={() => setSettingsOpen(false)}>
-              <div style={menuItem} onClick={() => { setSettingsOpen(false); setCreateWorkspaceModalOpen(true); }}>
+              <div
+                style={userCanCreateWorkspace ? menuItem : menuItemDisabled}
+                onClick={() => {
+                  if (!userCanCreateWorkspace) return;
+                  setSettingsOpen(false);
+                  setProfileOpen(false);
+                  setCreateWorkspaceModalOpen(true);
+                }}
+                title={
+                  userCanCreateWorkspace
+                    ? undefined
+                    : 'Workspace creation is disabled for users in System Settings'
+                }
+              >
                 <FolderPlus size={16} /> Create workspace
               </div>
-              <div style={menuItem} onClick={() => handleMenuClick('/settings/workspaces')}>
+              <div style={menuItem} onClick={() => handleMenuClick(manageWorkspacesPath)}>
                 <Folders size={16} /> Manage workspaces
               </div>
-              <div style={menuItem} onClick={() => handleMenuClick('/settings/activity-types')}>
-                <FolderCog size={16} /> Workspace Settings
-              </div>
-              
-              {/* Admin-only items below separator */}
+              {isAdminOrSystemAdmin ? (
+                <div style={menuItem} onClick={() => handleMenuClick('/settings/activity-types')}>
+                  <FolderCog size={16} /> Workspace settings
+                </div>
+              ) : null}
+
               {isAdminOrSystemAdmin && (
                 <>
                   <div style={{ ...menuDivider }} />
@@ -120,10 +158,10 @@ export default function Topbar({
             width={32}
             height={32}
             style={{ borderRadius: '50%', cursor: 'pointer' }}
-            onClick={() => setProfileOpen(!profileOpen)}
+            onClick={toggleProfileMenu}
           />
           {profileOpen && (
-            <div style={dropdownStyle}>
+            <div style={dropdownStyle} onMouseLeave={() => setProfileOpen(false)}>
               <div style={menuItem} onClick={() => handleProfileClick('/home/my-work')}>
                 <Briefcase size={16} /> My Work
               </div>
@@ -154,10 +192,9 @@ export default function Topbar({
       <CreateWorkspaceModal
         isOpen={createWorkspaceModalOpen}
         onClose={() => setCreateWorkspaceModalOpen(false)}
+        creationPolicy={creationPolicy}
         onCreated={() => {
           setCreateWorkspaceModalOpen(false);
-          // Optionally refresh workspace list
-          console.log('Workspace created successfully');
         }}
       />
 
@@ -240,6 +277,13 @@ const menuItem: React.CSSProperties = {
   cursor: 'pointer',
   borderRadius: 6,
   transition: 'background 0.15s',
+};
+
+const menuItemDisabled: React.CSSProperties = {
+  ...menuItem,
+  color: '#98A2B3',
+  cursor: 'not-allowed',
+  opacity: 0.65,
 };
 
 const menuDivider: React.CSSProperties = {
