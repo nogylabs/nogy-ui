@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 
+type PasswordOption = 'none' | 'password' | 'email';
+
 interface EditUserModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -19,9 +21,12 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>('USER');
   const [isActive, setIsActive] = useState(true);
+  const [password, setPassword] = useState('');
+  const [passwordOption, setPasswordOption] = useState<PasswordOption>('none');
+  const [smtpEnabled, setSmtpEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
+
   const currentUser = getCurrentUser();
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isEditingAdminUser = user?.globalRole === 'ADMIN';
@@ -29,10 +34,33 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
   useEffect(() => {
     if (user) {
       setEmail(user.email);
-      setRole((user.globalRole as any) || 'USER');
+      setRole((user.globalRole as 'USER' | 'ADMIN' | 'SYSTEM_ADMIN') || 'USER');
       setIsActive(user.emailVerified);
+      setPassword('');
+      setPasswordOption('none');
+      setError('');
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchSmtpStatus();
+  }, [isOpen]);
+
+  const fetchSmtpStatus = async () => {
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const response = await fetch(`${base}/api/system/settings`, {
+        credentials: 'include',
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSmtpEnabled(data?.smtpEnabled || false);
+      }
+    } catch (err) {
+      console.error('Failed to fetch SMTP status:', err);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,19 +73,33 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
       return;
     }
 
+    if (passwordOption === 'password' && !password) {
+      setError('Password is required when "Set password now" is selected');
+      return;
+    }
+
     setLoading(true);
 
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const body: Record<string, unknown> = {
+        email,
+        globalRole: role,
+        emailVerified: isActive,
+      };
+
+      if (passwordOption === 'password') {
+        body.password = password;
+      }
+      if (passwordOption === 'email') {
+        body.sendEmail = true;
+      }
+
       const response = await fetch(`${base}/api/system/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          email,
-          globalRole: role,
-          emailVerified: isActive,
-        }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok) {
@@ -67,11 +109,10 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
         return;
       }
 
-      // Success
       setLoading(false);
       onUpdated?.();
       onClose();
-    } catch (err) {
+    } catch {
       setError('Network error. Please try again.');
       setLoading(false);
     }
@@ -84,7 +125,7 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600 }}>Edit User</h3>
-          <button onClick={onClose} style={closeBtnStyle}>
+          <button type="button" onClick={onClose} style={closeBtnStyle}>
             <X size={20} />
           </button>
         </div>
@@ -110,7 +151,6 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
               value={role}
               onChange={(e) => {
                 const newRole = e.target.value as 'USER' | 'ADMIN' | 'SYSTEM_ADMIN';
-                // Prevent ADMIN from selecting SYSTEM_ADMIN when editing ADMIN user
                 if (isAdmin && isEditingAdminUser && newRole === 'SYSTEM_ADMIN') {
                   return;
                 }
@@ -137,6 +177,68 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
               Active (Email Verified)
             </label>
           </div>
+
+          <div style={radioGroupStyle}>
+            <label style={labelStyle}>Password Setup</label>
+            <div style={radioOptionsStyle}>
+              <div style={radioRowStyle}>
+                <input
+                  type="radio"
+                  checked={passwordOption === 'none'}
+                  onChange={() => setPasswordOption('none')}
+                  id="editPasswordNone"
+                  name="editPasswordOption"
+                />
+                <label htmlFor="editPasswordNone" style={radioLabelStyle}>
+                  No password change
+                </label>
+              </div>
+              <div style={radioRowStyle}>
+                <input
+                  type="radio"
+                  checked={passwordOption === 'password'}
+                  onChange={() => setPasswordOption('password')}
+                  id="editSetPassword"
+                  name="editPasswordOption"
+                />
+                <label htmlFor="editSetPassword" style={radioLabelStyle}>
+                  Set password now
+                </label>
+              </div>
+              <div style={{ ...radioRowStyle, opacity: smtpEnabled ? 1 : 0.5 }}>
+                <input
+                  type="radio"
+                  checked={passwordOption === 'email'}
+                  onChange={() => setPasswordOption('email')}
+                  id="editSendResetEmail"
+                  name="editPasswordOption"
+                  disabled={!smtpEnabled}
+                />
+                <label
+                  htmlFor="editSendResetEmail"
+                  style={{ ...radioLabelStyle, cursor: smtpEnabled ? 'pointer' : 'not-allowed' }}
+                >
+                  {smtpEnabled
+                    ? 'Send password reset email'
+                    : 'Send password reset email (SMTP not configured)'}
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {passwordOption === 'password' && (
+            <div>
+              <label style={labelStyle}>Password *</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter new password"
+                style={inputStyle}
+                required
+              />
+            </div>
+          )}
 
           <div style={{ padding: '12px 0', borderTop: '1px solid #EAECF0' }}>
             <span style={{ ...labelStyle, marginBottom: 4 }}>Login allowed</span>
@@ -223,6 +325,34 @@ const checkboxRowStyle: React.CSSProperties = {
   gap: 8,
 };
 
+const radioGroupStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+};
+
+const radioOptionsStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: '12px',
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  background: '#FAFBFC',
+};
+
+const radioRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+};
+
+const radioLabelStyle: React.CSSProperties = {
+  fontSize: 14,
+  cursor: 'pointer',
+  color: '#344054',
+};
+
 const cancelBtnStyle: React.CSSProperties = {
   padding: '10px 20px',
   border: '1px solid #EAECF0',
@@ -252,4 +382,3 @@ const errorStyle: React.CSSProperties = {
   borderRadius: 8,
   fontSize: 13,
 };
-
