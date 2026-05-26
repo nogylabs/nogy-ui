@@ -19,8 +19,11 @@ import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import PriorityOptionSelector from '../../../shared/components/PriorityOptionSelector';
 import LabelsSelector from '../../../shared/components/LabelsSelector';
+import ChildActivityTableRow from './ChildActivityTableRow';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
+import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
 import ActivityTypeIdPicker from './ActivityTypeIdPicker';
+import { getLucideIconByName } from '../../../shared/lib/lucideIcon';
 
 type UserOption = UserSelectorOption;
 
@@ -147,6 +150,10 @@ export default function ActivityDetailExperience({
   const [newChildSummary, setNewChildSummary] = useState('');
   const [creatingChild, setCreatingChild] = useState(false);
   const [createChildError, setCreateChildError] = useState<string | null>(null);
+  const [childTypeOptions, setChildTypeOptions] = useState<
+    Array<{ id: string; key: string; name: string; icon?: string | null; color?: string | null }>
+  >([]);
+  const [selectedChildTypeId, setSelectedChildTypeId] = useState<string>('');
   const fields: DetailField[] = activity.fields || [];
 
   const selectorUsers = useMemo((): UserSelectorOption[] => {
@@ -180,7 +187,34 @@ export default function ActivityDetailExperience({
     setNewChildSummary('');
     setCreatingChild(false);
     setCreateChildError(null);
+    setChildTypeOptions([]);
+    setSelectedChildTypeId('');
   }, [activity.id, activity.updatedAt]);
+
+  useEffect(() => {
+    if (!isAddingChild || !activity?.id) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${base}/api/activities/${activity.id}/child-type-options`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => null);
+        if (cancelled || !res.ok) return;
+        const items = Array.isArray(data?.items) ? data.items : [];
+        setChildTypeOptions(items);
+        setSelectedChildTypeId(data?.defaultTypeId || items[0]?.id || '');
+      } catch {
+        if (!cancelled) setChildTypeOptions([]);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAddingChild, activity?.id]);
 
   useEffect(() => {
     setLocalPlanningDates({
@@ -271,7 +305,10 @@ export default function ActivityDetailExperience({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({
+          summary,
+          ...(selectedChildTypeId ? { activityTypeId: selectedChildTypeId } : {}),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -294,6 +331,19 @@ export default function ActivityDetailExperience({
   const reporterLabel = userLabel(activity.reporter) || 'Unknown';
   const labels = getActivityLabels(fields, fallback?.tags, activity.tags);
   const specialFields = useMemo(() => getSpecialFields(fields), [fields]);
+  const childPriorityOptions = useMemo(
+    () =>
+      (specialFields.priority?.options || []).map((option) => ({
+        id: option.id,
+        label: option.label,
+        color: option.color,
+      })),
+    [specialFields.priority],
+  );
+
+  const handleChildRowUpdated = useCallback((childId: string, next: any) => {
+    setChildActivities((prev) => prev.map((c) => (c.id === childId ? { ...c, ...next } : c)));
+  }, []);
   const additionalPropertyFields = useMemo(() => getAdditionalPropertyFields(fields), [fields]);
   const extraPlanningDateFields = useMemo(() => getExtraPlanningDateFields(fields), [fields]);
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
@@ -503,6 +553,33 @@ export default function ActivityDetailExperience({
       <div style={{ height: 8 }} />
       {isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+          {childTypeOptions.length > 1 ? (
+            <div style={{ minWidth: 160, flexShrink: 0 }}>
+              <ActivityTypeTagSelector
+                types={childTypeOptions.map((t) => ({
+                  key: t.id,
+                  name: t.name,
+                  icon: t.icon,
+                  color: t.color,
+                }))}
+                value={selectedChildTypeId}
+                onChange={(typeId) => setSelectedChildTypeId(typeId || '')}
+                disabled={creatingChild}
+                allowClear={false}
+                placeholder="Type"
+              />
+            </div>
+          ) : childTypeOptions.length === 1 ? (
+            (() => {
+              const t = childTypeOptions[0];
+              const Icon = t.icon ? getLucideIconByName(t.icon) : null;
+              return Icon ? (
+                <span title={t.name} style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                  <Icon size={18} style={{ color: t.color || '#667085' }} />
+                </span>
+              ) : null;
+            })()
+          ) : null}
           <input
             value={newChildSummary}
             onChange={(e) => setNewChildSummary(e.target.value)}
@@ -517,13 +594,16 @@ export default function ActivityDetailExperience({
               outline: 'none',
             }}
             disabled={creatingChild}
+            autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter') void handleCreateChild();
-              if (e.key === 'Escape') setIsAddingChild(false);
+              if (e.key === 'Escape') {
+                setIsAddingChild(false);
+                setNewChildSummary('');
+              }
             }}
           />
           <ActionButton text="Create" color="black" enabled={!creatingChild && Boolean(newChildSummary.trim())} onClick={() => void handleCreateChild()} />
-          <ActionButton text="Cancel" color="gray" enabled={!creatingChild} onClick={() => setIsAddingChild(false)} />
         </div>
       )}
       {createChildError ? <div style={{ ...detailCardStyle, borderColor: '#FDA29B', background: '#FEF3F2', color: '#B42318' }}>{createChildError}</div> : null}
@@ -533,18 +613,36 @@ export default function ActivityDetailExperience({
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#F9FAFB' }}>
-                <th style={childThStyle}></th>
+                <th style={childThStyle}>Type</th>
                 <th style={childThStyle}>Key</th>
                 <th style={childThStyle}>Summary</th>
                 <th style={childThStyle}>Assignee</th>
-                {surface === 'page' && <th style={childThStyle}>Priority</th>}
+                {surface === 'page' && (
+                  <>
+                    <th style={childThStyle}>Status</th>
+                    <th style={childThStyle}>Priority</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
-              {childActivities.map((c: any) => {
-                const IconComponent = c.activityType?.icon ? (LucideIcons as any)[c.activityType.icon] : null;
-                const assigneeLabel = c.assignee?.fullName || c.assignee?.email || '';
-                return (
+              {childActivities.map((c: any) =>
+                surface === 'page' ? (
+                  <ChildActivityTableRow
+                    key={c.id}
+                    child={c}
+                    workspaceId={activity.workspaceId || activity.workspace?.id || ''}
+                    selectorUsers={selectorUsers}
+                    priorityOptions={childPriorityOptions}
+                    workspaceStatuses={statusOptions}
+                    onChildUpdated={handleChildRowUpdated}
+                  />
+                ) : (
+                  (() => {
+                    const PanelIcon = c.activityType?.icon
+                      ? (LucideIcons as any)[c.activityType.icon]
+                      : null;
+                    return (
                   <tr
                     key={c.id}
                     style={{ borderBottom: '1px solid #EAECF0', cursor: 'pointer' }}
@@ -556,26 +654,24 @@ export default function ActivityDetailExperience({
                     }}
                   >
                     <td style={childTdStyle}>
-                      {IconComponent ? <IconComponent size={16} style={{ color: c.activityType?.color || '#667085' }} /> : null}
+                      {PanelIcon ? (
+                        <PanelIcon size={16} style={{ color: c.activityType?.color || '#667085' }} />
+                      ) : null}
                     </td>
                     <td style={{ ...childTdStyle, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap' }}>
                       {c.key}
                     </td>
                     <td style={childTdStyle}>{c.summary}</td>
                     <td style={childTdStyle}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={childAvatarStyle}>
-                          {(assigneeLabel || 'U').charAt(0).toUpperCase()}
-                        </div>
-                        {surface === 'page' ? (
-                          <span style={{ fontSize: 12, color: '#344054' }}>{assigneeLabel || 'Unassigned'}</span>
-                        ) : null}
+                      <div style={childAvatarStyle}>
+                        {(c.assignee?.fullName || c.assignee?.email || 'U').charAt(0).toUpperCase()}
                       </div>
                     </td>
-                    {surface === 'page' && <td style={childTdStyle}>—</td>}
                   </tr>
-                );
-              })}
+                    );
+                  })()
+                ),
+              )}
             </tbody>
           </table>
         </div>

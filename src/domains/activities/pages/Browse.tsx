@@ -7,6 +7,7 @@ import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOption
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
 import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
+import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 
 interface ActivityDetails {
   id: string;
@@ -286,6 +287,31 @@ export default function Browse() {
         return false;
       }
       const fieldKey = act.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
+
+      if (fieldKey === 'SPRINT' && value && typeof value === 'object' && 'addSprintIds' in value) {
+        const sprintResult = await patchActivitySprintField(base, id, value, token);
+        if (sprintResult.ok && sprintResult.value) {
+          setActivity((prev) => {
+            if (!prev) return null;
+            return {
+              ...prev,
+              fields: Array.isArray(prev.fields)
+                ? prev.fields.map((f: any) =>
+                    f.fieldKey === 'SPRINT' ? { ...f, value: sprintResult.value } : f,
+                  )
+                : prev.fields,
+            };
+          });
+          setSaveStatus('Saved');
+          setTimeout(() => setSaveStatus(''), 2000);
+          setEditingField(null);
+          return true;
+        }
+        setSaveStatus(sprintResult.error || 'Error');
+        setTimeout(() => setSaveStatus(''), 3000);
+        return false;
+      }
+
       const payload =
         fieldId === 'assigneeId'
           ? { assigneeId: value || null }

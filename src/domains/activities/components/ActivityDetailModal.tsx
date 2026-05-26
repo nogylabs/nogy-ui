@@ -7,6 +7,7 @@ import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
 import { emitActivityUpdated } from '../lib/activity-updated-bridge';
 import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
+import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -218,6 +219,29 @@ export default function ActivityDetailModal({
             : toYmdFromActivity(snapshot.dueDate);
         if (nextStartYmd && nextDueYmd && nextDueYmd < nextStartYmd) {
           setSaveStatus('Due date must be on or after start date');
+          setTimeout(() => setSaveStatus(''), 3000);
+          return false;
+        }
+
+        if (fieldKey === 'SPRINT' && value && typeof value === 'object' && 'addSprintIds' in value) {
+          const sprintResult = await patchActivitySprintField(base, activityId, value, token);
+          if (sprintResult.ok && sprintResult.value) {
+            setActivity((prev: any) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                fields: Array.isArray(prev.fields)
+                  ? prev.fields.map((f: any) =>
+                      f.fieldKey === 'SPRINT' ? { ...f, value: sprintResult.value } : f,
+                    )
+                  : prev.fields,
+              };
+            });
+            setSaveStatus('Saved');
+            setTimeout(() => setSaveStatus(''), 2000);
+            return true;
+          }
+          setSaveStatus(sprintResult.error || 'Error');
           setTimeout(() => setSaveStatus(''), 3000);
           return false;
         }

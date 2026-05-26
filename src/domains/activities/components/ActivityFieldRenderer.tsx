@@ -3,7 +3,13 @@ import UserSelector from '../../../shared/components/UserSelector';
 import ActivitySelector, { ActivitySelectorItem } from '../../../shared/components/ActivitySelector';
 import PriorityOptionSelector from '../../../shared/components/PriorityOptionSelector';
 import PriorityOptionLabel from '../../../shared/components/PriorityOptionLabel';
+import ColoredOptionSelector from '../../../shared/components/ColoredOptionSelector';
 import LabelsSelector from '../../../shared/components/LabelsSelector';
+import ComingSoonField from '../../../shared/components/ComingSoonField';
+import SprintFieldSelector, {
+  type SprintFieldChangePayload,
+  type SprintFieldValue,
+} from './SprintFieldSelector';
 
 interface Field {
   fieldId: string;
@@ -87,6 +93,50 @@ export default function ActivityFieldRenderer({
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';
   const displayValue = formatDisplayValue(field, users);
+
+  if (field.fieldKey === 'FIX_VERSION' || field.fieldKey === 'COMPONENT') {
+    return <ComingSoonField />;
+  }
+
+  if (field.fieldKey === 'SPRINT') {
+    const sprintValue =
+      field.value && typeof field.value === 'object' && 'memberships' in field.value
+        ? (field.value as SprintFieldValue)
+        : null;
+    return (
+      <SprintFieldSelector
+        value={sprintValue}
+        disabled={!field.isEditable}
+        onChange={(payload: SprintFieldChangePayload) => {
+          onChange(payload);
+          onCommit(payload);
+        }}
+      />
+    );
+  }
+
+  if (
+    field.fieldType === 'SINGLE_SELECT' &&
+    (field.uiHint === 'COLOR_DROPDOWN' || field.fieldKey === 'ENVIRONMENT')
+  ) {
+    const optionId = typeof (isEditing ? value : field.value) === 'string' ? (isEditing ? value : field.value) : null;
+    return (
+      <ColoredOptionSelector
+        value={optionId}
+        options={(field.options || []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          color: option.color,
+        }))}
+        disabled={!field.isEditable}
+        placeholder={`Select ${field.fieldName.toLowerCase()}`}
+        onChange={(id) => {
+          onChange(id);
+          onCommit(id);
+        }}
+      />
+    );
+  }
 
   if (field.fieldKey === 'PRIORITY' && (field.fieldType === 'PRIORITY' || field.fieldType === 'SINGLE_SELECT')) {
     const optionId = typeof (isEditing ? value : field.value) === 'string' ? (isEditing ? value : field.value) : null;
@@ -376,6 +426,15 @@ function formatDisplayValue(
   field: Field,
   users: Array<{ id: string; email: string; fullName?: string }>,
 ) {
+  if (field.fieldKey === 'SPRINT') {
+    const sprintValue =
+      field.value && typeof field.value === 'object' && 'memberships' in field.value
+        ? (field.value as SprintFieldValue)
+        : null;
+    const names = sprintValue?.memberships?.map((m) => m.sprintName).filter(Boolean) ?? [];
+    return names.length > 0 ? names.join(', ') : '—';
+  }
+
   if (field.value === null || field.value === undefined || field.value === '') {
     return '—';
   }
