@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderCode, FolderRoot, Search } from 'lucide-react';
+import { FolderCode, FolderRoot, Plus, Search } from 'lucide-react';
+import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from '../components/WorkspaceEntityCard';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import {
+  fetchWorkspaceCreationPolicy,
+  type WorkspaceCreationPolicy,
+} from '../../../shared/lib/workspaceCreationPolicy';
 
 type Workspace = {
   id: string;
@@ -36,14 +41,17 @@ export default function Workspaces() {
   const [editWorkspace, setEditWorkspace] = useState<Pick<Workspace, 'id' | 'name' | 'slug' | 'type'> | null>(null);
   const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
 
   const currentUser = getCurrentUser();
-  const canCreateWorkspace =
+  const canManageWorkspace =
     currentUser?.globalRole === 'SYSTEM_ADMIN' || currentUser?.globalRole === 'ADMIN';
-  const canManageWorkspace = canCreateWorkspace;
+  const canCreateWorkspace = creationPolicy?.canCreate ?? false;
 
   useEffect(() => {
     fetchWorkspaces();
+    void fetchWorkspaceCreationPolicy().then(setCreationPolicy);
   }, []);
 
   useEffect(() => {
@@ -103,6 +111,15 @@ export default function Workspaces() {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <CreateWorkspaceModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        creationPolicy={creationPolicy}
+        onCreated={() => {
+          void fetchWorkspaces();
+          setCreateModalOpen(false);
+        }}
+      />
       <EditWorkspaceModal
         isOpen={Boolean(editWorkspace)}
         workspace={editWorkspace}
@@ -163,6 +180,12 @@ export default function Workspaces() {
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Workspaces</div>
+          {canCreateWorkspace ? (
+            <button type="button" style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
+              <Plus size={16} />
+              Create Workspace
+            </button>
+          ) : null}
         </div>
         <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
           Lists and search only show workspaces you can discover: ones you belong to, own, and open workspaces (signed-in
@@ -246,6 +269,20 @@ export default function Workspaces() {
     </div>
   );
 }
+
+const createBtnStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '10px 16px',
+  borderRadius: 8,
+  background: '#111827',
+  color: '#fff',
+  fontSize: 14,
+  fontWeight: 500,
+  border: 'none',
+  cursor: 'pointer',
+};
 
 const headerStyle: React.CSSProperties = {
   padding: 20,

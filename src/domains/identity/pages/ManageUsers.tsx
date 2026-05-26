@@ -22,7 +22,6 @@ export default function ManageUsers() {
   const [addUserModalOpen, setAddUserModalOpen] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<string[]>([]);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [accountToggleUserId, setAccountToggleUserId] = useState<string | null>(null);
@@ -53,7 +52,6 @@ export default function ManageUsers() {
 
   const handleDeleteClick = (user: User) => {
     setDeleteUser(user);
-    setDeleteConfirmText('');
     setDeleteWarningBullets([]);
 
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
@@ -106,7 +104,7 @@ export default function ManageUsers() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteUser || deleteConfirmText !== deleteUser.email) {
+    if (!deleteUser) {
       return;
     }
 
@@ -119,12 +117,12 @@ export default function ManageUsers() {
       });
 
       if (!response.ok) {
-        alert('Failed to delete user');
+        const data = await response.json().catch(() => ({}));
+        alert(data?.message || data?.error || 'Failed to delete user');
         return;
       }
 
       setDeleteUser(null);
-      setDeleteConfirmText('');
       fetchUsers();
     } catch (err) {
       console.error('Delete user error:', err);

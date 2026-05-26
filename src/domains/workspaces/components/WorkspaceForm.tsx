@@ -34,6 +34,8 @@ interface WorkspaceFormProps {
   /** NG-089: when set, shows “Private workspace” (non-members do not see it in lists). */
   isPrivateWorkspace?: boolean;
   onIsPrivateWorkspaceChange?: (value: boolean) => void;
+  allowedTypes?: WorkspaceTypeSelectorValue[];
+  showOwnerPicker?: boolean;
 }
 
 export default function WorkspaceForm({
@@ -60,6 +62,8 @@ export default function WorkspaceForm({
   submitLoadingLabel = 'Creating...',
   isPrivateWorkspace = false,
   onIsPrivateWorkspaceChange,
+  allowedTypes,
+  showOwnerPicker = true,
 }: WorkspaceFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
@@ -114,17 +118,20 @@ export default function WorkspaceForm({
         </div>
       ) : null}
 
-      <div>
-        <label style={labelStyle}>Workspace Type *</label>
-        <WorkspaceTypeSelector
-          value={type as WorkspaceTypeSelectorValue}
-          onChange={(v) => onTypeChange(v)}
-          disabled={typeDisabled}
-        />
-        {typeDisabled ? (
-          <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Workspace type cannot be changed</div>
-        ) : null}
-      </div>
+      {!(allowedTypes?.length === 1) ? (
+        <div>
+          <label style={labelStyle}>Workspace Type *</label>
+          <WorkspaceTypeSelector
+            value={type as WorkspaceTypeSelectorValue}
+            onChange={(v) => onTypeChange(v)}
+            disabled={typeDisabled}
+            allowedTypes={allowedTypes}
+          />
+          {typeDisabled ? (
+            <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Workspace type cannot be changed</div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Parent Workspace Selector for DEVELOPMENT */}
       {type === 'DEVELOPMENT' && (
@@ -147,23 +154,24 @@ export default function WorkspaceForm({
         </div>
       )}
 
-      {/* Owner (workspace manager slot for display / governance) */}
-      <div>
-        <label style={labelStyle}>Owner *</label>
-        <UserSelector
-          users={users}
-          value={selectedUserId}
-          onChange={(value) => onSelectUserId(typeof value === 'string' ? value : null)}
-          placeholder="Search by name or email..."
-          disabled={loading}
-        />
+      {showOwnerPicker ? (
+        <div>
+          <label style={labelStyle}>Owner *</label>
+          <UserSelector
+            users={users}
+            value={selectedUserId}
+            onChange={(value) => onSelectUserId(typeof value === 'string' ? value : null)}
+            placeholder="Search by name or email..."
+            disabled={loading}
+          />
 
-        <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-          {selectedUserId
-            ? 'This user will be the workspace owner with full permissions'
-            : 'Search by name or email from internal directory'}
+          <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
+            {selectedUserId
+              ? 'This user will be the workspace owner with full permissions'
+              : 'Search by name or email from internal directory'}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div>
         <label style={labelStyle}>Description</label>

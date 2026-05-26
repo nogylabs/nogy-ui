@@ -3,6 +3,7 @@ import { Edit, Save } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandingSection from '../components/BrandingSection';
 import RegistrationSection from '../components/RegistrationSection';
+import DevelopmentWorkspacesSection from '../components/DevelopmentWorkspacesSection';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 
@@ -23,6 +24,7 @@ type InstanceSettings = {
   logoMimeType?: string;
   logoFileName?: string;
   selfRegistrationEnabled?: boolean;
+  allowLoggedInUserDevelopmentWorkspaceCreate?: boolean;
   accessRequestExpirationDays?: number;
 };
 
@@ -40,6 +42,7 @@ export default function SystemSettings() {
   const [logoFileName, setLogoFileName] = useState<string | null>(null);
   const [selfRegistrationEnabled, setSelfRegistrationEnabled] = useState(false);
   const [expirationDays, setExpirationDays] = useState(30);
+  const [userDevWorkspaceCreateEnabled, setUserDevWorkspaceCreateEnabled] = useState(true);
   
   const currentUser = getCurrentUser();
   const isReadOnly = currentUser?.globalRole === 'ADMIN';
@@ -61,6 +64,7 @@ export default function SystemSettings() {
       setLogoMimeType(data?.logoMimeType || null);
       setLogoFileName(data?.logoFileName || null);
       setSelfRegistrationEnabled(data?.selfRegistrationEnabled ?? false);
+      setUserDevWorkspaceCreateEnabled(data?.allowLoggedInUserDevelopmentWorkspaceCreate ?? true);
       setExpirationDays(data?.accessRequestExpirationDays ?? 30);
     } catch (error) {
       console.error('Failed to fetch settings:', error);
@@ -215,6 +219,30 @@ export default function SystemSettings() {
     }
   };
 
+  const handleToggleUserDevWorkspaceCreate = async (newValue: boolean) => {
+    if (isReadOnly) return;
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const response = await fetch(`${base}/api/system/settings/workspace-creation`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ allowLoggedInUserDevelopmentWorkspaceCreate: newValue }),
+      });
+
+      if (!response.ok) {
+        alert('Failed to update workspace creation settings');
+        return;
+      }
+
+      setUserDevWorkspaceCreateEnabled(newValue);
+      fetchSettings();
+    } catch (error) {
+      console.error('Failed to update workspace creation settings:', error);
+      alert('Network error. Please try again.');
+    }
+  };
+
   const handleExpirationBlur = async () => {
     if (isReadOnly) return;
     try {
@@ -365,6 +393,12 @@ export default function SystemSettings() {
         onToggleRegistration={handleToggleRegistration}
         onExpirationChange={setExpirationDays}
         onExpirationBlur={handleExpirationBlur}
+      />
+
+      <DevelopmentWorkspacesSection
+        enabled={userDevWorkspaceCreateEnabled}
+        isReadOnly={isReadOnly}
+        onToggle={handleToggleUserDevWorkspaceCreate}
       />
 
       <div style={sectionStyle}>
