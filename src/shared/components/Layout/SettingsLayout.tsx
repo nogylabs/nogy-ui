@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -122,6 +122,10 @@ export default function SettingsLayout() {
             <NavLink to="/settings/activity-field-schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity Field Schemes">
               <ListTree size={18} />
               {!collapsed && <span>Activity Field Schemes</span>}
+            </NavLink>
+            <NavLink to="/settings/activity-fields/default" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Default activity fields (Priority)">
+              <SlidersHorizontal size={18} />
+              {!collapsed && <span>Default field settings</span>}
             </NavLink>
             
             {!collapsed && <div style={separatorStyle} />}

@@ -73,6 +73,9 @@ interface ActivityDetailViewProps {
   headerActions?: ReactNode;
   onMoveStatus?: (statusId: string) => void;
   onShowWorkflow: () => void;
+  onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
+  typeChangeDisabled?: boolean;
+  onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
 }
 
 export default function ActivityDetailView({
@@ -95,6 +98,9 @@ export default function ActivityDetailView({
   headerActions,
   onMoveStatus,
   onShowWorkflow,
+  onChangeActivityType,
+  typeChangeDisabled,
+  onSummarySave,
 }: ActivityDetailViewProps) {
   return (
     <ActivityDetailExperience
@@ -118,6 +124,9 @@ export default function ActivityDetailView({
       onCancelEditField={onCancelEditField}
       onMoveStatus={onMoveStatus}
       onShowWorkflow={onShowWorkflow}
+      onChangeActivityType={onChangeActivityType}
+      typeChangeDisabled={typeChangeDisabled}
+      onSummarySave={onSummarySave}
     />
   );
 }

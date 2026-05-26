@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, X, Maximize2 } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Maximize2, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
@@ -98,6 +98,33 @@ export default function ActivityFlows() {
 
   const handleEdit = (flow: ActivityFlow) => {
     navigate(`/settings/activity-flows/${flow.id}`);
+  };
+
+  const handleClone = async (flow: ActivityFlow) => {
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const response = await fetch(`${base}/api/workspace-settings/activity-flows/${flow.id}/clone`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(data?.message || 'Failed to clone flow');
+        return;
+      }
+
+      const cloned = await response.json();
+      navigate(`/settings/activity-flows/${cloned.id}`);
+    } catch (error) {
+      console.error('Clone flow error:', error);
+      alert('Failed to clone flow');
+    }
   };
 
   const handlePreviewPublished = async (flow: ActivityFlow) => {
@@ -291,6 +318,7 @@ export default function ActivityFlows() {
                         disabled={previewLoadingId === flow.id}
                       />
                       <ActionIconButton icon={Edit} onClick={() => handleEdit(flow)} title="Edit flow" />
+                      <ActionIconButton icon={Copy} onClick={() => handleClone(flow)} title="Clone flow" />
                       <ActionIconButton icon={Trash2} onClick={() => handleDeleteClick(flow)} title="Delete flow" color="#B42318" />
                     </div>
                   </td>

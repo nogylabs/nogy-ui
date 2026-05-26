@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Plus, Replace, User } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
-import ActivityFieldEditor from './ActivityFieldEditor';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
+import {
+  getAdditionalPropertyFields,
+  getExtraPlanningDateFields,
+  isPlanningDueField,
+  isPlanningStartField,
+  toDateInputValue,
+} from '../lib/activity-rail-fields';
 import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -11,7 +17,13 @@ import UserSelector, { type UserSelectorOption } from '../../../shared/component
 import ActivitySelector from '../../../shared/components/ActivitySelector';
 import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
+import PriorityOptionSelector from '../../../shared/components/PriorityOptionSelector';
+import LabelsSelector from '../../../shared/components/LabelsSelector';
+import ChildActivityTableRow from './ChildActivityTableRow';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
+import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
+import ActivityTypeIdPicker from './ActivityTypeIdPicker';
+import { getLucideIconByName } from '../../../shared/lib/lucideIcon';
 
 type UserOption = UserSelectorOption;
 
@@ -76,6 +88,11 @@ type ActivityDetailExperienceProps = {
   onCancelEditField: () => void;
   onMoveStatus?: (statusId: string) => void;
   onShowWorkflow?: () => void;
+  /** NG-401: click type label → change type (same scheme level). */
+  onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
+  typeChangeDisabled?: boolean;
+  /** NG-402 Phase 0.1: inline summary edit from header (native PATCH `summary`). */
+  onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
 };
 
 const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: string; tags: string[] }> = {
@@ -117,7 +134,12 @@ export default function ActivityDetailExperience({
   onCancelEditField,
   onMoveStatus,
   onShowWorkflow,
+  onChangeActivityType,
+  typeChangeDisabled = false,
+  onSummarySave,
 }: ActivityDetailExperienceProps) {
+  const [editingSummary, setEditingSummary] = useState(false);
+  const [tempSummary, setTempSummary] = useState('');
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(3);
   const [localPlanningDates, setLocalPlanningDates] = useState({ startDate: '', dueDate: '' });
   const [statusHistoryItems, setStatusHistoryItems] = useState<StatusHistoryItem[]>([]);
@@ -128,6 +150,10 @@ export default function ActivityDetailExperience({
   const [newChildSummary, setNewChildSummary] = useState('');
   const [creatingChild, setCreatingChild] = useState(false);
   const [createChildError, setCreateChildError] = useState<string | null>(null);
+  const [childTypeOptions, setChildTypeOptions] = useState<
+    Array<{ id: string; key: string; name: string; icon?: string | null; color?: string | null }>
+  >([]);
+  const [selectedChildTypeId, setSelectedChildTypeId] = useState<string>('');
   const fields: DetailField[] = activity.fields || [];
 
   const selectorUsers = useMemo((): UserSelectorOption[] => {
@@ -161,11 +187,86 @@ export default function ActivityDetailExperience({
     setNewChildSummary('');
     setCreatingChild(false);
     setCreateChildError(null);
+    setChildTypeOptions([]);
+    setSelectedChildTypeId('');
   }, [activity.id, activity.updatedAt]);
 
   useEffect(() => {
-    setLocalPlanningDates({ startDate: '', dueDate: '' });
+    if (!isAddingChild || !activity?.id) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${base}/api/activities/${activity.id}/child-type-options`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => null);
+        if (cancelled || !res.ok) return;
+        const items = Array.isArray(data?.items) ? data.items : [];
+        setChildTypeOptions(items);
+        setSelectedChildTypeId(data?.defaultTypeId || items[0]?.id || '');
+      } catch {
+        if (!cancelled) setChildTypeOptions([]);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAddingChild, activity?.id]);
+
+  useEffect(() => {
+    setLocalPlanningDates({
+      startDate: toDateInputValue(activity.startDate),
+      dueDate: toDateInputValue(activity.dueDate),
+    });
   }, [activity.id, activity.startDate, activity.dueDate]);
+
+  useEffect(() => {
+    setEditingSummary(false);
+    setTempSummary('');
+  }, [activity.id]);
+
+  const startSummaryEdit = () => {
+    if (!onSummarySave) return;
+    setTempSummary(activity.summary || '');
+    setEditingSummary(true);
+  };
+
+  const commitSummaryEdit = async () => {
+    if (!onSummarySave) {
+      setEditingSummary(false);
+      return;
+    }
+    const trimmed = tempSummary.trim();
+    if (!trimmed) {
+      setTempSummary(activity.summary || '');
+      setEditingSummary(false);
+      return;
+    }
+    if (trimmed === (activity.summary || '').trim()) {
+      setEditingSummary(false);
+      return;
+    }
+    try {
+      const ret = onSummarySave(trimmed);
+      const ok = await Promise.resolve(ret);
+      if (ok === false) {
+        setTempSummary(activity.summary || '');
+      } else {
+        setEditingSummary(false);
+      }
+    } catch {
+      setTempSummary(activity.summary || '');
+      setEditingSummary(false);
+    }
+  };
+
+  const cancelSummaryEdit = () => {
+    setTempSummary(activity.summary || '');
+    setEditingSummary(false);
+  };
 
   const persistPlanningDate = useCallback(
     async (which: 'startDate' | 'dueDate', raw: string) => {
@@ -175,10 +276,16 @@ export default function ActivityDetailExperience({
         const ret = onFieldSave(which, next || null);
         const settled = await Promise.resolve(ret);
         if (settled === false) {
-          setLocalPlanningDates((d) => ({ ...d, [which]: '' }));
+          setLocalPlanningDates((d) => ({
+            ...d,
+            [which]: toDateInputValue(which === 'startDate' ? activity.startDate : activity.dueDate),
+          }));
         }
       } catch {
-        setLocalPlanningDates((d) => ({ ...d, [which]: '' }));
+        setLocalPlanningDates({
+          startDate: toDateInputValue(activity.startDate),
+          dueDate: toDateInputValue(activity.dueDate),
+        });
       }
     },
     [onFieldSave]
@@ -198,7 +305,10 @@ export default function ActivityDetailExperience({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({
+          summary,
+          ...(selectedChildTypeId ? { activityTypeId: selectedChildTypeId } : {}),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -219,9 +329,23 @@ export default function ActivityDetailExperience({
   const description = activity.description || fallback?.description || '';
   const assigneeLabel = userLabel(activity.assignee) || fallback?.assignee || 'Unassigned';
   const reporterLabel = userLabel(activity.reporter) || 'Unknown';
-  const tags = getTags(fields, fallback?.tags, activity.tags);
+  const labels = getActivityLabels(fields, fallback?.tags, activity.tags);
   const specialFields = useMemo(() => getSpecialFields(fields), [fields]);
-  const hiddenFieldIds = Object.values(specialFields).filter(Boolean).map((field) => field!.fieldId);
+  const childPriorityOptions = useMemo(
+    () =>
+      (specialFields.priority?.options || []).map((option) => ({
+        id: option.id,
+        label: option.label,
+        color: option.color,
+      })),
+    [specialFields.priority],
+  );
+
+  const handleChildRowUpdated = useCallback((childId: string, next: any) => {
+    setChildActivities((prev) => prev.map((c) => (c.id === childId ? { ...c, ...next } : c)));
+  }, []);
+  const additionalPropertyFields = useMemo(() => getAdditionalPropertyFields(fields), [fields]);
+  const extraPlanningDateFields = useMemo(() => getExtraPlanningDateFields(fields), [fields]);
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
   const activityHistory = getActivityHistory(activity, assigneeLabel, reporterLabel, activityHistoryItems);
   const visibleHistory = activityHistory.slice(0, visibleHistoryCount);
@@ -352,10 +476,61 @@ export default function ActivityDetailExperience({
           >
             {activity.key}
           </button>
-          <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
+          {onChangeActivityType && activity.workspaceId ? (
+            <ActivityTypeIdPicker
+              variant="badge"
+              workspaceId={activity.workspaceId}
+              level={activity.activityTypeLevel ?? null}
+              value={activity.activityType?.id || ''}
+              onChange={(typeId, typeName) => {
+                if (typeId === activity.activityType?.id) return;
+                onChangeActivityType(typeId, typeName);
+              }}
+              disabled={typeChangeDisabled}
+              placeholder={activity.activityType?.name || 'Activity'}
+            />
+          ) : (
+            <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
+          )}
         </div>
-        <h2 style={titleStyle}>{activity.summary}</h2>
-        <p style={summaryStyle}>{activity.summary}</p>
+        <div style={titleRowStyle}>
+          {editingSummary && onSummarySave ? (
+            <input
+              type="text"
+              value={tempSummary}
+              onChange={(e) => setTempSummary(e.target.value)}
+              onBlur={() => void commitSummaryEdit()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void commitSummaryEdit();
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  cancelSummaryEdit();
+                }
+              }}
+              autoFocus
+              style={titleInputStyle}
+              aria-label="Activity summary"
+            />
+          ) : (
+            <>
+              <h2 style={titleStyle}>{activity.summary}</h2>
+              {onSummarySave ? (
+                <button
+                  type="button"
+                  onClick={startSummaryEdit}
+                  style={titlePenButtonStyle}
+                  title="Edit summary"
+                  aria-label="Edit summary"
+                >
+                  <Pen size={14} />
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
       {headerActions}
     </div>
@@ -378,6 +553,33 @@ export default function ActivityDetailExperience({
       <div style={{ height: 8 }} />
       {isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+          {childTypeOptions.length > 1 ? (
+            <div style={{ minWidth: 160, flexShrink: 0 }}>
+              <ActivityTypeTagSelector
+                types={childTypeOptions.map((t) => ({
+                  key: t.id,
+                  name: t.name,
+                  icon: t.icon,
+                  color: t.color,
+                }))}
+                value={selectedChildTypeId}
+                onChange={(typeId) => setSelectedChildTypeId(typeId || '')}
+                disabled={creatingChild}
+                allowClear={false}
+                placeholder="Type"
+              />
+            </div>
+          ) : childTypeOptions.length === 1 ? (
+            (() => {
+              const t = childTypeOptions[0];
+              const Icon = t.icon ? getLucideIconByName(t.icon) : null;
+              return Icon ? (
+                <span title={t.name} style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                  <Icon size={18} style={{ color: t.color || '#667085' }} />
+                </span>
+              ) : null;
+            })()
+          ) : null}
           <input
             value={newChildSummary}
             onChange={(e) => setNewChildSummary(e.target.value)}
@@ -392,13 +594,16 @@ export default function ActivityDetailExperience({
               outline: 'none',
             }}
             disabled={creatingChild}
+            autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter') void handleCreateChild();
-              if (e.key === 'Escape') setIsAddingChild(false);
+              if (e.key === 'Escape') {
+                setIsAddingChild(false);
+                setNewChildSummary('');
+              }
             }}
           />
           <ActionButton text="Create" color="black" enabled={!creatingChild && Boolean(newChildSummary.trim())} onClick={() => void handleCreateChild()} />
-          <ActionButton text="Cancel" color="gray" enabled={!creatingChild} onClick={() => setIsAddingChild(false)} />
         </div>
       )}
       {createChildError ? <div style={{ ...detailCardStyle, borderColor: '#FDA29B', background: '#FEF3F2', color: '#B42318' }}>{createChildError}</div> : null}
@@ -408,18 +613,36 @@ export default function ActivityDetailExperience({
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#F9FAFB' }}>
-                <th style={childThStyle}></th>
+                <th style={childThStyle}>Type</th>
                 <th style={childThStyle}>Key</th>
                 <th style={childThStyle}>Summary</th>
                 <th style={childThStyle}>Assignee</th>
-                {surface === 'page' && <th style={childThStyle}>Priority</th>}
+                {surface === 'page' && (
+                  <>
+                    <th style={childThStyle}>Status</th>
+                    <th style={childThStyle}>Priority</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
-              {childActivities.map((c: any) => {
-                const IconComponent = c.activityType?.icon ? (LucideIcons as any)[c.activityType.icon] : null;
-                const assigneeLabel = c.assignee?.fullName || c.assignee?.email || '';
-                return (
+              {childActivities.map((c: any) =>
+                surface === 'page' ? (
+                  <ChildActivityTableRow
+                    key={c.id}
+                    child={c}
+                    workspaceId={activity.workspaceId || activity.workspace?.id || ''}
+                    selectorUsers={selectorUsers}
+                    priorityOptions={childPriorityOptions}
+                    workspaceStatuses={statusOptions}
+                    onChildUpdated={handleChildRowUpdated}
+                  />
+                ) : (
+                  (() => {
+                    const PanelIcon = c.activityType?.icon
+                      ? (LucideIcons as any)[c.activityType.icon]
+                      : null;
+                    return (
                   <tr
                     key={c.id}
                     style={{ borderBottom: '1px solid #EAECF0', cursor: 'pointer' }}
@@ -431,26 +654,24 @@ export default function ActivityDetailExperience({
                     }}
                   >
                     <td style={childTdStyle}>
-                      {IconComponent ? <IconComponent size={16} style={{ color: c.activityType?.color || '#667085' }} /> : null}
+                      {PanelIcon ? (
+                        <PanelIcon size={16} style={{ color: c.activityType?.color || '#667085' }} />
+                      ) : null}
                     </td>
                     <td style={{ ...childTdStyle, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap' }}>
                       {c.key}
                     </td>
                     <td style={childTdStyle}>{c.summary}</td>
                     <td style={childTdStyle}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={childAvatarStyle}>
-                          {(assigneeLabel || 'U').charAt(0).toUpperCase()}
-                        </div>
-                        {surface === 'page' ? (
-                          <span style={{ fontSize: 12, color: '#344054' }}>{assigneeLabel || 'Unassigned'}</span>
-                        ) : null}
+                      <div style={childAvatarStyle}>
+                        {(c.assignee?.fullName || c.assignee?.email || 'U').charAt(0).toUpperCase()}
                       </div>
                     </td>
-                    {surface === 'page' && <td style={childTdStyle}>—</td>}
                   </tr>
-                );
-              })}
+                    );
+                  })()
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -570,6 +791,28 @@ export default function ActivityDetailExperience({
             </>
           ) : null}
 
+          {specialFields.priority && (
+            <>
+              <PropertyLabel label="Priority" />
+              <PriorityOptionSelector
+                value={
+                  typeof specialFields.priority.value === 'string'
+                    ? specialFields.priority.value
+                    : null
+                }
+                options={(specialFields.priority.options || []).map((option) => ({
+                  id: option.id,
+                  label: option.label,
+                  color: option.color,
+                }))}
+                disabled={!specialFields.priority.isEditable}
+                onChange={(optionId) => {
+                  void onFieldSave(specialFields.priority!.fieldId, optionId);
+                }}
+              />
+            </>
+          )}
+
           <PropertyLabel label="Assignee" />
           <UserSelector
             users={selectorUsers}
@@ -586,20 +829,6 @@ export default function ActivityDetailExperience({
             placeholder={reporterLabel}
             allowClear={false}
           />
-
-          {specialFields.priority && (
-            <RailEditableField
-              label="Priority"
-              field={specialFields.priority}
-              users={selectorUsers}
-              editingField={editingField}
-              editValue={editValue}
-              onStartEdit={onStartEditField}
-              onChangeValue={onChangeFieldValue}
-              onFieldSave={onFieldSave}
-              onCancelEdit={onCancelEditField}
-            />
-          )}
         </div>
       </section>
 
@@ -612,10 +841,20 @@ export default function ActivityDetailExperience({
 
       <Divider />
       <RailGroup title="Planning Dates">
-        {specialFields.startDate ? (
-          <RailEditableField
-            label="Start Date"
-            field={specialFields.startDate}
+        <LocalDateInput
+          label="Start Date"
+          value={localPlanningDates.startDate || toDateInputValue(activity.startDate)}
+          onChange={(value) => void persistPlanningDate('startDate', value)}
+        />
+        <LocalDateInput
+          label="Due Date"
+          value={localPlanningDates.dueDate || toDateInputValue(activity.dueDate)}
+          onChange={(value) => void persistPlanningDate('dueDate', value)}
+        />
+        {extraPlanningDateFields.map((field) => (
+          <RailScreenField
+            key={field.fieldId}
+            field={field}
             users={selectorUsers}
             editingField={editingField}
             editValue={editValue}
@@ -624,55 +863,51 @@ export default function ActivityDetailExperience({
             onFieldSave={onFieldSave}
             onCancelEdit={onCancelEditField}
           />
-        ) : (
-          <LocalDateInput
-            label="Start Date"
-            value={localPlanningDates.startDate || toDateInputValue(activity.startDate)}
-            onChange={(value) => void persistPlanningDate('startDate', value)}
-          />
-        )}
-        {specialFields.dueDate ? (
-          <RailEditableField
-            label="Due Date"
-            field={specialFields.dueDate}
-            users={selectorUsers}
-            editingField={editingField}
-            editValue={editValue}
-            onStartEdit={onStartEditField}
-            onChangeValue={onChangeFieldValue}
-            onFieldSave={onFieldSave}
-            onCancelEdit={onCancelEditField}
-          />
-        ) : (
-          <LocalDateInput
-            label="Due Date"
-            value={localPlanningDates.dueDate || toDateInputValue(activity.dueDate)}
-            onChange={(value) => void persistPlanningDate('dueDate', value)}
-          />
-        )}
+        ))}
       </RailGroup>
 
-      <Divider />
-      <RailGroup title="Tags">
-        <div style={tagWrapStyle}>
-          {tags.length > 0 ? tags.map((tag) => <span key={tag} style={tagStyle}>{tag}</span>) : <span style={emptyTextStyle}>No tags</span>}
-        </div>
-      </RailGroup>
+      {specialFields.labels ? (
+        <>
+          <Divider />
+          <RailGroup title="Labels">
+            <LabelsSelector
+              value={labels}
+              suggestions={(specialFields.labels.options || []).map((option) => ({
+                id: option.id,
+                label: option.label,
+                color: option.color,
+              }))}
+              disabled={!specialFields.labels.isEditable}
+              placeholder="Add labels"
+              onChange={(next) => {
+                void onFieldSave('tags', next);
+              }}
+            />
+          </RailGroup>
+        </>
+      ) : null}
 
-      <Divider />
-      <ActivityFieldEditor
-        fields={fields}
-        hiddenFieldIds={hiddenFieldIds}
-        editingField={editingField}
-        editValue={editValue}
-        users={selectorUsers}
-        saveStatus={saveStatus}
-        variant="page"
-        onStartEdit={onStartEditField}
-        onChangeValue={onChangeFieldValue}
-        onFieldSave={onFieldSave}
-        onCancelEdit={onCancelEditField}
-      />
+      {additionalPropertyFields.length > 0 ? (
+        <>
+          <Divider />
+          <RailGroup title="Additional Properties">
+            {additionalPropertyFields.map((field) => (
+              <RailScreenField
+                key={field.fieldId}
+                field={field}
+                users={selectorUsers}
+                editingField={editingField}
+                editValue={editValue}
+                onStartEdit={onStartEditField}
+                onChangeValue={onChangeFieldValue}
+                onFieldSave={onFieldSave}
+                onCancelEdit={onCancelEditField}
+              />
+            ))}
+          </RailGroup>
+        </>
+      ) : null}
+
     </div>
   );
 
@@ -696,8 +931,7 @@ function StatusHistorySection({ items }: { items: Array<{ status: string; date: 
   );
 }
 
-function RailEditableField(props: {
-  label: string;
+function RailScreenField(props: {
   field: DetailField;
   users: UserSelectorOption[];
   editingField: string | null;
@@ -709,7 +943,7 @@ function RailEditableField(props: {
 }) {
   return (
     <div>
-      <PropertyLabel label={props.label} />
+      <PropertyLabel label={props.field.fieldName} />
       <ActivityFieldRenderer
         field={props.field}
         editingField={props.editingField}
@@ -717,12 +951,12 @@ function RailEditableField(props: {
         users={props.users}
         onChange={props.onChangeValue}
         onCommit={(value) => {
-          props.onFieldSave(props.field.fieldId, value);
+          void props.onFieldSave(props.field.fieldId, value);
           props.onCancelEdit();
         }}
         onKeyDown={(event, value) => {
           if (event.key === 'Enter') {
-            props.onFieldSave(props.field.fieldId, value);
+            void props.onFieldSave(props.field.fieldId, value);
             props.onCancelEdit();
           }
         }}
@@ -765,7 +999,7 @@ function LocalDateInput({ label, value, onChange }: { label: string; value: stri
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        style={selectStyle}
+        style={planningDateInputStyle}
       />
     </div>
   );
@@ -781,15 +1015,20 @@ function getSpecialFields(fields: DetailField[]) {
     priority: fields.find((field) => normalized(field).includes('priority')),
     startDate: fields.find((field) => normalized(field).includes('start') && normalized(field).includes('date')),
     dueDate: fields.find((field) => (normalized(field).includes('due') || normalized(field).includes('end')) && normalized(field).includes('date')),
-    tags: fields.find((field) => normalized(field).includes('tag')),
+    labels: fields.find(
+      (field) =>
+        field.fieldKey === 'LABELS' ||
+        field.fieldName.trim().toLowerCase() === 'labels' ||
+        normalized(field) === 'labels labels',
+    ),
   };
 }
 
-function getTags(fields: DetailField[], fallback?: string[], activityTags?: unknown) {
-  if (Array.isArray(activityTags)) return activityTags.map(String);
-  const tagField = getSpecialFields(fields).tags;
-  const raw = tagField?.value;
-  if (Array.isArray(raw)) return raw.map(String);
+function getActivityLabels(fields: DetailField[], fallback?: string[], activityTags?: unknown) {
+  if (Array.isArray(activityTags)) return activityTags.map(String).filter(Boolean);
+  const labelsField = getSpecialFields(fields).labels;
+  const raw = labelsField?.value;
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
   if (typeof raw === 'string' && raw.trim()) return raw.split(',').map((item) => item.trim()).filter(Boolean);
   return fallback || [];
 }
@@ -922,19 +1161,49 @@ function formatDate(value: string | null | undefined) {
   return parsed.toLocaleDateString();
 }
 
-function toDateInputValue(value: string | null | undefined) {
-  if (!value) return '';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toISOString().slice(0, 10);
-}
-
 const headerInnerStyle: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 };
 const breadcrumbStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, color: '#667085', fontSize: 13, marginBottom: 10, flexWrap: 'wrap' };
 const breadcrumbButtonStyle: React.CSSProperties = { border: 'none', background: 'transparent', padding: 0, color: '#667085', fontSize: 13, cursor: 'pointer' };
 const typeBadgeStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 999, background: '#111827', color: '#fff', fontSize: 12, fontWeight: 500 };
-const titleStyle: React.CSSProperties = { fontSize: 20, lineHeight: 1.35, fontWeight: 600, color: '#111827', margin: 0 };
-const summaryStyle: React.CSSProperties = { marginTop: 4, fontSize: 13, color: '#667085' };
+const titleRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+  marginTop: 4,
+};
+const titleStyle: React.CSSProperties = {
+  fontSize: 20,
+  lineHeight: 1.35,
+  fontWeight: 600,
+  color: '#111827',
+  margin: 0,
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+const titlePenButtonStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  padding: 4,
+  color: '#667085',
+  display: 'flex',
+  flexShrink: 0,
+};
+const titleInputStyle: React.CSSProperties = {
+  fontSize: 20,
+  lineHeight: 1.35,
+  fontWeight: 600,
+  border: '1px solid #3B82F6',
+  borderRadius: 4,
+  padding: '4px 8px',
+  outline: 'none',
+  width: '100%',
+  minWidth: 0,
+  color: '#111827',
+};
 const saveStatusStyle: React.CSSProperties = { fontSize: 12, marginLeft: 8 };
 const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 100, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
 const statusHistoryRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: '#fff' };
@@ -951,9 +1220,20 @@ const childAvatarStyle: React.CSSProperties = { width: 22, height: 22, borderRad
 const railStackStyle: React.CSSProperties = { ...detailCardStyle, display: 'flex', flexDirection: 'column', gap: 18 };
 const railSectionStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
 const railGroupTitleStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#667085' };
+const planningDateInputStyle: React.CSSProperties = {
+  width: '100%',
+  minHeight: 38,
+  padding: '8px 10px',
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  background: '#fff',
+  color: '#344054',
+  fontSize: 13,
+  fontFamily: 'inherit',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
 const propertyLabelStyle: React.CSSProperties = { display: 'block', fontSize: 12, color: '#667085', marginBottom: 4 };
 const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 10px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 13, outline: 'none' };
 const dateValueStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' };
-const tagWrapStyle: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 6, padding: 8, border: '1px solid #EAECF0', borderRadius: 8, background: '#F9FAFB' };
-const tagStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', padding: '3px 8px', borderRadius: 999, background: '#F2F4F7', color: '#344054', fontSize: 12, fontWeight: 500 };
 const emptyTextStyle: React.CSSProperties = { fontSize: 13, color: '#98A2B3' };

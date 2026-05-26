@@ -4,6 +4,10 @@ import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
+import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
+import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
+import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
+import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 
 interface ActivityDetails {
   id: string;
@@ -56,6 +60,7 @@ interface ActivityDetails {
   updatedAt: string;
   startDate?: string | null;
   dueDate?: string | null;
+  activityTypeLevel?: number | null;
 }
 
 export default function Browse() {
@@ -79,6 +84,15 @@ export default function Browse() {
   const activityIdRef = useRef<string | null>(null);
   activityRef.current = activity;
   activityIdRef.current = activityId;
+
+  const reloadActivity = useCallback(async () => {
+    if (key) await fetchActivityByKey();
+  }, [key]);
+
+  const typeChange = useActivityTypeChange({
+    activityId: activityId || '',
+    onSuccess: reloadActivity,
+  });
 
   useEffect(() => {
     if (key) {
@@ -171,6 +185,49 @@ export default function Browse() {
     }
   };
 
+  const handleSummarySave = useCallback(
+    async (summary: string): Promise<boolean> => {
+      const id = activityIdRef.current;
+      if (!id) return false;
+      try {
+        setSaveStatus('Saving...');
+        const token = localStorage.getItem('token');
+        const response = await fetch(`${base}/api/activities/${id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ summary }),
+        });
+        if (!response.ok) {
+          setSaveStatus('Error');
+          setTimeout(() => setSaveStatus(''), 2000);
+          return false;
+        }
+        const updated = await response.json().catch(() => null);
+        setActivity((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(updated?.id ? updated : {}),
+                summary: updated?.summary ?? summary,
+              }
+            : null
+        );
+        setSaveStatus('Saved');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return true;
+      } catch (error) {
+        console.error('Failed to save summary:', error);
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+        return false;
+      }
+    },
+    [base]
+  );
+
   const handleDescriptionChange = (value: string) => {
     if (!activity) return;
     
@@ -229,6 +286,32 @@ export default function Browse() {
         setTimeout(() => setSaveStatus(''), 3000);
         return false;
       }
+      const fieldKey = act.fields?.find((f: any) => f.fieldId === fieldId)?.fieldKey;
+
+      if (fieldKey === 'SPRINT' && value && typeof value === 'object' && 'addSprintIds' in value) {
+        const sprintResult = await patchActivitySprintField(base, id, value, token);
+        if (sprintResult.ok && sprintResult.value) {
+          setActivity((prev) => {
+            if (!prev) return null;
+            return {
+              ...prev,
+              fields: Array.isArray(prev.fields)
+                ? prev.fields.map((f: any) =>
+                    f.fieldKey === 'SPRINT' ? { ...f, value: sprintResult.value } : f,
+                  )
+                : prev.fields,
+            };
+          });
+          setSaveStatus('Saved');
+          setTimeout(() => setSaveStatus(''), 2000);
+          setEditingField(null);
+          return true;
+        }
+        setSaveStatus(sprintResult.error || 'Error');
+        setTimeout(() => setSaveStatus(''), 3000);
+        return false;
+      }
+
       const payload =
         fieldId === 'assigneeId'
           ? { assigneeId: value || null }
@@ -238,11 +321,15 @@ export default function Browse() {
               ? { startDate: value || null }
               : fieldId === 'dueDate'
                 ? { dueDate: value || null }
-                : {
-                    fieldUpdates: {
-                      [fieldId]: value,
-                    },
-                  };
+                : fieldId === 'tags'
+                  ? { tags: Array.isArray(value) ? value : [] }
+                  : fieldKey === 'PRIORITY'
+                    ? { priorityOptionId: value || null }
+                    : {
+                        fieldUpdates: {
+                          [fieldId]: value,
+                        },
+                      };
       const response = await fetch(`${base}/api/activities/${id}`, {
         method: 'PATCH',
         headers: {
@@ -255,15 +342,39 @@ export default function Browse() {
       if (response.ok) {
         const updated = await response.json().catch(() => null);
         if (updated?.id) {
-          setActivity((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  ...updated,
-                  comments: Array.isArray(prev.comments) ? prev.comments : [],
-                }
-              : null
-          );
+          const usedFieldUpdates =
+            fieldId !== 'assigneeId' &&
+            fieldId !== 'reporterId' &&
+            fieldId !== 'startDate' &&
+            fieldId !== 'dueDate' &&
+            fieldId !== 'tags' &&
+            fieldKey !== 'PRIORITY';
+          setActivity((prev) => {
+            if (!prev) return null;
+            let next = {
+              ...prev,
+              ...updated,
+              ...(fieldId === 'tags' && Array.isArray(value) ? { tags: value } : {}),
+              comments: Array.isArray(prev.comments) ? prev.comments : [],
+              fields: prev.fields,
+            };
+            if (fieldId === 'startDate' || fieldId === 'dueDate') {
+              next = mergeNativePlanningDate(next, fieldId, value ? String(value) : null);
+            } else if (fieldKey === 'PRIORITY') {
+              next = {
+                ...next,
+                priorityOptionId: value || null,
+                fields: Array.isArray(next.fields)
+                  ? next.fields.map((f: any) =>
+                      f.fieldKey === 'PRIORITY' ? { ...f, value: value || null } : f,
+                    )
+                  : next.fields,
+              };
+            } else if (usedFieldUpdates) {
+              next = mergeActivityFieldValue(next, fieldId, value);
+            }
+            return next;
+          });
         }
         setSaveStatus('Saved');
         setTimeout(() => setSaveStatus(''), 2000);
@@ -284,7 +395,7 @@ export default function Browse() {
   const handleFieldChange = (fieldId: string, value: any) => {
     if (!activityRef.current) return;
 
-    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+    if (fieldId === 'startDate' || fieldId === 'dueDate' || fieldId === 'tags') {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -341,6 +452,7 @@ export default function Browse() {
           onDescriptionChange={handleDescriptionChange}
           onStartEditDescription={() => setIsEditingDescription(true)}
           onStopEditDescription={() => setIsEditingDescription(false)}
+          onSummarySave={handleSummarySave}
           onStartEditField={(fieldId, currentValue) => {
             setEditingField(fieldId);
             setEditValue(currentValue);
@@ -355,6 +467,12 @@ export default function Browse() {
           explicitTransitionCount={explicitTransitionCount}
           movingStatus={movingStatus}
           onMoveStatus={handleMoveStatus}
+          onChangeActivityType={
+            activityId
+              ? (typeId, typeName) => void typeChange.handleSelectType(typeId, typeName)
+              : undefined
+          }
+          typeChangeDisabled={typeChange.saving}
           headerActions={(
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Back">
@@ -368,6 +486,17 @@ export default function Browse() {
           onShowWorkflow={() => setShowWorkflow(true)}
         />
       </div>
+
+      <ActivityChangeTypeStatusModal
+        open={typeChange.statusModalOpen}
+        activityKey={activity.key}
+        targetTypeName={typeChange.pendingTypeName}
+        statuses={typeChange.targetStatuses}
+        initialStatusId={activity.currentStatus?.id}
+        saving={typeChange.saving}
+        onConfirm={typeChange.confirmStatus}
+        onCancel={typeChange.cancelStatusModal}
+      />
 
       {/* Workflow Modal */}
       {showWorkflow && activity.flow && (
