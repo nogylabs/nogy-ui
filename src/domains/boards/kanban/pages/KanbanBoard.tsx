@@ -33,6 +33,7 @@ import {
   isColumnExceeded,
   createDndHandlers,
 } from '../lib/kanban-dnd';
+import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -246,8 +247,8 @@ export default function KanbanBoard() {
     }
   };
 
-  const fetchActivities = async () => {
-    setLoading(true);
+  const fetchActivities = async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
@@ -292,9 +293,15 @@ export default function KanbanBoard() {
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
   };
+
+  const refreshFromDetailPanel = useCallback(() => {
+    void fetchActivities({ silent: true });
+  }, [workspaceId, sortBy]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   useEffect(() => {
     fetchActivities();

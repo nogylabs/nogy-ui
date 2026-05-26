@@ -36,6 +36,7 @@ import ActivityFlowSchemes from '../../domains/activity-flows/pages/ActivityFlow
 import FlowSchemeBuilder from '../../domains/activity-flows/pages/FlowSchemeBuilder';
 import ActivityStatuses from '../../domains/activity-flows/pages/ActivityStatuses';
 import ActivityFields from '../../domains/activity-fields/pages/ActivityFields';
+import SystemActivityFieldDefaults from '../../domains/priorities/pages/SystemActivityFieldDefaults';
 import ActivityFieldSchemes from '../../domains/activity-fields/pages/ActivityFieldSchemes';
 import FieldSchemeBuilder from '../../domains/activity-fields/pages/FieldSchemeBuilder';
 import ActivityScreens from '../../domains/activity-screens/pages/ActivityScreens';
@@ -131,6 +132,7 @@ export default function AppRoutes() {
           <Route path="/settings/activity-flows" element={<ActivityFlows />} />
           <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
           <Route path="/settings/activity-fields" element={<ActivityFields />} />
+          <Route path="/settings/activity-fields/default" element={<SystemActivityFieldDefaults />} />
           <Route path="/settings/activity-field-schemes" element={<ActivityFieldSchemes />} />
           <Route path="/settings/activity-field-schemes/:id" element={<FieldSchemeBuilder />} />
           <Route path="/settings/activity-screens" element={<ActivityScreens />} />
