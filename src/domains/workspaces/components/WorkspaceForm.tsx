@@ -1,6 +1,9 @@
 import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
 import WorkspaceTypeSelector, { type WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
 import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
+import PortfolioTemplateSelector, {
+  type PortfolioTemplateValue,
+} from './PortfolioTemplateSelector';
 
 type Workspace = {
   id: string;
@@ -36,6 +39,8 @@ interface WorkspaceFormProps {
   onIsPrivateWorkspaceChange?: (value: boolean) => void;
   allowedTypes?: WorkspaceTypeSelectorValue[];
   showOwnerPicker?: boolean;
+  portfolioTemplate?: PortfolioTemplateValue;
+  onPortfolioTemplateChange?: (value: PortfolioTemplateValue) => void;
 }
 
 export default function WorkspaceForm({
@@ -64,6 +69,8 @@ export default function WorkspaceForm({
   onIsPrivateWorkspaceChange,
   allowedTypes,
   showOwnerPicker = true,
+  portfolioTemplate = 'SAFE_BASIC',
+  onPortfolioTemplateChange,
 }: WorkspaceFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
@@ -130,6 +137,20 @@ export default function WorkspaceForm({
           {typeDisabled ? (
             <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Workspace type cannot be changed</div>
           ) : null}
+        </div>
+      ) : null}
+
+      {type === 'PORTFOLIO' && onPortfolioTemplateChange ? (
+        <div>
+          <label style={labelStyle}>Portfolio template *</label>
+          <PortfolioTemplateSelector
+            value={portfolioTemplate}
+            onChange={onPortfolioTemplateChange}
+            disabled={loading}
+          />
+          <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
+            Preset schemes and activity hierarchies are cloned when the workspace is created.
+          </div>
         </div>
       ) : null}
 

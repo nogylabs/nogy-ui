@@ -9,6 +9,7 @@ import {
   fetchWorkspaceCreationPolicy,
 } from '../../../shared/lib/workspaceCreationPolicy';
 import type { WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
+import type { PortfolioTemplateValue } from './PortfolioTemplateSelector';
 
 interface CreateWorkspaceModalProps {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export default function CreateWorkspaceModal({
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [type, setType] = useState<string>('DEVELOPMENT');
+  const [portfolioTemplate, setPortfolioTemplate] = useState<PortfolioTemplateValue>('SAFE_BASIC');
   const [description, setDescription] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [parentId, setParentId] = useState('');
@@ -215,6 +217,9 @@ export default function CreateWorkspaceModal({
       if (isPrivateWorkspace) {
         payload.visibility = 'PRIVATE';
       }
+      if (type === 'PORTFOLIO') {
+        payload.portfolioTemplate = portfolioTemplate;
+      }
       
       if (hasTemplate) {
         setProgressStage(2);
@@ -271,6 +276,7 @@ export default function CreateWorkspaceModal({
         setName('');
         setKey('');
         setType('DEVELOPMENT');
+        setPortfolioTemplate('SAFE_BASIC');
         setDescription('');
         setOwnerId('');
         setParentId('');
@@ -338,6 +344,8 @@ export default function CreateWorkspaceModal({
           onCancel={onClose}
           allowedTypes={allowedTypes}
           showOwnerPicker={showOwnerPicker}
+          portfolioTemplate={portfolioTemplate}
+          onPortfolioTemplateChange={setPortfolioTemplate}
         />
       </div>
     </div>
