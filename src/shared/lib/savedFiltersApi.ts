@@ -6,8 +6,11 @@ export type SavedFilterQueryV1 = {
   workspaceIds?: string[];
   typeKeys?: string[];
   statusKeys?: string[];
+  statusCategories?: string[];
   assigneeIds?: string[];
   reporterIds?: string[];
+  duePreset?: 'today' | 'overdue';
+  openOnly?: boolean;
   sort?: { field?: string; direction?: 'asc' | 'desc' };
   pageSize?: number;
 };

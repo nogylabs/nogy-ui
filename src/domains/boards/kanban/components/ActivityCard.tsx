@@ -169,7 +169,7 @@ export default function ActivityCard({
           }}
         >
           {renderIcon(activity.activityType.icon, 14, activity.activityType.color)}
-          <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {activity.key}
           </span>
         </div>

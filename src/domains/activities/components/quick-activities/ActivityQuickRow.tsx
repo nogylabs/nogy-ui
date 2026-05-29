@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AssigneeAvatar, formatRelativeTime } from './activityQuickPresentation';
+import { ACTIVITY_KEY_TEXT_COLOR } from '../../lib/activityTableLayout';
 import type { ActivityQuickItem } from './activityQuickTypes';
 import StatusLabel from '../../../../shared/components/StatusLabel';
 
@@ -26,7 +27,7 @@ export default function ActivityQuickRow({ item }: { item: ActivityQuickItem }) 
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#1D4ED8' }}>{item.activityKey}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: ACTIVITY_KEY_TEXT_COLOR }}>{item.activityKey}</div>
           <StatusLabel statusName={item.statusName} statusCategory={item.statusCategory} />
         </div>
         <div

@@ -20,6 +20,7 @@ import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
+import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
 
 type Activity = {
   id: string;
@@ -59,6 +60,11 @@ type Activity = {
     avatarFileId?: string | null;
   } | null;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  tags?: unknown;
+  priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
 };
 
 type FieldDefinition = {
@@ -418,9 +424,9 @@ export default function ActivitiesList() {
         setAvailableFields(data.fields || []);
         
         if (!selectedFields.length && data.fields) {
-          const defaultFields = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
           const fieldKeys = data.fields.map((f: FieldDefinition) => f.key);
-          setSelectedFields(defaultFields.filter(f => fieldKeys.includes(f) || ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'].includes(f)));
+          setSelectedFields(defaultFields.filter((f) => fieldKeys.includes(f) || defaultFields.includes(f as any)));
         }
       }
     } catch (error) {
@@ -581,7 +587,7 @@ export default function ActivitiesList() {
     }
   };
 
-  const defaultColumns = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
   const buildLazyHierarchy = (

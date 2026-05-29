@@ -182,7 +182,7 @@ export default function ScrumTaskCard({
           fontFamily: 'ui-monospace, monospace',
           fontSize: 12,
           fontWeight: 600,
-          color: '#175CD3',
+          color: '#111827',
           flexShrink: 0,
           textDecoration: 'none',
         }}

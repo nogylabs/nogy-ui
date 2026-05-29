@@ -13,6 +13,7 @@ import type { ActivityTypeTagOption } from '../../../shared/components/ActivityT
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
 import ActivityFiltersBar from '../components/ActivityFiltersBar';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
+import { ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS } from '../lib/activityTableLayout';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
@@ -65,7 +66,7 @@ export default function Search() {
   const debounceRef = useRef<number | null>(null);
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
-  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys } = url;
+  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   const queryUrl = useMemo(() => {
@@ -79,8 +80,11 @@ export default function Search() {
     if (reporterIds) url.searchParams.set('reporterIds', reporterIds);
     if (typeKeys) url.searchParams.set('typeKeys', typeKeys);
     if (statusKeys) url.searchParams.set('statusKeys', statusKeys);
+    if (statusCategories) url.searchParams.set('statusCategories', statusCategories);
+    if (duePreset) url.searchParams.set('duePreset', duePreset);
+    if (openOnly) url.searchParams.set('openOnly', openOnly);
     return url.toString();
-  }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
   const optionsUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search/options`);
@@ -125,12 +129,12 @@ export default function Search() {
     setCursorBackStack([]);
     nextPageCacheRef.current = {};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
   // NG-095 Critical 4: clear selection when filters change — not on cursor-only paging; not on sort-only change.
   useEffect(() => {
     setSelectedIds([]);
-  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
   const fetchItems = (immediate: boolean, opts?: { silent?: boolean }) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
@@ -201,19 +205,23 @@ export default function Search() {
   const sortState = useMemo(() => parseSortValue(sort), [sort]);
 
   const saveViewQueryJson: SavedFilterQueryV1 = useMemo(() => {
+    const parsedDuePreset = duePreset === 'today' || duePreset === 'overdue' ? duePreset : undefined;
     return {
       version: 1,
       q: q || '',
       workspaceIds: parseCsv(workspaceIds),
       typeKeys: parseCsv(typeKeys),
       statusKeys: parseCsv(statusKeys),
+      statusCategories: parseCsv(statusCategories),
       assigneeIds: parseCsv(assigneeIds),
       reporterIds: parseCsv(reporterIds),
+      duePreset: parsedDuePreset,
+      openOnly: openOnly === 'true' ? true : undefined,
       sort: { field: sortState.by, direction: sortState.order },
       pageSize: pageSize ? Number(pageSize) : 50,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, workspaceIds, typeKeys, statusKeys, assigneeIds, reporterIds, sortState.by, sortState.order, pageSize]);
+  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, sortState.by, sortState.order, pageSize]);
 
   const handleNextPage = () => {
     if (!nextCursor) return;
@@ -283,6 +291,9 @@ export default function Search() {
       reporterIds: null,
       typeKeys: null,
       statusKeys: null,
+      statusCategories: null,
+      duePreset: null,
+      openOnly: null,
       cursor: null,
     });
 
@@ -385,7 +396,7 @@ export default function Search() {
       ) : null}
 
       {useSplitPanel ? (
-        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? '1fr 520px' : '1fr' }}>
+        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS : '1fr' }}>
           <div style={splitLeftStyle}>
             <div style={tableWrapStyle}>
               <SearchTable
@@ -448,6 +459,7 @@ export default function Search() {
       {showSettingsModal ? (
         <FieldCustomizationModal
           availableFields={[]}
+          leadingColumns={['Workspace']}
           selectedFields={selectedColumns}
           onSave={(cols) => setSelectedColumns(cols)}
           onClose={() => setShowSettingsModal(false)}
@@ -462,6 +474,11 @@ type Activity = {
   key: string;
   summary: string;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  tags?: unknown;
+  priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
   workspace?: { id: string; slug: string; name: string };
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
@@ -513,14 +530,16 @@ const searchPagerBtnStyle: React.CSSProperties = {
 const tableWrapStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
-  overflow: 'hidden',
+  minWidth: 0,
+  overflowX: 'auto',
+  overflowY: 'hidden',
 };
 
 const splitRowStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   display: 'grid',
-  gridTemplateColumns: '1fr 520px',
+  gridTemplateColumns: ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS,
 };
 
 const splitLeftStyle: React.CSSProperties = {
