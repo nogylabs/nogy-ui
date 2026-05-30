@@ -79,6 +79,7 @@ export default function Layout() {
   const [boards, setBoards] = useState<Board[]>([]);
   const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
+  const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
@@ -108,6 +109,22 @@ export default function Layout() {
     window.addEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
     return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('onboardingPreview') !== '1') {
+      setOnboardingPreviewOpen(false);
+      return;
+    }
+    const env = (window as any)._env_?.REACT_APP_ENVIRONMENT as string | undefined;
+    const host = window.location.hostname;
+    const isLocal =
+      env === 'development' ||
+      env === 'self-hosted' ||
+      host === 'localhost' ||
+      host === '127.0.0.1';
+    setOnboardingPreviewOpen(isLocal);
+  }, [location.search]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -445,8 +462,12 @@ export default function Layout() {
       </div>
       <FirstSessionOnboardingModal
         mode="firstRun"
-        open={onboardingFirstRunOpen}
-        onClose={() => setOnboardingFirstRunOpen(false)}
+        open={onboardingPreviewOpen || onboardingFirstRunOpen}
+        preview={onboardingPreviewOpen}
+        onClose={() => {
+          setOnboardingPreviewOpen(false);
+          setOnboardingFirstRunOpen(false);
+        }}
       />
       <FirstSessionOnboardingModal
         mode="repeat"
