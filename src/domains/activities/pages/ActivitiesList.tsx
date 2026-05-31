@@ -21,6 +21,7 @@ import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
+import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
 type Activity = {
   id: string;
@@ -103,31 +104,16 @@ export default function ActivitiesList() {
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
-  const optionsUrl = useMemo(() => {
-    const u = new URL(`${baseApi}/api/search/options`);
-    if (workspaceId) u.searchParams.set('workspaceIds', workspaceId);
-    return u.toString();
-  }, [baseApi, workspaceId]);
-
   useEffect(() => {
     if (!workspaceId) return;
     const run = async () => {
       setOptionsLoading(true);
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(optionsUrl, {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        if (!res.ok) throw new Error(`options ${res.status}`);
-        const data = (await res.json()) as {
-          users: UserSelectorOption[];
-          types: ActivityTypeTagOption[];
-          statuses: StatusTagOption[];
-        };
-        setFilterUsers(Array.isArray(data.users) ? data.users : []);
-        setFilterTypes(Array.isArray(data.types) ? data.types : []);
-        setFilterStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+        const { users, types, statuses } = await fetchBoardToolbarFilterOptions(baseApi, workspaceId, token);
+        setFilterUsers(users);
+        setFilterTypes(types);
+        setFilterStatuses(statuses);
       } catch (e) {
         console.error(e);
         setFilterUsers([]);
@@ -138,7 +124,7 @@ export default function ActivitiesList() {
       }
     };
     void run();
-  }, [optionsUrl, workspaceId]);
+  }, [baseApi, workspaceId]);
 
   const [listLoading, setListLoading] = useState(true);
   const [fetchAttempted, setFetchAttempted] = useState(false);

@@ -19,6 +19,7 @@ import KanbanToolbar from '../components/KanbanToolbar';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
 import ScrumBoard from '../../scrum/pages/ScrumBoard';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
+import { fetchBoardToolbarFilterOptions, workflowStatusesForBoardColumns } from '../../shared/board-toolbar-filter-options';
 import { formatBoardToolbarTitle } from '../../shared/board-display';
 import { resolveBoardColumnColor } from '../../shared/board-column-colors';
 import { BOARD_TYPE_CATALOG, getBoardIconComponent } from '../../shared/boardTypeCatalog';
@@ -105,7 +106,7 @@ export default function KanbanBoard() {
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<string | false | { type: 'column'; column: BoardColumn }>(false);
-  /** Shared with Kanban toolbar selectors and Share modal — same source as `/home/search` (`GET /api/search/options`). */
+  /** Shared with Kanban toolbar selectors and Share modal — workspace-scoped (NG-604 Ph7). */
   const [catalogUsers, setCatalogUsers] = useState<UserSelectorOption[]>([]);
   const [catalogTypes, setCatalogTypes] = useState<ActivityTypeTagOption[]>([]);
   const [catalogStatuses, setCatalogStatuses] = useState<StatusTagOption[]>([]);
@@ -176,8 +177,7 @@ export default function KanbanBoard() {
     if (workspaceId && boardId) {
       fetchBoard();
       fetchActivities();
-      fetchSearchFilterOptions();
-      fetchWorkspaceStatuses();
+      fetchBoardFilterOptions();
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
       fetch(`${base}/api/workspaces/${workspaceId}`, { headers: { Authorization: `Bearer ${token}` } })
@@ -187,42 +187,19 @@ export default function KanbanBoard() {
     }
   }, [workspaceId, boardId]);
 
-  const fetchWorkspaceStatuses = async () => {
-    try {
-      const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/workflow-statuses`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setWorkspaceStatuses(Array.isArray(data) ? data : (data.statuses || []));
-      }
-    } catch (error) {
-      console.error('Failed to fetch workspace statuses:', error);
-    }
-  };
-
-  const fetchSearchFilterOptions = async () => {
+  const fetchBoardFilterOptions = async () => {
+    if (!workspaceId) return;
     setSearchOptionsLoading(true);
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const res = await fetch(`${base}/api/search/options`, {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error(`search options ${res.status}`);
-      const data = (await res.json()) as {
-        users?: UserSelectorOption[];
-        types?: ActivityTypeTagOption[];
-        statuses?: StatusTagOption[];
-      };
-      setCatalogUsers(Array.isArray(data.users) ? data.users : []);
-      setCatalogTypes(Array.isArray(data.types) ? data.types : []);
-      setCatalogStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+      const { users, types, statuses, workflowStatuses } = await fetchBoardToolbarFilterOptions(base, workspaceId, token);
+      setCatalogUsers(users);
+      setCatalogTypes(types);
+      setCatalogStatuses(statuses);
+      setWorkspaceStatuses(workflowStatusesForBoardColumns(workflowStatuses));
     } catch (e) {
-      console.error('Failed to load search filter options:', e);
+      console.error('Failed to load board filter options:', e);
       setCatalogUsers([]);
       setCatalogTypes([]);
       setCatalogStatuses([]);

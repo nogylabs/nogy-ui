@@ -35,7 +35,7 @@ export interface KanbanToolbarProps {
   onShare: () => void;
   boardActivityFilter: string;
   onBoardActivityFilterChange: (value: string) => void;
-  /** Same catalog as `/home/search` (`GET /api/search/options`). */
+  /** Same catalog as `/home/search` for users; types/statuses workspace-scoped (NG-604 Ph7). */
   filterUsers: UserSelectorOption[];
   filterTypes: ActivityTypeTagOption[];
   filterStatuses: StatusTagOption[];
