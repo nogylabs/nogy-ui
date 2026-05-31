@@ -122,7 +122,7 @@ export default function OnboardingWizardShell({ mode, open, onClose, preview = f
 
           <OnboardingWizardMobileHeader step={step} />
 
-          <div className="ng-onboarding-wizard__content" style={{ flex: 1, overflowY: 'auto', padding: '40px 48px' }}>
+          <div className="ng-onboarding-wizard__content" style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
             {loading || !hydrated ? (
               <p style={{ color: '#6B7280', fontSize: 14 }}>Loading onboarding…</p>
             ) : null}

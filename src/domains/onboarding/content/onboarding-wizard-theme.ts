@@ -28,14 +28,14 @@ export const wizardShellStyle: React.CSSProperties = {
 };
 
 export const wizardLeftPanelStyle: React.CSSProperties = {
-  width: 340,
+  width: 250,
   flexShrink: 0,
   background: WIZARD_BLACK,
   borderRadius: '20px 0 0 20px',
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'space-between',
-  padding: 40,
+  padding: 20,
 };
 
 export const wizardRightPanelStyle: React.CSSProperties = {

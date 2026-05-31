@@ -31,7 +31,7 @@ export default function OnboardingWizardFooter({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '20px 48px',
+        padding: 20,
         borderTop: '1px solid #F3F4F6',
       }}
     >

@@ -1,5 +1,6 @@
 /**
  * NG-608 Ph3–Ph4 — mobile layout.
+ * NG-609 Ph3b — desktop left/right panel spacing (min-width 768px only).
  * Ph4: stack black rail on top + white panel below; full viewport height; scrollable content.
  * Desktop shell dimensions stay in onboarding-wizard-theme.ts (1100px / minHeight 550).
  * Breakpoint matches v2 `md` (768px).
@@ -126,5 +127,19 @@
 
   .ng-onboarding-wizard__mobile-header {
     display: none !important;
+  }
+
+  /* NG-609 Ph3b — desktop browser only (mobile rules above stay unchanged) */
+  .ng-onboarding-wizard__left-panel {
+    width: 250px !important;
+    padding: 20px !important;
+  }
+
+  .ng-onboarding-wizard__right-panel .ng-onboarding-wizard__content {
+    padding: 20px !important;
+  }
+
+  .ng-onboarding-wizard__right-panel .ng-onboarding-wizard__footer {
+    padding: 20px !important;
   }
 }
