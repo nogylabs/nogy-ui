@@ -8,7 +8,8 @@ import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeC
 import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
-import { workspaceBoardPath } from '../../lib/kanbanBoardViewerQuery';
+import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
+import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -77,6 +78,7 @@ export default function Layout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
+  const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
   const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
@@ -356,10 +358,10 @@ export default function Layout() {
                         return (
                           <NavLink
                             key={board.id}
-                            to={workspaceBoardPath(
+                            to={workspaceBoardNavPath(
                               effectiveSelected.id,
-                              board.id,
-                              board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                              board,
+                              scrumActiveSprintMap.get(board.id),
                             )}
                             style={({ isActive }) => linkStyle(isActive)}
                           >
@@ -419,10 +421,10 @@ export default function Layout() {
                     return (
                       <NavLink
                         key={board.id}
-                        to={workspaceBoardPath(
+                        to={workspaceBoardNavPath(
                           effectiveSelected.id,
-                          board.id,
-                          board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                          board,
+                          scrumActiveSprintMap.get(board.id),
                         )}
                         style={iconOnlyStyle}
                         title={board.name}
@@ -492,7 +494,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(workspaceBoardPath(effectiveSelected.id, boardId, false));
+            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
           }}
         />
       )}

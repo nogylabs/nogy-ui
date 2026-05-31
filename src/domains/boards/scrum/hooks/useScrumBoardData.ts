@@ -50,22 +50,21 @@ function dedupeAppend(prev: ScrumActivityDto[], next: ScrumActivityDto[]): Scrum
   return merged;
 }
 
-function assigneeIdsFromSet(set: Set<string>): string[] {
-  return [...set];
+function assigneeIdsFromList(ids: string[]): string[] {
+  return ids.filter(Boolean);
 }
 
 export function useScrumBoardData(
   boardId: string,
   workspaceId: string,
-  options?: { backlogSearch?: string },
+  options?: { backlogSearch?: string; toolbarAssigneeIds?: string[] },
 ) {
   const backlogSearch = options?.backlogSearch?.trim() ?? '';
+  const toolbarAssigneeIds = options?.toolbarAssigneeIds ?? [];
 
   const [sprints, setSprints] = useState<ApiSprint[]>([]);
   const [backlogPage, setBacklogPage] = useState<PageState>(emptyPageState);
   const [sprintPage, setSprintPage] = useState<PageState>(emptyPageState);
-  const [backlogAssigneeFilter, setBacklogAssigneeFilter] = useState<Set<string>>(new Set());
-  const [sprintAssigneeFilter, setSprintAssigneeFilter] = useState<Set<string>>(new Set());
   const [team, setTeam] = useState<ScrumTeamMember[]>([]);
   const [storyPointsFieldId, setStoryPointsFieldId] = useState<string | null>(null);
   const [assigneeOptions, setAssigneeOptions] = useState<UserSelectorOption[]>([]);
@@ -97,7 +96,7 @@ export function useScrumBoardData(
           limit: BACKLOG_PAGE_SIZE,
           offset,
           search: backlogSearch || undefined,
-          assigneeIds: assigneeIdsFromSet(backlogAssigneeFilter),
+          assigneeIds: assigneeIdsFromList(toolbarAssigneeIds),
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
@@ -116,7 +115,7 @@ export function useScrumBoardData(
         setBacklogPage((p) => ({ ...p, loading: false, loadingMore: false }));
       }
     },
-    [boardId, backlogSearch, backlogAssigneeFilter],
+    [boardId, backlogSearch, toolbarAssigneeIds],
   );
 
   const fetchSprint = useCallback(
@@ -127,14 +126,17 @@ export function useScrumBoardData(
 
       setSprintPage((p) => ({ ...p, loading: true, loadingMore: false }));
 
-      const assigneeIds = assigneeIdsFromSet(sprintAssigneeFilter);
+      const assigneeIds = assigneeIdsFromList(toolbarAssigneeIds);
+      const search = backlogSearch || undefined;
+      const usePagedFetch = assigneeIds.length > 0 || Boolean(search);
 
       try {
-        if (assigneeIds.length > 0) {
+        if (usePagedFetch) {
           const page = await fetchSprintActivitiesPage(sprintId, {
             limit: SPRINT_FILTER_FETCH_LIMIT,
             offset: 0,
             assigneeIds,
+            search,
             signal: controller.signal,
           });
           if (controller.signal.aborted) return;
@@ -163,7 +165,7 @@ export function useScrumBoardData(
         setSprintPage((p) => ({ ...p, loading: false, loadingMore: false }));
       }
     },
-    [sprintAssigneeFilter],
+    [toolbarAssigneeIds, backlogSearch],
   );
 
   const loadBacklogFirst = useCallback(() => {
@@ -229,7 +231,7 @@ export function useScrumBoardData(
 
   useEffect(() => {
     loadSprintFirst(focusSprintApi?.id);
-  }, [focusSprintApi?.id, loadSprintFirst, sprintAssigneeFilter]);
+  }, [focusSprintApi?.id, loadSprintFirst, toolbarAssigneeIds, backlogSearch]);
 
   const uiSprints = useMemo(
     () =>
@@ -380,14 +382,10 @@ export function useScrumBoardData(
       hasMore: backlogPage.hasMore,
       loadingMore: backlogPage.loadingMore,
       loadMore: loadBacklogMore,
-      assigneeFilter: backlogAssigneeFilter,
-      setAssigneeFilter: setBacklogAssigneeFilter,
     },
     sprint: {
       total: sprintPage.total,
       loading: sprintPage.loading,
-      assigneeFilter: sprintAssigneeFilter,
-      setAssigneeFilter: setSprintAssigneeFilter,
     },
     patchTaskInLists,
   };

@@ -31,7 +31,7 @@ export function workspaceRosterToFilterOptions(
   }));
 }
 
-/** Assignees present on sprint-column tasks only (stable sort by display name). */
+/** Assignees present on column tasks (stable sort by display name). */
 export function buildSprintAssigneeFilterOptions(
   tasks: ScrumTask[],
   pool: UserSelectorOption[],

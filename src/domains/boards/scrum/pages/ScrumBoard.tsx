@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import KanbanToolbar from '../../kanban/components/KanbanToolbar';
@@ -23,6 +23,11 @@ import CloseSprintModal from '../components/modals/CloseSprintModal';
 import SprintReviewModal from '../components/modals/SprintReviewModal';
 import type { RolloverTarget } from '../api/scrum-api';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
+import {
+  defaultScrumTabSlug,
+  scrumTabSlugToViewMode,
+  viewModeToTabSlug,
+} from '../lib/scrum-board-url';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -78,6 +83,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<ScrumViewMode>('backlog');
+  const tabInitializedRef = useRef(false);
   const [board, setBoard] = useState<Board>(initialBoard);
   const [workspaceSlug, setWorkspaceSlug] = useState('');
   const boardToolbarTitle = formatBoardToolbarTitle(workspaceSlug, board.name);
@@ -109,7 +115,24 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     return () => window.clearTimeout(t);
   }, [boardActivityFilter]);
 
-  const scrum = useScrumBoardData(boardId, workspaceId, { backlogSearch: debouncedBacklogSearch });
+  const [filterAssigneeIds, setFilterAssigneeIds] = useState<string[]>([]);
+  const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
+  const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
+  const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
+
+  const resolvedAssigneeFilter = useMemo(
+    () => resolveViewerTokensInIdList(filterAssigneeIds, meId),
+    [filterAssigneeIds, meId],
+  );
+  const resolvedReporterFilter = useMemo(
+    () => resolveViewerTokensInIdList(filterReporterIds, meId),
+    [filterReporterIds, meId],
+  );
+
+  const scrum = useScrumBoardData(boardId, workspaceId, {
+    backlogSearch: debouncedBacklogSearch,
+    toolbarAssigneeIds: resolvedAssigneeFilter,
+  });
 
   const fetchActivities = async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -135,19 +158,6 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
 
   useActivityUpdatedSync(refreshFromDetailPanel);
 
-  const toggleAssigneeFilter = (setter: Dispatch<SetStateAction<Set<string>>>, userId: string) => {
-    setter((current) => {
-      const next = new Set(current);
-      if (next.has(userId)) next.delete(userId);
-      else next.add(userId);
-      return next;
-    });
-  };
-
-  const [filterAssigneeIds, setFilterAssigneeIds] = useState<string[]>([]);
-  const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
-  const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
-  const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
   const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
   );
@@ -167,7 +177,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   }, []);
 
   const updateBoardSearchParams = useCallback(
-    (patch: Partial<{ q: string; assigneeIds: string[]; reporterIds: string[]; typeKeys: string[]; statusKeys: string[] }>) => {
+    (patch: Partial<{ q: string; assigneeIds: string[]; reporterIds: string[]; typeKeys: string[]; statusKeys: string[]; tab: string }>) => {
       setSearchParams((prev) => {
         const n = new URLSearchParams(prev);
         const applyArr = (key: 'assigneeIds' | 'reporterIds' | 'typeKeys' | 'statusKeys', arr: string[] | undefined) => {
@@ -179,6 +189,10 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           if (patch.q.trim()) n.set('q', patch.q.trim());
           else n.delete('q');
         }
+        if (patch.tab !== undefined) {
+          if (patch.tab) n.set('tab', patch.tab);
+          else n.delete('tab');
+        }
         applyArr('assigneeIds', patch.assigneeIds);
         applyArr('reporterIds', patch.reporterIds);
         applyArr('typeKeys', patch.typeKeys);
@@ -186,8 +200,69 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
         return n;
       }, { replace: true });
     },
-    [setSearchParams]
+    [setSearchParams],
   );
+
+  const setScrumViewMode = useCallback(
+    (mode: ScrumViewMode) => {
+      setViewMode(mode);
+      updateBoardSearchParams({ tab: viewModeToTabSlug(mode) });
+    },
+    [updateBoardSearchParams],
+  );
+
+  const clearBoardFilters = useCallback(() => {
+    setBoardActivityFilter('');
+    setFilterAssigneeIds([]);
+    setFilterReporterIds([]);
+    setFilterTypeKeys([]);
+    setFilterStatusKeys([]);
+    updateBoardSearchParams({
+      q: '',
+      assigneeIds: [],
+      reporterIds: [],
+      typeKeys: [],
+      statusKeys: [],
+    });
+  }, [updateBoardSearchParams]);
+
+  const toggleToolbarAssigneeFilter = useCallback(
+    (userId: string) => {
+      setFilterAssigneeIds((current) => {
+        const next = current.includes(userId)
+          ? current.filter((id) => id !== userId)
+          : [...current, userId];
+        updateBoardSearchParams({ assigneeIds: next });
+        return next;
+      });
+    },
+    [updateBoardSearchParams],
+  );
+
+  const hasActiveFilters =
+    boardActivityFilter.trim().length > 0 ||
+    filterAssigneeIds.length > 0 ||
+    filterReporterIds.length > 0 ||
+    filterTypeKeys.length > 0 ||
+    filterStatusKeys.length > 0;
+
+  useEffect(() => {
+    tabInitializedRef.current = false;
+  }, [boardId]);
+
+  useEffect(() => {
+    const fromUrl = scrumTabSlugToViewMode(searchParams.get('tab'));
+    if (fromUrl) {
+      setViewMode(fromUrl);
+      tabInitializedRef.current = true;
+      return;
+    }
+    if (scrum.loading || tabInitializedRef.current) return;
+    const defaultMode = scrum.activeSprint ? 'activeSprint' : 'backlog';
+    setViewMode(defaultMode);
+    tabInitializedRef.current = true;
+    updateBoardSearchParams({ tab: defaultScrumTabSlug(Boolean(scrum.activeSprint)) });
+  }, [searchParams, scrum.activeSprint, scrum.loading, updateBoardSearchParams]);
 
   useEffect(() => {
     setBoardActivityFilter(searchParams.get('q') ?? '');
@@ -264,33 +339,16 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     setDraggedActivity,
     setActivities,
     getValidTransitions,
-    fetchActivities,
+    fetchActivities: (opts) => void fetchActivities(opts),
   });
-
-  const resolvedAssigneeFilter = useMemo(
-    () => resolveViewerTokensInIdList(filterAssigneeIds, meId),
-    [filterAssigneeIds, meId]
-  );
-  const resolvedReporterFilter = useMemo(
-    () => resolveViewerTokensInIdList(filterReporterIds, meId),
-    [filterReporterIds, meId]
-  );
 
   const displayActivities = useMemo(() => {
     let list = activities;
-    if (resolvedAssigneeFilter.length > 0) list = list.filter((a) => a.assignee && resolvedAssigneeFilter.includes(a.assignee.id));
     if (resolvedReporterFilter.length > 0) list = list.filter((a) => resolvedReporterFilter.includes(a.reporter.id));
     if (filterTypeKeys.length > 0) list = list.filter((a) => filterTypeKeys.includes(a.activityType.key));
     if (filterStatusKeys.length > 0) list = list.filter((a) => filterStatusKeys.includes(a.currentStatus.key));
-    const t = boardActivityFilter.trim().toLowerCase();
-    if (!t) return list;
-    return list.filter(
-      (a) =>
-        a.summary.toLowerCase().includes(t) ||
-        a.key.toLowerCase().includes(t) ||
-        (a.assignee?.fullName || '').toLowerCase().includes(t)
-    );
-  }, [activities, resolvedAssigneeFilter, resolvedReporterFilter, filterTypeKeys, filterStatusKeys, boardActivityFilter]);
+    return list;
+  }, [activities, resolvedReporterFilter, filterTypeKeys, filterStatusKeys]);
 
   const activeSprintActivityIds = useMemo(
     () => new Set(scrum.sprintTasks.map((t) => t.id)),
@@ -347,7 +405,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       }}
       showMyselfFilterOption
       scrumViewMode={viewMode}
-      onScrumViewModeChange={setViewMode}
+      onScrumViewModeChange={setScrumViewMode}
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={clearBoardFilters}
       onOpenInSearch={() => {
         const params = new URLSearchParams();
         params.set('workspaceIds', workspaceId);
@@ -359,7 +419,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   );
 
   let body: ReactNode;
-  if ((loading || scrum.loading) && viewMode === 'activeSprint') {
+  if (loading && activities.length === 0 && viewMode === 'activeSprint') {
     body = <p style={{ padding: 24 }}>Loading activities…</p>;
   } else if (viewMode === 'backlog') {
     body = scrum.loading ? (
@@ -378,23 +438,17 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             onAddToSprint={scrum.addToSprint}
             onRemoveFromSprint={scrum.removeFromSprint}
             onCreatePlannedSprint={scrum.createPlannedSprint}
-            onStartSprint={scrum.startSprint}
+            onStartSprint={async (data) => {
+              await scrum.startSprint(data);
+              setScrumViewMode('activeSprint');
+            }}
             onCloseWithReview={(s) => setReviewSprint(s)}
             workspaceId={workspaceId}
             storyPointsFieldId={scrum.storyPointsFieldId}
-            assigneeOptions={scrum.assigneeOptions}
             assigneePickerUsers={scrum.assigneePickerUsers}
             onTaskUpdated={() => void scrum.refresh()}
             selectedActivityId={expandedActivityId}
             onActivityClick={setExpandedActivityId}
-            backlogAssigneeFilter={scrum.backlog.assigneeFilter}
-            onToggleBacklogAssigneeFilter={(userId) =>
-              toggleAssigneeFilter(scrum.backlog.setAssigneeFilter, userId)
-            }
-            sprintAssigneeFilter={scrum.sprint.assigneeFilter}
-            onToggleSprintAssigneeFilter={(userId) =>
-              toggleAssigneeFilter(scrum.sprint.setAssigneeFilter, userId)
-            }
             backlogPagination={{
               visibleCount: scrum.backlog.visibleCount,
               total: scrum.backlog.total,
@@ -404,6 +458,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             }}
             sprintActivityTotal={scrum.sprint.total}
             sprintLoading={scrum.sprint.loading}
+            assigneeFilterIds={filterAssigneeIds}
+            onToggleAssigneeFilter={toggleToolbarAssigneeFilter}
           />
         </div>
         {useSplitDetailPanel && expandedActivityId && (
