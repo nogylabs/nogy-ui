@@ -23,6 +23,8 @@ import BoardShareModal from '../../shared/BoardShareModal';
 import CloseSprintModal from '../components/modals/CloseSprintModal';
 import SprintReviewModal from '../components/modals/SprintReviewModal';
 import type { RolloverTarget } from '../api/scrum-api';
+import { intersectActivitiesByIds } from '../../shared/lib/intersectActivitiesByIds';
+import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 import {
   defaultScrumTabSlug,
@@ -133,6 +135,15 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     () => resolveViewerTokensInIdList(filterReporterIds, meId),
     [filterReporterIds, meId],
   );
+
+  const { idSet: ftsIdSet } = useDebouncedFtsIdSet({
+    workspaceId,
+    q: boardActivityFilter,
+    assigneeIds: resolvedAssigneeFilter,
+    reporterIds: resolvedReporterFilter,
+    typeKeys: filterTypeKeys,
+    statusKeys: filterStatusKeys,
+  });
 
   const scrum = useScrumBoardData(boardId, workspaceId, {
     backlogSearch: debouncedBacklogSearch,
@@ -347,24 +358,10 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     if (filterStatusKeys.length > 0) {
       list = list.filter((a) => filterStatusKeys.includes(a.currentStatus.key));
     }
-    const t = boardActivityFilter.trim().toLowerCase();
-    if (!t) return list;
-    return list.filter(
-      (a) =>
-        a.summary.toLowerCase().includes(t) ||
-        a.key.toLowerCase().includes(t) ||
-        (a.assignee?.email || '').toLowerCase().includes(t) ||
-        (a.assignee?.fullName || '').toLowerCase().includes(t) ||
-        (a.reporter?.email || '').toLowerCase().includes(t) ||
-        (a.reporter?.fullName || '').toLowerCase().includes(t) ||
-        (a.activityType?.key || '').toLowerCase().includes(t) ||
-        (a.activityType?.name || '').toLowerCase().includes(t) ||
-        (a.currentStatus?.key || '').toLowerCase().includes(t) ||
-        (a.currentStatus?.name || '').toLowerCase().includes(t),
-    );
+    return intersectActivitiesByIds(list, ftsIdSet);
   }, [
     activities,
-    boardActivityFilter,
+    ftsIdSet,
     resolvedAssigneeFilter,
     resolvedReporterFilter,
     filterTypeKeys,

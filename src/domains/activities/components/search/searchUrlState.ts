@@ -50,9 +50,15 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     reporterParts = [...reporterParts, reporterSingular];
   }
 
+  const qRaw = get('q');
+  const sortRaw = params.get('sort');
+  const sort =
+    sortRaw ||
+    (qRaw.trim().length >= 2 ? 'relevance:desc' : SEARCH_URL_DEFAULTS.sort);
+
   return {
-    q: get('q'),
-    sort: params.get('sort') || SEARCH_URL_DEFAULTS.sort,
+    q: qRaw,
+    sort,
     pageSize: params.get('pageSize') || SEARCH_URL_DEFAULTS.pageSize,
     cursor: get('cursor'),
     workspaceIds: get('workspaceIds'),

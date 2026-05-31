@@ -201,11 +201,13 @@ function parseContentDispositionFilename(disposition: string): string | null {
 
 export async function searchWikiPages(
   workspaceId: string,
-  q: string
+  q: string,
+  signal?: AbortSignal,
 ): Promise<WikiSearchHit[]> {
   const params = new URLSearchParams({ workspaceId, q });
   const response = await fetch(`${apiBase()}/api/wiki/search?${params}`, {
     headers: authHeadersJson(),
+    signal,
   });
   if (!response.ok) {
     throw new Error('Wiki search failed');

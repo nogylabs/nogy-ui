@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import BrandingSection from '../components/BrandingSection';
 import RegistrationSection from '../components/RegistrationSection';
 import DevelopmentWorkspacesSection from '../components/DevelopmentWorkspacesSection';
+import SearchReindexSection from '../components/SearchReindexSection';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 
@@ -46,6 +47,7 @@ export default function SystemSettings() {
   
   const currentUser = getCurrentUser();
   const isReadOnly = currentUser?.globalRole === 'ADMIN';
+  const isSystemAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
 
   useEffect(() => {
     fetchSettings();
@@ -400,6 +402,8 @@ export default function SystemSettings() {
         isReadOnly={isReadOnly}
         onToggle={handleToggleUserDevWorkspaceCreate}
       />
+
+      {isSystemAdmin && <SearchReindexSection />}
 
       <div style={sectionStyle}>
         <h3 style={sectionTitleStyle}>Email &amp; notifications</h3>
