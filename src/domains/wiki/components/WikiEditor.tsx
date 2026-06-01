@@ -27,6 +27,8 @@ import {
   setWikiImageCropOnElement,
 } from '../utils/wiki-editor-image-hydrate';
 import { snapImageWidth } from '../../../shared/rich-document/image/rich-image-layout';
+import { validateMermaidSourceSize } from '../../../shared/rich-document/mermaid/mermaid-validation';
+import { insertMermaidFenceInMarkdown } from '../utils/wiki-mermaid-markdown';
 
 /** Strip dangerous HTML on paste — only getMarkdown() is persisted (NG-512). */
 function sanitizePastedHtml(html: string): string {
@@ -50,6 +52,8 @@ export type WikiEditorHandle = {
     width?: number;
     align?: WikiImageAlign;
   }) => void;
+  /** Canonical ```mermaid fence via setMarkdown (NG-607). */
+  insertWikiMermaid: (source: string) => void;
   exec: (command: string, payload?: Record<string, unknown>) => void;
   focus: () => void;
   patchImageFromElement: (
@@ -207,6 +211,31 @@ const WikiEditor = forwardRef<WikiEditorHandle, Props>(function WikiEditor(
       if (!inst) return;
       inst.insertText(text);
       syncMarkdownToParent(inst.getMarkdown());
+    },
+    insertWikiMermaid: (source: string) => {
+      const trimmed = source.trim();
+      if (!trimmed) return;
+      const sizeCheck = validateMermaidSourceSize(trimmed);
+      if (!sizeCheck.ok) return;
+
+      runProgrammaticSync(() => {
+        const inst = getInstance();
+        if (!inst) return;
+        inst.focus();
+        const current = mergeWikiEditorImageStateIntoMarkdown(
+          rootRef.current,
+          inst.getMarkdown(),
+        );
+        const selection = inst.getSelection() as
+          | [number, number]
+          | [[number, number], [number, number]]
+          | null;
+        const md = insertMermaidFenceInMarkdown(current, trimmed, selection);
+        lastCanonicalMdRef.current = md;
+        inst.setMarkdown(md);
+        publishTrustedMarkdown(md);
+        void bootstrapEditorImages(md);
+      });
     },
     insertWikiImage: ({ imageUrl, alt, width = 700, align = 'center' }) => {
       runProgrammaticSync(() => {

@@ -8,6 +8,7 @@ import {
 } from './wiki-markdown';
 import { isAllowedExternalImageSrc } from './wiki-image-markdown';
 import WikiAuthImage from '../components/WikiAuthImage';
+import MermaidRenderer from '../../../shared/rich-document/mermaid/MermaidRenderer';
 import { hastDataAttr, resolveWikiImageSrcForView } from './wiki-markdown-hast';
 import '../styles/wiki-markdown.css';
 
@@ -96,6 +97,15 @@ export default function WikiMarkdownRenderer({ markdown, className, onImageClick
           wikiRehypePlugins as unknown as ComponentProps<typeof ReactMarkdown>['rehypePlugins']
         }
         components={{
+          pre: ({ children }) => <div className="wiki-pre-wrap">{children}</div>,
+          code: ({ className, children }) => {
+            const lang = /language-(\w+)/.exec(className ?? '')?.[1];
+            if (lang === 'mermaid') {
+              const source = String(children).replace(/\n$/, '');
+              return <MermaidRenderer source={source} />;
+            }
+            return <code className={className}>{children}</code>;
+          },
           figure: ({ className: figureClass, children }) => (
             <figure className={figureClass}>{children}</figure>
           ),
