@@ -6,27 +6,45 @@ import { RICH_IMAGE_DEFAULT_WIDTH } from '../image/rich-image-layout';
 const WIKI_ATTACHMENT_SRC =
   /^\/api\/wiki\/attachments\/[0-9a-f-]{36}\/download(\?variant=(preview|original))?(&[_a-z]+=[^"&]*)?$/i;
 
+const ACTIVITY_ATTACHMENT_SRC =
+  /^\/api\/activities\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}\/download(\?[^"]*)?$/i;
+
+function attachmentPathFromSrc(src: string): string {
+  if (src.startsWith('http')) {
+    try {
+      const u = new URL(src);
+      return `${u.pathname}${u.search}`;
+    } catch {
+      return src;
+    }
+  }
+  return src;
+}
+
+export function parseActivityAttachmentIdsFromSrc(
+  src: string,
+): { activityId: string; attachmentId: string } | null {
+  const path = attachmentPathFromSrc(src);
+  const m =
+    /^\/api\/activities\/([0-9a-f-]{36})\/attachments\/([0-9a-f-]{36})\/download/i.exec(path);
+  return m ? { activityId: m[1], attachmentId: m[2] } : null;
+}
+
 export function parseAttachmentIdFromSrc(src: string): string | null {
-  const path = src.startsWith('http')
-    ? (() => {
-        try {
-          return new URL(src).pathname + new URL(src).search;
-        } catch {
-          return src;
-        }
-      })()
-    : src;
-  const m = /^\/api\/wiki\/attachments\/([0-9a-f-]{36})\/download/i.exec(path);
-  return m?.[1] ?? null;
+  const path = attachmentPathFromSrc(src);
+  const wiki = /^\/api\/wiki\/attachments\/([0-9a-f-]{36})\/download/i.exec(path);
+  if (wiki?.[1]) return wiki[1];
+  const activity = parseActivityAttachmentIdsFromSrc(path);
+  return activity?.attachmentId ?? null;
 }
 
 export function isInternalAttachmentSrc(src: string | undefined): boolean {
   if (!src) return false;
   try {
-    const path = src.startsWith('http') ? new URL(src).pathname + new URL(src).search : src;
-    return WIKI_ATTACHMENT_SRC.test(path);
+    const path = attachmentPathFromSrc(src);
+    return WIKI_ATTACHMENT_SRC.test(path) || ACTIVITY_ATTACHMENT_SRC.test(path);
   } catch {
-    return WIKI_ATTACHMENT_SRC.test(src);
+    return WIKI_ATTACHMENT_SRC.test(src) || ACTIVITY_ATTACHMENT_SRC.test(src);
   }
 }
 
@@ -276,10 +294,12 @@ export function patchMarkdownImageByAttachmentId(
 ): string {
   if (!attachmentId) return markdown;
 
-  const persistSrc = toRelativeWikiAttachmentSrc(
-    hints.persistSrc || `/api/wiki/attachments/${attachmentId}/download?variant=preview`,
-    attachmentId
-  );
+  const persistSrc = hints.persistSrc?.trim()
+    ? normalizePersistSrc(hints.persistSrc, attachmentId)
+    : toRelativeWikiAttachmentSrc(
+        `/api/wiki/attachments/${attachmentId}/download?variant=preview`,
+        attachmentId,
+      );
 
   const byFigure = findFigureWrappedImg(markdown, (tag) => tag.includes(attachmentId));
   if (byFigure) {

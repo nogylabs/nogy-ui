@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { GitGraph } from 'lucide-react';
+import MermaidRenderer from '../../../shared/rich-document/mermaid/MermaidRenderer';
+import { validateMermaidSourceSize } from '../../../shared/rich-document/mermaid/mermaid-validation';
+import { showToast } from '../../../shared/components/toast';
+
+const DEFAULT_SOURCE = `graph TD
+  A[Start] --> B[End]`;
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  onInsert: (source: string) => void;
+};
+
+export default function ActivityInsertMermaidModal({ open, onClose, onInsert }: Props) {
+  const [source, setSource] = useState(DEFAULT_SOURCE);
+
+  useEffect(() => {
+    if (open) setSource(DEFAULT_SOURCE);
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleClose = () => {
+    setSource(DEFAULT_SOURCE);
+    onClose();
+  };
+
+  const handleInsert = () => {
+    const trimmed = source.trim();
+    if (!trimmed) {
+      showToast({ variant: 'red', message: 'Enter diagram source' });
+      return;
+    }
+    const sizeCheck = validateMermaidSourceSize(trimmed);
+    if (!sizeCheck.ok) {
+      showToast({ variant: 'red', message: sizeCheck.message });
+      return;
+    }
+    onInsert(trimmed);
+    handleClose();
+  };
+
+  return (
+    <div className="wiki-modal-overlay" onClick={handleClose}>
+      <div className="wiki-modal wiki-modal-lg wiki-modal-mermaid" onClick={(e) => e.stopPropagation()}>
+        <h3>Insert Mermaid diagram</h3>
+        <div className="wiki-mermaid-modal-body">
+          <label className="wiki-modal-field">
+            <span className="wiki-modal-label">Diagram source</span>
+            <textarea
+              className="wiki-mermaid-source-input"
+              spellCheck={false}
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              rows={8}
+            />
+          </label>
+          <div className="wiki-mermaid-modal-preview">
+            <span className="wiki-modal-label">Preview</span>
+            <div className="wiki-mermaid-modal-preview-pane">
+              {source.trim() ? (
+                <MermaidRenderer source={source} />
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: '#667085' }}>Enter source to preview</p>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="wiki-modal-actions">
+          <button type="button" className="wiki-btn wiki-btn-sm wiki-btn-ghost" onClick={handleClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="wiki-btn wiki-btn-sm wiki-btn-primary"
+            disabled={!source.trim()}
+            onClick={handleInsert}
+          >
+            <GitGraph size={14} />
+            Insert diagram
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import {
 } from '../lib/activity-rail-fields';
 import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
+import ActivityDescriptionField from './ActivityDescriptionField';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
 import ActivitySelector from '../../../shared/components/ActivitySelector';
@@ -72,15 +73,13 @@ type ActivityDetailExperienceProps = {
   editingField: string | null;
   editValue: any;
   saveStatus: string;
-  isEditingDescription: boolean;
   validStatuses?: Array<{ id: string; name: string; color?: string }>;
   /** From GET …/valid-transitions; used to draw separator between explicit vs global-only targets. */
   explicitTransitionCount?: number;
   movingStatus?: boolean;
   headerActions?: ReactNode;
-  onDescriptionChange: (value: string) => void;
-  onStartEditDescription: () => void;
-  onStopEditDescription: () => void;
+  canEditDescription?: boolean;
+  onSaveDescription: (markdown: string) => Promise<void>;
   onStartEditField: (fieldId: string, currentValue: any) => void;
   onChangeFieldValue: (value: any) => void;
   /** Return `false` or Promise<false> when persistence failed (planning dates revert local draft). */
@@ -120,14 +119,12 @@ export default function ActivityDetailExperience({
   editingField,
   editValue,
   saveStatus,
-  isEditingDescription,
   validStatuses = [],
   explicitTransitionCount,
   movingStatus = false,
   headerActions,
-  onDescriptionChange,
-  onStartEditDescription,
-  onStopEditDescription,
+  canEditDescription = true,
+  onSaveDescription,
   onStartEditField,
   onChangeFieldValue,
   onFieldSave,
@@ -692,23 +689,13 @@ export default function ActivityDetailExperience({
             </span>
           )}
         </label>
-        {isEditingDescription ? (
-          <textarea
-            value={description}
-            onChange={(event) => onDescriptionChange(event.target.value)}
-            onBlur={onStopEditDescription}
-            style={{ ...textareaStyle, minHeight: 120 }}
-            placeholder="Enter description..."
-            autoFocus
-          />
-        ) : (
-          <div
-            onClick={onStartEditDescription}
-            style={{ ...textareaStyle, cursor: 'pointer', color: description ? '#344054' : '#98A2B3' }}
-          >
-            {description || 'Click to add description...'}
-          </div>
-        )}
+        <ActivityDescriptionField
+          activityId={activity.id}
+          description={description}
+          canEdit={canEditDescription}
+          saveStatus={saveStatus}
+          onSave={onSaveDescription}
+        />
       </section>
 
       {childrenSection}

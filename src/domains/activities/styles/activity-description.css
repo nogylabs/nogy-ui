@@ -1,0 +1,138 @@
+.activity-description-view-wrap {
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  min-height: 80px;
+  background: #fff;
+}
+
+.activity-description-view-wrap.is-clickable {
+  cursor: pointer;
+}
+
+.activity-description-view-wrap.is-clickable:hover {
+  border-color: #d0d5dd;
+  background: #fcfcfd;
+}
+
+.activity-description-placeholder {
+  margin: 0;
+  color: #98a2b3;
+  font-size: 14px;
+}
+
+.activity-description-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  overflow: visible;
+  background: #fff;
+}
+
+/* Scrollable WYSIWYG region — keeps Save/Cancel visible below (NG-610 Ph3) */
+.activity-description-editor-scroll {
+  flex: 0 1 auto;
+  max-height: min(52vh, 520px);
+  min-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-top: 1px solid #eaecf0;
+}
+
+.activity-description-editor-mount {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded {
+  height: auto !important;
+  min-height: 220px;
+}
+
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded .toastui-editor-defaultUI {
+  height: auto !important;
+  min-height: 220px;
+}
+
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded .toastui-editor-main,
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded .toastui-editor-main-container,
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded .toastui-editor-ww-container {
+  height: auto !important;
+  min-height: 200px;
+  overflow: visible !important;
+}
+
+.activity-description-edit .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  min-height: 200px;
+  max-height: none;
+  overflow-y: visible;
+  caret-color: #101828;
+}
+
+.activity-description-markdown-mount {
+  padding: 0;
+}
+
+.activity-description-markdown-source {
+  width: 100%;
+  min-height: 280px;
+  border: none;
+  border-top: 1px solid #eaecf0;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.activity-description-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #eaecf0;
+  background: #f9fafb;
+  position: relative;
+  z-index: 2;
+}
+
+.activity-description-save-status {
+  margin-right: auto;
+  font-size: 12px;
+  color: #667085;
+}
+
+.activity-description-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.activity-description-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.activity-description-btn-secondary {
+  background: #fff;
+  border: 1px solid #d0d5dd;
+  color: #344054;
+}
+
+.activity-description-btn-primary {
+  background: #030213;
+  border: 1px solid #030213;
+  color: #fff;
+}
+
+.activity-description-view .wiki-content {
+  font-size: 14px;
+}

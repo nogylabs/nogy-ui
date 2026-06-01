@@ -76,7 +76,6 @@ export default function Browse() {
   const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
   const [explicitTransitionCount, setExplicitTransitionCount] = useState<number | undefined>(undefined);
   const [movingStatus, setMovingStatus] = useState(false);
-  const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -228,41 +227,35 @@ export default function Browse() {
     [base]
   );
 
-  const handleDescriptionChange = (value: string) => {
-    if (!activity) return;
-    
-    setActivity({
-      ...activity,
-      description: value
-    });
+  const handleSaveDescription = async (markdown: string) => {
+    if (!activity || !activityId) return;
+    try {
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ description: markdown }),
+      });
 
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        setSaveStatus('Saving...');
-        const token = localStorage.getItem('token');
-        const response = await fetch(`${base}/api/activities/${activityId}`, {
-          method: 'PATCH',
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ description: value })
-        });
-
-        if (response.ok) {
-          setSaveStatus('Saved');
-          setTimeout(() => setSaveStatus(''), 2000);
-        }
-      } catch (error) {
-        console.error('Failed to save description:', error);
+      if (response.ok) {
+        setActivity({ ...activity, description: markdown });
+        setSaveStatus('Saved');
+        setTimeout(() => setSaveStatus(''), 2000);
+      } else {
         setSaveStatus('Error');
         setTimeout(() => setSaveStatus(''), 2000);
+        throw new Error('Failed to save description');
       }
-    }, 500);
+    } catch (error) {
+      console.error('Failed to save description:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+      throw error;
+    }
   };
 
   const patchActivityField = useCallback(async (fieldId: string, value: any): Promise<boolean> => {
@@ -448,10 +441,7 @@ export default function Browse() {
           editingField={editingField}
           editValue={editValue}
           saveStatus={saveStatus}
-          isEditingDescription={isEditingDescription}
-          onDescriptionChange={handleDescriptionChange}
-          onStartEditDescription={() => setIsEditingDescription(true)}
-          onStopEditDescription={() => setIsEditingDescription(false)}
+          onSaveDescription={handleSaveDescription}
           onSummarySave={handleSummarySave}
           onStartEditField={(fieldId, currentValue) => {
             setEditingField(fieldId);

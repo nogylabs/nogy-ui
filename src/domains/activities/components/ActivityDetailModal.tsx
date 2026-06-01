@@ -88,7 +88,6 @@ export default function ActivityDetailModal({
   const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
   const [explicitTransitionCount, setExplicitTransitionCount] = useState<number | undefined>(undefined);
   const [movingStatus, setMovingStatus] = useState(false);
-  const [isEditingDescription, setIsEditingDescription] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activityRef = useRef<ActivityDetails | null>(null);
   activityRef.current = activity;
@@ -438,45 +437,39 @@ export default function ActivityDetailModal({
     [activity, activityId, base, notifyHostViews]
   );
 
-  const handleDescriptionChange = (value: string) => {
+  const handleSaveDescription = async (markdown: string) => {
     if (!activity) return;
-    
-    setActivity({
-      ...activity,
-      description: value
-    });
+    try {
+      setSaving(true);
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ description: markdown }),
+      });
 
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        setSaving(true);
-        setSaveStatus('Saving...');
-        const token = localStorage.getItem('token');
-        const response = await fetch(`${base}/api/activities/${activityId}`, {
-          method: 'PATCH',
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ description: value })
-        });
-
-        if (response.ok) {
-          setSaveStatus('Saved');
-          notifyHostViews();
-          setTimeout(() => setSaveStatus(''), 2000);
-        }
-      } catch (error) {
-        console.error('Failed to save description:', error);
+      if (response.ok) {
+        setActivity({ ...activity, description: markdown });
+        setSaveStatus('Saved');
+        notifyHostViews();
+        setTimeout(() => setSaveStatus(''), 2000);
+      } else {
         setSaveStatus('Error');
         setTimeout(() => setSaveStatus(''), 2000);
-      } finally {
-        setSaving(false);
+        throw new Error('Failed to save description');
       }
-    }, 500);
+    } catch (error) {
+      console.error('Failed to save description:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+      throw error;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExpand = () => {
@@ -518,7 +511,6 @@ export default function ActivityDetailModal({
       editingField={editingField}
       editValue={editValue}
       saveStatus={saveStatus}
-      isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
       explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
@@ -534,9 +526,7 @@ export default function ActivityDetailModal({
           </button>
         </div>
       )}
-      onDescriptionChange={handleDescriptionChange}
-      onStartEditDescription={() => setIsEditingDescription(true)}
-      onStopEditDescription={() => setIsEditingDescription(false)}
+      onSaveDescription={handleSaveDescription}
       onStartEditField={(fieldId, currentValue) => {
         setEditingField(fieldId);
         setEditValue(currentValue);
