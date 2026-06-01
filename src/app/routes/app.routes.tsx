@@ -5,6 +5,7 @@ import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
 import Home from '../../domains/workspaces/pages/Home';
 import MyWork from '../../domains/activities/pages/MyWork';
 import Workspaces from '../../domains/workspaces/pages/Workspaces';
+import ChildWorkspaces from '../../domains/workspaces/pages/ChildWorkspaces';
 import Dashboards from '../../domains/activities/pages/Dashboards';
 import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
@@ -102,6 +103,7 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />
           <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
           <Route path="/workspaces/:workspaceId/wiki" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
           <Route path="/workspaces/:workspaceId/wiki/:pageId" element={<WorkspaceWikiPage />} />
           <Route path="/workspaces/:workspaceId/wiki/:pageId/:slug" element={<WorkspaceWikiPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />

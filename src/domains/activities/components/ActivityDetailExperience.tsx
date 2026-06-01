@@ -533,22 +533,30 @@ export default function ActivityDetailExperience({
     </div>
   );
 
-  const shouldShowChildActivities = (activity.activityTypeLevel ?? 1) > 0;
+  const activitySchemeLevel = activity.activityTypeLevel;
+  const canCreateInWorkspaceChild =
+    typeof activitySchemeLevel === 'number' && activitySchemeLevel > 0;
+  const hasChildRows = childActivities.length > 0;
+  const showChildrenSection = canCreateInWorkspaceChild || hasChildRows;
+  const childrenSectionLabel =
+    !canCreateInWorkspaceChild && hasChildRows ? 'Linked activities' : 'Child Activities';
 
-  const childrenSection = !shouldShowChildActivities ? null : (
+  const childrenSection = !showChildrenSection ? null : (
     <section style={detailSectionStyle}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <label style={{ ...detailLabelStyle, marginBottom: 0 }}>Child Activities</label>
-        <ActionButton
-          text="Add child"
-          icon={Plus}
-          color="gray"
-          enabled={!creatingChild}
-          onClick={() => setIsAddingChild(true)}
-        />
+        <label style={{ ...detailLabelStyle, marginBottom: 0 }}>{childrenSectionLabel}</label>
+        {canCreateInWorkspaceChild ? (
+          <ActionButton
+            text="Add child"
+            icon={Plus}
+            color="gray"
+            enabled={!creatingChild}
+            onClick={() => setIsAddingChild(true)}
+          />
+        ) : null}
       </div>
       <div style={{ height: 8 }} />
-      {isAddingChild && (
+      {canCreateInWorkspaceChild && isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           {childTypeOptions.length > 1 ? (
             <div style={{ minWidth: 160, flexShrink: 0 }}>
@@ -628,7 +636,7 @@ export default function ActivityDetailExperience({
                   <ChildActivityTableRow
                     key={c.id}
                     child={c}
-                    workspaceId={activity.workspaceId || activity.workspace?.id || ''}
+                    workspaceId={c.workspaceId || activity.workspaceId || activity.workspace?.id || ''}
                     selectorUsers={selectorUsers}
                     priorityOptions={childPriorityOptions}
                     workspaceStatuses={statusOptions}
@@ -644,9 +652,9 @@ export default function ActivityDetailExperience({
                     key={c.id}
                     style={{ borderBottom: '1px solid #EAECF0', cursor: 'pointer' }}
                     onClick={() => {
-                      const workspaceId = activity.workspaceId || activity.workspace?.id;
-                      if (workspaceId && (c.key || c.id)) {
-                        window.location.href = `/workspaces/${workspaceId}/activities/${c.key || c.id}`;
+                      const rowWs = c.workspaceId || activity.workspaceId || activity.workspace?.id;
+                      if (rowWs && (c.key || c.id)) {
+                        window.location.href = `/workspaces/${rowWs}/activities/${c.key || c.id}`;
                       }
                     }}
                   >

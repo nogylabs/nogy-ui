@@ -352,6 +352,14 @@ export default function Layout() {
                       <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
+                      {routeWorkspaceDetail?.type === 'PORTFOLIO' ? (
+                        <NavLink
+                          to={`/workspaces/${effectiveSelected.id}/child-workspaces`}
+                          style={({ isActive }) => linkStyle(isActive)}
+                        >
+                          <Briefcase size={16} /> Child Workspaces
+                        </NavLink>
+                      ) : null}
                       <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
@@ -481,6 +489,7 @@ export default function Layout() {
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
           workspaceSlug={effectiveSelected.slug}
+          workspaceType={effectiveSelected.type}
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
