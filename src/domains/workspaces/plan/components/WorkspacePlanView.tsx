@@ -14,6 +14,7 @@ import {
 import type { PlanActivityApi, PlanMilestoneApi, PlanReleaseApi } from '../model/planApi.types';
 import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
 import PlanTimelineToolbar from './PlanTimelineToolbar';
+import PlanStatusChip from './PlanStatusChip';
 import {
   computeViewEndInclusive,
   formatDateRangeYmd,
@@ -34,6 +35,19 @@ import { KANBAN_COLUMN_COLOR_OPTIONS, PLAN_MARKER_DEFAULT_LINE_COLOR } from '../
 const LEFT_W = 320;
 const ROW_MIN_W = 1200;
 const DEFAULT_PLAN_MARKER_FORM_LINE = KANBAN_COLUMN_COLOR_OPTIONS[0]!.value;
+
+/** Frozen Activity column while the plan timeline scrolls horizontally (NG-603 Ph2c). */
+function planLeftStickyCell(background: string, zIndex = 3): CSSProperties {
+  return {
+    width: LEFT_W,
+    flexShrink: 0,
+    position: 'sticky',
+    left: 0,
+    zIndex,
+    background,
+    borderRight: '1px solid #EAECF0',
+  };
+}
 
 function parseUtcYmd(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map((x) => parseInt(x, 10));
@@ -99,6 +113,20 @@ export default function WorkspacePlanView({
     pointerId: number;
   } | null>(null);
   const pendingDragCommit = useRef<{ activityId: string; startDate: string; dueDate: string } | null>(null);
+  const planBodyScrollRef = useRef<HTMLDivElement>(null);
+  const planHeaderScrollRef = useRef<HTMLDivElement>(null);
+  const planScrollSyncLock = useRef(false);
+
+  const syncPlanHorizontalScroll = useCallback((source: 'body' | 'header') => {
+    const body = planBodyScrollRef.current;
+    const header = planHeaderScrollRef.current;
+    if (!body || !header || planScrollSyncLock.current) return;
+    planScrollSyncLock.current = true;
+    const left = source === 'body' ? body.scrollLeft : header.scrollLeft;
+    if (body.scrollLeft !== left) body.scrollLeft = left;
+    if (header.scrollLeft !== left) header.scrollLeft = left;
+    planScrollSyncLock.current = false;
+  }, []);
 
   const [timelineScale, setTimelineScale] = useState<PlanToolbarScale>('month');
   const [viewRangeStart, setViewRangeStart] = useState<Date | null>(null);
@@ -404,18 +432,26 @@ export default function WorkspacePlanView({
           background: selectedId === activity.id ? '#F2F4F7' : undefined,
         }}
         onMouseEnter={(ev) => {
-          if (selectedId !== activity.id) (ev.currentTarget as HTMLDivElement).style.background = '#F9FAFB';
+          if (selectedId !== activity.id) {
+            const row = ev.currentTarget as HTMLDivElement;
+            row.style.background = '#F9FAFB';
+            const left = row.firstElementChild as HTMLElement | null;
+            if (left) left.style.background = '#F9FAFB';
+          }
         }}
         onMouseLeave={(ev) => {
-          if (selectedId !== activity.id) (ev.currentTarget as HTMLDivElement).style.background = '';
+          if (selectedId !== activity.id) {
+            const row = ev.currentTarget as HTMLDivElement;
+            row.style.background = '';
+            const left = row.firstElementChild as HTMLElement | null;
+            if (left) left.style.background = '#FFFFFF';
+          }
         }}
       >
         <div
           style={{
-            width: LEFT_W,
-            flexShrink: 0,
+            ...planLeftStickyCell(selectedId === activity.id ? '#F2F4F7' : '#FFFFFF', 2),
             padding: 12,
-            borderRight: '1px solid #EAECF0',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
@@ -453,6 +489,9 @@ export default function WorkspacePlanView({
                 >
                   {activity.key}
                 </span>
+                <span role="presentation" onClick={(ev) => ev.stopPropagation()}>
+                  <PlanStatusChip statusCategory={activity.statusCategory} />
+                </span>
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#101828', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {activity.summary}
@@ -462,19 +501,21 @@ export default function WorkspacePlanView({
         </div>
         <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
           <div style={{ position: 'relative', height: 56, width: '100%' }}>
-            {timelineColumns.map((_, idx) => (
-              <div
-                key={`g-${activity.id}-${idx}`}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  height: 56,
-                  width: 1,
-                  background: 'rgba(16, 24, 40, 0.08)',
-                  left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
-                }}
-              />
-            ))}
+            {timelineColumns.map((_, idx) =>
+              idx === 0 ? null : (
+                <div
+                  key={`g-${activity.id}-${idx}`}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    height: 56,
+                    width: 1,
+                    background: 'rgba(16, 24, 40, 0.08)',
+                    left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
+                  }}
+                />
+              ),
+            )}
             {dims ? (
               <div
                 role="presentation"
@@ -1073,83 +1114,107 @@ export default function WorkspacePlanView({
         <div style={{ padding: 24, color: '#B42318' }}>{error}</div>
       ) : (
         <>
-          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB', flexShrink: 0, minWidth: rowMinW }}>
-            <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, fontSize: 14, fontWeight: 600 }}>Activity</div>
-            <div style={{ flex: 1, display: 'flex', minWidth: timelineMinW }}>
-              {timelineColumns.map((m, i) => (
-                <div
-                  key={i}
-                  style={{
-                    flex: 1,
-                    minWidth: headerColumnMinW,
-                    padding: 12,
-                    borderRight: i === timelineColumns.length - 1 ? undefined : '1px solid #EAECF0',
-                    textAlign: 'center',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: '#344054',
-                  }}
-                >
-                  {formatToolbarColumnLabel(viewRangeStart ? timelineScale : 'month', m)}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7', flexShrink: 0, minWidth: rowMinW }}>
-            <div style={{ width: LEFT_W, padding: 12, borderRight: '1px solid #EAECF0', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
-              <Flag size={16} />
-              Milestones & releases
-            </div>
-            <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: timelineMinW }}>
-              {timelineColumns.map((_, idx) => (
-                <div
-                  key={`mg-${idx}`}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    background: 'rgba(16, 24, 40, 0.12)',
-                    left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
-                  }}
-                />
-              ))}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  width: 2,
-                  background: '#101828',
-                  left: `${todayPct}%`,
-                  zIndex: 4,
-                  transform: 'translateX(-50%)',
-                }}
-              >
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: -2,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    background: '#101828',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: '2px 6px',
-                    borderRadius: 4,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Today
+          <div
+            ref={planHeaderScrollRef}
+            onScroll={() => syncPlanHorizontalScroll('header')}
+            style={{ flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' }}
+          >
+            <div style={{ minWidth: rowMinW }}>
+              <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB' }}>
+                <div style={{ ...planLeftStickyCell('#F9FAFB', 5), padding: 12, fontSize: 14, fontWeight: 600 }}>Activity</div>
+                <div style={{ flex: 1, display: 'flex', minWidth: timelineMinW }}>
+                  {timelineColumns.map((m, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        flex: 1,
+                        minWidth: headerColumnMinW,
+                        padding: 12,
+                        borderRight: i === timelineColumns.length - 1 ? undefined : '1px solid #EAECF0',
+                        textAlign: 'center',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: '#344054',
+                      }}
+                    >
+                      {formatToolbarColumnLabel(viewRangeStart ? timelineScale : 'month', m)}
+                    </div>
+                  ))}
                 </div>
               </div>
-              {markerElements.header}
+
+              <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7' }}>
+                <div
+                  style={{
+                    ...planLeftStickyCell('#F2F4F7', 5),
+                    padding: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 14,
+                    fontWeight: 600,
+                  }}
+                >
+                  <Flag size={16} />
+                  Milestones & releases
+                </div>
+                <div style={{ flex: 1, padding: 12, position: 'relative', minHeight: 64, minWidth: timelineMinW }}>
+                  {timelineColumns.map((_, idx) =>
+                    idx === 0 ? null : (
+                      <div
+                        key={`mg-${idx}`}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          width: 1,
+                          background: 'rgba(16, 24, 40, 0.12)',
+                          left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
+                        }}
+                      />
+                    ),
+                  )}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      width: 2,
+                      background: '#101828',
+                      left: `${todayPct}%`,
+                      zIndex: 4,
+                      transform: 'translateX(-50%)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: -2,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        background: '#101828',
+                        color: '#fff',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Today
+                    </div>
+                  </div>
+                  {markerElements.header}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+          <div
+            ref={planBodyScrollRef}
+            onScroll={() => syncPlanHorizontalScroll('body')}
+            style={{ flex: 1, minHeight: 0, overflow: 'auto' }}
+          >
             <div style={{ position: 'relative', minWidth: rowMinW }}>
               {activityRows}
               {markerElements.grid}
