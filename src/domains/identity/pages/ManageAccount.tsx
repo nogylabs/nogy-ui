@@ -8,6 +8,7 @@ import AccountSidebar from '../components/account/AccountSidebar';
 import ChangePasswordModal from '../components/account/ChangePasswordModal';
 import ModalShell from '../components/account/ModalShell';
 import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipTable';
+import PersonalAccessTokensSection from '../components/account/PersonalAccessTokensSection';
 import type { AccountWorkspaceRow } from '../types/account-workspaces';
 
 const LAYOUT_BREAKPOINT_PX = 1024;
@@ -401,6 +402,8 @@ export default function ManageAccount() {
                 </div>
               </div>
             </CardShell>
+
+            <PersonalAccessTokensSection />
 
             <CardShell style={{ padding: 16 }}>
               <div style={sectionTitleStyle}>Preferences</div>
