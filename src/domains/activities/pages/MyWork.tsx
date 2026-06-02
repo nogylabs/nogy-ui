@@ -7,53 +7,34 @@ import type { ActivityQuickItem } from '../components/quick-activities/activityQ
 import MyWorkQuickFiltersBar from '../components/my-work/MyWorkQuickFiltersBar';
 import type { UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
 import { usePreferences } from '../../../shared/lib/usePreferences';
+import { getCurrentUser } from '../../../shared/lib/auth';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import ActionButton from '../../../shared/components/ActionButton';
+import {
+  type ActivityStatusCategoryKey,
+  type MyWorkQuadrantId,
+  type QuadrantPrefs,
+  type StatusCatalogEntry,
+  mergeQuadrantsWithDefaults,
+  MY_WORK_QUADRANT_IDS,
+} from '../lib/myWorkQuadrants';
+import { buildMyWorkHeaderSearchUrl, buildMyWorkSearchUrl } from '../lib/myWorkSearchUrl';
+import { filterQuadrantItems } from '../lib/myWorkQuadrantMatch';
 
-type ActivityStatusCategoryKey = 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'WAITING' | 'DONE';
-type MyWorkQuadrantId = 'needsAttention' | 'activeWork' | 'readyToStart' | 'waiting';
-
-type StatusMeta = {
-  key: string; // ActivityStatus.key
-  name: string; // ActivityStatus.name
-  category: ActivityStatusCategoryKey; // ActivityStatus.category
-};
-
-type QuadrantPrefs = {
-  statusCategory?: ActivityStatusCategoryKey[];
-  statusKeys?: string[];
-};
+type StatusMeta = StatusCatalogEntry & { name: string };
 
 type WorkItem = ActivityQuickItem & {
   id: string;
   statusKey: string;
 };
 
-function withDefaults(prefs: UiPreferencesV1): Required<Pick<UiPreferencesV1, 'myWork'>> {
-  const defaultQuadrants: Record<MyWorkQuadrantId, QuadrantPrefs> = {
-    needsAttention: { statusKeys: ['BLOCKED', 'WAITING', 'ON_HOLD'] },
-    activeWork: { statusCategory: ['IN_PROGRESS'], statusKeys: ['IN_PROGRESS', 'REOPENED'] },
-    readyToStart: { statusCategory: ['TODO'], statusKeys: ['TODO', 'OPEN'] },
-    waiting: { statusKeys: ['WAITING', 'IN_REVIEW'] },
-  };
-
-  const incoming = prefs.myWork?.quadrants as any;
-  const quadrants: Record<MyWorkQuadrantId, QuadrantPrefs> = {
-    ...defaultQuadrants,
-    ...(incoming && typeof incoming === 'object' ? incoming : {}),
-  };
-
-  return {
-    myWork: prefs.myWork ?? {
-      version: 1,
-      quadrants,
-    },
-  };
+function withDefaults(prefs: UiPreferencesV1) {
+  const incoming = prefs.myWork?.quadrants;
+  return mergeQuadrantsWithDefaults(incoming as Partial<Record<MyWorkQuadrantId, QuadrantPrefs>> | undefined);
 }
 
 export default function MyWork() {
   const navigate = useNavigate();
-
   const allCategories: ActivityStatusCategoryKey[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'];
   const [statuses, setStatuses] = useState<StatusMeta[]>([
     { key: 'TODO', name: 'To Do', category: 'TODO' },
@@ -65,14 +46,29 @@ export default function MyWork() {
   ]);
 
   const { preferences: prefs, syncState, setNamespace } = usePreferences();
-  const defaults = useMemo(() => withDefaults((prefs || ({ version: 1 } as UiPreferencesV1)) as UiPreferencesV1), [prefs]);
-  const [quadrants, setQuadrants] = useState<Record<MyWorkQuadrantId, QuadrantPrefs>>(
-    () => (defaults.myWork.quadrants as any) ?? {},
+  const defaults = useMemo(
+    () => withDefaults((prefs || ({ version: 1 } as UiPreferencesV1)) as UiPreferencesV1),
+    [prefs],
   );
+  const [quadrants, setQuadrants] = useState<Record<MyWorkQuadrantId, QuadrantPrefs>>(() => defaults);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
+  const viewerUserId = getCurrentUser()?.id ?? null;
+
+  const statusCatalog = useMemo<StatusCatalogEntry[]>(
+    () => statuses.map((s) => ({ key: s.key, category: s.category })),
+    [statuses],
+  );
+
+  const viewAllByQuadrant = useMemo(() => {
+    const out = {} as Record<MyWorkQuadrantId, string>;
+    for (const id of MY_WORK_QUADRANT_IDS) {
+      out[id] = buildMyWorkSearchUrl(id, quadrants, statusCatalog);
+    }
+    return out;
+  }, [quadrants, statusCatalog]);
+
   useEffect(() => {
-    // Source statuses from the same catalogue as /settings/activity-statuses (system + custom).
     let cancelled = false;
     const run = async () => {
       try {
@@ -98,8 +94,7 @@ export default function MyWork() {
   }, []);
 
   useEffect(() => {
-    // When preferences snapshot changes (local cache or server hydration), update runtime quadrants.
-    setQuadrants((defaults.myWork.quadrants as any) ?? {});
+    setQuadrants(defaults);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs?.myWork, syncState]);
 
@@ -127,15 +122,13 @@ export default function MyWork() {
         if (!response.ok) {
           throw new Error(`Failed to load My Work activities (${response.status})`);
         }
-        const data = (await response.json()) as Array<
-          ActivityQuickItem & { statusKey: string }
-        >;
+        const data = (await response.json()) as Array<ActivityQuickItem & { statusKey: string }>;
         if (!cancelled) {
-          // Create a stable id for React keys if needed.
           setItems(
             (Array.isArray(data) ? data : []).map((a) => ({
               ...a,
               id: a.activityKey,
+              statusKey: a.statusKey ?? '',
             })),
           );
         }
@@ -154,21 +147,22 @@ export default function MyWork() {
   }, []);
 
   const sectionItems = useMemo(() => {
-    const match = (q: MyWorkQuadrantId, item: WorkItem) => {
-      const qcfg = (quadrants as any)?.[q] as QuadrantPrefs | undefined;
-      const cats = qcfg?.statusCategory ?? [];
-      const keys = qcfg?.statusKeys ?? [];
-      return cats.includes(item.statusCategory as ActivityStatusCategoryKey) || keys.includes(item.statusKey);
-    };
+    if (!viewerUserId) {
+      return {
+        needsAttention: [] as WorkItem[],
+        activeWork: [] as WorkItem[],
+        readyToStart: [] as WorkItem[],
+        waiting: [] as WorkItem[],
+      };
+    }
 
-    const by = (q: MyWorkQuadrantId) => items.filter((i) => match(q, i));
     return {
-      needsAttention: by('needsAttention'),
-      activeWork: by('activeWork'),
-      readyToStart: by('readyToStart'),
-      waiting: by('waiting'),
+      needsAttention: filterQuadrantItems('needsAttention', items, quadrants, statusCatalog, viewerUserId, 3),
+      activeWork: filterQuadrantItems('activeWork', items, quadrants, statusCatalog, viewerUserId, 3),
+      readyToStart: filterQuadrantItems('readyToStart', items, quadrants, statusCatalog, viewerUserId, 3),
+      waiting: filterQuadrantItems('waiting', items, quadrants, statusCatalog, viewerUserId, 3),
     };
-  }, [items, quadrants]);
+  }, [items, quadrants, statusCatalog, viewerUserId]);
 
   return (
     <div style={{ padding: '24px 32px', height: '100%', overflow: 'auto' }}>
@@ -182,7 +176,13 @@ export default function MyWork() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ActionButton text="View all" icon={Filter} color="gray" enabled onClick={() => navigate('/home/filters')} />
+            <ActionButton
+              text="View all"
+              icon={Filter}
+              color="gray"
+              enabled
+              onClick={() => navigate(buildMyWorkHeaderSearchUrl())}
+            />
             <ActionButton text="Customize" icon={Settings} color="gray" enabled onClick={() => setCustomizeOpen(true)} />
           </div>
         </div>
@@ -197,7 +197,7 @@ export default function MyWork() {
           <QuickActivitiesPanel
             title="Needs Attention"
             subtitle="Activities assigned to you that require action"
-            viewAllHref="/home/filters"
+            viewAllHref={viewAllByQuadrant.needsAttention}
             maxRows={3}
             activities={sectionItems.needsAttention}
             emptyLabel="No items right now."
@@ -205,7 +205,7 @@ export default function MyWork() {
           <QuickActivitiesPanel
             title="Active Work"
             subtitle="Activities assigned to you currently in progress"
-            viewAllHref="/home/filters"
+            viewAllHref={viewAllByQuadrant.activeWork}
             maxRows={3}
             activities={sectionItems.activeWork}
             emptyLabel="No items right now."
@@ -216,15 +216,15 @@ export default function MyWork() {
           <QuickActivitiesPanel
             title="Ready to Start"
             subtitle="Activities assigned to you and ready to begin"
-            viewAllHref="/home/filters"
+            viewAllHref={viewAllByQuadrant.readyToStart}
             maxRows={3}
             activities={sectionItems.readyToStart}
             emptyLabel="No items right now."
           />
           <QuickActivitiesPanel
             title="Waiting"
-            subtitle="Items you requested, follow, or are waiting on"
-            viewAllHref="/home/filters"
+            subtitle="Items you reported that are waiting on others"
+            viewAllHref={viewAllByQuadrant.waiting}
             maxRows={3}
             activities={sectionItems.waiting}
             emptyLabel="No items right now."
@@ -461,20 +461,6 @@ function SectionButton({ label, active, onClick }: { label: string; active: bool
   );
 }
 
-const secondaryBtnStyle: React.CSSProperties = {
-  background: '#fff',
-  border: '1px solid #D0D5DD',
-  borderRadius: 10,
-  padding: '10px 12px',
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  fontSize: 13,
-  fontWeight: 800,
-  color: '#111827',
-};
-
 const modalOverlayStyle: React.CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -534,4 +520,3 @@ const modalListItemStyle: React.CSSProperties = {
   background: '#fff',
   cursor: 'pointer',
 };
-

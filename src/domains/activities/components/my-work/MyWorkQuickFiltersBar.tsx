@@ -2,9 +2,14 @@ import { AlertCircle, AlertTriangle, Clock, Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ActionKpiButton from '../../../../shared/components/ActionKpiButton';
+import { buildMyWorkQuickFilterSearchUrl } from '../../lib/myWorkSearchUrl';
+import { useMyWorkQuickFilterCounts } from '../../hooks/useMyWorkQuickFilterCounts';
 
 export default function MyWorkQuickFiltersBar() {
   const navigate = useNavigate();
+  const { counts, loading } = useMyWorkQuickFilterCounts();
+
+  const displayKpi = (value: number) => (loading ? 0 : value);
 
   return (
     <div
@@ -23,14 +28,41 @@ export default function MyWorkQuickFiltersBar() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end', flex: '1 1 320px' }}>
-          <ActionKpiButton text="Due today" icon={Clock} kpi={0} kpiColor="red" enabled onClick={() => navigate('/home/filters')} />
-          <ActionKpiButton text="Overdue" icon={AlertTriangle} kpi={0} kpiColor="red" enabled onClick={() => navigate('/home/filters')} />
-          <ActionKpiButton text="Blocked" icon={AlertCircle} kpi={0} kpiColor="blue" enabled onClick={() => navigate('/home/filters')} />
-          <ActionKpiButton text="Waiting on me" icon={Filter} kpi={0} kpiColor="gray" enabled onClick={() => navigate('/home/filters')} />
+          <ActionKpiButton
+            text="Due today"
+            icon={Clock}
+            kpi={displayKpi(counts.dueToday)}
+            kpiColor="red"
+            enabled
+            onClick={() => navigate(buildMyWorkQuickFilterSearchUrl('dueToday'))}
+          />
+          <ActionKpiButton
+            text="Overdue"
+            icon={AlertTriangle}
+            kpi={displayKpi(counts.overdue)}
+            kpiColor="red"
+            enabled
+            onClick={() => navigate(buildMyWorkQuickFilterSearchUrl('overdue'))}
+          />
+          <ActionKpiButton
+            text="Blocked"
+            icon={AlertCircle}
+            kpi={displayKpi(counts.blocked)}
+            kpiColor="blue"
+            enabled
+            onClick={() => navigate(buildMyWorkQuickFilterSearchUrl('blocked'))}
+          />
+          <ActionKpiButton
+            text="Waiting on me"
+            icon={Filter}
+            kpi={displayKpi(counts.waitingOnMe)}
+            kpiColor="gray"
+            enabled
+            onClick={() => navigate(buildMyWorkQuickFilterSearchUrl('waitingOnMe'))}
+          />
           <ActionButton text="View all filters →" color="gray" enabled onClick={() => navigate('/home/filters')} />
         </div>
       </div>
     </div>
   );
 }
-

@@ -10,7 +10,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { Play, Plus, UserRound, X } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import {
   buildSprintAssigneeFilterOptions,
   isUnassignedFilterId,
@@ -22,6 +22,7 @@ import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvata
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
+import { formatSprintDateRange } from '../lib/sprint-date-format';
 import ScrumTaskCard from './ScrumTaskCard';
 import { buildNextSprintName } from '../lib/sprint-name';
 import StartSprintModal from './modals/StartSprintModal';
@@ -56,19 +57,17 @@ type Props = {
   onCloseWithReview: (sprint: ScrumSprint) => void;
   workspaceId: string;
   storyPointsFieldId: string | null;
-  assigneeOptions: UserSelectorOption[];
   assigneePickerUsers: UserSelectorOption[];
   onTaskUpdated?: () => void;
   selectedActivityId?: string | null;
   onActivityClick?: (activityId: string) => void;
-  backlogAssigneeFilter: Set<string>;
-  onToggleBacklogAssigneeFilter: (userId: string) => void;
-  sprintAssigneeFilter: Set<string>;
-  onToggleSprintAssigneeFilter: (userId: string) => void;
   backlogPagination: ColumnPagination;
   /** Server total for sprint column header; sprint list is always fully loaded (no See More). */
   sprintActivityTotal: number;
   sprintLoading?: boolean;
+  /** Shared with toolbar assignee filter (NG-604 Ph4). */
+  assigneeFilterIds: string[];
+  onToggleAssigneeFilter: (userId: string) => void;
 };
 
 type ColumnPagination = {
@@ -94,18 +93,15 @@ export default function ScrumBacklogView({
   onCloseWithReview,
   workspaceId,
   storyPointsFieldId,
-  assigneeOptions,
   assigneePickerUsers,
   onTaskUpdated,
   selectedActivityId = null,
   onActivityClick,
-  backlogAssigneeFilter,
-  onToggleBacklogAssigneeFilter,
-  sprintAssigneeFilter,
-  onToggleSprintAssigneeFilter,
   backlogPagination,
   sprintActivityTotal,
   sprintLoading = false,
+  assigneeFilterIds,
+  onToggleAssigneeFilter,
 }: Props) {
   const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
@@ -119,9 +115,11 @@ export default function ScrumBacklogView({
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
+  const assigneeFilterSet = useMemo(() => new Set(assigneeFilterIds), [assigneeFilterIds]);
   const backlogFilterOptions = useMemo(
-    () => withUnassignedFilterOption(assigneeOptions),
-    [assigneeOptions],
+    () =>
+      withUnassignedFilterOption(buildSprintAssigneeFilterOptions(backlogTasks, assigneePickerUsers)),
+    [backlogTasks, assigneePickerUsers],
   );
   const sprintFilterOptions = useMemo(
     () =>
@@ -202,8 +200,6 @@ export default function ScrumBacklogView({
     setShowStart(false);
   };
 
-  const memberByName = (name: string) => team.find((m) => m.name === name);
-
   return (
     <DndContext
       sensors={sensors}
@@ -215,10 +211,9 @@ export default function ScrumBacklogView({
         <BacklogColumn
           title="Sprint Backlog"
           tasks={backlogTasks}
-          team={team}
           selected={selectedBacklog}
-          filterAssignees={backlogAssigneeFilter}
-          onToggleAssigneeFilter={onToggleBacklogAssigneeFilter}
+          filterAssignees={assigneeFilterSet}
+          onToggleAssigneeFilter={onToggleAssigneeFilter}
           filterMemberOptions={backlogFilterOptions}
           pagination={backlogPagination}
           selectedActivityId={selectedActivityId}
@@ -229,7 +224,6 @@ export default function ScrumBacklogView({
           actionIcon={Plus}
           onAction={() => moveTasks(Array.from(selectedBacklog), true)}
           actionDisabled={selectedBacklog.size === 0 || (!activeSprint && !planningSprint)}
-          memberByName={memberByName}
           workspaceId={workspaceId}
           storyPointsFieldId={storyPointsFieldId}
           assigneePickerUsers={assigneePickerUsers}
@@ -239,10 +233,9 @@ export default function ScrumBacklogView({
           activeSprint={activeSprint}
           planningSprint={planningSprint}
           tasks={sprintTasks}
-          team={team}
           selected={selectedSprint}
-          filterAssignees={sprintAssigneeFilter}
-          onToggleAssigneeFilter={onToggleSprintAssigneeFilter}
+          filterAssignees={assigneeFilterSet}
+          onToggleAssigneeFilter={onToggleAssigneeFilter}
           filterMemberOptions={sprintFilterOptions}
           activityTotal={sprintActivityTotal}
           listLoading={sprintLoading}
@@ -255,7 +248,6 @@ export default function ScrumBacklogView({
           onCompleteReview={() => activeSprint && onCloseWithReview(activeSprint)}
           onRemove={() => moveTasks(Array.from(selectedSprint), false)}
           removeDisabled={selectedSprint.size === 0}
-          memberByName={memberByName}
           workspaceId={workspaceId}
           storyPointsFieldId={storyPointsFieldId}
           assigneePickerUsers={assigneePickerUsers}
@@ -301,15 +293,6 @@ export default function ScrumBacklogView({
   );
 }
 
-function formatSprintDateRange(start?: string, end?: string): string | null {
-  if (!start && !end) return null;
-  const fmt = (iso: string) =>
-    new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  if (start && end) return `${fmt(start)} – ${fmt(end)}`;
-  if (start) return fmt(start);
-  return end ? fmt(end) : null;
-}
-
 function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => void) {
   const next = new Set(set);
   if (next.has(id)) next.delete(id);
@@ -320,44 +303,40 @@ function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => voi
 function BacklogColumn({
   title,
   tasks,
-  team,
   selected,
   filterAssignees,
   onToggleAssigneeFilter,
+  filterMemberOptions,
   onToggle,
   dropId,
   actionLabel,
   actionIcon: ActionIcon,
   onAction,
   actionDisabled,
-  memberByName,
   workspaceId,
   storyPointsFieldId,
   assigneePickerUsers,
   onTaskUpdated,
-  filterMemberOptions,
   selectedActivityId,
   onActivityClick,
   pagination,
 }: {
   title: string;
   tasks: ScrumTask[];
-  team: ScrumTeamMember[];
   selected: Set<string>;
   filterAssignees: Set<string>;
   onToggleAssigneeFilter: (userId: string) => void;
+  filterMemberOptions: UserSelectorOption[];
   onToggle: (id: string) => void;
   dropId: string;
   actionLabel: string;
   actionIcon: typeof Plus;
   onAction: () => void;
   actionDisabled: boolean;
-  memberByName: (name: string) => ScrumTeamMember | undefined;
   workspaceId: string;
   storyPointsFieldId: string | null;
   assigneePickerUsers: UserSelectorOption[];
   onTaskUpdated?: () => void;
-  filterMemberOptions: UserSelectorOption[];
   selectedActivityId?: string | null;
   onActivityClick?: (activityId: string) => void;
   pagination: ColumnPagination;
@@ -426,10 +405,10 @@ function SprintColumn({
   activeSprint,
   planningSprint,
   tasks,
-  team,
   selected,
   filterAssignees,
   onToggleAssigneeFilter,
+  filterMemberOptions,
   onToggle,
   dropId,
   onCreateSprint,
@@ -437,12 +416,10 @@ function SprintColumn({
   onCompleteReview,
   onRemove,
   removeDisabled,
-  memberByName,
   workspaceId,
   storyPointsFieldId,
   assigneePickerUsers,
   onTaskUpdated,
-  filterMemberOptions,
   selectedActivityId,
   onActivityClick,
   activityTotal,
@@ -451,10 +428,10 @@ function SprintColumn({
   activeSprint?: ScrumSprint;
   planningSprint?: ScrumSprint;
   tasks: ScrumTask[];
-  team: ScrumTeamMember[];
   selected: Set<string>;
   filterAssignees: Set<string>;
   onToggleAssigneeFilter: (userId: string) => void;
+  filterMemberOptions: UserSelectorOption[];
   onToggle: (id: string) => void;
   dropId: string;
   onCreateSprint: () => void;
@@ -462,12 +439,10 @@ function SprintColumn({
   onCompleteReview: () => void;
   onRemove: () => void;
   removeDisabled: boolean;
-  memberByName: (name: string) => ScrumTeamMember | undefined;
   workspaceId: string;
   storyPointsFieldId: string | null;
   assigneePickerUsers: UserSelectorOption[];
   onTaskUpdated?: () => void;
-  filterMemberOptions: UserSelectorOption[];
   selectedActivityId?: string | null;
   onActivityClick?: (activityId: string) => void;
   activityTotal: number;
@@ -477,7 +452,9 @@ function SprintColumn({
   const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
   const columnSprint = activeSprint ?? planningSprint;
   const statusBadge = activeSprint ? 'active' : planningSprint ? 'planning' : null;
-  const dateRangeLabel = columnSprint ? formatSprintDateRange(columnSprint.startDate, columnSprint.endDate) : null;
+  const dateRangeLabel = columnSprint
+    ? formatSprintDateRange(columnSprint.startDate, columnSprint.endDate) ?? 'No dates defined'
+    : null;
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -502,7 +479,7 @@ function SprintColumn({
                 </span>
               )}
             </div>
-            {dateRangeLabel && (
+            {columnSprint && dateRangeLabel && (
               <span style={{ fontSize: 13, color: '#667085' }}>{dateRangeLabel}</span>
             )}
           </div>
@@ -589,18 +566,19 @@ function ColumnHeader({
 }: {
   title: string;
   hideTitle?: boolean;
-  /** Server total after filters (not loaded page size). */
   activityTotal: number;
   storyPoints: number;
-  filterAssignees: Set<string>;
-  onToggleAssigneeFilter: (userId: string) => void;
-  filterMemberOptions: UserSelectorOption[];
+  filterAssignees?: Set<string>;
+  onToggleAssigneeFilter?: (userId: string) => void;
+  filterMemberOptions?: UserSelectorOption[];
   actionLabel?: string;
   actionIcon?: typeof Plus;
   onAction?: () => void;
   actionDisabled?: boolean;
 }) {
-  const filterActive = filterAssignees.size > 0;
+  const filterActive = (filterAssignees?.size ?? 0) > 0;
+  const showAssigneeChips =
+    filterAssignees != null && onToggleAssigneeFilter != null && (filterMemberOptions?.length ?? 0) > 0;
 
   return (
     <div style={{ padding: hideTitle ? '0 0 12px' : '16px 16px 12px', borderBottom: hideTitle ? 'none' : '1px solid #EAECF0', background: '#fff' }}>
@@ -613,20 +591,24 @@ function ColumnHeader({
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {filterMemberOptions.map((member) => {
-            const selected = filterAssignees.has(member.id);
-            return (
-              <AssigneeFilterAvatar
-                key={member.id}
-                member={member}
-                selected={selected}
-                dimmed={filterActive && !selected}
-                onClick={() => onToggleAssigneeFilter(member.id)}
-              />
-            );
-          })}
-        </div>
+        {showAssigneeChips ? (
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {filterMemberOptions!.map((member) => {
+              const selected = filterAssignees!.has(member.id);
+              return (
+                <AssigneeFilterAvatar
+                  key={member.id}
+                  member={member}
+                  selected={selected}
+                  dimmed={filterActive && !selected}
+                  onClick={() => onToggleAssigneeFilter!(member.id)}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <span />
+        )}
         <div style={{ display: 'flex', gap: 12, fontSize: 13, color: '#667085' }}>
           <span>{activityTotal} Activities</span>
           <span>{storyPoints} Stories</span>

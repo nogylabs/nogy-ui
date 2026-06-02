@@ -13,9 +13,12 @@ export type ActivityQuickItem = {
   title: string;
   workspaceId: string;
   workspaceName: string;
+  statusKey?: string;
   statusName: string;
   statusCategory: string;
   assignee: ActivityQuickAssignee;
+  reporterId?: string | null;
+  reporter?: ActivityQuickAssignee;
   updatedAtIso: string;
   completedAtIso: string | null;
 };

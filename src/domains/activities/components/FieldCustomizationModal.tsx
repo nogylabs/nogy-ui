@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { buildConfigureColumnsFieldList } from '../lib/activityTableColumns';
 
 type FieldDefinition = {
   id: string;
@@ -13,6 +14,8 @@ type FieldCustomizationModalProps = {
   selectedFields: string[];
   onSave: (fields: string[]) => void;
   onClose: () => void;
+  /** e.g. Search global list includes Workspace first. */
+  leadingColumns?: string[];
 };
 
 export default function FieldCustomizationModal({
@@ -20,15 +23,18 @@ export default function FieldCustomizationModal({
   selectedFields,
   onSave,
   onClose,
+  leadingColumns = [],
 }: FieldCustomizationModalProps) {
   const [localSelectedFields, setLocalSelectedFields] = useState<string[]>(selectedFields);
 
-  const defaultFields = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
-  const allFields = [...defaultFields, ...availableFields.map(f => f.name)];
+  const allFields = buildConfigureColumnsFieldList({
+    leadingColumns,
+    availableFieldNames: availableFields.map((f) => f.name),
+  });
 
   const toggleField = (field: string) => {
     if (localSelectedFields.includes(field)) {
-      setLocalSelectedFields(localSelectedFields.filter(f => f !== field));
+      setLocalSelectedFields(localSelectedFields.filter((f) => f !== field));
     } else {
       setLocalSelectedFields([...localSelectedFields, field]);
     }
@@ -66,7 +72,13 @@ export default function FieldCustomizationModal({
           <button onClick={onClose} style={secondaryButtonStyle}>
             Cancel
           </button>
-          <button onClick={() => onSave(localSelectedFields)} style={primaryButtonStyle}>
+          <button
+            onClick={() => {
+              onSave(localSelectedFields);
+              onClose();
+            }}
+            style={primaryButtonStyle}
+          >
             Save
           </button>
         </div>

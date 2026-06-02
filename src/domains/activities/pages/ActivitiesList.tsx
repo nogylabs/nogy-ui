@@ -10,6 +10,10 @@ import {
   postWorkspaceActivitySubtreeIds,
   reorderActivities,
 } from '../lib/activity-list-actions';
+import {
+  isCrossWorkspaceBridgeInsideDrop,
+  type RollupBridgeMeta,
+} from '../lib/ng606-portfolio-bridge';
 import ActivityFiltersBar from '../components/ActivityFiltersBar';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
@@ -20,6 +24,8 @@ import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
+import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
+import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
 type Activity = {
   id: string;
@@ -59,6 +65,13 @@ type Activity = {
     avatarFileId?: string | null;
   } | null;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  tags?: unknown;
+  priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
+  /** NG-606 portfolio rollup — workspace that owns this row (for lazy children API). */
+  rollupSourceWorkspaceId?: string;
 };
 
 type FieldDefinition = {
@@ -88,6 +101,8 @@ export default function ActivitiesList() {
       .filter(Boolean);
   }
 
+  const [workspaceType, setWorkspaceType] = useState<string | null>(null);
+  const [rollupBridge, setRollupBridge] = useState<RollupBridgeMeta | null>(null);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [filterUsers, setFilterUsers] = useState<UserSelectorOption[]>([]);
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
@@ -97,10 +112,14 @@ export default function ActivitiesList() {
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
-  const optionsUrl = useMemo(() => {
-    const u = new URL(`${baseApi}/api/search/options`);
-    if (workspaceId) u.searchParams.set('workspaceIds', workspaceId);
-    return u.toString();
+  useEffect(() => {
+    if (!workspaceId) return;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
+    fetch(`${baseApi}/api/workspaces/${workspaceId}`, { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setWorkspaceType(data?.type ?? null))
+      .catch(() => setWorkspaceType(null));
   }, [baseApi, workspaceId]);
 
   useEffect(() => {
@@ -109,19 +128,10 @@ export default function ActivitiesList() {
       setOptionsLoading(true);
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(optionsUrl, {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        if (!res.ok) throw new Error(`options ${res.status}`);
-        const data = (await res.json()) as {
-          users: UserSelectorOption[];
-          types: ActivityTypeTagOption[];
-          statuses: StatusTagOption[];
-        };
-        setFilterUsers(Array.isArray(data.users) ? data.users : []);
-        setFilterTypes(Array.isArray(data.types) ? data.types : []);
-        setFilterStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+        const { users, types, statuses } = await fetchBoardToolbarFilterOptions(baseApi, workspaceId, token);
+        setFilterUsers(users);
+        setFilterTypes(types);
+        setFilterStatuses(statuses);
       } catch (e) {
         console.error(e);
         setFilterUsers([]);
@@ -132,7 +142,7 @@ export default function ActivitiesList() {
       }
     };
     void run();
-  }, [optionsUrl, workspaceId]);
+  }, [baseApi, workspaceId]);
 
   const [listLoading, setListLoading] = useState(true);
   const [fetchAttempted, setFetchAttempted] = useState(false);
@@ -225,7 +235,7 @@ export default function ActivitiesList() {
       if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
+  }, [workspaceId, workspaceType, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
 
   const prevHighlightParamRef = useRef<string | null>(null);
   useEffect(() => {
@@ -265,7 +275,13 @@ export default function ActivitiesList() {
         const res = await fetch(`${baseApi}/api/activities/${cur}`, { credentials: 'include', headers });
         if (!res.ok || cancelled) return;
         const d = (await res.json()) as { parentId?: string | null; workspaceId?: string };
-        if (d.workspaceId && d.workspaceId !== workspaceId) return;
+        if (
+          d.workspaceId &&
+          workspaceType !== 'PORTFOLIO' &&
+          d.workspaceId !== workspaceId
+        ) {
+          return;
+        }
         if (!d.parentId) break;
         ancestors.push(d.parentId);
         cur = d.parentId;
@@ -275,10 +291,15 @@ export default function ActivitiesList() {
       const map = new Map(lazyChildrenRef.current);
       for (const pid of expandIds) {
         if (map.has(pid)) continue;
-        const res = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities/${pid}/children`, {
-          credentials: 'include',
-          headers,
-        });
+        const rollupQs =
+          workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
+        const res = await fetch(
+          `${baseApi}/api/workspaces/${workspaceId}/activities/${pid}/children${rollupQs}`,
+          {
+            credentials: 'include',
+            headers,
+          },
+        );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as { items?: Activity[] };
         map.set(pid, Array.isArray(data.items) ? data.items : []);
@@ -347,6 +368,9 @@ export default function ActivitiesList() {
       if (reporterIds) qs.set('reporterIds', reporterIds);
       if (typeKeys) qs.set('typeKeys', typeKeys);
       if (statusKeys) qs.set('statusKeys', statusKeys);
+      if (workspaceType === 'PORTFOLIO' && !q?.trim()) {
+        qs.set('scope', 'portfolioRollup');
+      }
 
       const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
         credentials: 'include',
@@ -359,9 +383,11 @@ export default function ActivitiesList() {
         items?: Activity[];
         activities?: Activity[];
         total?: number;
+        rollupBridge?: RollupBridgeMeta | null;
       };
       const items = data.items ?? data.activities ?? [];
       setRootRows(Array.isArray(items) ? items : []);
+      setRollupBridge(data.rollupBridge ?? null);
       setTotal(typeof data.total === 'number' ? data.total : 0);
       if (!opts?.silent) {
         setLazyChildrenByParentId(new Map());
@@ -418,9 +444,9 @@ export default function ActivitiesList() {
         setAvailableFields(data.fields || []);
         
         if (!selectedFields.length && data.fields) {
-          const defaultFields = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
           const fieldKeys = data.fields.map((f: FieldDefinition) => f.key);
-          setSelectedFields(defaultFields.filter(f => fieldKeys.includes(f) || ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'].includes(f)));
+          setSelectedFields(defaultFields.filter((f) => fieldKeys.includes(f) || defaultFields.includes(f as any)));
         }
       }
     } catch (error) {
@@ -473,11 +499,24 @@ export default function ActivitiesList() {
       const draggedLevel = dragged?.activityTypeLevel ?? null;
       const targetLevel = target?.activityTypeLevel ?? null;
 
+      const draggedWs = dragged?.rollupSourceWorkspaceId ?? workspaceId!;
+      const targetWs = target?.rollupSourceWorkspaceId ?? workspaceId!;
+
+      const crossInside = isCrossWorkspaceBridgeInsideDrop({
+        mode,
+        draggedWorkspaceId: draggedWs,
+        targetWorkspaceId: targetWs,
+        draggedLevel,
+        targetLevel,
+        bridge: rollupBridge,
+      });
+
       const isAllowed = (() => {
         if (!dragged || !target) return false;
         if (draggedLevel == null || targetLevel == null) return false;
+        if (crossInside) return true;
+        if (draggedWs !== targetWs) return false;
         if (mode === 'inside') return targetLevel === draggedLevel + 1;
-        // orphaning (drop before/after a root item) is allowed
         if ((target.parentId ?? null) === null) return true;
         return (
           draggedLevel === targetLevel &&
@@ -488,7 +527,9 @@ export default function ActivitiesList() {
       if (!isAllowed) {
         showToast({
           variant: 'red',
-          message: 'Move blocked: drop inside a parent exactly one level above, or reorder within the same sibling set.',
+          message: crossInside
+            ? 'Move blocked: invalid portfolio ↔ development link.'
+            : 'Move blocked: drop inside a parent exactly one level above, reorder within the same sibling set, or link development root to portfolio leaf (portfolio rollup view).',
         });
         setDraggedActivityId(null);
         setDropIndicator(null);
@@ -581,7 +622,7 @@ export default function ActivitiesList() {
     }
   };
 
-  const defaultColumns = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
   const buildLazyHierarchy = (
@@ -620,7 +661,7 @@ export default function ActivitiesList() {
 
   const hierarchyActivities = useMemo(
     () => buildLazyHierarchy(rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled),
-    [rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled],
+    [rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled, rollupBridge, workspaceType, workspaceId],
   );
   const visibleActivities = hierarchyActivities;
   const startIndex = rootRows.length === 0 ? 0 : offset + 1;
@@ -674,8 +715,10 @@ export default function ActivitiesList() {
     try {
       if (!lazyChildrenByParentId.has(activityId)) {
         const token = localStorage.getItem('token');
+        const rollupQs =
+          workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
         const res = await fetch(
-          `${baseApi}/api/workspaces/${workspaceId}/activities/${activityId}/children`,
+          `${baseApi}/api/workspaces/${workspaceId}/activities/${activityId}/children${rollupQs}`,
           {
             credentials: 'include',
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,

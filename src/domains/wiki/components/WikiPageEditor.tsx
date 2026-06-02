@@ -10,6 +10,7 @@ import WikiFormatToolbar from './WikiFormatToolbar';
 import WikiInsertTableModal from './WikiInsertTableModal';
 import WikiInsertLinkModal from './WikiInsertLinkModal';
 import WikiInsertImageModal from './WikiInsertImageModal';
+import WikiInsertMermaidModal from './WikiInsertMermaidModal';
 import WikiTableContextBar from './WikiTableContextBar';
 import WikiImageOverlay from './WikiImageOverlay';
 import WikiImageCropModal from './WikiImageCropModal';
@@ -81,6 +82,7 @@ export default function WikiPageEditor({
   const [tableModalOpen, setTableModalOpen] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [mermaidModalOpen, setMermaidModalOpen] = useState(false);
   const [activeTableCell, setActiveTableCell] = useState<HTMLTableCellElement | null>(null);
   const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
   const [cropTarget, setCropTarget] = useState<HTMLImageElement | null>(null);
@@ -278,6 +280,7 @@ export default function WikiPageEditor({
               onInsertTable={() => setTableModalOpen(true)}
               onInsertLink={() => setLinkModalOpen(true)}
               onInsertImage={() => setImageModalOpen(true)}
+              onInsertMermaid={() => setMermaidModalOpen(true)}
             />
           )}
         </>
@@ -445,6 +448,13 @@ export default function WikiPageEditor({
         onClose={() => setImageModalOpen(false)}
         onInsert={({ imageUrl, alt }) => {
           editorHandleRef.current?.insertWikiImage({ imageUrl, alt });
+        }}
+      />
+      <WikiInsertMermaidModal
+        open={mermaidModalOpen}
+        onClose={() => setMermaidModalOpen(false)}
+        onInsert={(source) => {
+          editorHandleRef.current?.insertWikiMermaid(source);
         }}
       />
       <WikiImageCropModal

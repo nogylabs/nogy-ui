@@ -8,7 +8,8 @@ import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeC
 import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
-import { workspaceBoardPath } from '../../lib/kanbanBoardViewerQuery';
+import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
+import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -77,8 +78,10 @@ export default function Layout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
+  const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
   const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
+  const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
@@ -108,6 +111,22 @@ export default function Layout() {
     window.addEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
     return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('onboardingPreview') !== '1') {
+      setOnboardingPreviewOpen(false);
+      return;
+    }
+    const env = (window as any)._env_?.REACT_APP_ENVIRONMENT as string | undefined;
+    const host = window.location.hostname;
+    const isLocal =
+      env === 'development' ||
+      env === 'self-hosted' ||
+      host === 'localhost' ||
+      host === '127.0.0.1';
+    setOnboardingPreviewOpen(isLocal);
+  }, [location.search]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -333,16 +352,24 @@ export default function Layout() {
                       <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
+                      {routeWorkspaceDetail?.type === 'PORTFOLIO' ? (
+                        <NavLink
+                          to={`/workspaces/${effectiveSelected.id}/child-workspaces`}
+                          style={({ isActive }) => linkStyle(isActive)}
+                        >
+                          <Briefcase size={16} /> Child Workspaces
+                        </NavLink>
+                      ) : null}
                       <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
                         return (
                           <NavLink
                             key={board.id}
-                            to={workspaceBoardPath(
+                            to={workspaceBoardNavPath(
                               effectiveSelected.id,
-                              board.id,
-                              board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                              board,
+                              scrumActiveSprintMap.get(board.id),
                             )}
                             style={({ isActive }) => linkStyle(isActive)}
                           >
@@ -402,10 +429,10 @@ export default function Layout() {
                     return (
                       <NavLink
                         key={board.id}
-                        to={workspaceBoardPath(
+                        to={workspaceBoardNavPath(
                           effectiveSelected.id,
-                          board.id,
-                          board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                          board,
+                          scrumActiveSprintMap.get(board.id),
                         )}
                         style={iconOnlyStyle}
                         title={board.name}
@@ -445,8 +472,12 @@ export default function Layout() {
       </div>
       <FirstSessionOnboardingModal
         mode="firstRun"
-        open={onboardingFirstRunOpen}
-        onClose={() => setOnboardingFirstRunOpen(false)}
+        open={onboardingPreviewOpen || onboardingFirstRunOpen}
+        preview={onboardingPreviewOpen}
+        onClose={() => {
+          setOnboardingPreviewOpen(false);
+          setOnboardingFirstRunOpen(false);
+        }}
       />
       <FirstSessionOnboardingModal
         mode="repeat"
@@ -458,6 +489,7 @@ export default function Layout() {
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
           workspaceSlug={effectiveSelected.slug}
+          workspaceType={effectiveSelected.type}
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
@@ -471,7 +503,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(workspaceBoardPath(effectiveSelected.id, boardId, false));
+            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
           }}
         />
       )}

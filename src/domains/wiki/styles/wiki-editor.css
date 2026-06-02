@@ -128,6 +128,33 @@
   margin-right: 0 !important;
 }
 
+/* NG-607 — mermaid source in WYSIWYG edit (render only in view mode) */
+.wiki-editor-root .ProseMirror .toastui-editor-ww-code-block[data-language='mermaid'] {
+  margin: 12px 0;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.wiki-editor-root .ProseMirror .toastui-editor-ww-code-block[data-language='mermaid'] pre {
+  margin: 0;
+  padding: 12px;
+  background: transparent;
+}
+
+.wiki-editor-root .ProseMirror .toastui-editor-ww-code-block[data-language='mermaid'] code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #101828;
+}
+
 .wiki-editor-root .toastui-editor-close-button:hover {
   background: #f9fafb !important;
 }

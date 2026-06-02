@@ -1,0 +1,145 @@
+/**
+ * NG-608 Ph3–Ph4 — mobile layout.
+ * NG-609 Ph3b — desktop left/right panel spacing (min-width 768px only).
+ * Ph4: stack black rail on top + white panel below; full viewport height; scrollable content.
+ * Desktop shell dimensions stay in onboarding-wizard-theme.ts (1100px / minHeight 550).
+ * Breakpoint matches v2 `md` (768px).
+ */
+
+@media (max-width: 767px) {
+  .ng-onboarding-wizard__overlay {
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    padding: 0 !important;
+  }
+
+  .ng-onboarding-wizard__shell {
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  /* Black section — top band (was left rail on desktop) */
+  .ng-onboarding-wizard__left-panel {
+    display: flex !important;
+    width: 100% !important;
+    flex-shrink: 0 !important;
+    border-radius: 0 !important;
+    padding: 16px 20px !important;
+    gap: 12px !important;
+    justify-content: flex-start !important;
+  }
+
+  .ng-onboarding-wizard__left-panel > div:first-child {
+    width: 100%;
+  }
+
+  .ng-onboarding-wizard__left-panel .ng-onboarding-wizard__left-logo-row {
+    margin-bottom: 12px !important;
+  }
+
+  .ng-onboarding-wizard__left-panel .ng-onboarding-wizard__steps-list {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 8px 12px !important;
+  }
+
+  .ng-onboarding-wizard__left-panel .ng-onboarding-wizard__step-label {
+    display: none !important;
+  }
+
+  .ng-onboarding-wizard__left-panel .ng-onboarding-wizard__meta-card {
+    padding: 12px !important;
+    gap: 8px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .ng-onboarding-wizard__left-panel .ng-onboarding-wizard__meta-sub {
+    display: none !important;
+  }
+
+  /* White section — fills remaining height; content scrolls, footer pinned */
+  .ng-onboarding-wizard__right-panel {
+    flex: 1 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+
+  .ng-onboarding-wizard__mobile-header {
+    display: none !important;
+  }
+
+  .ng-onboarding-wizard__content {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 24px 20px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ng-onboarding-wizard__footer {
+    flex-shrink: 0 !important;
+    padding: 16px 20px !important;
+  }
+
+  .ng-onboarding-wizard__close-btn {
+    top: 12px !important;
+    right: 12px !important;
+    color: rgba(255, 255, 255, 0.75) !important;
+    z-index: 4 !important;
+  }
+
+  .ng-onboarding-wizard__pm-desc {
+    display: none !important;
+  }
+
+  .ng-onboarding-wizard__pm-card {
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+
+  .ng-onboarding-wizard__learn-image-wrap {
+    max-height: 180px !important;
+  }
+
+  .ng-onboarding-wizard__learn-image-wrap img {
+    max-height: 180px !important;
+    object-fit: cover !important;
+  }
+
+  .ng-onboarding-wizard__content h2 {
+    font-size: 20px !important;
+  }
+
+  .ng-onboarding-wizard__content > div {
+    gap: 24px !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .ng-onboarding-wizard__close-btn {
+    color: #9ca3af !important;
+  }
+
+  .ng-onboarding-wizard__mobile-header {
+    display: none !important;
+  }
+
+  /* NG-609 Ph3b — desktop browser only (mobile rules above stay unchanged) */
+  .ng-onboarding-wizard__left-panel {
+    width: 250px !important;
+    padding: 20px !important;
+  }
+
+  .ng-onboarding-wizard__right-panel .ng-onboarding-wizard__content {
+    padding: 20px !important;
+  }
+
+  .ng-onboarding-wizard__right-panel .ng-onboarding-wizard__footer {
+    padding: 20px !important;
+  }
+}

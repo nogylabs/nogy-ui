@@ -125,18 +125,17 @@ export default function CreateWorkspaceModal({
         setUsers([]);
       }
       
-      // Fetch workspaces for parent selector
-      fetch(`${base}/api/workspaces`, { 
+      fetch(`${base}/api/workspaces/parent-candidates?type=DEVELOPMENT`, {
         credentials: 'include',
         headers,
       })
-        .then(r => {
-          if (!r.ok) throw new Error('Failed to fetch workspaces');
+        .then((r) => {
+          if (!r.ok) throw new Error('Failed to fetch parent candidates');
           return r.json();
         })
-        .then(data => setWorkspaces(Array.isArray(data) ? data : []))
-        .catch(err => {
-          console.error('Failed to fetch workspaces:', err);
+        .then((data) => setWorkspaces(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          console.error('Failed to fetch parent candidates:', err);
           setWorkspaces([]);
         });
     }

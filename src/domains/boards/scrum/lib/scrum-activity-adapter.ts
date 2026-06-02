@@ -31,6 +31,8 @@ export function activityToScrumTask(activity: ScrumActivityDto, sprintId?: strin
     priority: mapPriority(activity),
     storyPoints: activity.storyPoints ?? 0,
     status: activity.currentStatus.key,
+    activityTypeKey: activity.activityType.key,
+    reporterId: activity.reporter.id,
     sprintId,
     type: mapActivityTypeKey(activity.activityType.key),
     activityTypeIcon: activity.activityType.icon ?? null,

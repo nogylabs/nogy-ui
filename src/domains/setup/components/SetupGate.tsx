@@ -11,7 +11,7 @@ export default function SetupGate({ children }: { children?: React.ReactNode }) 
 
   useEffect(() => {
     let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | undefined;
+    let intervalId: number | undefined;
 
     const load = async (): Promise<SetupStatus | null> => {
       try {

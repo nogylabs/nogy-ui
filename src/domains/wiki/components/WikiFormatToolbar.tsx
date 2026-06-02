@@ -6,6 +6,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  GitGraph,
   Image,
   Italic,
   Link,
@@ -23,6 +24,7 @@ type Props = {
   onInsertTable: () => void;
   onInsertLink: () => void;
   onInsertImage: () => void;
+  onInsertMermaid: () => void;
 };
 
 function ToolbarButton({
@@ -59,6 +61,7 @@ export default function WikiFormatToolbar({
   onInsertTable,
   onInsertLink,
   onInsertImage,
+  onInsertMermaid,
 }: Props) {
   const run = (command: string, payload?: Record<string, unknown>) => {
     editorRef.current?.exec(command, payload);
@@ -85,6 +88,7 @@ export default function WikiFormatToolbar({
       <ToolbarButton icon={Table} label="Insert table" onClick={onInsertTable} />
       <ToolbarButton icon={Link} label="Insert link" onClick={onInsertLink} />
       <ToolbarButton icon={Image} label="Insert image" onClick={onInsertImage} />
+      <ToolbarButton icon={GitGraph} label="Insert Mermaid diagram" onClick={onInsertMermaid} />
     </div>
   );
 }

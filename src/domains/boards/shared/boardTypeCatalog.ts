@@ -31,3 +31,18 @@ export function getBoardIconComponent(type: string): LucideIcon {
   const row = BOARD_TYPE_CATALOG.find((b) => b.key === type);
   return row?.icon ?? Layout;
 }
+
+/** NG-606 — MVP1 board create policy per workspace type. */
+export function allowedBoardTypesForWorkspace(workspaceType: string | undefined): BoardTypeKey[] {
+  const t = (workspaceType || '').toUpperCase();
+  if (t === 'PORTFOLIO') return ['KANBAN'];
+  if (t === 'DEVELOPMENT' || t === 'CUSTOM') return ['KANBAN', 'SCRUM'];
+  return BOARD_TYPE_CATALOG.map((b) => b.key);
+}
+
+export function isBoardTypeAllowedForWorkspace(
+  workspaceType: string | undefined,
+  boardType: BoardTypeKey
+): boolean {
+  return allowedBoardTypesForWorkspace(workspaceType).includes(boardType);
+}

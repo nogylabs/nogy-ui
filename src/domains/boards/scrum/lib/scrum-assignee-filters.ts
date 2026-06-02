@@ -31,7 +31,7 @@ export function workspaceRosterToFilterOptions(
   }));
 }
 
-/** Assignees present on sprint-column tasks only (stable sort by display name). */
+/** Assignees present on column tasks (stable sort by display name). */
 export function buildSprintAssigneeFilterOptions(
   tasks: ScrumTask[],
   pool: UserSelectorOption[],
@@ -75,4 +75,29 @@ export function filterTasksByAssigneeAvatars(list: ScrumTask[], selectedUserIds:
 
 export function isUnassignedFilterId(id: string): boolean {
   return id === UNASSIGNED_FILTER_ID;
+}
+
+export type ScrumToolbarTaskFilters = {
+  reporterIds: string[];
+  typeKeys: string[];
+  statusKeys: string[];
+};
+
+/** Client-side reporter / type / status filters (NG-604 Q604.3 — server backlog API is search + assignee only). */
+export function filterScrumTasksByToolbar(list: ScrumTask[], filters: ScrumToolbarTaskFilters): ScrumTask[] {
+  let out = list;
+  if (filters.reporterIds.length > 0) {
+    out = out.filter((t) => t.reporterId && filters.reporterIds.includes(t.reporterId));
+  }
+  if (filters.typeKeys.length > 0) {
+    out = out.filter((t) => t.activityTypeKey && filters.typeKeys.includes(t.activityTypeKey));
+  }
+  if (filters.statusKeys.length > 0) {
+    out = out.filter((t) => filters.statusKeys.includes(t.status));
+  }
+  return out;
+}
+
+export function hasScrumToolbarTaskFilters(filters: ScrumToolbarTaskFilters): boolean {
+  return filters.reporterIds.length > 0 || filters.typeKeys.length > 0 || filters.statusKeys.length > 0;
 }

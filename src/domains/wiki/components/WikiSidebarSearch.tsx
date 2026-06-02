@@ -1,39 +1,43 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FileText, Search } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Search } from 'lucide-react';
+import GlobalSearchHitRow from '../../search/components/GlobalSearchHitRow';
+import type { GlobalSearchWikiHit } from '../../search/api/global-search-api';
+import { useDebouncedSearch } from '../../search/hooks/useDebouncedSearch';
 import { searchWikiPages, type WikiSearchHit } from '../api/wiki-attachments-api';
 
 type Props = {
   workspaceId: string;
+  workspaceName?: string;
   onSelectPage: (pageId: string) => void;
 };
 
-export default function WikiSidebarSearch({ workspaceId, onSelectPage }: Props) {
+function toGlobalWikiHit(hit: WikiSearchHit, workspaceId: string, workspaceName: string): GlobalSearchWikiHit {
+  return {
+    pageId: hit.pageId,
+    title: hit.title,
+    slug: hit.slug,
+    snippet: hit.snippet,
+    titleMatch: hit.titleMatch,
+    workspace: { id: workspaceId, name: workspaceName },
+  };
+}
+
+export default function WikiSidebarSearch({ workspaceId, workspaceName = '', onSelectPage }: Props) {
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
-  const [hits, setHits] = useState<WikiSearchHit[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  const runSearch = useCallback(async () => {
-    const trimmed = q.trim();
-    if (trimmed.length < 2) {
-      setHits([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const items = await searchWikiPages(workspaceId, trimmed);
-      setHits(items);
-    } catch {
-      setHits([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId, q]);
+  const fetchFn = useCallback(
+    (trimmed: string, signal: AbortSignal) => searchWikiPages(workspaceId, trimmed, signal),
+    [workspaceId],
+  );
 
-  useEffect(() => {
-    const t = setTimeout(() => void runSearch(), 300);
-    return () => clearTimeout(t);
-  }, [runSearch]);
+  const { loading, data: hits } = useDebouncedSearch<WikiSearchHit[]>(
+    q,
+    focused,
+    [],
+    fetchFn,
+    [workspaceId],
+  );
 
   const showDropdown = focused && q.trim().length >= 2;
 
@@ -49,7 +53,7 @@ export default function WikiSidebarSearch({ workspaceId, onSelectPage }: Props) 
         placeholder="Search pages..."
       />
       {showDropdown && (
-        <div className="wiki-search-dropdown">
+        <div className="wiki-search-dropdown" role="listbox">
           {loading && (
             <div style={{ padding: '8px 12px', fontSize: 12, color: '#667085' }}>Searching…</div>
           )}
@@ -58,22 +62,19 @@ export default function WikiSidebarSearch({ workspaceId, onSelectPage }: Props) 
           )}
           {!loading &&
             hits.slice(0, 6).map((h) => (
-              <button
+              <GlobalSearchHitRow
                 key={h.pageId}
-                type="button"
-                className="wiki-search-hit"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
+                row={{
+                  type: 'wiki',
+                  id: h.pageId,
+                  hit: toGlobalWikiHit(h, workspaceId, workspaceName),
+                }}
+                onSelect={() => {
                   onSelectPage(h.pageId);
                   setQ('');
                   setFocused(false);
                 }}
-              >
-                <FileText size={14} color="#667085" />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {h.title}
-                </span>
-              </button>
+              />
             ))}
         </div>
       )}

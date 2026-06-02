@@ -59,10 +59,7 @@ interface ActivityDetailViewProps {
   editingField: string | null;
   editValue: any;
   saveStatus: string;
-  isEditingDescription: boolean;
-  onDescriptionChange: (value: string) => void;
-  onStartEditDescription: () => void;
-  onStopEditDescription: () => void;
+  onSaveDescription: (markdown: string) => Promise<void>;
   onStartEditField: (fieldId: string, currentValue: any) => void;
   onChangeFieldValue: (value: any) => void;
   onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
@@ -84,10 +81,7 @@ export default function ActivityDetailView({
   editingField,
   editValue,
   saveStatus,
-  isEditingDescription,
-  onDescriptionChange,
-  onStartEditDescription,
-  onStopEditDescription,
+  onSaveDescription,
   onStartEditField,
   onChangeFieldValue,
   onFieldSave,
@@ -110,14 +104,11 @@ export default function ActivityDetailView({
       editingField={editingField}
       editValue={editValue}
       saveStatus={saveStatus}
-      isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
       explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
       headerActions={headerActions}
-      onDescriptionChange={onDescriptionChange}
-      onStartEditDescription={onStartEditDescription}
-      onStopEditDescription={onStopEditDescription}
+      onSaveDescription={onSaveDescription}
       onStartEditField={onStartEditField}
       onChangeFieldValue={onChangeFieldValue}
       onFieldSave={onFieldSave}

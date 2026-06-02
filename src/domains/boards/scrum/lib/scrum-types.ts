@@ -25,6 +25,10 @@ export interface ScrumTask {
   priority: 'low' | 'medium' | 'high' | 'critical';
   storyPoints: number;
   status: string;
+  /** Raw activity type key for toolbar type filter parity with Kanban. */
+  activityTypeKey?: string;
+  /** Reporter user id for toolbar reporter filter. */
+  reporterId?: string;
   sprintId?: string;
   type: 'feature' | 'bug' | 'task' | 'story';
   activityTypeIcon?: string | null;

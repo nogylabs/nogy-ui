@@ -131,7 +131,7 @@ export function createDndHandlers(deps: {
   setDraggedActivity: (a: Activity | null) => void;
   setActivities: React.Dispatch<React.SetStateAction<Activity[]>>;
   getValidTransitions: (activityId: string) => Promise<ActivityStatus[]>;
-  fetchActivities: () => void;
+  fetchActivities: (opts?: { silent?: boolean }) => void | Promise<void>;
 }): DndHandlers {
   const {
     activities, board, workspaceStatuses, validStatuses, sortBy,
@@ -231,7 +231,7 @@ export function createDndHandlers(deps: {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({ activityIds: updated.map(a => a.id) }),
-          }).finally(() => setTimeout(fetchActivities, 100));
+          }).finally(() => setTimeout(() => fetchActivities({ silent: true }), 100));
         }
       }
       return;
@@ -269,7 +269,7 @@ export function createDndHandlers(deps: {
             a.id === activity.id ? { ...a, currentStatus: canonicalStatus as any } : a
           )
         );
-        setTimeout(() => fetchActivities(), 100);
+        setTimeout(() => fetchActivities({ silent: true }), 100);
       } else {
         let error: any = null;
         try { error = await response.json(); } catch {}

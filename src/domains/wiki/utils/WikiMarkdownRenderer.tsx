@@ -1,14 +1,10 @@
-import type { ComponentProps } from 'react';
 import type { Element } from 'hast';
-import ReactMarkdown from 'react-markdown';
-import {
-  isExternalHref,
-  wikiRehypePlugins,
-  wikiRemarkPlugins,
-} from './wiki-markdown';
-import { isAllowedExternalImageSrc } from './wiki-image-markdown';
 import WikiAuthImage from '../components/WikiAuthImage';
-import { hastDataAttr, resolveWikiImageSrcForView } from './wiki-markdown-hast';
+import RichMarkdownRendererCore, {
+  hastDataAttr,
+} from '../../../shared/rich-document/renderer/RichMarkdownRendererCore';
+import { isAllowedExternalImageSrc } from './wiki-image-markdown';
+import { isInternalWikiAttachmentSrc } from './wiki-insert-markup';
 import '../styles/wiki-markdown.css';
 
 type Props = {
@@ -17,105 +13,65 @@ type Props = {
   onImageClick?: (src: string) => void;
 };
 
-export default function WikiMarkdownRenderer({ markdown, className, onImageClick }: Props) {
-  const rootClass = ['wiki-content', 'wiki-markdown-view', className].filter(Boolean).join(' ');
+function resolveWikiImageSrcForView(src: string, node: Element | undefined): string | null {
+  if (isInternalWikiAttachmentSrc(src)) return src;
 
-  const renderImg = (
-    node: Element | undefined,
-    src: string | undefined,
-    alt: string | undefined,
-    width: string | number | undefined,
-    height: string | number | undefined
-  ) => {
-    if (!src) return null;
-    const srcStr = String(src);
-    const resolved = resolveWikiImageSrcForView(srcStr, node);
-    if (!resolved) return null;
+  const persist = hastDataAttr(node, 'data-wiki-persist-src');
+  if (persist && isInternalWikiAttachmentSrc(persist)) return persist;
 
-    const cropProps = {
-      cropX: hastDataAttr(node, 'data-nogira-crop-x'),
-      cropY: hastDataAttr(node, 'data-nogira-crop-y'),
-      cropWidth: hastDataAttr(node, 'data-nogira-crop-width'),
-      cropHeight: hastDataAttr(node, 'data-nogira-crop-height'),
-    };
+  const attachmentId = hastDataAttr(node, 'data-wiki-attachment-id');
+  if (attachmentId) {
+    return `/api/wiki/attachments/${attachmentId}/download?variant=preview`;
+  }
 
-    if (resolved.startsWith('/api/wiki/attachments/')) {
-      return (
-        <WikiAuthImage
-          src={resolved}
-          alt={alt}
-          width={width}
-          height={height}
-          {...cropProps}
-          onClick={
-            onImageClick
-              ? (e) => {
-                  e.preventDefault();
-                  onImageClick(resolved);
-                }
-              : undefined
-          }
-          style={onImageClick ? { cursor: 'zoom-in' } : undefined}
-        />
-      );
-    }
-
-    if (isAllowedExternalImageSrc(resolved)) {
-      return (
-        <img
-          src={resolved}
-          alt={alt ?? ''}
-          width={width}
-          height={height}
-          loading="lazy"
-          style={{
-            maxWidth: '100%',
-            height: 'auto',
-            cursor: onImageClick ? 'zoom-in' : undefined,
-          }}
-          onClick={
-            onImageClick
-              ? (e) => {
-                  e.preventDefault();
-                  onImageClick(resolved);
-                }
-              : undefined
-          }
-        />
-      );
-    }
-
+  if (src.startsWith('blob:') || src.startsWith('data:')) {
     return null;
-  };
+  }
 
+  return src;
+}
+
+export default function WikiMarkdownRenderer({ markdown, className, onImageClick }: Props) {
   return (
-    <div className={rootClass}>
-      <ReactMarkdown
-        remarkPlugins={wikiRemarkPlugins}
-        rehypePlugins={
-          wikiRehypePlugins as unknown as ComponentProps<typeof ReactMarkdown>['rehypePlugins']
+    <RichMarkdownRendererCore
+      markdown={markdown}
+      className={className}
+      emptyPlaceholder="_Empty page_"
+      resolveImageSrcForView={resolveWikiImageSrcForView}
+      onImageClick={onImageClick}
+      renderAuthenticatedImage={({
+        resolvedSrc,
+        alt,
+        width,
+        height,
+        cropProps,
+        onImageClick: onClick,
+      }) => {
+        if (!resolvedSrc.startsWith('/api/wiki/attachments/')) {
+          return null;
         }
-        components={{
-          figure: ({ className: figureClass, children }) => (
-            <figure className={figureClass}>{children}</figure>
-          ),
-          img: ({ node, src, alt, width, height }) =>
-            renderImg(node, src, alt, width, height),
-          a: ({ href, children }) => {
-            const url = href ?? '';
-            if (isExternalHref(url)) {
-              return (
-                <a href={url} target="_blank" rel="noopener noreferrer">
-                  {children}
-                </a>
-              );
+        return (
+          <WikiAuthImage
+            src={resolvedSrc}
+            alt={alt}
+            width={width}
+            height={height}
+            {...cropProps}
+            onClick={
+              onClick
+                ? (e) => {
+                    e.preventDefault();
+                    onClick(resolvedSrc);
+                  }
+                : undefined
             }
-            return <a href={url}>{children}</a>;
-          },
-        }}
-      >
-        {markdown || '_Empty page_'}
-      </ReactMarkdown>
-    </div>
+            style={onClick ? { cursor: 'zoom-in' } : undefined}
+          />
+        );
+      }}
+    />
   );
 }
+
+// Re-export for wiki-editor-image-hydrate consumers
+export { hastDataAttr, resolveWikiImageSrcForView };

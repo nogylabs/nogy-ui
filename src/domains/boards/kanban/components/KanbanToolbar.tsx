@@ -35,7 +35,7 @@ export interface KanbanToolbarProps {
   onShare: () => void;
   boardActivityFilter: string;
   onBoardActivityFilterChange: (value: string) => void;
-  /** Same catalog as `/home/search` (`GET /api/search/options`). */
+  /** Same catalog as `/home/search` for users; types/statuses workspace-scoped (NG-604 Ph7). */
   filterUsers: UserSelectorOption[];
   filterTypes: ActivityTypeTagOption[];
   filterStatuses: StatusTagOption[];
@@ -57,6 +57,8 @@ export interface KanbanToolbarProps {
   /** Hide Sort when Active Sprint uses Kanban canvas only — still show for backlog/metrics filtering context. */
   hideSortControl?: boolean;
   toolbarExtra?: ReactNode;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
 }
 
 export default function KanbanToolbar({
@@ -89,6 +91,8 @@ export default function KanbanToolbar({
   onScrumViewModeChange,
   hideSortControl = false,
   toolbarExtra,
+  hasActiveFilters = false,
+  onClearFilters,
 }: KanbanToolbarProps) {
   const scrumModes: { key: ScrumViewMode; label: string }[] = [
     { key: 'backlog', label: 'Backlog' },
@@ -293,7 +297,10 @@ export default function KanbanToolbar({
           />
         </div>
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {hasActiveFilters && onClearFilters ? (
+            <ActionButton text="Clear filters" color="gray" onClick={onClearFilters} />
+          ) : null}
           <ActionButton
             text="Open in Search"
             icon={ExternalLink}

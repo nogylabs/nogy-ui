@@ -8,6 +8,9 @@ export type SearchUrlState = {
   reporterIds: string;
   typeKeys: string;
   statusKeys: string;
+  statusCategories: string;
+  duePreset: string;
+  openOnly: string;
 };
 
 export const SEARCH_URL_DEFAULTS: SearchUrlState = {
@@ -20,6 +23,9 @@ export const SEARCH_URL_DEFAULTS: SearchUrlState = {
   reporterIds: '',
   typeKeys: '',
   statusKeys: '',
+  statusCategories: '',
+  duePreset: '',
+  openOnly: '',
 };
 
 function splitCsvTokens(raw: string): string[] {
@@ -44,9 +50,15 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     reporterParts = [...reporterParts, reporterSingular];
   }
 
+  const qRaw = get('q');
+  const sortRaw = params.get('sort');
+  const sort =
+    sortRaw ||
+    (qRaw.trim().length >= 2 ? 'relevance:desc' : SEARCH_URL_DEFAULTS.sort);
+
   return {
-    q: get('q'),
-    sort: params.get('sort') || SEARCH_URL_DEFAULTS.sort,
+    q: qRaw,
+    sort,
     pageSize: params.get('pageSize') || SEARCH_URL_DEFAULTS.pageSize,
     cursor: get('cursor'),
     workspaceIds: get('workspaceIds'),
@@ -54,6 +66,9 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     reporterIds: reporterParts.join(','),
     typeKeys: get('typeKeys'),
     statusKeys: get('statusKeys'),
+    statusCategories: get('statusCategories'),
+    duePreset: get('duePreset'),
+    openOnly: get('openOnly'),
   };
 }
 

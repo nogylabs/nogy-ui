@@ -163,7 +163,9 @@ function KanbanColumn({
           const c = resolveBoardColumnColor(column);
           return c ? `4px solid ${c}` : '1px solid #EAECF0';
         })(),
-        border: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderRight: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderBottom: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderLeft: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
         boxSizing: 'border-box',
       }}
     >

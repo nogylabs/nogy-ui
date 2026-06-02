@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../../shared/components/StatusLabel';
+import ActivityOptionalColumnCell from '../ActivityOptionalColumnCell';
+import type { ActivityOptionalColumnFields } from '../../lib/activityTableColumns';
+import { activityTableMinWidth } from '../../lib/activityTableLayout';
 
-type ActivityRow = {
+type ActivityRow = ActivityOptionalColumnFields & {
   id: string;
   key: string;
   summary: string;
@@ -68,9 +71,11 @@ export default function SearchTable({
     return base;
   }, [columns]);
 
+  const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
+
   return (
     <div style={tableContainerStyle}>
-      <table style={tableStyle}>
+      <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
             <th style={{ ...tableHeaderStyle, width: 42, padding: '10px 10px' }}>
@@ -109,6 +114,8 @@ export default function SearchTable({
                     ...tableHeaderStyle,
                     cursor: isSortable ? 'pointer' : 'default',
                     userSelect: 'none',
+                    whiteSpace: 'nowrap',
+                    minWidth: 96,
                   }}
                   onClick={() => {
                     if (!isSortable) return;
@@ -212,12 +219,14 @@ export default function SearchTable({
                     case 'Updated':
                       cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.updatedAt)}</span>;
                       break;
-                    default:
-                      cell = <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    default: {
+                      const optional = <ActivityOptionalColumnCell column={col} activity={a} />;
+                      cell = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    }
                   }
 
                   return (
-                    <td key={col} style={tableCellStyle}>
+                    <td key={col} style={{ ...tableCellStyle, whiteSpace: 'nowrap' }}>
                       {cell}
                     </td>
                   );
@@ -254,15 +263,20 @@ const columnToSortKey: Record<string, string> = {
   Assignee: 'assignee',
   Reporter: 'reporter',
   Updated: 'updatedAt',
+  'Due date': 'dueDate',
+  'Start Date': 'startDate',
+  Completed: 'completedAt',
 };
 
 const tableContainerStyle: React.CSSProperties = {
   width: '100%',
-  overflow: 'auto',
+  overflowX: 'auto',
+  overflowY: 'visible',
 };
 
 const tableStyle: React.CSSProperties = {
-  width: '100%',
+  width: 'max-content',
+  minWidth: '100%',
   borderCollapse: 'separate',
   borderSpacing: 0,
 };

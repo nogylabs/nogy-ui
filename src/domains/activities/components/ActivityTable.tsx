@@ -3,9 +3,12 @@ import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical }
 import StatusLabel from '../../../shared/components/StatusLabel';
 import LucideGlyph from '../../../shared/components/LucideGlyph';
 import UserBadge from '../../../shared/components/UserBadge';
+import ActivityOptionalColumnCell from './ActivityOptionalColumnCell';
+import type { ActivityOptionalColumnFields } from '../lib/activityTableColumns';
+import { activityTableMinWidth } from '../lib/activityTableLayout';
 import { createPortal } from 'react-dom';
 
-type Activity = {
+type Activity = ActivityOptionalColumnFields & {
   id: string;
   key: string;
   summary: string;
@@ -179,9 +182,11 @@ export default function ActivityTable({
     );
   }, [openMenuForId, menuPos, onCloneClick, onDeleteClick]);
 
+  const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
+
   return (
     <div style={tableContainerStyle}>
-      <table style={tableStyle}>
+      <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
             {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
@@ -195,7 +200,7 @@ export default function ActivityTable({
               />
             </th>
             {displayColumns.map((col) => (
-              <th key={col} style={tableHeaderStyle}>{col}</th>
+              <th key={col} style={{ ...tableHeaderStyle, whiteSpace: 'nowrap', minWidth: 96 }}>{col}</th>
             ))}
             <th style={{ ...tableHeaderStyle, width: 44, padding: '10px 8px' }}></th>
           </tr>
@@ -396,14 +401,16 @@ export default function ActivityTable({
                         </span>
                       );
                       break;
-                    default:
-                      cellContent = <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    default: {
+                      const optional = <ActivityOptionalColumnCell column={col} activity={activity} />;
+                      cellContent = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    }
                   }
                   
                   return (
                     <td 
                       key={col} 
-                      style={tableCellStyle}
+                      style={{ ...tableCellStyle, whiteSpace: 'nowrap' }}
                       onClick={() => onActivityClick(activity.id)}
                     >
                       {cellContent}
@@ -450,8 +457,8 @@ export default function ActivityTable({
   );
 }
 
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible' };
-const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', minWidth: '100%' };
+const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible', width: '100%' };
+const tableStyle: React.CSSProperties = { width: 'max-content', minWidth: '100%', borderCollapse: 'collapse' };
 const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
 const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
 const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };

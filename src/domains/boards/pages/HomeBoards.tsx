@@ -14,6 +14,8 @@ import { getToken } from '../../../shared/lib/auth';
 import BoardSettingsModal from '../kanban/components/BoardSettingsModal';
 import BoardEntityCard, { type BoardEntityCardBoard } from '../shared/components/BoardEntityCard';
 import { BOARD_TYPE_CATALOG, type BoardTypeKey } from '../shared/boardTypeCatalog';
+import { workspaceBoardNavPath } from '../scrum/lib/scrum-board-url';
+import { useScrumBoardActiveSprintMap } from '../scrum/hooks/useScrumBoardActiveSprintMap';
 
 type SettingsBoard = {
   id: string;
@@ -45,6 +47,7 @@ type HubBoardsApiPage = {
 export default function HomeBoards() {
   const navigate = useNavigate();
   const [boards, setBoards] = useState<BoardEntityCardBoard[]>([]);
+  const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
   const [favoriteBoardIds, setFavoriteBoardIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -285,7 +288,12 @@ export default function HomeBoards() {
                     onClone: () => cloneBoard(b.id),
                     onDelete: () => setDeleteTarget(b),
                   }}
-                  onClick={() => wsId && navigate(`/workspaces/${wsId}/boards/${b.id}`)}
+                  onClick={() =>
+                    wsId &&
+                    navigate(
+                      workspaceBoardNavPath(wsId, b, scrumActiveSprintMap.get(b.id)),
+                    )
+                  }
                 />
               );
             })}
