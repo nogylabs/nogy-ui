@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthPageLayout from '../components/auth/AuthPageLayout';
 import { authInput, authButton } from '../components/auth/AuthStyles';
@@ -36,6 +36,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const gameToken = searchParams.get('game')?.trim().toUpperCase() || null;
+  const registerHref = gameToken ? `/register?game=${encodeURIComponent(gameToken)}` : '/register';
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,6 +67,10 @@ export default function Login() {
       localStorage.setItem('token', data.token);
     }
     
+    if (gameToken) {
+      navigate(`/challenges/join/${gameToken}`, { replace: true });
+      return;
+    }
     navigate('/home', { replace: true });
   };
 
@@ -83,7 +90,7 @@ export default function Login() {
             Forgot Password?
           </Link>
           <span>
-            No account? <Link to="/register" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Register</Link>
+            No account? <Link to={registerHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Register</Link>
           </span>
         </div>
       }

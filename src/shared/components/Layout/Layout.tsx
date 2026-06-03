@@ -7,6 +7,7 @@ import CreateBoardModal from '../../../domains/boards/shared/components/CreateBo
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
+import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
@@ -467,6 +468,7 @@ export default function Layout() {
               it.
             </div>
           ) : null}
+          <ChallengePlayOverlay />
           <Outlet />
         </main>
       </div>

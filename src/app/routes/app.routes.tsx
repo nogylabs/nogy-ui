@@ -61,6 +61,11 @@ import AdminRoute from '../../domains/identity/components/AdminRoute';
 import RootRedirect from '../../domains/identity/components/RootRedirect';
 import SetupGate from '../../domains/setup/components/SetupGate';
 import Setup from '../../domains/setup/pages/Setup';
+import ChallengeAdminListPage from '../../domains/challenge/pages/ChallengeAdminListPage';
+import ChallengeAdminEditPage from '../../domains/challenge/pages/ChallengeAdminEditPage';
+import ChallengePresenterPage from '../../domains/challenge/pages/ChallengePresenterPage';
+import ChallengeJoinPage from '../../domains/challenge/pages/ChallengeJoinPage';
+import ChallengeWaitingPage from '../../domains/challenge/pages/ChallengeWaitingPage';
 
 function RedirectReportToInsights() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -81,6 +86,7 @@ export default function AppRoutes() {
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/activate/:token" element={<Activate />} />
       <Route path="/forbidden" element={<Forbidden />} />
+      <Route path="/challenges/join/:joinToken" element={<ChallengeJoinPage />} />
 
       {/* Protected routes (any authenticated user) */}
       <Route element={<PrivateRoute />}>
@@ -109,6 +115,7 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
           <Route path="/account" element={<ManageAccount />} />
+          <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
         </Route>
       </Route>
 
@@ -148,6 +155,9 @@ export default function AppRoutes() {
           <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
           <Route path="/settings/activity-flow-schemes/:id" element={<FlowSchemeBuilder />} />
           <Route path="/settings/permission-schemes" element={<PermissionSchemes />} />
+          <Route path="/settings/challenges" element={<ChallengeAdminListPage />} />
+          <Route path="/settings/challenges/:id/present" element={<ChallengePresenterPage />} />
+          <Route path="/settings/challenges/:id" element={<ChallengeAdminEditPage />} />
         </Route>
       </Route>
       </Route>

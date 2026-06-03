@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks } from 'lucide-react';
+import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2 } from 'lucide-react';
+import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
@@ -29,6 +30,7 @@ export default function Topbar({
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
   const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
+  const [joinChallengeModalOpen, setJoinChallengeModalOpen] = useState(false);
   const navigate = useNavigate();
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
@@ -166,6 +168,16 @@ export default function Topbar({
               <div style={menuItem} onClick={() => handleProfileClick('/account')}>
                 <User size={16} /> Manage Account
               </div>
+              <div
+                style={menuItem}
+                onClick={() => {
+                  setProfileOpen(false);
+                  setSettingsOpen(false);
+                  setJoinChallengeModalOpen(true);
+                }}
+              >
+                <Gamepad2 size={16} /> Challenges
+              </div>
               <div style={menuDivider} />
               {onOpenOnboardingTasks ? (
                 <div
@@ -194,6 +206,11 @@ export default function Topbar({
         onCreated={() => {
           setCreateWorkspaceModalOpen(false);
         }}
+      />
+
+      <JoinChallengeByCodeModal
+        isOpen={joinChallengeModalOpen}
+        onClose={() => setJoinChallengeModalOpen(false)}
       />
 
       <CreateActivityModal

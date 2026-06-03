@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 
@@ -75,6 +75,10 @@ export default function SettingsLayout() {
             <NavLink to="/settings/users" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Manage Users">
               <Users size={18} />
               {!collapsed && <span>Manage Users</span>}
+            </NavLink>
+            <NavLink to="/settings/challenges" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Challenges">
+              <Trophy size={18} />
+              {!collapsed && <span>Challenges</span>}
             </NavLink>
             <NavLink to="/settings/access-requests" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Access Requests">
               <UserPlus size={18} />

@@ -276,62 +276,16 @@ export default function ManageUsers() {
   );
 }
 
-const createBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '10px 16px',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  border: 'none',
-  cursor: 'pointer',
-};
-
-const tableContainerStyle: React.CSSProperties = {
-  border: '1px solid #EAECF0',
-  borderRadius: 12,
-  overflow: 'hidden',
-  marginTop: 20,
-};
-
-const tableStyle: React.CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-};
-
-const headerRowStyle: React.CSSProperties = {
-  background: '#F9FAFB',
-  borderBottom: '1px solid #EAECF0',
-};
-
-const headerCellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#667085',
-  textAlign: 'left',
-};
-
-const rowStyle: React.CSSProperties = {
-  borderBottom: '1px solid #EAECF0',
-};
-
-const cellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  fontSize: 14,
-  color: '#344054',
-};
-
-const badgeStyle: React.CSSProperties = {
-  padding: '4px 10px',
-  borderRadius: 6,
-  fontSize: 12,
-  fontWeight: 500,
-  display: 'inline-block',
-};
+import {
+  settingsBadgeStyle as badgeStyle,
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
 
 
 const overlayStyle: React.CSSProperties = {
