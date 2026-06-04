@@ -48,9 +48,13 @@ function lifecycleStatusLabel(user: User): { text: string; bg: string; color: st
   return { text: 'Active', bg: '#ECFDF5', color: '#027A48' };
 }
 
+function displayFullName(user: User): string {
+  return user.fullName?.trim() || '—';
+}
+
 function displayEmail(user: User): string {
   if (user.lifecycleStatus === 'ANONYMIZED') {
-    return user.fullName?.trim() || 'Deleted User';
+    return '—';
   }
   return user.email || '—';
 }
@@ -283,6 +287,7 @@ export default function ManageUsers() {
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={headerCellStyle}>Full name</th>
                 <th style={headerCellStyle}>Email</th>
                 <th style={headerCellStyle}>Role</th>
                 <th style={headerCellStyle}>Status</th>
@@ -302,7 +307,10 @@ export default function ManageUsers() {
                 return (
                   <tr key={user.id} style={rowDimmed ? { ...rowStyle, opacity: 0.72 } : rowStyle}>
                     <td style={cellStyle}>
-                      <div style={{ fontWeight: 500, color: '#111827' }}>{displayEmail(user)}</div>
+                      <div style={{ fontWeight: 500, color: '#111827' }}>{displayFullName(user)}</div>
+                    </td>
+                    <td style={cellStyle}>
+                      <div style={{ color: '#475467' }}>{displayEmail(user)}</div>
                     </td>
                     <td style={cellStyle}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

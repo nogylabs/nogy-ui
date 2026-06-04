@@ -12,6 +12,7 @@ interface EditUserModalProps {
   user: {
     id: string;
     email: string | null;
+    fullName?: string | null;
     globalRole: string;
     emailVerified: boolean;
     isAccountEnabled?: boolean;
@@ -21,6 +22,7 @@ interface EditUserModalProps {
 }
 
 export default function EditUserModal({ isOpen, onClose, onUpdated, user }: EditUserModalProps) {
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>('USER');
   const [isActive, setIsActive] = useState(true);
@@ -38,6 +40,7 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
 
   useEffect(() => {
     if (user) {
+      setFullName(user.fullName?.trim() || '');
       setEmail(user.email || '');
       setRole((user.globalRole as 'USER' | 'ADMIN' | 'SYSTEM_ADMIN') || 'USER');
       setIsActive(user.emailVerified);
@@ -92,6 +95,7 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const body: Record<string, unknown> = {
+        fullName: fullName.trim(),
         email,
         globalRole: role,
         emailVerified: isActive,
@@ -144,6 +148,17 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
 
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
           {error && <div style={errorStyle}>{error}</div>}
+
+          <div>
+            <label style={labelStyle}>Full name</label>
+            <input
+              type="text"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Display name"
+              style={inputStyle}
+            />
+          </div>
 
           <div>
             <label style={labelStyle}>Email *</label>
