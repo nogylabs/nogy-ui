@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
+import { USER_ORIGIN_OPTIONS, type UserOriginValue } from '../lib/user-origin-labels';
 
 type PasswordOption = 'none' | 'password' | 'email';
 
@@ -15,6 +16,7 @@ interface EditUserModalProps {
     emailVerified: boolean;
     isAccountEnabled?: boolean;
     lifecycleStatus?: 'ACTIVE' | 'ARCHIVED' | 'ANONYMIZED';
+    origin?: string;
   } | null;
 }
 
@@ -27,8 +29,10 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
   const [smtpEnabled, setSmtpEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [origin, setOrigin] = useState<UserOriginValue>('ADMIN_CREATED');
 
   const currentUser = getCurrentUser();
+  const isSystemAdmin = currentUser?.globalRole === 'SYSTEM_ADMIN';
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isEditingAdminUser = user?.globalRole === 'ADMIN';
 
@@ -40,6 +44,10 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
       setPassword('');
       setPasswordOption('none');
       setError('');
+      const o = user.origin as UserOriginValue | undefined;
+      setOrigin(
+        o && USER_ORIGIN_OPTIONS.some((opt) => opt.value === o) ? o : 'ADMIN_CREATED',
+      );
     }
   }, [user]);
 
@@ -94,6 +102,9 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
       }
       if (passwordOption === 'email') {
         body.sendEmail = true;
+      }
+      if (isSystemAdmin) {
+        body.origin = origin;
       }
 
       const response = await fetch(`${base}/api/system/users/${user.id}`, {
@@ -177,6 +188,30 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
             <label htmlFor="editIsActive" style={{ fontSize: 14, cursor: 'pointer' }}>
               Active (Email Verified)
             </label>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Source of creation</label>
+            {isSystemAdmin ? (
+              <select
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value as UserOriginValue)}
+                style={inputStyle}
+              >
+                {USER_ORIGIN_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                readOnly
+                value={USER_ORIGIN_OPTIONS.find((o) => o.value === origin)?.label ?? origin}
+                style={{ ...inputStyle, background: '#F9FAFB', color: '#667085' }}
+              />
+            )}
           </div>
 
           <div style={radioGroupStyle}>

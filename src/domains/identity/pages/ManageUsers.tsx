@@ -7,6 +7,7 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { showToast } from '../../../shared/components/toast';
+import { userOriginLabel } from '../lib/user-origin-labels';
 
 type LifecycleTab = 'ALL' | 'ACTIVE' | 'ARCHIVED';
 
@@ -123,7 +124,8 @@ export default function ManageUsers() {
     return users.filter((u) => {
       const email = (u.email || '').toLowerCase();
       const name = (u.fullName || '').toLowerCase();
-      return email.includes(q) || name.includes(q);
+      const origin = userOriginLabel(u.origin).toLowerCase();
+      return email.includes(q) || name.includes(q) || origin.includes(q);
     });
   }, [searchQuery, users]);
 
@@ -284,6 +286,7 @@ export default function ManageUsers() {
                 <th style={headerCellStyle}>Email</th>
                 <th style={headerCellStyle}>Role</th>
                 <th style={headerCellStyle}>Status</th>
+                <th style={headerCellStyle}>Source</th>
                 <th style={headerCellStyle}>Created</th>
                 <th style={{ ...headerCellStyle, textAlign: 'right' }}>Actions</th>
               </tr>
@@ -324,6 +327,9 @@ export default function ManageUsers() {
                     </td>
                     <td style={cellStyle}>
                       <span style={{ ...badgeStyle, background: status.bg, color: status.color }}>{status.text}</span>
+                    </td>
+                    <td style={cellStyle}>
+                      <span style={{ fontSize: 13, color: '#475467' }}>{userOriginLabel(user.origin)}</span>
                     </td>
                     <td style={cellStyle}>{new Date(user.createdAt).toLocaleDateString()}</td>
                     <td style={{ ...cellStyle, textAlign: 'right' }}>
