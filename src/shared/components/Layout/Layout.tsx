@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
@@ -8,7 +8,9 @@ import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeC
 import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
-import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
+import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, refreshCurrentUserFromServer } from '../../lib/auth';
+import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
+import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 
@@ -83,6 +85,7 @@ export default function Layout() {
   const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
+  const wizardOffBootstrapRef = useRef(false);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
@@ -100,18 +103,50 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
-    const sync = () => {
+    void refreshCurrentUserFromServer();
+  }, []);
+
+  useEffect(() => {
+    const syncFirstRunModal = () => {
       const u = getCurrentUser();
       if (!u) {
         setOnboardingFirstRunOpen(false);
         return;
       }
-      setOnboardingFirstRunOpen(u.onboardingFirstRunCompleted !== true);
+      const wizardEnabled = u.instance?.enableOnboardingWizard !== false;
+      setOnboardingFirstRunOpen(wizardEnabled && u.onboardingFirstRunCompleted !== true);
     };
-    sync();
-    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
-    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
+    syncFirstRunModal();
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, syncFirstRunModal);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, syncFirstRunModal);
   }, []);
+
+  useEffect(() => {
+    if (onboardingPreviewOpen) return;
+
+    const u = getCurrentUser();
+    if (!u) return;
+    if (u.instance?.enableOnboardingWizard !== false) return;
+    if (u.onboardingFirstRunRedirected) return;
+    if (wizardOffBootstrapRef.current) return;
+
+    wizardOffBootstrapRef.current = true;
+    void (async () => {
+      try {
+        const result = await runWizardOffFirstLoginBootstrap(navigate);
+        if (result) {
+          await refreshCurrentUserFromServer();
+        }
+      } catch (e) {
+        console.error('Wizard-off onboarding bootstrap failed', e);
+      } finally {
+        const refreshed = getCurrentUser();
+        if (!refreshed?.onboardingFirstRunRedirected) {
+          wizardOffBootstrapRef.current = false;
+        }
+      }
+    })();
+  }, [navigate, onboardingPreviewOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -449,7 +484,18 @@ export default function Layout() {
         )}
       </aside>
       <div style={{ display: 'grid', gridTemplateRows: '56px 1fr' }}>
-        <Topbar sidebarCollapsed={sidebarCollapsed} onOpenOnboardingTasks={() => setOnboardingRepeatOpen(true)} />
+        <Topbar
+          sidebarCollapsed={sidebarCollapsed}
+          onLaunchOnboarding={() => setOnboardingRepeatOpen(true)}
+          onOpenOnboardingTasks={() => {
+            void navigateToOnboardingMissionsBoard(navigate).catch((e) => {
+              showToast({
+                variant: 'red',
+                message: e instanceof Error ? e.message : 'Could not open onboarding tasks',
+              });
+            });
+          }}
+        />
         <main style={{ overflow: 'auto', background: '#fff' }}>
           {effectiveSelected?.lifecycleStatus === 'ARCHIVED' &&
           location.pathname.startsWith('/workspaces/') ? (

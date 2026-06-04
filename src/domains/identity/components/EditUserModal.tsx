@@ -10,10 +10,11 @@ interface EditUserModalProps {
   onUpdated?: () => void;
   user: {
     id: string;
-    email: string;
+    email: string | null;
     globalRole: string;
     emailVerified: boolean;
     isAccountEnabled?: boolean;
+    lifecycleStatus?: 'ACTIVE' | 'ARCHIVED' | 'ANONYMIZED';
   } | null;
 }
 
@@ -33,7 +34,7 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
 
   useEffect(() => {
     if (user) {
-      setEmail(user.email);
+      setEmail(user.email || '');
       setRole((user.globalRole as 'USER' | 'ADMIN' | 'SYSTEM_ADMIN') || 'USER');
       setIsActive(user.emailVerified);
       setPassword('');
@@ -241,12 +242,18 @@ export default function EditUserModal({ isOpen, onClose, onUpdated, user }: Edit
           )}
 
           <div style={{ padding: '12px 0', borderTop: '1px solid #EAECF0' }}>
-            <span style={{ ...labelStyle, marginBottom: 4 }}>Login allowed</span>
-            <p style={{ margin: 0, fontSize: 14, color: user.isAccountEnabled === false ? '#B42318' : '#027A48' }}>
-              {user.isAccountEnabled === false ? 'Disabled — user cannot sign in' : 'Enabled'}
+            <span style={{ ...labelStyle, marginBottom: 4 }}>Lifecycle</span>
+            <p style={{ margin: 0, fontSize: 14, color: '#344054' }}>
+              {user.lifecycleStatus === 'ANONYMIZED'
+                ? 'Anonymized — account deleted, history preserved'
+                : user.lifecycleStatus === 'ARCHIVED'
+                  ? 'Archived — cannot sign in until restored'
+                  : user.emailVerified
+                    ? 'Active'
+                    : 'Active (pending email verification)'}
             </p>
             <p style={{ margin: '6px 0 0', fontSize: 12, color: '#667085' }}>
-              Use the account toggle in the Actions column on Manage Users to change this (you cannot disable your own account).
+              Use archive, restore, or delete on Manage Users to change lifecycle (not available on your own row).
             </p>
           </div>
 

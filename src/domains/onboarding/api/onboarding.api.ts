@@ -16,6 +16,7 @@ export type OnboardingProfileDto = {
   priorPmTool?: string | null;
   catalogVersion: number;
   completedFirstRunAt: string | null;
+  onboardingFirstRunRedirectedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -153,6 +154,39 @@ export async function postCompleteOnboardingFirstRun(): Promise<void> {
     credentials: 'include',
   });
   if (!res.ok) throw new Error('Failed to complete onboarding');
+}
+
+export type WizardOffBootstrapResponse = {
+  skipped: boolean;
+  reason?: string;
+  workspaceId?: string;
+  defaultKanbanBoardId?: string | null;
+  onboardingFirstRunRedirected?: boolean;
+};
+
+export async function postWizardOffBootstrap(): Promise<WizardOffBootstrapResponse> {
+  const res = await fetch(`${apiBase()}/api/onboarding/wizard-off-bootstrap`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as WizardOffBootstrapResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Wizard-off onboarding bootstrap failed');
+  }
+  return data;
+}
+
+export async function postMarkFirstRunRedirected(): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/onboarding/mark-first-run-redirected`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error || 'Failed to record onboarding redirect');
+  }
 }
 
 export async function patchCurrentUserProfile(body: { fullName?: string }): Promise<void> {

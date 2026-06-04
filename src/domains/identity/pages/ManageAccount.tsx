@@ -6,6 +6,7 @@ import { refreshCurrentUserFromServer, IDENTITY_USER_UPDATED_EVENT } from '../..
 import { showToast } from '../../../shared/components/toast';
 import AccountSidebar from '../components/account/AccountSidebar';
 import ChangePasswordModal from '../components/account/ChangePasswordModal';
+import DeleteAccountModal from '../components/account/DeleteAccountModal';
 import ModalShell from '../components/account/ModalShell';
 import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipTable';
 import PersonalAccessTokensSection from '../components/account/PersonalAccessTokensSection';
@@ -28,9 +29,10 @@ type UserProfile = {
   updatedAt?: string;
   avatarFileId?: string | null;
   avatarUrl?: string | null;
+  canDeleteAccount?: boolean;
 };
 
-type ModalKind = 'name' | 'timezone' | 'password' | 'avatar' | null;
+type ModalKind = 'name' | 'timezone' | 'password' | 'avatar' | 'delete-account' | null;
 
 const TIMEZONES = [
   'UTC',
@@ -384,11 +386,6 @@ export default function ManageAccount() {
                     title="Email address"
                     hint="Used to sign in and receive notifications"
                     value={profile.email}
-                    footer={
-                      <p style={{ fontSize: 12, color: '#667085', margin: '8px 0 0' }}>
-                        Email change is deferred to a later release (Phase B / product decision).
-                      </p>
-                    }
                   />
                   <IdentityCard
                     title="Password"
@@ -400,6 +397,28 @@ export default function ManageAccount() {
                     }
                   />
                 </div>
+
+                {profile.canDeleteAccount ? (
+                  <div
+                    style={{
+                      marginTop: 20,
+                      paddingTop: 20,
+                      borderTop: '1px solid #EAECF0',
+                    }}
+                  >
+                    <div style={{ fontSize: 14, fontWeight: 600, color: '#111827', marginBottom: 4 }}>
+                      Delete account
+                    </div>
+                    <p style={{ fontSize: 13, color: '#667085', margin: '0 0 12px', lineHeight: 1.45 }}>
+                      Permanently remove your access. Your contributions and audit history stay in the workspace.
+                    </p>
+                    <ActionButton
+                      text="Delete account"
+                      color="danger"
+                      onClick={() => setModal('delete-account')}
+                    />
+                  </div>
+                ) : null}
               </div>
             </CardShell>
 
@@ -490,6 +509,8 @@ export default function ManageAccount() {
       )}
 
       {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)} />}
+
+      {modal === 'delete-account' && <DeleteAccountModal onClose={() => setModal(null)} />}
 
       {modal === 'avatar' && (
         <ModalShell title="Profile photo" onClose={closeModal} footer={avatarModalFooter}>
