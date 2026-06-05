@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation,
+  Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation, Pencil,
 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
@@ -15,17 +15,21 @@ const tabs: { id: WhiteboardFilterTab; label: string }[] = [
   { id: 'starred', label: 'Starred' },
 ];
 
+type NameModalMode = 'create' | 'edit';
+
 export default function WhiteboardListPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
   const {
     boards, loading, error, caps, search, setSearch, activeTab, setActiveTab,
-    starredCount, toggleStar, create, remove,
+    starredCount, toggleStar, create, remove, rename,
   } = useWhiteboardList(workspaceId);
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [nameModalMode, setNameModalMode] = useState<NameModalMode>('create');
+  const [nameModalTargetId, setNameModalTargetId] = useState<string | null>(null);
+  const [nameValue, setNameValue] = useState('');
+  const [nameModalSaving, setNameModalSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
@@ -33,19 +37,46 @@ export default function WhiteboardListPage() {
   const canEdit = caps.canEditWhiteboard !== false;
   const canManage = caps.canManageWhiteboard === true;
 
-  const handleCreate = async () => {
-    if (!newName.trim() || !workspaceId) return;
-    setCreating(true);
+  const openCreateModal = () => {
+    setNameModalMode('create');
+    setNameModalTargetId(null);
+    setNameValue('');
+    setNameModalOpen(true);
+  };
+
+  const openEditModal = (id: string, title: string) => {
+    setNameModalMode('edit');
+    setNameModalTargetId(id);
+    setNameValue(title);
+    setNameModalOpen(true);
+    setMenuOpenId(null);
+  };
+
+  const closeNameModal = () => {
+    if (nameModalSaving) return;
+    setNameModalOpen(false);
+    setNameModalTargetId(null);
+    setNameValue('');
+  };
+
+  const handleNameModalSubmit = async () => {
+    if (!nameValue.trim() || !workspaceId) return;
+    setNameModalSaving(true);
     try {
-      const board = await create(newName.trim());
-      setCreateOpen(false);
-      setNewName('');
-      showToast({ variant: 'green', title: 'Whiteboard created' });
-      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+      if (nameModalMode === 'create') {
+        const board = await create(nameValue.trim());
+        closeNameModal();
+        showToast({ variant: 'green', title: 'Whiteboard created' });
+        navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+      } else if (nameModalTargetId) {
+        await rename(nameModalTargetId, nameValue.trim());
+        closeNameModal();
+        showToast({ variant: 'green', title: 'Whiteboard renamed' });
+      }
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Create failed' });
+      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Save failed' });
     } finally {
-      setCreating(false);
+      setNameModalSaving(false);
     }
   };
 
@@ -72,6 +103,13 @@ export default function WhiteboardListPage() {
     }
   };
 
+  useEffect(() => {
+    if (!menuOpenId) return;
+    const close = () => setMenuOpenId(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [menuOpenId]);
+
   if (caps.canViewWhiteboard === false) {
     return (
       <div style={{ padding: 32, color: '#667085', fontSize: 14 }}>
@@ -79,6 +117,8 @@ export default function WhiteboardListPage() {
       </div>
     );
   }
+
+  const showCardMenu = canEdit || canManage;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#FFFFFF' }}>
@@ -91,7 +131,7 @@ export default function WhiteboardListPage() {
             </p>
           </div>
           {canEdit ? (
-            <ActionButton text="New Whiteboard" icon={Plus} color="black" onClick={() => setCreateOpen(true)} />
+            <ActionButton text="New Whiteboard" icon={Plus} color="black" onClick={openCreateModal} />
           ) : null}
         </div>
 
@@ -155,7 +195,7 @@ export default function WhiteboardListPage() {
             </p>
             {!search && canEdit ? (
               <div style={{ marginTop: 16 }}>
-                <ActionButton text="Create your first whiteboard" icon={Plus} color="black" onClick={() => setCreateOpen(true)} />
+                <ActionButton text="Create your first whiteboard" icon={Plus} color="black" onClick={openCreateModal} />
               </div>
             ) : null}
           </div>
@@ -168,7 +208,7 @@ export default function WhiteboardListPage() {
             {canEdit ? (
               <button
                 type="button"
-                onClick={() => setCreateOpen(true)}
+                onClick={openCreateModal}
                 style={{
                   height: 208, borderRadius: 12, border: '2px dashed #D0D5DD', background: 'transparent',
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -220,15 +260,15 @@ export default function WhiteboardListPage() {
                       type="button"
                       onClick={(e) => handleToggleStar(board.id, e)}
                       style={{
-                        position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: '50%',
+                        position: 'absolute', top: 10, right: showCardMenu ? 44 : 10, width: 28, height: 28, borderRadius: '50%',
                         border: 'none', background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                       }}
                     >
                       <Star size={14} fill={board.starred ? '#FBBF24' : 'none'} color={board.starred ? '#FBBF24' : '#6B7280'} />
                     </button>
 
-                    {canManage ? (
-                      <div style={{ position: 'absolute', top: 10, right: 44 }}>
+                    {showCardMenu ? (
+                      <div style={{ position: 'absolute', top: 10, right: 10 }}>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setMenuOpenId(isMenuOpen ? null : board.id); }}
@@ -247,16 +287,30 @@ export default function WhiteboardListPage() {
                             }}
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <button
-                              type="button"
-                              onClick={() => { setDeleteTarget({ id: board.id, title: board.title }); setMenuOpenId(null); }}
-                              style={{
-                                width: '100%', padding: '8px 12px', border: 'none', background: 'transparent',
-                                display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer',
-                              }}
-                            >
-                              <Trash2 size={14} /> Delete
-                            </button>
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(board.id, board.title)}
+                                style={{
+                                  width: '100%', padding: '8px 12px', border: 'none', background: 'transparent',
+                                  display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054', cursor: 'pointer',
+                                }}
+                              >
+                                <Pencil size={14} /> Edit
+                              </button>
+                            ) : null}
+                            {canManage ? (
+                              <button
+                                type="button"
+                                onClick={() => { setDeleteTarget({ id: board.id, title: board.title }); setMenuOpenId(null); }}
+                                style={{
+                                  width: '100%', padding: '8px 12px', border: 'none', background: 'transparent',
+                                  display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer',
+                                }}
+                              >
+                                <Trash2 size={14} /> Delete
+                              </button>
+                            ) : null}
                           </div>
                         ) : null}
                       </div>
@@ -288,19 +342,19 @@ export default function WhiteboardListPage() {
         )}
       </div>
 
-      {createOpen ? (
+      {nameModalOpen ? (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-        }} onClick={() => !creating && setCreateOpen(false)}>
+        }} onClick={closeNameModal}>
           <div style={{ background: '#FFFFFF', borderRadius: 12, padding: 24, width: 360, maxWidth: '90vw' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <PenLine size={16} /> New Whiteboard
+              <PenLine size={16} /> {nameModalMode === 'create' ? 'New Whiteboard' : 'Edit whiteboard'}
             </h2>
             <input
               autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void handleCreate(); }}
+              value={nameValue}
+              onChange={(e) => setNameValue(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleNameModalSubmit(); }}
               placeholder="Whiteboard name"
               style={{
                 width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid #D0D5DD',
@@ -308,13 +362,13 @@ export default function WhiteboardListPage() {
               }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
-              <ActionButton text="Cancel" color="gray" onClick={() => setCreateOpen(false)} enabled={!creating} />
+              <ActionButton text="Cancel" color="gray" onClick={closeNameModal} enabled={!nameModalSaving} />
               <ActionButton
-                text={creating ? 'Creating…' : 'Create'}
-                icon={Plus}
+                text={nameModalSaving ? 'Saving…' : nameModalMode === 'create' ? 'Create' : 'Save'}
+                icon={nameModalMode === 'create' ? Plus : Pencil}
                 color="black"
-                onClick={() => void handleCreate()}
-                enabled={!creating && !!newName.trim()}
+                onClick={() => void handleNameModalSubmit()}
+                enabled={!nameModalSaving && !!nameValue.trim()}
               />
             </div>
           </div>

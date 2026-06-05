@@ -4,7 +4,9 @@ import {
   deleteWhiteboard,
   fetchStarredWhiteboardIds,
   fetchWhiteboardCapabilities,
+  getWhiteboard,
   listWhiteboards,
+  updateWhiteboard,
   starWhiteboard,
   unstarWhiteboard,
   type WhiteboardCapabilities,
@@ -121,6 +123,20 @@ export function useWhiteboardList(workspaceId: string | undefined) {
     await reload();
   }, [workspaceId, reload]);
 
+  const rename = useCallback(async (id: string, title: string) => {
+    if (!workspaceId) throw new Error('No workspace');
+    const trimmed = title.trim();
+    if (!trimmed) throw new Error('Name is required');
+    const detail = await getWhiteboard(workspaceId, id);
+    await updateWhiteboard(workspaceId, id, {
+      title: trimmed,
+      description: detail.description,
+      documentJson: detail.documentJson,
+      lastKnownVersionNumber: detail.versionNumber,
+    });
+    await reload();
+  }, [workspaceId, reload]);
+
   return {
     boards: filtered,
     loading,
@@ -135,5 +151,6 @@ export function useWhiteboardList(workspaceId: string | undefined) {
     toggleStar,
     create,
     remove,
+    rename,
   };
 }

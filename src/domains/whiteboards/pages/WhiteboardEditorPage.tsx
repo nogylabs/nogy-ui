@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   MousePointer2, Hand, StickyNote, Type, Square, Circle, Image, ZoomIn, ZoomOut,
   Maximize2, Save, ChevronRight, MoreHorizontal, Trash2, ChevronLeft, ArrowUpRight,
-  AlignLeft, AlignCenter, AlignRight, Lock, Unlock, Undo2, Redo2,
+  AlignLeft, AlignCenter, AlignRight, Lock, Unlock, Undo2, Redo2, PenLine,
 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
@@ -839,13 +839,30 @@ export default function WhiteboardEditorPage() {
           <ChevronLeft size={14} /> <span>Whiteboards</span>
         </button>
         <ChevronRight size={14} color="#D0D5DD" />
-        {editingTitle && canEdit ? (
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => { setEditingTitle(false); markDirty(); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false); }}
-            style={{ fontWeight: 600, fontSize: 14, border: 'none', borderBottom: '1px solid #111827', outline: 'none', minWidth: 192 }} />
-        ) : (
-          <h1 style={{ fontWeight: 600, fontSize: 14, margin: 0, cursor: canEdit ? 'text' : 'default' }} onDoubleClick={() => canEdit && setEditingTitle(true)}>{title}</h1>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          {editingTitle && canEdit ? (
+            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => { setEditingTitle(false); markDirty(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false); }}
+              style={{ fontWeight: 600, fontSize: 14, border: 'none', borderBottom: '1px solid #111827', outline: 'none', minWidth: 192 }} />
+          ) : (
+            <>
+              <h1 style={{ fontWeight: 600, fontSize: 14, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h1>
+              {canEdit ? (
+                <button
+                  type="button"
+                  title="Rename whiteboard"
+                  onClick={() => setEditingTitle(true)}
+                  style={{
+                    width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: 'none', background: 'transparent', color: '#667085', cursor: 'pointer', borderRadius: 6, flexShrink: 0,
+                  }}
+                >
+                  <PenLine size={14} />
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
         <div style={{ flex: 1 }} />
 
         {socket.reconnecting ? (
