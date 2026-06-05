@@ -1,11 +1,12 @@
-import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
 import { deleteFavorite, listFavorites, type FavoriteListItem } from '../../../shared/lib/favoritesApi';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import BoardEntityCard from '../../boards/shared/components/BoardEntityCard';
+import WhiteboardEntityCard from '../../whiteboards/components/WhiteboardEntityCard';
 
 export default function Favorites() {
   const navigate = useNavigate();
@@ -13,7 +14,7 @@ export default function Favorites() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<FavoriteListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD' | 'WHITEBOARD'>('ALL');
 
   const refresh = async () => {
     const res = await listFavorites();
@@ -50,9 +51,17 @@ export default function Favorites() {
         const hay = `${sf.name} ${sf.description || ''}`.toLowerCase();
         return hay.includes(q);
       }
-      const b = i.card;
-      const hay = `${b.name} ${b.type} ${b.workspace?.name || ''} ${b.workspace?.slug || ''}`.toLowerCase();
-      return hay.includes(q);
+      if (i.cardType === 'BOARD') {
+        const b = i.card;
+        const hay = `${b.name} ${b.type} ${b.workspace?.name || ''} ${b.workspace?.slug || ''}`.toLowerCase();
+        return hay.includes(q);
+      }
+      if (i.cardType === 'WHITEBOARD') {
+        const wb = i.card;
+        const hay = `${wb.title} ${wb.description || ''} ${wb.workspace?.name || ''} ${wb.workspace?.slug || ''}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return true;
     });
   }, [items, searchQuery, typeFilter]);
 
@@ -68,6 +77,39 @@ export default function Favorites() {
     () => filteredItems.filter((i) => i.cardType === 'BOARD'),
     [filteredItems],
   );
+  const whiteboardFavorites = useMemo(
+    () => filteredItems.filter((i) => i.cardType === 'WHITEBOARD'),
+    [filteredItems],
+  );
+
+  const removeWhiteboardFavorite = useCallback(async (f: Extract<FavoriteListItem, { cardType: 'WHITEBOARD' }>) => {
+    try {
+      await deleteFavorite({ targetType: 'WHITEBOARD', targetId: f.targetId });
+      setItems((prev) => prev.filter((x) => x.id !== f.id));
+    } catch (e) {
+      console.error('Failed to remove favorite:', e);
+    }
+  }, []);
+
+  const renderWhiteboardCard = (f: Extract<FavoriteListItem, { cardType: 'WHITEBOARD' }>) => {
+    const c = f.card;
+    return (
+      <WhiteboardEntityCard
+        key={f.id}
+        whiteboard={{
+          id: c.id,
+          title: c.title,
+          updatedAt: c.updatedAt,
+          elementCount: c.elementCount,
+          workspaceId: c.workspaceId,
+          workspace: c.workspace,
+        }}
+        isFavorited
+        onToggleFavorite={() => void removeWhiteboardFavorite(f)}
+        onClick={() => navigate(`/workspaces/${c.workspaceId}/whiteboards/${c.id}`)}
+      />
+    );
+  };
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading favorites...</div>;
@@ -87,7 +129,7 @@ export default function Favorites() {
       <div style={headerStyle}>
         <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>Favorites</div>
         <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
-          Your starred workspaces, saved views, and boards. Use the star on Home → Boards or workspace cards to add items here.
+          Your starred workspaces, saved views, boards, and whiteboards. Use the star on workspace whiteboards, Home → Boards, or workspace cards to add items here.
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
@@ -124,12 +166,33 @@ export default function Favorites() {
               selected={typeFilter === 'BOARD'}
               onClick={() => setTypeFilter('BOARD')}
             />
+            <ActionToggleButton
+              text="Whiteboards"
+              icon={Presentation}
+              selected={typeFilter === 'WHITEBOARD'}
+              onClick={() => setTypeFilter('WHITEBOARD')}
+            />
           </div>
         </div>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: 20 }}>
-        {typeFilter === 'BOARD' ? (
+        {typeFilter === 'WHITEBOARD' ? (
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#111827', marginBottom: 10 }}>Whiteboards</div>
+            {whiteboardFavorites.length === 0 ? (
+              <div style={emptyWrapStyle}>
+                <Star size={40} color="#98A2B3" />
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#111827', marginTop: 12 }}>No favorite whiteboards</div>
+                <div style={{ fontSize: 13, color: '#667085', marginTop: 6 }}>Star a whiteboard from a workspace Whiteboards list.</div>
+              </div>
+            ) : (
+              <div style={gridStyle}>
+                {whiteboardFavorites.map((f) => renderWhiteboardCard(f))}
+              </div>
+            )}
+          </div>
+        ) : typeFilter === 'BOARD' ? (
           <div>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#111827', marginBottom: 10 }}>Boards</div>
             {boardFavorites.length === 0 ? (
@@ -179,7 +242,7 @@ export default function Favorites() {
             <div style={{ fontSize: 13, color: '#667085', marginTop: 4 }}>
               {searchQuery.trim() || typeFilter !== 'ALL'
                 ? 'Try adjusting your search query or filters'
-                : 'Star workspaces, saved views, or boards to pin them here.'}
+                : 'Star workspaces, saved views, boards, or whiteboards to pin them here.'}
             </div>
           </div>
         ) : (
@@ -245,6 +308,15 @@ export default function Favorites() {
                       onClick={() => navigate(f.card.canonicalUrl)}
                     />
                   ))}
+                </div>
+              </div>
+            ) : null}
+
+            {typeFilter === 'ALL' && whiteboardFavorites.length > 0 ? (
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#111827', marginBottom: 10 }}>Whiteboards</div>
+                <div style={gridStyle}>
+                  {whiteboardFavorites.map((f) => renderWhiteboardCard(f))}
                 </div>
               </div>
             ) : null}

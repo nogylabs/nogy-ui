@@ -57,6 +57,14 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
     () => sortByCatalog(draft.filter((r) => r.category === 'activity')),
     [draft]
   );
+  const wikiRows = useMemo(
+    () => draft.filter((r) => r.category === 'wiki'),
+    [draft]
+  );
+  const whiteboardRows = useMemo(
+    () => draft.filter((r) => r.category === 'whiteboard'),
+    [draft]
+  );
 
   const load = useCallback(async () => {
     const api = base();
@@ -227,6 +235,20 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
         renderTable(activityRows)
       ) : (
         <p style={{ fontSize: 13, color: '#667085' }}>No activity-level permissions.</p>
+      )}
+
+      <h4 style={sectionTitleStyle}>Wiki</h4>
+      {wikiRows.length > 0 ? (
+        renderTable(wikiRows)
+      ) : (
+        <p style={{ fontSize: 13, color: '#667085' }}>No wiki permissions.</p>
+      )}
+
+      <h4 style={sectionTitleStyle}>Whiteboards</h4>
+      {whiteboardRows.length > 0 ? (
+        renderTable(whiteboardRows)
+      ) : (
+        <p style={{ fontSize: 13, color: '#667085' }}>No whiteboard permissions.</p>
       )}
 
       <p style={{ fontSize: 12, color: '#667085', marginTop: 16, marginBottom: 0 }}>

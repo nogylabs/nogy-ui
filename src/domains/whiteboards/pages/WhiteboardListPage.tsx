@@ -1,0 +1,337 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation,
+} from 'lucide-react';
+import ActionButton from '../../../shared/components/ActionButton';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { showToast } from '../../../shared/components/toast';
+import { accentForTitle } from '../lib/whiteboard-palettes';
+import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
+
+const tabs: { id: WhiteboardFilterTab; label: string }[] = [
+  { id: 'all', label: 'All boards' },
+  { id: 'recent', label: 'Recent' },
+  { id: 'starred', label: 'Starred' },
+];
+
+export default function WhiteboardListPage() {
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const navigate = useNavigate();
+  const {
+    boards, loading, error, caps, search, setSearch, activeTab, setActiveTab,
+    starredCount, toggleStar, create, remove,
+  } = useWhiteboardList(workspaceId);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+
+  const canEdit = caps.canEditWhiteboard !== false;
+  const canManage = caps.canManageWhiteboard === true;
+
+  const handleCreate = async () => {
+    if (!newName.trim() || !workspaceId) return;
+    setCreating(true);
+    try {
+      const board = await create(newName.trim());
+      setCreateOpen(false);
+      setNewName('');
+      showToast({ variant: 'green', title: 'Whiteboard created' });
+      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+    } catch (e) {
+      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Create failed' });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await remove(deleteTarget.id);
+      showToast({ variant: 'green', title: 'Whiteboard deleted' });
+      setDeleteTarget(null);
+    } catch (e) {
+      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Delete failed' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleToggleStar = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await toggleStar(id);
+    } catch (err) {
+      showToast({ variant: 'red', title: err instanceof Error ? err.message : 'Failed to update star' });
+    }
+  };
+
+  if (caps.canViewWhiteboard === false) {
+    return (
+      <div style={{ padding: 32, color: '#667085', fontSize: 14 }}>
+        You do not have permission to view whiteboards in this workspace.
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#FFFFFF' }}>
+      <div style={{ borderBottom: '1px solid #EAECF0', padding: '32px 32px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 }}>
+          <div>
+            <h1 style={{ fontSize: 24, fontWeight: 700, color: '#101828', margin: 0 }}>Whiteboards</h1>
+            <p style={{ fontSize: 14, color: '#667085', margin: '4px 0 0' }}>
+              Visual collaboration boards for your team
+            </p>
+          </div>
+          {canEdit ? (
+            <ActionButton text="New Whiteboard" icon={Plus} color="black" onClick={() => setCreateOpen(true)} />
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex' }}>
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  padding: '10px 16px',
+                  fontSize: 14,
+                  fontWeight: 500,
+                  border: 'none',
+                  borderBottom: activeTab === tab.id ? '2px solid #111827' : '2px solid transparent',
+                  background: 'transparent',
+                  color: activeTab === tab.id ? '#111827' : '#667085',
+                  cursor: 'pointer',
+                  marginBottom: -1,
+                }}
+              >
+                {tab.label}
+                {tab.id === 'starred' && starredCount > 0 ? (
+                  <span style={{
+                    marginLeft: 8, fontSize: 11, padding: '1px 6px', borderRadius: 999,
+                    background: '#F2F4F7', color: '#344054',
+                  }}>
+                    {starredCount}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ position: 'relative', width: 256 }}>
+            <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#98A2B3' }} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search whiteboards…"
+              style={{
+                width: '100%', height: 32, paddingLeft: 36, paddingRight: 12,
+                fontSize: 13, border: '1px solid #D0D5DD', borderRadius: 8, outline: 'none',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ flex: 1, overflow: 'auto', padding: 32 }}>
+        {loading ? (
+          <p style={{ color: '#667085', fontSize: 14 }}>Loading whiteboards…</p>
+        ) : error ? (
+          <p style={{ color: '#B42318', fontSize: 14 }} role="alert">{error}</p>
+        ) : boards.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 256, textAlign: 'center' }}>
+            <Layers size={48} style={{ color: '#D0D5DD', marginBottom: 16 }} />
+            <p style={{ color: '#667085', fontSize: 14, margin: 0 }}>
+              {search ? 'No whiteboards match your search' : 'No whiteboards yet'}
+            </p>
+            {!search && canEdit ? (
+              <div style={{ marginTop: 16 }}>
+                <ActionButton text="Create your first whiteboard" icon={Plus} color="black" onClick={() => setCreateOpen(true)} />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+            gap: 20,
+          }}>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                style={{
+                  height: 208, borderRadius: 12, border: '2px dashed #D0D5DD', background: 'transparent',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                  gap: 12, color: '#667085', cursor: 'pointer',
+                }}
+              >
+                <div style={{
+                  width: 48, height: 48, borderRadius: '50%', border: '2px dashed currentColor',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Plus size={20} />
+                </div>
+                <span style={{ fontSize: 14, fontWeight: 500 }}>New Whiteboard</span>
+              </button>
+            ) : null}
+
+            {boards.map((board) => {
+              const accent = accentForTitle(board.title);
+              const isMenuOpen = menuOpenId === board.id;
+              return (
+                <div
+                  key={board.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`); }}
+                  style={{
+                    height: 208, borderRadius: 12, border: '1px solid #EAECF0', background: '#FFFFFF',
+                    cursor: 'pointer', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative',
+                  }}
+                >
+                  <div style={{
+                    height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: accent.iconBg, position: 'relative', overflow: 'hidden',
+                  }}>
+                    <div style={{
+                      position: 'absolute', inset: 0, opacity: 0.2,
+                      backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)',
+                      backgroundSize: '18px 18px', color: accent.iconColor,
+                    }} />
+                    <div style={{
+                      width: 56, height: 56, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      background: accent.iconColor + '22', border: `1.5px solid ${accent.iconColor}44`, position: 'relative', zIndex: 1,
+                    }}>
+                      <Presentation size={28} style={{ color: accent.iconColor }} />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleStar(board.id, e)}
+                      style={{
+                        position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: '50%',
+                        border: 'none', background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                      }}
+                    >
+                      <Star size={14} fill={board.starred ? '#FBBF24' : 'none'} color={board.starred ? '#FBBF24' : '#6B7280'} />
+                    </button>
+
+                    {canManage ? (
+                      <div style={{ position: 'absolute', top: 10, right: 44 }}>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setMenuOpenId(isMenuOpen ? null : board.id); }}
+                          style={{
+                            width: 28, height: 28, borderRadius: '50%', border: 'none',
+                            background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                          }}
+                        >
+                          <MoreHorizontal size={14} color="#6B7280" />
+                        </button>
+                        {isMenuOpen ? (
+                          <div
+                            style={{
+                              position: 'absolute', top: 32, right: 0, background: '#FFFFFF', border: '1px solid #EAECF0',
+                              borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', minWidth: 140, zIndex: 10,
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => { setDeleteTarget({ id: board.id, title: board.title }); setMenuOpenId(null); }}
+                              style={{
+                                width: '100%', padding: '8px 12px', border: 'none', background: 'transparent',
+                                display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer',
+                              }}
+                            >
+                              <Trash2 size={14} /> Delete
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div style={{ flex: 1, padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                        <h3 style={{ fontSize: 14, fontWeight: 600, color: '#101828', margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {board.title}
+                        </h3>
+                        {board.starred ? <Star size={12} fill="#FBBF24" color="#FBBF24" style={{ flexShrink: 0, marginTop: 2 }} /> : null}
+                      </div>
+                      <p style={{ fontSize: 12, color: '#667085', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {board.description || 'No description'}
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                      <Clock size={12} color="#98A2B3" />
+                      <span style={{ fontSize: 12, color: '#667085' }}>{formatRelativeTime(board.updatedAt)}</span>
+                      <span style={{ fontSize: 12, color: '#667085', marginLeft: 'auto' }}>{board.elementCount} elements</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {createOpen ? (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
+        }} onClick={() => !creating && setCreateOpen(false)}>
+          <div style={{ background: '#FFFFFF', borderRadius: 12, padding: 24, width: 360, maxWidth: '90vw' }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <PenLine size={16} /> New Whiteboard
+            </h2>
+            <input
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleCreate(); }}
+              placeholder="Whiteboard name"
+              style={{
+                width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid #D0D5DD',
+                borderRadius: 8, outline: 'none', boxSizing: 'border-box',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
+              <ActionButton text="Cancel" color="gray" onClick={() => setCreateOpen(false)} enabled={!creating} />
+              <ActionButton
+                text={creating ? 'Creating…' : 'Create'}
+                icon={Plus}
+                color="black"
+                onClick={() => void handleCreate()}
+                enabled={!creating && !!newName.trim()}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDeleteModal
+        isOpen={!!deleteTarget}
+        title="Delete whiteboard"
+        message="This whiteboard will be permanently removed."
+        itemLabel={deleteTarget?.title ?? ''}
+        requireTypedConfirm={false}
+        confirmButtonLabel="Delete"
+        loading={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}
