@@ -68,6 +68,10 @@ type Props = {
   /** Shared with toolbar assignee filter (NG-604 Ph4). */
   assigneeFilterIds: string[];
   onToggleAssigneeFilter: (userId: string) => void;
+  /** Unified selection for toolbar Actions (Clone + Archive) — NG-715-P10. */
+  isTaskSelected: (id: string) => boolean;
+  onTaskSelectionToggle: (id: string) => void;
+  onClearTaskSelection: () => void;
 };
 
 type ColumnPagination = {
@@ -102,6 +106,9 @@ export default function ScrumBacklogView({
   sprintLoading = false,
   assigneeFilterIds,
   onToggleAssigneeFilter,
+  isTaskSelected,
+  onTaskSelectionToggle,
+  onClearTaskSelection,
 }: Props) {
   const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
@@ -109,9 +116,10 @@ export default function ScrumBacklogView({
     () => buildNextSprintName(boardName, sprints.map((s) => s.name)),
     [boardName, sprints],
   );
-  const [selectedBacklog, setSelectedBacklog] = useState<Set<string>>(new Set());
-  const [selectedSprint, setSelectedSprint] = useState<Set<string>>(new Set());
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+
+  const selectedBacklog = new Set(backlogTasks.filter((t) => isTaskSelected(t.id)).map((t) => t.id));
+  const selectedSprint = new Set(sprintTasks.filter((t) => isTaskSelected(t.id)).map((t) => t.id));
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -135,8 +143,7 @@ export default function ScrumBacklogView({
     } else {
       await onRemoveFromSprint(ids);
     }
-    setSelectedBacklog(new Set());
-    setSelectedSprint(new Set());
+    onClearTaskSelection();
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -218,7 +225,7 @@ export default function ScrumBacklogView({
           pagination={backlogPagination}
           selectedActivityId={selectedActivityId}
           onActivityClick={onActivityClick}
-          onToggle={(id) => toggleSet(id, selectedBacklog, setSelectedBacklog)}
+          onToggle={onTaskSelectionToggle}
           dropId={BACKLOG_DROP}
           actionLabel="Add"
           actionIcon={Plus}
@@ -241,7 +248,7 @@ export default function ScrumBacklogView({
           listLoading={sprintLoading}
           selectedActivityId={selectedActivityId}
           onActivityClick={onActivityClick}
-          onToggle={(id) => toggleSet(id, selectedSprint, setSelectedSprint)}
+          onToggle={onTaskSelectionToggle}
           dropId={SPRINT_DROP}
           onCreateSprint={() => setShowNewSprint(true)}
           onStart={() => setShowStart(true)}
@@ -291,13 +298,6 @@ export default function ScrumBacklogView({
       )}
     </DndContext>
   );
-}
-
-function toggleSet(id: string, set: Set<string>, update: (s: Set<string>) => void) {
-  const next = new Set(set);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  update(next);
 }
 
 function BacklogColumn({

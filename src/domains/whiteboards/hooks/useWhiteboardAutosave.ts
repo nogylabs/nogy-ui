@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  getWhiteboard,
   updateWhiteboard,
   WhiteboardVersionConflictError,
   type WhiteboardDocumentV1,
   type WhiteboardDetail,
+  getWhiteboardDetail,
 } from '../api/whiteboard-api';
 import { documentToElements, elementsToDocument, type WBElement } from '../lib/whiteboard-document-adapter';
 import type { WhiteboardViewport } from '../api/whiteboard-api';
@@ -78,7 +78,7 @@ export function useWhiteboardAutosave({
 
   const reloadLatest = useCallback(async () => {
     if (!workspaceId || !whiteboardId) return;
-    const detail = await getWhiteboard(workspaceId, whiteboardId);
+    const detail = await getWhiteboardDetail(workspaceId, whiteboardId);
     onReload(detail);
     versionRef.current = detail.versionNumber;
     dirtyRef.current = false;

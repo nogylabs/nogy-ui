@@ -198,6 +198,50 @@
 .wiki-breadcrumb-btn.is-current {
   color: #101828;
   font-weight: 500;
+  max-width: 240px;
+}
+
+.wiki-breadcrumb-current-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wiki-breadcrumb-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  color: #667085;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.wiki-breadcrumb-edit-btn:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+.wiki-breadcrumb-title-input {
+  font-size: 12px;
+  font-weight: 500;
+  color: #101828;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  padding: 2px 8px;
+  min-width: 120px;
+  max-width: 280px;
+  outline: none;
+}
+
+.wiki-breadcrumb-title-input:focus {
+  border-color: #84adff;
+  box-shadow: 0 0 0 2px rgba(21, 94, 239, 0.12);
 }
 
 .wiki-header-actions {
@@ -552,6 +596,14 @@
 .wiki-format-toolbar-btn:hover {
   background: #f2f4f7;
   color: #101828;
+}
+
+.wiki-format-toolbar-text {
+  min-width: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #344054;
 }
 
 /* Toolbar tooltips — sample: dark pill, centered above, immediate */

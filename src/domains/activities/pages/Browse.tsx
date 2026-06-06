@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
+import ArchivedActivityAccessDenied from '../components/ArchivedActivityAccessDenied';
+import ActivityDetailHeaderActions from '../components/ActivityDetailHeaderActions';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
@@ -69,6 +71,7 @@ export default function Browse() {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
+  const [restrictedAccess, setRestrictedAccess] = useState<{ key: string; workspaceId: string } | null>(null);
   const [activityId, setActivityId] = useState<string | null>(null);
   const [users, setUsers] = useState<Array<{ id: string; email: string; fullName?: string }>>([]);
   const [showWorkflow, setShowWorkflow] = useState(false);
@@ -112,6 +115,13 @@ export default function Browse() {
       }
 
       const data = await response.json();
+      if (data.restricted && data.archived) {
+        setRestrictedAccess({ key: data.key, workspaceId: data.workspaceId });
+        setActivity(null);
+        setActivityId(null);
+        return;
+      }
+      setRestrictedAccess(null);
       setActivity({
         ...data,
         comments: Array.isArray(data.comments) ? data.comments : [],
@@ -419,6 +429,16 @@ export default function Browse() {
     );
   }
 
+  if (restrictedAccess) {
+    return (
+      <ArchivedActivityAccessDenied
+        activityKey={restrictedAccess.key}
+        workspaceId={restrictedAccess.workspaceId}
+        surface="page"
+      />
+    );
+  }
+
   if (!activity) {
     return (
       <div style={containerStyle}>
@@ -468,6 +488,21 @@ export default function Browse() {
               <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Back">
                 <ChevronLeft size={20} />
               </button>
+              {activityId && activity.workspaceId ? (
+                <ActivityDetailHeaderActions
+                  activityId={activityId}
+                  workspaceId={activity.workspaceId}
+                  summary={activity.summary}
+                  description={activity.description}
+                  isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+                  onAfterArchive={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
+                  onAfterClone={(result) => {
+                    if (result.key && activity.workspaceId) {
+                      navigate(`/workspaces/${activity.workspaceId}/activities/${result.key}`);
+                    }
+                  }}
+                />
+              ) : null}
               <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Close">
                 <X size={20} />
               </button>

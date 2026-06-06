@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../../shared/components/StatusLabel';
 import ActivityOptionalColumnCell from '../ActivityOptionalColumnCell';
+import ActivityRowKebabMenu from '../ActivityRowKebabMenu';
 import type { ActivityOptionalColumnFields } from '../../lib/activityTableColumns';
 import { activityTableMinWidth } from '../../lib/activityTableLayout';
 
@@ -28,6 +29,8 @@ type Props = {
   selectedIds?: string[];
   onSelectionChange?: (ids: string[]) => void;
   onRowClick?: (activityId: string) => void;
+  onArchiveClick?: (activityId: string) => void;
+  onCloneClick?: (activityId: string) => void;
 };
 
 const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
@@ -58,8 +61,25 @@ export default function SearchTable({
   selectedIds = [],
   onSelectionChange,
   onRowClick,
+  onArchiveClick,
+  onCloneClick,
 }: Props) {
   const [openMenuForId, setOpenMenuForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!openMenuForId) return;
+    const close = () => {
+      setOpenMenuForId(null);
+      setMenuPos(null);
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [openMenuForId]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const allOnPageSelected = useMemo(() => (items.length > 0 ? items.every((a) => selectedSet.has(a.id)) : false), [items, selectedSet]);
@@ -75,6 +95,26 @@ export default function SearchTable({
 
   return (
     <div style={tableContainerStyle}>
+      <ActivityRowKebabMenu
+        open={!!openMenuForId}
+        position={menuPos}
+        onClose={() => {
+          setOpenMenuForId(null);
+          setMenuPos(null);
+        }}
+        onClone={
+          onCloneClick && openMenuForId
+            ? () => onCloneClick(openMenuForId)
+            : undefined
+        }
+        onArchive={
+          onArchiveClick && openMenuForId
+            ? () => onArchiveClick(openMenuForId)
+            : undefined
+        }
+        cloneDisabled={!onCloneClick}
+        cloneDisabledTitle={onCloneClick ? undefined : 'Clone is not available from search yet'}
+      />
       <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
@@ -232,10 +272,17 @@ export default function SearchTable({
                   );
                 })}
                 <td
-                  style={{ ...tableCellStyle, width: 44, padding: '10px 8px' }}
+                  style={{ ...tableCellStyle, width: 44, padding: '10px 8px', position: 'relative' }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setOpenMenuForId((prev) => (prev === a.id ? null : a.id));
+                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    const next = openMenuForId === a.id ? null : a.id;
+                    setOpenMenuForId(next);
+                    if (next) {
+                      setMenuPos({ top: rect.bottom + 4, left: Math.max(8, rect.right - 180) });
+                    } else {
+                      setMenuPos(null);
+                    }
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -243,7 +290,6 @@ export default function SearchTable({
                       <MoreHorizontal size={18} />
                     </button>
                   </div>
-                  {openMenuForId === a.id ? <div style={menuStubStyle}>Coming soon</div> : null}
                 </td>
               </tr>
             ))
@@ -321,14 +367,29 @@ const kebabStyle: React.CSSProperties = {
 
 const menuStubStyle: React.CSSProperties = {
   position: 'absolute',
-  right: 10,
+  right: 0,
+  top: '100%',
   marginTop: 6,
   background: '#fff',
   border: '1px solid #EAECF0',
   borderRadius: 10,
-  padding: 10,
-  fontSize: 12,
-  color: '#667085',
+  padding: 4,
+  fontSize: 13,
+  color: '#344054',
   boxShadow: '0 12px 24px rgba(16,24,40,0.12)',
+  zIndex: 5,
+  minWidth: 120,
+};
+
+const menuItemBtnStyle: React.CSSProperties = {
+  display: 'block',
+  width: '100%',
+  textAlign: 'left',
+  border: 'none',
+  background: 'transparent',
+  padding: '8px 10px',
+  borderRadius: 6,
+  cursor: 'pointer',
+  fontSize: 13,
 };
 

@@ -7,6 +7,7 @@ import { validateMermaidSourceSize } from '../mermaid/mermaid-validation';
 import type { RichImageAlign, RichImageCrop, RichImageNode } from '../types';
 import type { RichDocumentEditorImageBridge } from './rich-document-editor-bridge';
 import type { RichDocumentEditorHandle } from './RichDocumentEditorHandle';
+import { ensureTrailingParagraphAfterBlockQuote } from './rich-document-blockquote-trailing-paragraph';
 
 export type { RichDocumentEditorHandle };
 
@@ -15,6 +16,21 @@ function sanitizePastedHtml(html: string): string {
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+}
+
+type ToastEditorInstance = {
+  exec: (name: string, payload?: Record<string, unknown>) => void;
+  getMarkdown: () => string;
+  setMarkdown: (markdown: string, cursorToEnd?: boolean) => void;
+  moveCursorToEnd: (focus?: boolean) => void;
+  focus: () => void;
+  isWysiwygMode?: () => boolean;
+  wwEditor?: { view: import('prosemirror-view').EditorView };
+};
+
+/** Toast WYSIWYG has no `paragraph` command — `heading` without level resets to `<p>` (NGB-052-B). */
+function setNormalParagraph(inst: ToastEditorInstance) {
+  inst.exec('heading', {});
 }
 
 type Props = {
@@ -254,9 +270,20 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         });
       },
       exec: (command: string, payload?: Record<string, unknown>) => {
-        const inst = getInstance();
+        const inst = getInstance() as ToastEditorInstance | undefined;
         if (!inst) return;
-        inst.exec(command, payload);
+        inst.focus();
+        if (command === 'paragraph' || command === 'normalText') {
+          setNormalParagraph(inst);
+        } else if (command === 'blockQuote') {
+          inst.exec('blockQuote', payload);
+          ensureTrailingParagraphAfterBlockQuote(inst, () => {
+            syncMarkdownToParent(inst.getMarkdown());
+          });
+          return;
+        } else {
+          inst.exec(command, payload);
+        }
         syncMarkdownToParent(inst.getMarkdown());
       },
       focus: () => {

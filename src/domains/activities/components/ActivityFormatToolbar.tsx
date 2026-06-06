@@ -73,6 +73,18 @@ export default function ActivityFormatToolbar({
       <ToolbarButton icon={Heading1} label="Heading 1" onClick={() => run('heading', { level: 1 })} />
       <ToolbarButton icon={Heading2} label="Heading 2" onClick={() => run('heading', { level: 2 })} />
       <ToolbarButton icon={Heading3} label="Heading 3" onClick={() => run('heading', { level: 3 })} />
+      <button
+        type="button"
+        className="wiki-format-toolbar-btn wiki-format-toolbar-text"
+        data-tooltip="Normal text"
+        aria-label="Normal text"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          run('normalText');
+        }}
+      >
+        T
+      </button>
       <Separator />
       <ToolbarButton icon={Bold} label="Bold" onClick={() => run('bold')} />
       <ToolbarButton icon={Italic} label="Italic" onClick={() => run('italic')} />

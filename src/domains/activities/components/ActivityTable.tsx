@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, GripVertical } from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import LucideGlyph from '../../../shared/components/LucideGlyph';
 import UserBadge from '../../../shared/components/UserBadge';
 import ActivityOptionalColumnCell from './ActivityOptionalColumnCell';
+import ActivityRowKebabMenu from './ActivityRowKebabMenu';
 import type { ActivityOptionalColumnFields } from '../lib/activityTableColumns';
 import { activityTableMinWidth } from '../lib/activityTableLayout';
-import { createPortal } from 'react-dom';
 
 type Activity = ActivityOptionalColumnFields & {
   id: string;
@@ -72,7 +72,7 @@ type ActivityTableProps = {
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
   onCloneClick?: (activityId: string) => void;
-  onDeleteClick?: (activityId: string) => void;
+  onArchiveClick?: (activityId: string) => void;
   onToggleTreeExpand?: (activityId: string) => void;
   dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
   onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
@@ -108,7 +108,7 @@ export default function ActivityTable({
   onActivityClick,
   onExpandClick,
   onCloneClick,
-  onDeleteClick,
+  onArchiveClick,
   onToggleTreeExpand,
   dropIndicator,
   onSetDropIndicator,
@@ -151,36 +151,18 @@ export default function ActivityTable({
     el.indeterminate = derivedHeaderIndeterminate && !derivedHeaderChecked;
   }, [derivedHeaderChecked, derivedHeaderIndeterminate, activities.length, selectedActivities]);
 
-  const portalMenu = useMemo(() => {
-    if (!openMenuForId || !menuPos) return null;
-    return createPortal(
-      <div style={{ ...menuStyle, position: 'fixed', top: menuPos.top, left: menuPos.left }} onMouseDown={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenMenuForId(null);
-            onCloneClick?.(openMenuForId);
-          }}
-          style={menuItemStyle}
-        >
-          <Copy size={16} />
-          Clone
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenMenuForId(null);
-            onDeleteClick?.(openMenuForId);
-          }}
-          style={{ ...menuItemStyle, color: '#B42318' }}
-        >
-          <Trash2 size={16} />
-          Delete
-        </button>
-      </div>,
-      document.body
-    );
-  }, [openMenuForId, menuPos, onCloneClick, onDeleteClick]);
+  const portalMenu = (
+    <ActivityRowKebabMenu
+      open={!!openMenuForId}
+      position={menuPos}
+      onClose={() => {
+        setOpenMenuForId(null);
+        setMenuPos(null);
+      }}
+      onClone={onCloneClick && openMenuForId ? () => onCloneClick(openMenuForId) : undefined}
+      onArchive={onArchiveClick && openMenuForId ? () => onArchiveClick(openMenuForId) : undefined}
+    />
+  );
 
   const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
 

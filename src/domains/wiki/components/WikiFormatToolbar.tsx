@@ -52,6 +52,23 @@ function ToolbarButton({
   );
 }
 
+function TextToolbarButton({ text, label, onClick }: { text: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="wiki-format-toolbar-btn wiki-format-toolbar-text"
+      data-tooltip={label}
+      aria-label={label}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onClick();
+      }}
+    >
+      {text}
+    </button>
+  );
+}
+
 function Separator() {
   return <div className="wiki-format-toolbar-sep" aria-hidden />;
 }
@@ -73,6 +90,7 @@ export default function WikiFormatToolbar({
       <ToolbarButton icon={Heading1} label="Heading 1" onClick={() => run('heading', { level: 1 })} />
       <ToolbarButton icon={Heading2} label="Heading 2" onClick={() => run('heading', { level: 2 })} />
       <ToolbarButton icon={Heading3} label="Heading 3" onClick={() => run('heading', { level: 3 })} />
+      <TextToolbarButton text="T" label="Normal text" onClick={() => run('normalText')} />
       <Separator />
       <ToolbarButton icon={Bold} label="Bold (Ctrl+B)" onClick={() => run('bold')} />
       <ToolbarButton icon={Italic} label="Italic (Ctrl+I)" onClick={() => run('italic')} />

@@ -69,11 +69,30 @@ export type WhiteboardListItem = {
   updatedAt: string;
   createdBy: WhiteboardUserLite | null;
   updatedBy: WhiteboardUserLite | null;
+  archivedAt?: string | null;
 };
 
 export type WhiteboardDetail = WhiteboardListItem & {
   documentJson: WhiteboardDocumentV1;
 };
+
+export type WhiteboardRestrictedAccess = {
+  restricted: true;
+  archived: true;
+  key: string;
+  title: string;
+  workspaceId: string;
+  archivedAt?: string;
+  archivedBy?: string | null;
+};
+
+export type WhiteboardGetResult = WhiteboardDetail | WhiteboardRestrictedAccess;
+
+export function isWhiteboardRestrictedAccess(
+  value: WhiteboardGetResult,
+): value is WhiteboardRestrictedAccess {
+  return Boolean((value as WhiteboardRestrictedAccess).restricted && (value as WhiteboardRestrictedAccess).archived);
+}
 
 export type WhiteboardListResponse = {
   items: WhiteboardListItem[];
@@ -147,13 +166,30 @@ export async function createWhiteboard(
   return res.json();
 }
 
-export async function getWhiteboard(workspaceId: string, whiteboardId: string): Promise<WhiteboardDetail> {
+export async function getWhiteboard(
+  workspaceId: string,
+  whiteboardId: string,
+): Promise<WhiteboardGetResult> {
   const res = await fetch(`${base()}/api/workspaces/${workspaceId}/whiteboards/${whiteboardId}`, {
     headers: headers(false),
     credentials: 'include',
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Failed to load whiteboard');
-  return res.json();
+  const data = await res.json().catch(() => ({}));
+  if (data.restricted && data.archived) return data as WhiteboardRestrictedAccess;
+  if (!res.ok) throw new Error(data.message || 'Failed to load whiteboard');
+  return data as WhiteboardDetail;
+}
+
+/** Active whiteboard detail only — throws when archived/restricted. */
+export async function getWhiteboardDetail(
+  workspaceId: string,
+  whiteboardId: string,
+): Promise<WhiteboardDetail> {
+  const result = await getWhiteboard(workspaceId, whiteboardId);
+  if (isWhiteboardRestrictedAccess(result)) {
+    throw new Error('Whiteboard is archived');
+  }
+  return result;
 }
 
 export async function updateWhiteboard(
@@ -181,15 +217,31 @@ export async function updateWhiteboard(
   return res.json();
 }
 
-export async function deleteWhiteboard(workspaceId: string, whiteboardId: string): Promise<void> {
-  const res = await fetch(`${base()}/api/workspaces/${workspaceId}/whiteboards/${whiteboardId}`, {
-    method: 'DELETE',
+export async function cloneWhiteboard(
+  workspaceId: string,
+  whiteboardId: string,
+): Promise<WhiteboardDetail> {
+  const res = await fetch(`${base()}/api/workspaces/${workspaceId}/whiteboards/${whiteboardId}/clone`, {
+    method: 'POST',
     headers: headers(false),
     credentials: 'include',
   });
-  if (!res.ok && res.status !== 204) {
-    throw new Error((await res.json().catch(() => ({}))).message || 'Failed to delete whiteboard');
-  }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Failed to clone whiteboard');
+  return res.json();
+}
+
+export async function archiveWhiteboard(workspaceId: string, whiteboardId: string): Promise<void> {
+  const res = await fetch(`${base()}/api/workspaces/${workspaceId}/whiteboards/${whiteboardId}/archive`, {
+    method: 'POST',
+    headers: headers(false),
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Failed to archive whiteboard');
+}
+
+/** @deprecated Use archiveWhiteboard */
+export async function deleteWhiteboard(workspaceId: string, whiteboardId: string): Promise<void> {
+  return archiveWhiteboard(workspaceId, whiteboardId);
 }
 
 export async function uploadWhiteboardAttachment(

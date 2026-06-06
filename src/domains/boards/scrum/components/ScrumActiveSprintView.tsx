@@ -58,6 +58,9 @@ type Props = {
     onDragOver: (e: any) => void;
     onDragEnd: (e: any) => void;
   };
+  showCardCheckboxes?: boolean;
+  isCardSelected?: (id: string) => boolean;
+  onCardSelectionChange?: (id: string) => void;
 };
 
 export default function ScrumActiveSprintView({
@@ -69,6 +72,9 @@ export default function ScrumActiveSprintView({
   selectedActivityId,
   onActivityClick,
   dndHandlers,
+  showCardCheckboxes,
+  isCardSelected,
+  onCardSelectionChange,
 }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const sortedColumns = [...columns].sort((a, b) => a.orderIndex - b.orderIndex);
@@ -99,6 +105,9 @@ export default function ScrumActiveSprintView({
                 onActivityClick={onActivityClick}
                 workspaceStatuses={workspaceStatuses}
                 selectedActivityId={selectedActivityId}
+                showCardCheckboxes={showCardCheckboxes}
+                isCardSelected={isCardSelected}
+                onCardSelectionChange={onCardSelectionChange}
               />
             );
           })}
@@ -124,6 +133,9 @@ function KanbanColumn({
   onActivityClick,
   workspaceStatuses,
   selectedActivityId,
+  showCardCheckboxes,
+  isCardSelected,
+  onCardSelectionChange,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -133,6 +145,9 @@ function KanbanColumn({
   onActivityClick: (id: string) => void;
   workspaceStatuses: ActivityStatus[];
   selectedActivityId: string | null;
+  showCardCheckboxes?: boolean;
+  isCardSelected?: (id: string) => boolean;
+  onCardSelectionChange?: (id: string) => void;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((s) => column.statusMapping.includes(s.id))
@@ -185,6 +200,9 @@ function KanbanColumn({
                   onClick={() => onActivityClick(activity.id)}
                   isSelected={selectedActivityId === activity.id}
                   doneColumnTint={doneOnly}
+                  showCheckbox={showCardCheckboxes}
+                  checked={isCardSelected?.(activity.id)}
+                  onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
                 />
               </div>
             ))

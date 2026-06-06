@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
@@ -43,6 +43,8 @@ type WorkspaceCapabilities = {
   canViewWhiteboard?: boolean;
   canEditWhiteboard?: boolean;
   canManageWhiteboard?: boolean;
+  canViewArchive?: boolean;
+  archiveCounts?: { activities: number; wikiPages: number; whiteboards: number; total: number };
 };
 
 // Helper function to get workspace type icon
@@ -442,6 +444,14 @@ export default function Layout() {
                       {workspaceCaps?.canAccessWorkspaceSettings ? (
                         <NavLink to={`/workspaces/${effectiveSelected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>
                           <SettingsIcon size={16} /> Settings
+                        </NavLink>
+                      ) : null}
+                      {workspaceCaps?.canViewArchive ? (
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/archive`} style={({ isActive }) => linkStyle(isActive)}>
+                          <Archive size={16} /> Archive
+                          {typeof workspaceCaps.archiveCounts?.total === 'number' && workspaceCaps.archiveCounts.total > 0
+                            ? ` (${workspaceCaps.archiveCounts.total})`
+                            : ''}
                         </NavLink>
                       ) : null}
                     </div>

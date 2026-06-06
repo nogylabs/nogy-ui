@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
+import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import ActivityTable from '../components/ActivityTable';
@@ -22,8 +23,11 @@ import type { ActivityTypeTagOption } from '../../../shared/components/ActivityT
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
+import ActivityCloneModal from '../components/ActivityCloneModal';
 import { showToast } from '../../../shared/components/toast';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
+import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
@@ -171,13 +175,27 @@ export default function ActivitiesList() {
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ targetId: string; mode: 'before' | 'after' | 'inside' } | null>(null);
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
-  const [deleteActivityId, setDeleteActivityId] = useState<string | null>(null);
+  const [archiveActivityId, setArchiveActivityId] = useState<string | null>(null);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
   const [cloneSummary, setCloneSummary] = useState('');
   const [cloneDescription, setCloneDescription] = useState('');
-  const [cloneWithChildren, setCloneWithChildren] = useState(false);
-  const [cloneWithAttachments, setCloneWithAttachments] = useState(false);
-  const [cloneLoading, setCloneLoading] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const archiveModalOpen = Boolean(archiveActivityId || bulkArchiveOpen);
+  const archiveTargetIds = useMemo(
+    () =>
+      bulkArchiveOpen
+        ? [...selectedActivities]
+        : archiveActivityId
+          ? [archiveActivityId]
+          : [],
+    [bulkArchiveOpen, selectedActivities, archiveActivityId],
+  );
+  const { warningBullets: archiveWarningBullets, loading: archiveImpactLoading } =
+    useActivityArchiveImpact(archiveTargetIds, {
+      workspaceId: workspaceId ?? undefined,
+      enabled: archiveModalOpen && archiveTargetIds.length > 0,
+    });
   const [availableFields, setAvailableFields] = useState<FieldDefinition[]>([]);
   const [selectedFields, setSelectedFields] = useState<string[]>([]);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
@@ -744,6 +762,18 @@ export default function ActivitiesList() {
   const showDetail = Boolean(detailActivityId);
   const showSplitPanel = useSplitDetailPanel && showDetail;
 
+  const openCloneForActivity = (id: string) => {
+    const a = mergedActivities.find((x) => x.id === id);
+    setCloneActivityId(id);
+    setCloneSummary(a ? `${a.summary} (clone)` : '');
+    setCloneDescription(a?.description || '');
+  };
+
+  const handleToolbarClone = () => {
+    if (selectedActivities.size !== 1) return;
+    openCloneForActivity([...selectedActivities][0]);
+  };
+
   const listMain = (
     <>
       {/* Header with actions */}
@@ -793,6 +823,15 @@ export default function ActivitiesList() {
             enabled={selectedActivities.size > 0}
             onClick={handleExportSelected}
             title={selectedActivities.size ? 'Export selected activities to CSV' : 'Select activities to export'}
+          />
+          <ActivityActionsDropdown
+            selectionCount={selectedActivities.size}
+            open={showActionsMenu}
+            onOpenChange={setShowActionsMenu}
+            onClone={handleToolbarClone}
+            onArchive={() => setBulkArchiveOpen(true)}
+            cloneDisabled={selectedActivities.size !== 1}
+            cloneDisabledTitle="Select exactly one activity to clone"
           />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
         </div>
@@ -872,15 +911,8 @@ export default function ActivitiesList() {
             setExpandedActivityId(id);
             setSelectedActivityId(id);
           }}
-          onCloneClick={(id) => {
-            const a = mergedActivities.find((x) => x.id === id);
-            setCloneActivityId(id);
-            setCloneSummary(a ? `${a.summary} (clone)` : '');
-            setCloneDescription(a?.description || '');
-            setCloneWithChildren(false);
-            setCloneWithAttachments(false);
-          }}
-          onDeleteClick={(id) => setDeleteActivityId(id)}
+          onCloneClick={openCloneForActivity}
+          onArchiveClick={(id) => setArchiveActivityId(id)}
           onToggleTreeExpand={toggleTreeExpand}
           dropIndicator={dropIndicator}
           onSetDropIndicator={setDropIndicator}
@@ -934,155 +966,60 @@ export default function ActivitiesList() {
         />
       )}
 
-      {/* Clone Modal (simple inline modal) */}
-      {cloneActivityId ? (
-        <div style={cloneOverlayStyle} onClick={() => !cloneLoading && setCloneActivityId(null)}>
-          <div style={cloneModalStyle} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#111827' }}>Clone activity</h3>
-              <button
-                type="button"
-                onClick={() => setCloneActivityId(null)}
-                disabled={cloneLoading}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#667085' }}
-              >
-                ×
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div>
-                <label style={cloneLabelStyle}>Summary</label>
-                <input
-                  value={cloneSummary}
-                  onChange={(e) => setCloneSummary(e.target.value)}
-                  style={cloneInputStyle}
-                  placeholder="Summary"
-                  disabled={cloneLoading}
-                />
-              </div>
-              <div>
-                <label style={cloneLabelStyle}>Description</label>
-                <textarea
-                  value={cloneDescription}
-                  onChange={(e) => setCloneDescription(e.target.value)}
-                  style={{ ...cloneInputStyle, minHeight: 90, resize: 'vertical' }}
-                  placeholder="Description"
-                  disabled={cloneLoading}
-                />
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' }}>
-                <input
-                  type="checkbox"
-                  checked={cloneWithChildren}
-                  onChange={(e) => setCloneWithChildren(e.target.checked)}
-                  disabled={cloneLoading}
-                />
-                With children (full subtree)
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' }}>
-                <input
-                  type="checkbox"
-                  checked={cloneWithAttachments}
-                  onChange={(e) => setCloneWithAttachments(e.target.checked)}
-                  disabled={cloneLoading}
-                />
-                With attachments (only this activity)
-              </label>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                <button type="button" onClick={() => setCloneActivityId(null)} style={cloneCancelBtnStyle} disabled={cloneLoading}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  style={cloneSubmitBtnStyle}
-                  disabled={cloneLoading || !cloneSummary.trim()}
-                  onClick={async () => {
-                    setCloneLoading(true);
-                    try {
-                      const token = localStorage.getItem('token');
-                      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-                      const res = await fetch(`${base}/api/activities/${cloneActivityId}/clone`, {
-                        method: 'POST',
-                        headers: {
-                          Authorization: `Bearer ${token}`,
-                          'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                          summary: cloneSummary,
-                          description: cloneDescription,
-                          withChildren: cloneWithChildren,
-                          withAttachments: cloneWithAttachments,
-                        }),
-                      });
-                      if (!res.ok) {
-                        const data = await res.json().catch(() => ({}));
-                        showToast({ variant: 'red', message: data?.error || 'Failed to clone activity' });
-                        return;
-                      }
-                      const data = await res.json();
-                      setCloneActivityId(null);
-                      await fetchActivities();
-                      if (data?.id) setHighlightedActivityId(data.id);
-                    } catch (e) {
-                      showToast({ variant: 'red', message: 'Failed to clone activity' });
-                    } finally {
-                      setCloneLoading(false);
-                    }
-                  }}
-                >
-                  {cloneLoading ? 'Cloning…' : 'Clone'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {/* Clone Modal */}
+      <ActivityCloneModal
+        activityId={cloneActivityId}
+        defaultSummary={cloneSummary}
+        defaultDescription={cloneDescription}
+        onClose={() => setCloneActivityId(null)}
+        onCloned={async (data) => {
+          await fetchActivities();
+          if (data?.id) setHighlightedActivityId(data.id);
+        }}
+      />
 
       <ConfirmDeleteModal
-        isOpen={Boolean(deleteActivityId)}
-        title="Delete activity"
-        message={
-          <p style={{ margin: '12px 0 0' }}>
-            Are you sure you want to delete <strong>"{mergedActivities.find((a) => a.id === deleteActivityId)?.summary}"</strong>?
-          </p>
+        isOpen={archiveModalOpen}
+        title={
+          bulkArchiveOpen
+            ? `Archive ${selectedActivities.size} items?`
+            : 'Archive activity?'
         }
-        itemLabel={mergedActivities.find((a) => a.id === deleteActivityId)?.summary || ''}
-        confirmLabel="Type the activity summary to confirm:"
-        confirmButtonLabel="Delete activity"
-        loading={deleteLoading}
-        warningBullets={
-          deleteActivityId
-            ? (() => {
-                const children = mergedActivities.filter((a) => (a.parentId ?? null) === deleteActivityId);
-                return children.length > 0 ? [`Has ${children.length} child activities (delete is blocked until moved/removed).`] : [];
-              })()
-            : []
+        requireTypedConfirm={false}
+        message="Archived activities move to the workspace Archive and are hidden from lists and boards."
+        warningBullets={archiveWarningBullets}
+        confirmExtraDisabled={archiveImpactLoading}
+        itemLabel={
+          bulkArchiveOpen
+            ? `${selectedActivities.size} activities`
+            : mergedActivities.find((a) => a.id === archiveActivityId)?.summary || ''
         }
-        onCancel={() => setDeleteActivityId(null)}
+        confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
+        loading={archiveLoading}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveActivityId(null);
+          setBulkArchiveOpen(false);
+        }}
         onConfirm={async () => {
-          if (!deleteActivityId) return;
-          setDeleteLoading(true);
+          const ids = bulkArchiveOpen
+            ? [...selectedActivities]
+            : archiveActivityId
+              ? [archiveActivityId]
+              : [];
+          if (!workspaceId || ids.length === 0) return;
+          setArchiveLoading(true);
           try {
-            const token = localStorage.getItem('token');
-            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-            const res = await fetch(`${base}/api/activities/${deleteActivityId}`, {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              showToast({ variant: 'red', message: data?.error || 'Failed to delete activity' });
-              return;
-            }
-            setDeleteActivityId(null);
+            await archiveActivities(ids, workspaceId);
+            showToast({ variant: 'green', message: 'Archived' });
+            setArchiveActivityId(null);
+            setBulkArchiveOpen(false);
+            setSelectedActivities(new Set());
             await fetchActivities();
-          } catch {
-            showToast({ variant: 'red', message: 'Failed to delete activity' });
+          } catch (e) {
+            showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Archive failed' });
           } finally {
-            setDeleteLoading(false);
+            setArchiveLoading(false);
           }
         }}
       />
@@ -1128,65 +1065,3 @@ const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'cen
 const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
 const emptyStateStyle: React.CSSProperties = { textAlign: 'center', padding: 60, display: 'flex', flexDirection: 'column', alignItems: 'center' };
 const configureBtnStyle: React.CSSProperties = { padding: '10px 20px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-
-const cloneOverlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0, 0, 0, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-};
-
-const cloneModalStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: 12,
-  padding: 20,
-  width: '90%',
-  maxWidth: 560,
-  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-};
-
-const cloneLabelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 600,
-  marginBottom: 6,
-  color: '#344054',
-};
-
-const cloneInputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  fontFamily: 'inherit',
-};
-
-const cloneCancelBtnStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const cloneSubmitBtnStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  border: '1px solid #111827',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 700,
-  cursor: 'pointer',
-};

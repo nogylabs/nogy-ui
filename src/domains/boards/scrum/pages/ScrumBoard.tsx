@@ -31,6 +31,7 @@ import {
   scrumTabSlugToViewMode,
   viewModeToTabSlug,
 } from '../lib/scrum-board-url';
+import { useBoardActivityToolbarActions } from '../../hooks/useBoardActivityToolbarActions';
 import {
   filterScrumTasksByToolbar,
   hasScrumToolbarTaskFilters,
@@ -399,6 +400,42 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     return displayActivities.filter((a) => activeSprintActivityIds.has(a.id));
   }, [displayActivities, activeSprintActivityIds, scrum.activeSprint]);
 
+  const refreshSprintBoard = useCallback(async () => {
+    await fetchActivities({ silent: true });
+    await scrum.refresh();
+  }, [scrum.refresh, workspaceId]);
+
+  const boardActions = useBoardActivityToolbarActions({
+    workspaceId,
+    visibleActivities: sprintActivities,
+    onAfterArchive: refreshSprintBoard,
+    onAfterClone: refreshSprintBoard,
+  });
+
+  const backlogToolbarActivities = useMemo(
+    () =>
+      [...filteredBacklogTasks, ...filteredSprintColumnTasks].map((t) => ({
+        id: t.id,
+        summary: t.title,
+        description: t.description,
+      })),
+    [filteredBacklogTasks, filteredSprintColumnTasks],
+  );
+
+  const backlogBoardActions = useBoardActivityToolbarActions({
+    workspaceId,
+    visibleActivities: backlogToolbarActivities,
+    onAfterArchive: refreshSprintBoard,
+    onAfterClone: refreshSprintBoard,
+  });
+
+  const scrumToolbarExtra =
+    viewMode === 'activeSprint'
+      ? boardActions.toolbarExtra
+      : viewMode === 'backlog'
+        ? backlogBoardActions.toolbarExtra
+        : undefined;
+
   const toolbar = (
     <KanbanToolbar
       boardName={boardToolbarTitle}
@@ -443,6 +480,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
         updateBoardSearchParams({ statusKeys: keys });
       }}
       showMyselfFilterOption
+      toolbarExtra={scrumToolbarExtra}
       scrumViewMode={viewMode}
       onScrumViewModeChange={setScrumViewMode}
       hasActiveFilters={hasActiveFilters}
@@ -501,6 +539,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             sprintLoading={scrum.sprint.loading}
             assigneeFilterIds={filterAssigneeIds}
             onToggleAssigneeFilter={toggleToolbarAssigneeFilter}
+            isTaskSelected={backlogBoardActions.boardSelection.isSelected}
+            onTaskSelectionToggle={backlogBoardActions.boardSelection.toggle}
+            onClearTaskSelection={backlogBoardActions.boardSelection.clear}
           />
         </div>
         {useSplitDetailPanel && expandedActivityId && (
@@ -552,6 +593,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           selectedActivityId={expandedActivityId}
           onActivityClick={setExpandedActivityId}
           dndHandlers={dndHandlers}
+          showCardCheckboxes
+          isCardSelected={boardActions.boardSelection.isSelected}
+          onCardSelectionChange={boardActions.boardSelection.toggle}
         />
         {useSplitDetailPanel && expandedActivityId && (
           <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
@@ -572,6 +616,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       <BoardLayoutShell toolbar={toolbar}>
         {body}
       </BoardLayoutShell>
+      {viewMode === 'activeSprint' ? boardActions.modals : viewMode === 'backlog' ? backlogBoardActions.modals : null}
       {expandedActivityId && !useSplitDetailPanel && (
         <ActivityDetailModal
           activityId={expandedActivityId}

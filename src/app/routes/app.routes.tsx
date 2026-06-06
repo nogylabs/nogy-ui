@@ -24,6 +24,7 @@ import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEdit
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
+import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
 import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
@@ -118,6 +119,7 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
+          <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account" element={<ManageAccount />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
         </Route>
