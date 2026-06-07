@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation } from 'lucide-react';
 import Topbar from './Topbar';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
@@ -40,6 +40,9 @@ type WorkspaceCapabilities = {
   canViewWiki?: boolean;
   canEditWiki?: boolean;
   canManageWiki?: boolean;
+  canViewWhiteboard?: boolean;
+  canEditWhiteboard?: boolean;
+  canManageWhiteboard?: boolean;
 };
 
 // Helper function to get workspace type icon
@@ -388,6 +391,9 @@ export default function Layout() {
                       <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
+                      {workspaceCaps?.canViewWhiteboard !== false ? (
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/whiteboards`} style={({ isActive }) => linkStyle(isActive)}><Presentation size={16} /> Whiteboards</NavLink>
+                      ) : null}
                       {routeWorkspaceDetail?.type === 'PORTFOLIO' ? (
                         <NavLink
                           to={`/workspaces/${effectiveSelected.id}/child-workspaces`}

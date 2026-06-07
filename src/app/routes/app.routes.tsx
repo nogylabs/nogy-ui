@@ -19,6 +19,8 @@ import Settings from '../../domains/workspaces/pages/Settings';
 import WorkspaceInsightsShell from '../../domains/workspaces/pages/WorkspaceInsightsShell';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
 import WorkspaceWikiPage from '../../domains/wiki/pages/WorkspaceWikiPage';
+import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
+import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
@@ -112,6 +114,8 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
           <Route path="/workspaces/:workspaceId/wiki/:pageId" element={<WorkspaceWikiPage />} />
           <Route path="/workspaces/:workspaceId/wiki/:pageId/:slug" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
+          <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
           <Route path="/account" element={<ManageAccount />} />

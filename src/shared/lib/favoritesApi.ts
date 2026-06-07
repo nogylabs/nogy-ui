@@ -1,6 +1,6 @@
 import { getToken } from './auth';
 
-export type FavoriteTargetType = 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD';
+export type FavoriteTargetType = 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD' | 'WHITEBOARD';
 
 export type FavoriteListItem =
   | {
@@ -48,6 +48,22 @@ export type FavoriteListItem =
         type: string;
         workspaceId: string;
         updatedAt?: string;
+        workspace: { name: string; slug: string };
+      };
+    }
+  | {
+      id: string;
+      targetType: 'WHITEBOARD';
+      targetId: string;
+      createdAt: string;
+      cardType: 'WHITEBOARD';
+      card: {
+        id: string;
+        title: string;
+        description?: string | null;
+        workspaceId: string;
+        updatedAt?: string;
+        elementCount?: number;
         workspace: { name: string; slug: string };
       };
     };
