@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks } from 'lucide-react';
+import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket } from 'lucide-react';
+import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
@@ -18,9 +19,11 @@ import {
 
 export default function Topbar({
   sidebarCollapsed,
+  onLaunchOnboarding,
   onOpenOnboardingTasks,
 }: {
   sidebarCollapsed: boolean;
+  onLaunchOnboarding?: () => void;
   onOpenOnboardingTasks?: () => void;
 }) {
   const [, setIdentityTick] = useState(0);
@@ -29,6 +32,7 @@ export default function Topbar({
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
   const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
+  const [joinChallengeModalOpen, setJoinChallengeModalOpen] = useState(false);
   const navigate = useNavigate();
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
@@ -166,7 +170,28 @@ export default function Topbar({
               <div style={menuItem} onClick={() => handleProfileClick('/account')}>
                 <User size={16} /> Manage Account
               </div>
+              <div
+                style={menuItem}
+                onClick={() => {
+                  setProfileOpen(false);
+                  setSettingsOpen(false);
+                  setJoinChallengeModalOpen(true);
+                }}
+              >
+                <Gamepad2 size={16} /> Challenges
+              </div>
               <div style={menuDivider} />
+              {onLaunchOnboarding ? (
+                <div
+                  style={menuItem}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onLaunchOnboarding();
+                  }}
+                >
+                  <Rocket size={16} /> Launch Onboarding
+                </div>
+              ) : null}
               {onOpenOnboardingTasks ? (
                 <div
                   style={menuItem}
@@ -178,7 +203,7 @@ export default function Topbar({
                   <ListChecks size={16} /> Onboarding tasks
                 </div>
               ) : null}
-              {onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
+              {onLaunchOnboarding || onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out
               </div>
@@ -194,6 +219,11 @@ export default function Topbar({
         onCreated={() => {
           setCreateWorkspaceModalOpen(false);
         }}
+      />
+
+      <JoinChallengeByCodeModal
+        isOpen={joinChallengeModalOpen}
+        onClose={() => setJoinChallengeModalOpen(false)}
       />
 
       <CreateActivityModal

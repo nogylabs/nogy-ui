@@ -10,9 +10,11 @@ type WorkspaceOption = {
 
 type Props = {
   disabled?: boolean;
+  /** When true, omit outer card chrome (for column layout inside Workspace settings). */
+  embedded?: boolean;
 };
 
-export default function SearchReindexSection({ disabled }: Props) {
+export default function SearchReindexSection({ disabled, embedded = false }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -111,27 +113,31 @@ export default function SearchReindexSection({ disabled }: Props) {
 
   const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
+  const content = (
+    <>
+      {!embedded ? <h3 style={sectionTitleStyle}>Search indexing</h3> : null}
+      <p style={{ fontSize: 13, color: '#667085', marginBottom: 12, marginTop: embedded ? 0 : undefined }}>
+        Rebuild plain-text search excerpts for activities and wiki pages after enabling FTS or restoring data.
+      </p>
+      <button
+        type="button"
+        style={btnStyle}
+        disabled={disabled}
+        onClick={() => {
+          setModalOpen(true);
+          setMessage(null);
+          setError(null);
+        }}
+      >
+        <Database size={16} />
+        Reindex
+      </button>
+    </>
+  );
+
   return (
     <>
-      <div style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Search indexing</h3>
-        <p style={{ fontSize: 13, color: '#667085', marginBottom: 12 }}>
-          Rebuild plain-text search excerpts for activities and wiki pages after enabling FTS or restoring data.
-        </p>
-        <button
-          type="button"
-          style={btnStyle}
-          disabled={disabled}
-          onClick={() => {
-            setModalOpen(true);
-            setMessage(null);
-            setError(null);
-          }}
-        >
-          <Database size={16} />
-          Reindex
-        </button>
-      </div>
+      {embedded ? <div>{content}</div> : <div style={sectionStyle}>{content}</div>}
 
       {modalOpen && (
         <div style={overlayStyle}>

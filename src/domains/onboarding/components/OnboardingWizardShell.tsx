@@ -10,7 +10,7 @@ import {
   WIZARD_GREEN,
 } from '../content/onboarding-wizard-theme';
 import { useOnboardingWizardState } from '../hooks/useOnboardingWizardState';
-import { workspaceBoardPath } from '../../../shared/lib/kanbanBoardViewerQuery';
+import { redirectToOnboardingBoard } from '../lib/onboarding-finish-navigation';
 import OnboardingWizardFooter from './OnboardingWizardFooter';
 import OnboardingWizardLeftPanel from './OnboardingWizardLeftPanel';
 import OnboardingWizardMobileHeader from './OnboardingWizardMobileHeader';
@@ -35,13 +35,7 @@ export default function OnboardingWizardShell({ mode, open, onClose, preview = f
   const onFinish = (payload: { workspaceId: string; defaultKanbanBoardId: string | null }) => {
     onClose();
     if (preview) return;
-    if (payload.workspaceId && payload.defaultKanbanBoardId) {
-      navigate(workspaceBoardPath(payload.workspaceId, payload.defaultKanbanBoardId, true));
-      return;
-    }
-    if (payload.workspaceId) {
-      navigate(`/workspaces/${payload.workspaceId}/activities`);
-    }
+    redirectToOnboardingBoard(navigate, payload);
   };
 
   const state = useOnboardingWizardState({ mode, open, preview, onFinish });

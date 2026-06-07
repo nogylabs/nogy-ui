@@ -1,0 +1,76 @@
+.challenge-modal-root {
+  --challenge-bg: #0f1420;
+  --challenge-surface: #1e2535;
+  --challenge-surface-deep: #131720;
+  --challenge-text: #f0f4ff;
+  --challenge-muted: #7a8ba8;
+  --challenge-accent: #22c55e;
+  --challenge-accent-soft: #4ade80;
+  --challenge-border: rgba(255, 255, 255, 0.08);
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--challenge-text);
+}
+
+.challenge-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+}
+
+.challenge-modal-panel {
+  position: relative;
+  width: 95vw;
+  max-width: 1400px;
+  height: 90vh;
+  border-radius: 20px;
+  background: var(--challenge-bg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.challenge-modal-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #22c55e, #6366f1, transparent);
+  z-index: 2;
+}
+
+.challenge-modal-backdrop--presentation {
+  background: var(--challenge-bg);
+  backdrop-filter: none;
+}
+
+.challenge-modal-panel--presentation {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.challenge-cta-primary {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+}
+
+.challenge-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
