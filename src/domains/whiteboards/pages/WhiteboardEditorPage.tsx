@@ -23,6 +23,12 @@ import {
 } from '../api/whiteboard-api';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
+import WhiteboardReferencedBy from '../../relationships/components/WhiteboardReferencedBy';
+import {
+  renderStickyContentWithMentions,
+  useWhiteboardStickySlash,
+} from '../components/WhiteboardSlashCommand';
+import '../../wiki/styles/wiki-mentions.css';
 import WhiteboardAuthImage from '../components/editor/WhiteboardAuthImage';
 import WhiteboardSaveStatus from '../components/editor/WhiteboardSaveStatus';
 import WhiteboardSelectionOverlay from '../components/editor/WhiteboardSelectionOverlay';
@@ -261,6 +267,14 @@ export default function WhiteboardEditorPage() {
     });
     markDirty();
   }, [canEdit, socket, markDirty]);
+
+  const { detectSlashInSticky, slashPicker } = useWhiteboardStickySlash({
+    whiteboardId: whiteboardId ?? '',
+    canEdit,
+    onTokenInserted: (elementId, nextContent) => {
+      updateEl(elementId, { content: nextContent }, false);
+    },
+  });
 
   const deleteEl = useCallback((id: string) => {
     setElements((prev) => {
@@ -710,11 +724,22 @@ export default function WhiteboardEditorPage() {
           outline: isConnSource ? '2px dashed #22C55E' : undefined,
         }}>
           {isEditing ? (
-            <textarea autoFocus value={el.content ?? ''} onChange={(ev) => updateEl(el.id, { content: ev.target.value }, false)} style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', fontFamily: 'inherit', lineHeight: 1.5 }}
+            <textarea
+              autoFocus
+              data-wb-sticky-id={el.id}
+              value={el.content ?? ''}
+              onChange={(ev) => {
+                updateEl(el.id, { content: ev.target.value }, false);
+                detectSlashInSticky(el.id, ev.target.value, ev.target);
+              }}
+              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', fontFamily: 'inherit', lineHeight: 1.5 }}
               onBlur={() => setEditingTextId(null)}
-              onMouseDown={(e) => e.stopPropagation()} />
+              onMouseDown={(e) => e.stopPropagation()}
+            />
           ) : (
-            <p style={{ margin: 0, fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, overflow: 'hidden' }}>{el.content}</p>
+            <p style={{ margin: 0, fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, overflow: 'hidden' }}>
+              {renderStickyContentWithMentions(el.content ?? '')}
+            </p>
           )}
         </div>
       );
@@ -1051,7 +1076,14 @@ export default function WhiteboardEditorPage() {
         </div>
 
         <div style={{ width: 240, borderLeft: '1px solid #EAECF0', flexShrink: 0, overflowY: 'auto', padding: 16 }}>
-          {renderProperties()}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minHeight: '100%' }}>
+            <div style={!selectedEl ? { flex: 1 } : undefined}>{renderProperties()}</div>
+            {whiteboardId ? (
+              <div style={{ borderTop: '1px solid #EAECF0', paddingTop: 16 }}>
+                <WhiteboardReferencedBy whiteboardId={whiteboardId} />
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -1081,6 +1113,7 @@ export default function WhiteboardEditorPage() {
         onConfirm={() => void handleDeleteBoard()}
         onCancel={() => setDeleteBoardOpen(false)}
       />
+      {slashPicker}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import {
   STATUS_CATEGORY_BAR_FILL,
   STATUS_CATEGORY_META,
 } from '../../../../shared/lib/statusCategory';
-import type { PlanActivityApi, PlanMilestoneApi, PlanReleaseApi } from '../model/planApi.types';
+import type { PlanActivityApi, PlanBlockEdgeApi, PlanMilestoneApi, PlanReleaseApi } from '../model/planApi.types';
 import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
 import PlanTimelineToolbar from './PlanTimelineToolbar';
 import PlanStatusChip from './PlanStatusChip';
@@ -34,6 +34,7 @@ import { KANBAN_COLUMN_COLOR_OPTIONS, PLAN_MARKER_DEFAULT_LINE_COLOR } from '../
 
 const LEFT_W = 320;
 const ROW_MIN_W = 1200;
+const PLAN_ROW_HEIGHT = 81;
 const DEFAULT_PLAN_MARKER_FORM_LINE = KANBAN_COLUMN_COLOR_OPTIONS[0]!.value;
 
 /** Frozen Activity column while the plan timeline scrolls horizontally (NG-603 Ph2c). */
@@ -402,185 +403,210 @@ export default function WorkspacePlanView({
     document.addEventListener('pointercancel', end);
   };
 
-  function renderRows(activity: PlanActivityApi, level: number): ReactNode[] {
+  const { activityRows, visibleRowMeta } = useMemo(() => {
     const rows: ReactNode[] = [];
-    const hasChildren = Boolean(activity.children?.length);
-    const isExp = expanded.has(activity.id);
-    const dims = barDims(activity);
-    const cat = normalizeStatusCategory(activity.statusCategory);
-    const barFill = STATUS_CATEGORY_BAR_FILL[cat];
-    const innerPct = activity.innerProgressPct;
+    const meta = new Map<string, { rowIndex: number; dims: { leftPct: number; widthPct: number } | null }>();
+    if (!plan) return { activityRows: rows, visibleRowMeta: meta };
 
-    rows.push(
-      <div
-        key={activity.id}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            setSelectedId(activity.id);
-          }
-        }}
-        onClick={() => setSelectedId(activity.id)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          minWidth: rowMinW,
-          borderBottom: '1px solid #EAECF0',
-          cursor: 'pointer',
-          background: selectedId === activity.id ? '#F2F4F7' : undefined,
-        }}
-        onMouseEnter={(ev) => {
-          if (selectedId !== activity.id) {
-            const row = ev.currentTarget as HTMLDivElement;
-            row.style.background = '#F9FAFB';
-            const left = row.firstElementChild as HTMLElement | null;
-            if (left) left.style.background = '#F9FAFB';
-          }
-        }}
-        onMouseLeave={(ev) => {
-          if (selectedId !== activity.id) {
-            const row = ev.currentTarget as HTMLDivElement;
-            row.style.background = '';
-            const left = row.firstElementChild as HTMLElement | null;
-            if (left) left.style.background = '#FFFFFF';
-          }
-        }}
-      >
+    let rowIndex = 0;
+
+    function renderRows(activity: PlanActivityApi, level: number): ReactNode[] {
+      const nestedRows: ReactNode[] = [];
+      const hasChildren = Boolean(activity.children?.length);
+      const isExp = expanded.has(activity.id);
+      const dims = barDims(activity);
+      const cat = normalizeStatusCategory(activity.statusCategory);
+      const barFill = STATUS_CATEGORY_BAR_FILL[cat];
+      const innerPct = activity.innerProgressPct;
+
+      meta.set(activity.id, { rowIndex, dims });
+      rowIndex += 1;
+
+      nestedRows.push(
         <div
+          key={activity.id}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              setSelectedId(activity.id);
+            }
+          }}
+          onClick={() => setSelectedId(activity.id)}
           style={{
-            ...planLeftStickyCell(selectedId === activity.id ? '#F2F4F7' : '#FFFFFF', 2),
-            padding: 12,
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
+            minWidth: rowMinW,
+            borderBottom: '1px solid #EAECF0',
+            cursor: 'pointer',
+            background: selectedId === activity.id ? '#F2F4F7' : undefined,
+          }}
+          onMouseEnter={(ev) => {
+            if (selectedId !== activity.id) {
+              const row = ev.currentTarget as HTMLDivElement;
+              row.style.background = '#F9FAFB';
+              const left = row.firstElementChild as HTMLElement | null;
+              if (left) left.style.background = '#F9FAFB';
+            }
+          }}
+          onMouseLeave={(ev) => {
+            if (selectedId !== activity.id) {
+              const row = ev.currentTarget as HTMLDivElement;
+              row.style.background = '';
+              const left = row.firstElementChild as HTMLElement | null;
+              if (left) left.style.background = '#FFFFFF';
+            }
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingLeft: level * 20 }}>
-            {hasChildren ? (
-              <button
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  toggle(activity.id);
-                }}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: 2,
-                  borderRadius: 4,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                {isExp ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-              </button>
-            ) : (
-              <div style={{ width: 20, flexShrink: 0 }} />
-            )}
-            <TypeIcon icon={activity.activityTypeIcon} color={activity.activityTypeColor} />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span
-                  role="presentation"
-                  onClick={(ev) => ev.stopPropagation()}
-                  style={{ fontSize: 12, fontFamily: 'monospace', color: '#1570EF', fontWeight: 700 }}
-                >
-                  {activity.key}
-                </span>
-                <span role="presentation" onClick={(ev) => ev.stopPropagation()}>
-                  <PlanStatusChip statusCategory={activity.statusCategory} />
-                </span>
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#101828', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {activity.summary}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
-          <div style={{ position: 'relative', height: 56, width: '100%' }}>
-            {timelineColumns.map((_, idx) =>
-              idx === 0 ? null : (
-                <div
-                  key={`g-${activity.id}-${idx}`}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    height: 56,
-                    width: 1,
-                    background: 'rgba(16, 24, 40, 0.08)',
-                    left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
+          <div
+            style={{
+              ...planLeftStickyCell(selectedId === activity.id ? '#F2F4F7' : '#FFFFFF', 2),
+              padding: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingLeft: level * 20 }}>
+              {hasChildren ? (
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    toggle(activity.id);
                   }}
-                />
-              ),
-            )}
-            {dims ? (
-              <div
-                role="presentation"
-                onPointerDown={(ev) => onBarPointerDown(ev, activity)}
-                style={{
-                  position: 'absolute',
-                  top: 4,
-                  left: `${dims.leftPct}%`,
-                  width: `${dims.widthPct}%`,
-                  height: hasChildren ? 32 : 24,
-                  borderRadius: 6,
-                  boxShadow: '0 1px 2px rgba(16,24,40,0.08)',
-                  zIndex: 5,
-                  overflow: 'hidden',
-                  touchAction: 'none',
-                  cursor: 'grab',
-                }}
-              >
-                <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6 }} />
-                <div
                   style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: `${innerPct}%`,
-                    background: barFill,
-                    borderRadius: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    paddingLeft: 8,
+                    border: 'none',
+                    background: 'transparent',
+                    padding: 2,
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    flexShrink: 0,
                   }}
                 >
-                  {dims.widthPct > 8 && innerPct > 12 ? (
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{innerPct}%</span>
-                  ) : null}
+                  {isExp ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </button>
+              ) : (
+                <div style={{ width: 20, flexShrink: 0 }} />
+              )}
+              <TypeIcon icon={activity.activityTypeIcon} color={activity.activityTypeColor} />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span
+                    role="presentation"
+                    onClick={(ev) => ev.stopPropagation()}
+                    style={{ fontSize: 12, fontFamily: 'monospace', color: '#1570EF', fontWeight: 700 }}
+                  >
+                    {activity.key}
+                  </span>
+                  <span role="presentation" onClick={(ev) => ev.stopPropagation()}>
+                    <PlanStatusChip statusCategory={activity.statusCategory} />
+                  </span>
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#101828', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {activity.summary}
                 </div>
               </div>
-            ) : null}
-            <div style={{ position: 'absolute', top: 40, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
-              <span style={{ fontWeight: 600 }}>{activity.assigneeLabel}</span>
-              {effectiveDates(activity).startDate && effectiveDates(activity).dueDate ? (
-                <>
-                  <span>•</span>
-                  <span>{formatDateRangeYmd(effectiveDates(activity).startDate!, effectiveDates(activity).dueDate!)}</span>
-                </>
-              ) : (
-                <>
-                  <span>•</span>
-                  <span>No schedule</span>
-                </>
+            </div>
+          </div>
+          <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
+            <div style={{ position: 'relative', height: 56, width: '100%' }}>
+              {timelineColumns.map((_, idx) =>
+                idx === 0 ? null : (
+                  <div
+                    key={`g-${activity.id}-${idx}`}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      height: 56,
+                      width: 1,
+                      background: 'rgba(16, 24, 40, 0.08)',
+                      left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
+                    }}
+                  />
+                ),
               )}
+              {dims ? (
+                <div
+                  role="presentation"
+                  onPointerDown={(ev) => onBarPointerDown(ev, activity)}
+                  style={{
+                    position: 'absolute',
+                    top: 4,
+                    left: `${dims.leftPct}%`,
+                    width: `${dims.widthPct}%`,
+                    height: hasChildren ? 32 : 24,
+                    borderRadius: 6,
+                    boxShadow: '0 1px 2px rgba(16,24,40,0.08)',
+                    zIndex: 5,
+                    overflow: 'hidden',
+                    touchAction: 'none',
+                    cursor: 'grab',
+                  }}
+                >
+                  <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6 }} />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: `${innerPct}%`,
+                      background: barFill,
+                      borderRadius: 6,
+                      display: 'flex',
+                      alignItems: 'center',
+                      paddingLeft: 8,
+                    }}
+                  >
+                    {dims.widthPct > 8 && innerPct > 12 ? (
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{innerPct}%</span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              <div style={{ position: 'absolute', top: 40, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
+                <span style={{ fontWeight: 600 }}>{activity.assigneeLabel}</span>
+                {effectiveDates(activity).startDate && effectiveDates(activity).dueDate ? (
+                  <>
+                    <span>•</span>
+                    <span>{formatDateRangeYmd(effectiveDates(activity).startDate!, effectiveDates(activity).dueDate!)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>•</span>
+                    <span>No schedule</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    );
+      );
 
-    if (hasChildren && isExp && activity.children) {
-      activity.children.forEach((ch) => {
-        rows.push(...renderRows(ch, level + 1));
-      });
+      if (hasChildren && isExp && activity.children) {
+        activity.children.forEach((child) => {
+          nestedRows.push(...renderRows(child, level + 1));
+        });
+      }
+      return nestedRows;
     }
-    return rows;
-  }
 
-  const activityRows = plan ? plan.activities.flatMap((a) => renderRows(a, 0)) : [];
+    return {
+      activityRows: plan.activities.flatMap((activity) => renderRows(activity, 0)),
+      visibleRowMeta: meta,
+    };
+  }, [
+    plan,
+    expanded,
+    barDims,
+    rowMinW,
+    selectedId,
+    timelineColumns,
+    timelineMinW,
+    effectiveDates,
+    toggle,
+    onBarPointerDown,
+  ]);
 
   const markerElements = useMemo(() => {
     if (!plan) return { header: [] as ReactNode[], grid: [] as ReactNode[] };
@@ -900,6 +926,9 @@ export default function WorkspacePlanView({
     return { header, grid };
   }, [plan, timelineStart, timelineEnd, canConfigure, openMilestoneEditor, openReleaseEditor]);
 
+  const dependencyOverlayHeight = activityRows.length * PLAN_ROW_HEIGHT;
+  const dependencyTimelineWidth = rowMinW - LEFT_W;
+
   const kpis = plan?.kpis;
 
   const runMarkerDelete = useCallback(async () => {
@@ -1217,6 +1246,13 @@ export default function WorkspacePlanView({
           >
             <div style={{ position: 'relative', minWidth: rowMinW }}>
               {activityRows}
+              <PlanDependencyOverlay
+                edges={plan?.blockEdges || []}
+                visibleRowMeta={visibleRowMeta}
+                height={dependencyOverlayHeight}
+                rowWidth={rowMinW}
+                timelineWidth={dependencyTimelineWidth}
+              />
               {markerElements.grid}
               <div
                 style={{
@@ -1519,5 +1555,67 @@ function Legend({ dot, label }: { dot: string; label: string }) {
       <span style={{ width: 12, height: 12, borderRadius: 4, background: dot }} />
       <span style={{ fontSize: 12, color: '#344054' }}>{label}</span>
     </div>
+  );
+}
+
+function PlanDependencyOverlay({
+  edges,
+  visibleRowMeta,
+  height,
+  rowWidth,
+  timelineWidth,
+}: {
+  edges: PlanBlockEdgeApi[];
+  visibleRowMeta: Map<string, { rowIndex: number; dims: { leftPct: number; widthPct: number } | null }>;
+  height: number;
+  rowWidth: number;
+  timelineWidth: number;
+}) {
+  if (edges.length === 0 || height <= 0) return null;
+
+  const paths = edges
+    .map((edge) => {
+      const source = visibleRowMeta.get(edge.sourceActivityId);
+      const target = visibleRowMeta.get(edge.targetActivityId);
+      if (!source?.dims || !target?.dims) return null;
+
+      const sourcePct = source.dims.leftPct + source.dims.widthPct / 2;
+      const targetPct = target.dims.leftPct + target.dims.widthPct / 2;
+      const x1 = LEFT_W + (timelineWidth * sourcePct) / 100;
+      const x2 = LEFT_W + (timelineWidth * targetPct) / 100;
+      const y1 = source.rowIndex * PLAN_ROW_HEIGHT + PLAN_ROW_HEIGHT / 2;
+      const y2 = target.rowIndex * PLAN_ROW_HEIGHT + PLAN_ROW_HEIGHT / 2;
+      const midX = (x1 + x2) / 2;
+      const bend = y1 === y2 ? y1 - 18 : (y1 + y2) / 2;
+      return { key: `${edge.sourceActivityId}-${edge.targetActivityId}`, d: `M ${x1} ${y1} Q ${midX} ${bend} ${x2} ${y2}` };
+    })
+    .filter((item): item is { key: string; d: string } => Boolean(item));
+
+  if (paths.length === 0) return null;
+
+  return (
+    <svg
+      width={rowWidth}
+      height={height}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        zIndex: 1,
+        overflow: 'visible',
+      }}
+    >
+      {paths.map((path) => (
+        <path
+          key={path.key}
+          d={path.d}
+          fill="none"
+          stroke="rgba(180, 35, 24, 0.25)"
+          strokeWidth={2}
+          strokeDasharray="5 5"
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
   );
 }

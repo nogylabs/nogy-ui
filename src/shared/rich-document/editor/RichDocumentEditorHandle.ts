@@ -14,6 +14,9 @@ export type RichDocumentEditorHandle = {
     align?: RichImageAlign;
   }) => void;
   insertMermaid: (source: string) => void;
+  insertMentionMarkdown: (markdownBlock: string) => void;
+  /** Call before activity modal opens — Toast loses caret on blur (NGB-054). */
+  saveMentionInsertSelection: () => void;
   exec: (command: string, payload?: Record<string, unknown>) => void;
   focus: () => void;
   patchImageFromElement: (

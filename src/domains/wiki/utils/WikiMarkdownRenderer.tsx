@@ -1,4 +1,5 @@
 import type { Element } from 'hast';
+import { useNavigate } from 'react-router-dom';
 import WikiAuthImage from '../components/WikiAuthImage';
 import RichMarkdownRendererCore, {
   hastDataAttr,
@@ -32,6 +33,8 @@ function resolveWikiImageSrcForView(src: string, node: Element | undefined): str
 }
 
 export default function WikiMarkdownRenderer({ markdown, className, onImageClick }: Props) {
+  const navigate = useNavigate();
+
   return (
     <RichMarkdownRendererCore
       markdown={markdown}
@@ -39,6 +42,15 @@ export default function WikiMarkdownRenderer({ markdown, className, onImageClick
       emptyPlaceholder="_Empty page_"
       resolveImageSrcForView={resolveWikiImageSrcForView}
       onImageClick={onImageClick}
+      onActivityMentionClick={({ activityId, key, workspaceId }) => {
+        navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(key || activityId)}`);
+      }}
+      onWikiMentionClick={({ pageId, workspaceId }) => {
+        navigate(`/workspaces/${workspaceId}/wiki/${pageId}`);
+      }}
+      onWhiteboardMentionClick={({ whiteboardId, workspaceId }) => {
+        navigate(`/workspaces/${workspaceId}/whiteboards/${whiteboardId}`);
+      }}
       renderAuthenticatedImage={({
         resolvedSrc,
         alt,

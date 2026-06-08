@@ -6,6 +6,7 @@ import {
 } from './image-markdown-helpers';
 import { normalizeAttachmentUrlsInMarkdown } from './attachment-src-path';
 import { normalizeRichMarkdown } from './normalize-rich-markdown';
+import { normalizeActivityMentionSpansInMarkdown } from '../mentions/mention-markdown';
 import {
   markdownContainsEphemeralImageSrc,
   scrubEphemeralImageSrcInMarkdown,
@@ -69,6 +70,7 @@ export function serializeRichDocument(
 
   md = promoteBareAllowedImgToFigureBlocks(md);
   md = normalizeAttachmentUrlsInMarkdown(md);
+  md = normalizeActivityMentionSpansInMarkdown(md);
 
   return normalizeRichMarkdown(md);
 }

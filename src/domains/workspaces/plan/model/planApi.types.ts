@@ -36,6 +36,11 @@ export type PlanReleaseApi = {
   driver: { id: string; email: string; fullName: string | null } | null;
 };
 
+export type PlanBlockEdgeApi = {
+  sourceActivityId: string;
+  targetActivityId: string;
+};
+
 export type WorkspacePlanApiV1 = {
   version: 1;
   timelineStart: string;
@@ -53,4 +58,5 @@ export type WorkspacePlanApiV1 = {
   activities: PlanActivityApi[];
   milestones: PlanMilestoneApi[];
   releases: PlanReleaseApi[];
+  blockEdges?: PlanBlockEdgeApi[];
 };

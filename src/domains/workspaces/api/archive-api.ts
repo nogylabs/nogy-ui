@@ -101,6 +101,7 @@ export type ActivityArchiveImpact = {
   selectedCount: number;
   childActivities: number;
   totalActivities: number;
+  inboundRelationships: number;
 };
 
 export async function fetchActivityArchiveImpact(

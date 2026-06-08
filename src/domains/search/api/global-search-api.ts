@@ -5,6 +5,7 @@ export type GlobalSearchActivityHit = {
   snippet: string | null;
   workspace: { id: string; slug: string; name: string };
   activityType: { key: string; name: string; icon: string | null; color: string | null };
+  currentStatus: { key: string; name: string; category: string; color: string | null };
 };
 
 export type GlobalSearchWikiHit = {

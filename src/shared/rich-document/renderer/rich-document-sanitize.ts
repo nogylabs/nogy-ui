@@ -4,25 +4,23 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import type { Schema } from 'hast-util-sanitize';
 
+/**
+ * rehype-raw stores HTML attributes on HAST nodes in camelCase (`dataActivityId`),
+ * not kebab-case (`data-activity-id`). Use `data*` so mention/crop attrs survive sanitize
+ * (NGB-054 §3).
+ */
+const MENTION_HOST_ATTRS = ['class', 'className', 'data*'] as const;
+
 /** NG-517 — single sanitizer authority for all rich-document hosts. */
 export const richDocumentSanitizeSchema: Schema = {
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), 'img', 'br', 'figure'],
+  tagNames: [...(defaultSchema.tagNames ?? []), 'img', 'br', 'figure', 'div', 'span'],
   attributes: {
     ...defaultSchema.attributes,
-    img: [
-      'src',
-      'width',
-      'height',
-      'alt',
-      'data-nogira-crop-x',
-      'data-nogira-crop-y',
-      'data-nogira-crop-width',
-      'data-nogira-crop-height',
-      'data-wiki-attachment-id',
-      'data-wiki-persist-src',
-      'data-wiki-align',
-    ],
+    a: [...(defaultSchema.attributes?.a ?? ['href']), ...MENTION_HOST_ATTRS],
+    span: [...MENTION_HOST_ATTRS],
+    div: [...MENTION_HOST_ATTRS],
+    img: ['src', 'width', 'height', 'alt', ...MENTION_HOST_ATTRS],
     figure: ['className', 'class'],
   },
   protocols: {

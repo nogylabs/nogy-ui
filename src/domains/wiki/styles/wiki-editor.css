@@ -1,5 +1,5 @@
 @import './wiki-content.css';
-
+@import './wiki-mentions.css';
 /* NG-512 / NG-514 — Toast WYSIWYG shell; body typography from wiki-content.css */
 .wiki-editor-root {
   flex: 1;
@@ -157,4 +157,31 @@
 
 .wiki-editor-root .toastui-editor-close-button:hover {
   background: #f9fafb !important;
+}
+
+/* NG-719-P7 — edit-mode activity pills (CSS only; no React in Toast DOM — NGB-054 §2) */
+.wiki-editor-root .ProseMirror a[href*='ngm=1'],
+.wiki-editor-root .toastui-editor-contents a[href*='ngm=1'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 520px);
+  margin: 0 2px;
+  padding: 3px 10px 3px 8px;
+  border: none;
+  border-radius: 999px;
+  background: #f2f4f7;
+  box-sizing: border-box;
+  vertical-align: middle;
+  line-height: 1.35;
+  text-decoration: none !important;
+  color: #344054;
+  white-space: nowrap;
+  font-weight: 400;
+  cursor: default;
+}
+
+.wiki-editor-root .ProseMirror a[href*='ngm=1']:hover,
+.wiki-editor-root .toastui-editor-contents a[href*='ngm=1']:hover {
+  background: #eaecf0;
 }

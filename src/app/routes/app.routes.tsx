@@ -10,7 +10,6 @@ import Dashboards from '../../domains/activities/pages/Dashboards';
 import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
 import Search from '../../domains/activities/pages/Search';
-import WorkspacePicker from '../../domains/workspaces/pages/WorkspacePicker';
 import ActivitiesList from '../../domains/activities/pages/ActivitiesList';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
@@ -105,7 +104,7 @@ export default function AppRoutes() {
           <Route path="/home/search" element={<Search />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
-          <Route path="/workspaces" element={<WorkspacePicker />} />
+          <Route path="/workspaces" element={<Navigate to="/home" replace />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
