@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createWhiteboard,
   deleteWhiteboard,
+  cloneWhiteboard,
+  getWhiteboardDetail,
   fetchStarredWhiteboardIds,
   fetchWhiteboardCapabilities,
-  getWhiteboard,
   listWhiteboards,
   updateWhiteboard,
   starWhiteboard,
@@ -127,7 +128,7 @@ export function useWhiteboardList(workspaceId: string | undefined) {
     if (!workspaceId) throw new Error('No workspace');
     const trimmed = title.trim();
     if (!trimmed) throw new Error('Name is required');
-    const detail = await getWhiteboard(workspaceId, id);
+    const detail = await getWhiteboardDetail(workspaceId, id);
     await updateWhiteboard(workspaceId, id, {
       title: trimmed,
       description: detail.description,
@@ -135,6 +136,13 @@ export function useWhiteboardList(workspaceId: string | undefined) {
       lastKnownVersionNumber: detail.versionNumber,
     });
     await reload();
+  }, [workspaceId, reload]);
+
+  const clone = useCallback(async (id: string) => {
+    if (!workspaceId) throw new Error('No workspace');
+    const board = await cloneWhiteboard(workspaceId, id);
+    await reload();
+    return board;
   }, [workspaceId, reload]);
 
   return {
@@ -152,5 +160,6 @@ export function useWhiteboardList(workspaceId: string | undefined) {
     create,
     remove,
     rename,
+    clone,
   };
 }

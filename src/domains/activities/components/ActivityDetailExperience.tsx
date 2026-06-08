@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
+import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
 import {
   getAdditionalPropertyFields,
@@ -135,6 +136,12 @@ export default function ActivityDetailExperience({
   typeChangeDisabled = false,
   onSummarySave,
 }: ActivityDetailExperienceProps) {
+  const isArchived = Boolean((activity as { archivedAt?: string | null }).archivedAt);
+  const workspaceIdForArchive =
+    (activity as { workspaceId?: string }).workspaceId ||
+    (activity as { workspace?: { id?: string } }).workspace?.id ||
+    '';
+  const effectiveCanEditDescription = canEditDescription && !isArchived;
   const [editingSummary, setEditingSummary] = useState(false);
   const [tempSummary, setTempSummary] = useState('');
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(3);
@@ -688,6 +695,9 @@ export default function ActivityDetailExperience({
 
   const main = (
     <>
+      {isArchived && workspaceIdForArchive ? (
+        <ArchivedElementBanner workspaceId={workspaceIdForArchive} elementLabel={`Activity ${activity.key}`} />
+      ) : null}
       <section style={detailSectionStyle}>
         <label style={detailLabelStyle}>
           Description
@@ -700,7 +710,7 @@ export default function ActivityDetailExperience({
         <ActivityDescriptionField
           activityId={activity.id}
           description={description}
-          canEdit={canEditDescription}
+          canEdit={effectiveCanEditDescription}
           saveStatus={saveStatus}
           onSave={onSaveDescription}
         />

@@ -37,6 +37,7 @@ import {
 import { intersectActivitiesByIds } from '../../shared/lib/intersectActivitiesByIds';
 import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
+import { useBoardActivityToolbarActions } from '../../hooks/useBoardActivityToolbarActions';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -358,6 +359,14 @@ export default function KanbanBoard() {
     filterStatusKeys,
   ]);
 
+  const boardActions = useBoardActivityToolbarActions({
+    workspaceId: workspaceId!,
+    visibleActivities: displayActivities,
+    onAfterArchive: () => fetchBoard(),
+    onAfterClone: () => fetchBoard(),
+  });
+  const boardSelection = boardActions.boardSelection;
+
   if (loading && !board) {
     return (
       <div style={{ padding: '24px', textAlign: 'center' }}>
@@ -439,6 +448,7 @@ export default function KanbanBoard() {
             updateBoardSearchParams({ statusKeys: keys });
           }}
           showMyselfFilterOption
+          toolbarExtra={boardActions.toolbarExtra}
           onOpenInSearch={() => {
             const params = new URLSearchParams();
             if (workspaceId) params.set('workspaceIds', workspaceId);
@@ -491,6 +501,9 @@ export default function KanbanBoard() {
                     onActivityClick={(activityId) => setExpandedActivityId(activityId)}
                     workspaceStatuses={workspaceStatuses}
                     selectedActivityId={expandedActivityId}
+                    isCardSelected={boardSelection.isSelected}
+                    onCardSelectionChange={boardSelection.toggle}
+                    showCardCheckboxes
                   />
                 );
               })}
@@ -565,6 +578,8 @@ export default function KanbanBoard() {
           }}
         />
       )}
+
+      {boardActions.modals}
     </BoardLayoutShell>
   );
 }
@@ -662,6 +677,9 @@ function Column({
   onActivityClick,
   workspaceStatuses,
   selectedActivityId,
+  showCardCheckboxes,
+  isCardSelected,
+  onCardSelectionChange,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -671,6 +689,9 @@ function Column({
   onActivityClick: (activityId: string) => void;
   workspaceStatuses: ActivityStatus[];
   selectedActivityId: string | null;
+  showCardCheckboxes?: boolean;
+  isCardSelected?: (id: string) => boolean;
+  onCardSelectionChange?: (id: string) => void;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
@@ -744,6 +765,9 @@ function Column({
                   selectedActivityId={selectedActivityId}
                   height={`${100 / Math.min(columnStatuses.length, 3)}%`}
                   doneStatusTint={(status.category || '').trim().toUpperCase() === 'DONE'}
+                  showCardCheckboxes={showCardCheckboxes}
+                  isCardSelected={isCardSelected}
+                  onCardSelectionChange={onCardSelectionChange}
                 />
               );
             })}
@@ -767,6 +791,9 @@ function Column({
                 onClick={() => onActivityClick(activity.id)}
                 isSelected={selectedActivityId === activity.id}
                 doneColumnTint={doneOnlyColumn}
+                showCheckbox={showCardCheckboxes}
+                checked={isCardSelected?.(activity.id)}
+                onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
               />
             </div>
           ))
@@ -787,6 +814,9 @@ function StatusZone({
   selectedActivityId,
   height,
   doneStatusTint,
+  showCardCheckboxes,
+  isCardSelected,
+  onCardSelectionChange,
 }: {
   zoneId: string;
   columnId: string;
@@ -798,6 +828,9 @@ function StatusZone({
   selectedActivityId: string | null;
   height: string;
   doneStatusTint: boolean;
+  showCardCheckboxes?: boolean;
+  isCardSelected?: (id: string) => boolean;
+  onCardSelectionChange?: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: zoneId,
@@ -829,6 +862,9 @@ function StatusZone({
               onClick={() => onActivityClick(activity.id)}
               isSelected={selectedActivityId === activity.id}
               doneColumnTint={doneStatusTint}
+              showCheckbox={showCardCheckboxes}
+              checked={isCardSelected?.(activity.id)}
+              onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
             />
           </div>
         ))}

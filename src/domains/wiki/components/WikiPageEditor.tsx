@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
+import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WikiPageHeader from './WikiPageHeader';
 import WikiPageMeta from './WikiPageMeta';
 import WikiMarkdownView from './WikiMarkdownView';
@@ -49,6 +50,8 @@ type Props = {
     lastKnownVersionNumber: number;
   }) => Promise<void>;
   onDeletePage: () => void;
+  onNewSubPage?: (parentId: string) => void;
+  onDuplicate?: (pageId: string) => void;
 };
 
 function buildSnapshot(page: WikiPage): Snapshot {
@@ -68,6 +71,8 @@ export default function WikiPageEditor({
   onNavigate,
   onSave,
   onDeletePage,
+  onNewSubPage,
+  onDuplicate,
 }: Props) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
@@ -96,6 +101,7 @@ export default function WikiPageEditor({
     h: number;
   } | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [renamingTitle, setRenamingTitle] = useState(false);
   const lightboxBlobRef = useRef<string | null>(null);
   const editorHandleRef = useRef<WikiEditorHandle>(null);
   const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -138,6 +144,7 @@ export default function WikiPageEditor({
     setCropTarget(null);
     setCropModalSrc(null);
     setLightboxSrc(null);
+    setRenamingTitle(false);
   }, [page.id, page.title, page.contentMarkdown, page.versionNumber]);
 
   useEffect(() => {
@@ -240,7 +247,48 @@ export default function WikiPageEditor({
     }
   };
 
+  const handleStartTitleEdit = () => {
+    setTitle(page.title);
+    setRenamingTitle(true);
+  };
+
+  const handleCancelTitleEdit = () => {
+    setTitle(page.title);
+    setRenamingTitle(false);
+  };
+
+  const handleCommitTitleEdit = () => {
+    if (mode === 'edit') return;
+    const next = title.trim();
+    setRenamingTitle(false);
+    if (!next || next === page.title.trim()) {
+      setTitle(page.title);
+      return;
+    }
+    void (async () => {
+      setSaving(true);
+      setError(null);
+      try {
+        await onSave({
+          title: next,
+          contentMarkdown: normalizeWikiMarkdown(page.contentMarkdown),
+          lastKnownVersionNumber: page.versionNumber,
+        });
+      } catch (e: unknown) {
+        setTitle(page.title);
+        setError((e as Error)?.message || 'Rename failed');
+      } finally {
+        setSaving(false);
+      }
+    })();
+  };
+
+  const headerTitle = mode === 'edit' ? title : renamingTitle ? title : page.title;
+  const titleEditingInCrumb = mode === 'edit' || renamingTitle;
+
   const showAttachments = attachmentsOpen && mode === 'view' && canEdit;
+
+  const isArchived = Boolean(page.archivedAt);
 
   return (
     <>
@@ -257,6 +305,11 @@ export default function WikiPageEditor({
           Large document — saving may be slow.
         </div>
       )}
+      {isArchived && page.workspaceId ? (
+        <div style={{ padding: '0 16px' }}>
+          <ArchivedElementBanner workspaceId={page.workspaceId} elementLabel={page.title} />
+        </div>
+      ) : null}
       <WikiPageHeader
         crumbs={crumbs}
         mode={mode}
@@ -264,12 +317,22 @@ export default function WikiPageEditor({
         canManage={canManage}
         attachmentsOpen={attachmentsOpen}
         saving={saving}
+        pageTitle={headerTitle}
+        titleEditing={titleEditingInCrumb}
+        titleDraft={title}
+        onTitleDraftChange={setTitle}
+        onStartTitleEdit={handleStartTitleEdit}
+        onCommitTitleEdit={handleCommitTitleEdit}
+        onCancelTitleEdit={handleCancelTitleEdit}
+        commitTitleOnBlur={mode === 'view'}
         onNavigate={onNavigate}
         onEdit={handleEdit}
         onSave={() => void handleSave()}
         onCancel={handleCancel}
         onToggleAttachments={onToggleAttachments}
         onDeletePage={onDeletePage}
+        onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
+        onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
       />
       {mode === 'edit' && (
         <>
@@ -295,7 +358,6 @@ export default function WikiPageEditor({
           <div className="wiki-content-inner">
             {mode === 'view' ? (
               <>
-                <h1 className="wiki-view-title">{page.title}</h1>
                 <WikiPageMeta page={page} tags={[]} />
                 <hr className="wiki-meta-divider" />
                 <WikiMarkdownView
@@ -321,13 +383,6 @@ export default function WikiPageEditor({
               </>
             ) : (
               <>
-                <input
-                  className="wiki-edit-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Page title"
-                />
-                <hr className="wiki-meta-divider" />
                 {editTab === 'editor' ? (
                   <div className="wiki-editor-mount">
                     <WikiEditor

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation, Pencil,
+  Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation, Pencil, Copy,
 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
@@ -22,7 +22,7 @@ export default function WhiteboardListPage() {
   const navigate = useNavigate();
   const {
     boards, loading, error, caps, search, setSearch, activeTab, setActiveTab,
-    starredCount, toggleStar, create, remove, rename,
+    starredCount, toggleStar, create, remove, rename, clone,
   } = useWhiteboardList(workspaceId);
 
   const [nameModalOpen, setNameModalOpen] = useState(false);
@@ -85,7 +85,7 @@ export default function WhiteboardListPage() {
     setDeleting(true);
     try {
       await remove(deleteTarget.id);
-      showToast({ variant: 'green', title: 'Whiteboard deleted' });
+      showToast({ variant: 'green', title: 'Whiteboard archived' });
       setDeleteTarget(null);
     } catch (e) {
       showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Delete failed' });
@@ -100,6 +100,18 @@ export default function WhiteboardListPage() {
       await toggleStar(id);
     } catch (err) {
       showToast({ variant: 'red', title: err instanceof Error ? err.message : 'Failed to update star' });
+    }
+  };
+
+  const handleClone = async (id: string) => {
+    if (!workspaceId) return;
+    setMenuOpenId(null);
+    try {
+      const board = await clone(id);
+      showToast({ variant: 'green', title: 'Whiteboard cloned' });
+      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+    } catch (e) {
+      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Clone failed' });
     }
   };
 
@@ -204,6 +216,7 @@ export default function WhiteboardListPage() {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
             gap: 20,
+            overflow: 'visible',
           }}>
             {canEdit ? (
               <button
@@ -237,12 +250,16 @@ export default function WhiteboardListPage() {
                   onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`); }}
                   style={{
                     height: 208, borderRadius: 12, border: '1px solid #EAECF0', background: '#FFFFFF',
-                    cursor: 'pointer', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative',
+                    cursor: 'pointer', display: 'flex', flexDirection: 'column',
+                    overflow: isMenuOpen ? 'visible' : 'hidden',
+                    position: 'relative',
+                    zIndex: isMenuOpen ? 20 : undefined,
                   }}
                 >
                   <div style={{
                     height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: accent.iconBg, position: 'relative', overflow: 'hidden',
+                    background: accent.iconBg, position: 'relative',
+                    overflow: isMenuOpen ? 'visible' : 'hidden',
                   }}>
                     <div style={{
                       position: 'absolute', inset: 0, opacity: 0.2,
@@ -282,8 +299,9 @@ export default function WhiteboardListPage() {
                         {isMenuOpen ? (
                           <div
                             style={{
-                              position: 'absolute', top: 32, right: 0, background: '#FFFFFF', border: '1px solid #EAECF0',
-                              borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', minWidth: 140, zIndex: 10,
+                              position: 'absolute', top: 32, right: 0,
+                              background: '#FFFFFF', border: '1px solid #EAECF0',
+                              borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', minWidth: 140, zIndex: 200,
                             }}
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -299,6 +317,18 @@ export default function WhiteboardListPage() {
                                 <Pencil size={14} /> Edit
                               </button>
                             ) : null}
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleClone(board.id)}
+                                style={{
+                                  width: '100%', padding: '8px 12px', border: 'none', background: 'transparent',
+                                  display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054', cursor: 'pointer',
+                                }}
+                              >
+                                <Copy size={14} /> Clone
+                              </button>
+                            ) : null}
                             {canManage ? (
                               <button
                                 type="button"
@@ -308,7 +338,7 @@ export default function WhiteboardListPage() {
                                   display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer',
                                 }}
                               >
-                                <Trash2 size={14} /> Delete
+                                <Trash2 size={14} /> Archive
                               </button>
                             ) : null}
                           </div>
@@ -377,11 +407,11 @@ export default function WhiteboardListPage() {
 
       <ConfirmDeleteModal
         isOpen={!!deleteTarget}
-        title="Delete whiteboard"
-        message="This whiteboard will be permanently removed."
+        title="Archive whiteboard?"
+        message="This whiteboard will move to the workspace Archive."
         itemLabel={deleteTarget?.title ?? ''}
         requireTypedConfirm={false}
-        confirmButtonLabel="Delete"
+        confirmButtonLabel="Archive"
         loading={deleting}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}

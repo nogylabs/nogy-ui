@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
+import ArchivedActivityAccessDenied from './ArchivedActivityAccessDenied';
+import ActivityDetailHeaderActions from './ActivityDetailHeaderActions';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
@@ -79,6 +81,7 @@ export default function ActivityDetailModal({
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
+  const [restrictedAccess, setRestrictedAccess] = useState<{ key: string; workspaceId: string } | null>(null);
   const [users, setUsers] = useState<Array<{ id: string; email: string; fullName?: string }>>([]);
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
@@ -103,12 +106,20 @@ export default function ActivityDetailModal({
 
       if (response.ok) {
         const data = await response.json();
+        if (data.restricted && data.archived) {
+          setRestrictedAccess({ key: data.key, workspaceId: data.workspaceId });
+          setActivity(null);
+          setUsers([]);
+          return;
+        }
+        setRestrictedAccess(null);
         setActivity(data);
         fetchValidTransitions();
         const pickerUsers = await fetchActivityPickerUsers(base, data.workspaceId);
         setUsers(pickerUsers);
       } else {
         console.error('Failed to fetch activity details');
+        setRestrictedAccess(null);
         setUsers([]);
       }
     } catch (error) {
@@ -486,7 +497,7 @@ export default function ActivityDetailModal({
     </div>
   );
 
-  if (loading || !activity) {
+  if (loading) {
     if (isPanel) {
       return (
         <div style={{ ...panelShellStyle, justifyContent: 'center', alignItems: 'center' }}>
@@ -498,6 +509,44 @@ export default function ActivityDetailModal({
       <div style={overlayStyle} onClick={onClose}>
         <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
           {loadingBlock}
+        </div>
+      </div>
+    );
+  }
+
+  if (restrictedAccess) {
+    const denied = (
+      <ArchivedActivityAccessDenied
+        activityKey={restrictedAccess.key}
+        workspaceId={restrictedAccess.workspaceId}
+        surface={isPanel ? 'panel' : 'modal'}
+        onClose={onClose}
+      />
+    );
+    if (isPanel) {
+      return <div style={panelShellStyle}>{denied}</div>;
+    }
+    return (
+      <div style={overlayStyle} onClick={onClose}>
+        <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+          {denied}
+        </div>
+      </div>
+    );
+  }
+
+  if (!activity) {
+    if (isPanel) {
+      return (
+        <div style={{ ...panelShellStyle, justifyContent: 'center', alignItems: 'center' }}>
+          <p style={{ color: '#667085' }}>Activity not found</p>
+        </div>
+      );
+    }
+    return (
+      <div style={overlayStyle} onClick={onClose}>
+        <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+          <p style={{ padding: 40, color: '#667085', textAlign: 'center' }}>Activity not found</p>
         </div>
       </div>
     );
@@ -521,6 +570,18 @@ export default function ActivityDetailModal({
               <ExternalLink size={20} />
             </button>
           )}
+          <ActivityDetailHeaderActions
+            activityId={activity.id}
+            workspaceId={
+              activity.workspaceId ||
+              (activity as { workspace?: { id?: string } }).workspace?.id ||
+              ''
+            }
+            summary={activity.summary}
+            description={activity.description}
+            isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+            onAfterArchive={onClose}
+          />
           <button onClick={onClose} style={iconButtonStyle} title="Close">
             <X size={20} />
           </button>

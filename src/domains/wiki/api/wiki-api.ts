@@ -34,7 +34,24 @@ export type WikiPage = {
   updatedAt: string;
   createdBy: { id: string; email: string; fullName: string | null };
   updatedBy: { id: string; email: string; fullName: string | null };
+  archivedAt?: string | null;
 };
+
+export type WikiRestrictedAccess = {
+  restricted: true;
+  archived: true;
+  key: string;
+  title: string;
+  workspaceId: string;
+  archivedAt?: string;
+  archivedBy?: string | null;
+};
+
+export type WikiPageFetchResult = WikiPage | WikiRestrictedAccess;
+
+export function isWikiRestrictedAccess(value: WikiPageFetchResult): value is WikiRestrictedAccess {
+  return Boolean((value as WikiRestrictedAccess).restricted && (value as WikiRestrictedAccess).archived);
+}
 
 export async function fetchWikiTree(workspaceId: string): Promise<WikiTreeNode[]> {
   const res = await fetch(`${base()}/api/wiki/tree/${workspaceId}`, {
@@ -46,14 +63,15 @@ export async function fetchWikiTree(workspaceId: string): Promise<WikiTreeNode[]
   return data.tree ?? [];
 }
 
-export async function fetchWikiPage(pageId: string): Promise<WikiPage> {
+export async function fetchWikiPage(pageId: string): Promise<WikiPageFetchResult> {
   const res = await fetch(`${base()}/api/wiki/pages/${pageId}`, {
     headers: headers(),
     credentials: 'include',
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load page');
-  const data = await res.json();
-  return data.page;
+  const data = await res.json().catch(() => ({}));
+  if (data.restricted && data.archived) return data as WikiRestrictedAccess;
+  if (!res.ok) throw new Error(data.error || 'Failed to load page');
+  return data.page as WikiPage;
 }
 
 export async function createWikiPage(body: {
@@ -108,11 +126,16 @@ export async function duplicateWikiPage(pageId: string): Promise<WikiPage> {
   return data.page;
 }
 
-export async function deleteWikiPage(pageId: string): Promise<void> {
-  const res = await fetch(`${base()}/api/wiki/pages/${pageId}`, {
-    method: 'DELETE',
+export async function archiveWikiPage(pageId: string): Promise<void> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/archive`, {
+    method: 'POST',
     headers: headers(),
     credentials: 'include',
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to delete page');
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to archive page');
+}
+
+/** @deprecated Use archiveWikiPage — permanent delete only from Archive page */
+export async function deleteWikiPage(pageId: string): Promise<void> {
+  return archiveWikiPage(pageId);
 }

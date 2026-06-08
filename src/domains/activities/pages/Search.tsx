@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { archiveActivities } from '../../workspaces/api/archive-api';
+import { showToast } from '../../../shared/components/toast';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
+import ActivityCloneModal from '../components/ActivityCloneModal';
+import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import type { StatusTagOption } from '../../../shared/components/StatusTagSelector';
@@ -51,9 +57,18 @@ export default function Search() {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [cursorBackStack, setCursorBackStack] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [archiveRowId, setArchiveRowId] = useState<string | null>(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
+  const [cloneSummary, setCloneSummary] = useState('');
+  const [cloneDescription, setCloneDescription] = useState('');
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Updated']);
+  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => [
+    'Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated',
+  ]);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
 
   const [optionsLoading, setOptionsLoading] = useState(true);
@@ -200,6 +215,63 @@ export default function Search() {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const handleArchiveSelected = async () => {
+    const idsToArchive = archiveRowId ? [archiveRowId] : selectedIds;
+    if (idsToArchive.length === 0) return;
+    setArchiveLoading(true);
+    try {
+      const result = await archiveActivities(idsToArchive);
+      showToast({
+        variant: 'green',
+        message: `Archived ${result.archived} item${result.archived === 1 ? '' : 's'}${result.skipped ? ` (${result.skipped} skipped)` : ''}`,
+      });
+      setArchiveModalOpen(false);
+      setArchiveRowId(null);
+      setSelectedIds([]);
+      fetchItems(true);
+    } catch (e) {
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Archive failed' });
+    } finally {
+      setArchiveLoading(false);
+    }
+  };
+
+  const archiveTargetCount = archiveRowId ? 1 : selectedIds.length;
+  const archiveTargetIds = useMemo(
+    () => (archiveRowId ? [archiveRowId] : selectedIds),
+    [archiveRowId, selectedIds],
+  );
+  const archiveWorkspaceId = useMemo(() => {
+    if (archiveTargetIds.length === 0) return undefined;
+    const wsIds = new Set(
+      archiveTargetIds
+        .map((id) => items.find((a) => a.id === id)?.workspace?.id)
+        .filter(Boolean) as string[],
+    );
+    return wsIds.size === 1 ? [...wsIds][0] : undefined;
+  }, [archiveTargetIds, items]);
+  const { warningBullets: archiveWarningBullets, loading: archiveImpactLoading } =
+    useActivityArchiveImpact(archiveTargetIds, {
+      workspaceId: archiveWorkspaceId,
+      enabled: archiveModalOpen && archiveTargetIds.length > 0,
+    });
+  const archiveTargetLabel =
+    archiveRowId != null
+      ? items.find((a) => a.id === archiveRowId)?.summary ?? ''
+      : `${selectedIds.length} items`;
+
+  const openCloneForActivity = (id: string) => {
+    const a = items.find((x) => x.id === id);
+    setCloneActivityId(id);
+    setCloneSummary(a ? `${a.summary} (clone)` : '');
+    setCloneDescription('');
+  };
+
+  const handleToolbarClone = () => {
+    if (selectedIds.length !== 1) return;
+    openCloneForActivity(selectedIds[0]);
   };
 
   const sortState = useMemo(() => parseSortValue(sort), [sort]);
@@ -360,6 +432,15 @@ export default function Search() {
             onClick={handleExport}
             title={selectedIds.length ? 'Export selected activities to CSV' : 'Select activities to export'}
           />
+          <ActivityActionsDropdown
+            selectionCount={selectedIds.length}
+            open={showActionsMenu}
+            onOpenChange={setShowActionsMenu}
+            onClone={handleToolbarClone}
+            onArchive={() => setArchiveModalOpen(true)}
+            cloneDisabled={selectedIds.length !== 1}
+            cloneDisabledTitle="Select exactly one activity to clone"
+          />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
@@ -409,6 +490,11 @@ export default function Search() {
                 selectedIds={selectedIds}
                 onSelectionChange={setSelectedIds}
                 onRowClick={(id) => setSelectedActivityId(id)}
+                onArchiveClick={(id) => {
+                  setArchiveRowId(id);
+                  setArchiveModalOpen(true);
+                }}
+                onCloneClick={openCloneForActivity}
               />
             </div>
 
@@ -441,6 +527,11 @@ export default function Search() {
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
               onRowClick={(id) => setSelectedActivityId(id)}
+              onArchiveClick={(id) => {
+                setArchiveRowId(id);
+                setArchiveModalOpen(true);
+              }}
+              onCloneClick={openCloneForActivity}
             />
           </div>
 
@@ -465,6 +556,32 @@ export default function Search() {
           onClose={() => setShowSettingsModal(false)}
         />
       ) : null}
+
+      <ActivityCloneModal
+        activityId={cloneActivityId}
+        defaultSummary={cloneSummary}
+        defaultDescription={cloneDescription}
+        onClose={() => setCloneActivityId(null)}
+        onCloned={() => fetchItems(true)}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={archiveModalOpen}
+        title={archiveTargetCount === 1 ? 'Archive activity?' : `Archive ${archiveTargetCount} items?`}
+        requireTypedConfirm={false}
+        message="Archived activities move to the workspace Archive and are hidden from search and boards."
+        warningBullets={archiveWarningBullets}
+        confirmExtraDisabled={archiveImpactLoading}
+        itemLabel={archiveTargetLabel}
+        confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
+        loading={archiveLoading}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveModalOpen(false);
+          setArchiveRowId(null);
+        }}
+        onConfirm={() => void handleArchiveSelected()}
+      />
     </div>
   );
 }

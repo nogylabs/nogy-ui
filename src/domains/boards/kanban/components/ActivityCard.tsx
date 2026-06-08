@@ -88,12 +88,18 @@ export default function ActivityCard({
   isSelected,
   /** When every status mapped to this Kanban column is DONE (workspace metadata), tint even if activity payload omits/wrong category. */
   doneColumnTint,
+  showCheckbox,
+  checked,
+  onCheckboxChange,
 }: {
   activity: Activity;
   onClick?: () => void;
   /** Detail panel open for this card (split view) */
   isSelected?: boolean;
   doneColumnTint?: boolean;
+  showCheckbox?: boolean;
+  checked?: boolean;
+  onCheckboxChange?: (next: boolean) => void;
 }) {
   const {
     attributes,
@@ -168,6 +174,20 @@ export default function ActivityCard({
             flex: 1,
           }}
         >
+          {showCheckbox ? (
+            <input
+              type="checkbox"
+              checked={Boolean(checked)}
+              onChange={(e) => {
+                e.stopPropagation();
+                onCheckboxChange?.(e.target.checked);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Select ${activity.key}`}
+              style={{ flexShrink: 0, cursor: 'pointer' }}
+            />
+          ) : null}
           {renderIcon(activity.activityType.icon, 14, activity.activityType.color)}
           <span style={{ fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {activity.key}

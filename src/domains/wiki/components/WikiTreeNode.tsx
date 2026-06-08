@@ -135,7 +135,7 @@ export default function WikiTreeNode({
                       }}
                     >
                       <Trash2 size={16} />
-                      Delete
+                      Archive
                     </button>
                   )}
                 </div>

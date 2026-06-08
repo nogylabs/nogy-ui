@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Plus } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
 import WikiPageEditor from '../components/WikiPageEditor';
 import WikiSidebarSearch from '../components/WikiSidebarSearch';
@@ -14,8 +15,10 @@ import {
   duplicateWikiPage,
   fetchWikiPage,
   fetchWikiTree,
+  isWikiRestrictedAccess,
   updateWikiPage,
   type WikiPage,
+  type WikiRestrictedAccess,
   type WikiTreeNode,
 } from '../api/wiki-api';
 import { buildWikiBreadcrumbs, findFirstTreePageId } from '../utils/wiki-tree';
@@ -32,6 +35,7 @@ export default function WorkspaceWikiPage() {
   const navigate = useNavigate();
   const [tree, setTree] = useState<WikiTreeNode[]>([]);
   const [page, setPage] = useState<WikiPage | null>(null);
+  const [restrictedPage, setRestrictedPage] = useState<WikiRestrictedAccess | null>(null);
   const [caps, setCaps] = useState<Caps>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +65,15 @@ export default function WorkspaceWikiPage() {
   }, [workspaceId]);
 
   const loadPage = useCallback(async (id: string) => {
-    const p = await fetchWikiPage(id);
-    setPage(p);
-    return p;
+    const result = await fetchWikiPage(id);
+    if (isWikiRestrictedAccess(result)) {
+      setRestrictedPage(result);
+      setPage(null);
+      return null;
+    }
+    setRestrictedPage(null);
+    setPage(result);
+    return result;
   }, []);
 
   const goToPage = useCallback(
@@ -113,7 +123,7 @@ export default function WorkspaceWikiPage() {
         workspaceId,
         parentPageId: createParentId,
         title,
-        contentMarkdown: `# ${title}\n\n`,
+        contentMarkdown: '',
       });
       setCreateOpen(false);
       await loadTree();
@@ -172,6 +182,18 @@ export default function WorkspaceWikiPage() {
     return <p>Select a workspace.</p>;
   }
 
+  if (restrictedPage) {
+    return (
+      <ArchivedElementRestrictedView
+        kind="wiki"
+        elementLabel={`${restrictedPage.key} - ${restrictedPage.title}`}
+        workspaceId={restrictedPage.workspaceId}
+        archivedAt={restrictedPage.archivedAt}
+        archivedBy={restrictedPage.archivedBy}
+      />
+    );
+  }
+
   return (
     <div className="wiki-shell">
       <aside className="wiki-sidebar">
@@ -219,14 +241,16 @@ export default function WorkspaceWikiPage() {
         {!loading && !error && page && (
           <WikiPageEditor
             page={page}
-            canEdit={!!caps.canEditWiki}
-            canManage={!!caps.canManageWiki}
+            canEdit={!!caps.canEditWiki && !page.archivedAt}
+            canManage={!!caps.canManageWiki && !page.archivedAt}
             crumbs={crumbs}
             attachmentsOpen={attachmentsOpen}
             onToggleAttachments={() => setAttachmentsOpen((v) => !v)}
             onNavigate={goToPage}
             onSave={handleSave}
             onDeletePage={() => requestDelete(page.id, page.title)}
+            onNewSubPage={openCreate}
+            onDuplicate={handleDuplicate}
           />
         )}
       </div>
@@ -239,19 +263,17 @@ export default function WorkspaceWikiPage() {
 
       <ConfirmDeleteModal
         isOpen={!!deleteTarget}
-        title="Delete wiki page"
+        title="Archive wiki page?"
+        requireTypedConfirm={false}
         message={
           <>
-            This will soft-delete <strong>{deleteTarget?.title}</strong> and all child pages.
-            Attachments will be removed from the page.
+            This will archive <strong>{deleteTarget?.title}</strong> and all child pages.
+            You can restore them from the workspace Archive.
           </>
         }
         itemLabel={deleteTarget?.title ?? ''}
-        warningBullets={[
-          'Child pages in the subtree will also be deleted.',
-          'This action cannot be undone from the UI in MVP1.',
-        ]}
-        confirmButtonLabel="Delete page"
+        warningBullets={['Child pages in the subtree will also be archived.']}
+        confirmButtonLabel={deleting ? 'Archiving…' : 'Archive'}
         loading={deleting}
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleteTarget(null)}

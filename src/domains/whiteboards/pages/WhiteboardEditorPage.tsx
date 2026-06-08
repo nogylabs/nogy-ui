@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   MousePointer2, Hand, StickyNote, Type, Square, Circle, Image, ZoomIn, ZoomOut,
-  Maximize2, Save, ChevronRight, MoreHorizontal, Trash2, ChevronLeft, ArrowUpRight,
+  Maximize2, Save, ChevronRight, MoreHorizontal, Trash2, ChevronLeft, ArrowUpRight, Copy,
   AlignLeft, AlignCenter, AlignRight, Lock, Unlock, Undo2, Redo2, PenLine,
 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -10,14 +10,19 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { showToast } from '../../../shared/components/toast';
 import {
   deleteWhiteboard,
+  cloneWhiteboard,
   fetchWhiteboardCapabilities,
   getWhiteboard,
+  isWhiteboardRestrictedAccess,
   uploadWhiteboardAttachment,
   type WhiteboardCapabilities,
   type WhiteboardDetail,
+  type WhiteboardRestrictedAccess,
   type WhiteboardEdge,
   type WhiteboardNode,
 } from '../api/whiteboard-api';
+import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
+import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WhiteboardAuthImage from '../components/editor/WhiteboardAuthImage';
 import WhiteboardSaveStatus from '../components/editor/WhiteboardSaveStatus';
 import WhiteboardSelectionOverlay from '../components/editor/WhiteboardSelectionOverlay';
@@ -119,6 +124,8 @@ export default function WhiteboardEditorPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [restrictedAccess, setRestrictedAccess] = useState<WhiteboardRestrictedAccess | null>(null);
+  const [archivedAt, setArchivedAt] = useState<string | null>(null);
   const [caps, setCaps] = useState<WhiteboardCapabilities>({});
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState<string | null>(null);
@@ -156,8 +163,9 @@ export default function WhiteboardEditorPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const versionRef = useRef(versionNumber);
 
-  const canEdit = caps.canEditWhiteboard === true;
-  const canManage = caps.canManageWhiteboard === true;
+  const canEdit = caps.canEditWhiteboard === true && !archivedAt;
+  const canManage = caps.canManageWhiteboard === true && !archivedAt;
+  const isArchived = Boolean(archivedAt);
 
   const handleReload = useCallback((detail: WhiteboardDetail) => {
     const applied = applyDetailToEditor(detail);
@@ -196,6 +204,7 @@ export default function WhiteboardEditorPage() {
     onReconnect: () => {
       if (!workspaceId || !whiteboardId || autosave.isDirty.current) return;
       void getWhiteboard(workspaceId, whiteboardId).then((detail) => {
+        if (isWhiteboardRestrictedAccess(detail)) return;
         if (detail.versionNumber > versionRef.current) handleReload(detail);
       }).catch(() => {});
     },
@@ -216,6 +225,13 @@ export default function WhiteboardEditorPage() {
           fetchWhiteboardCapabilities(workspaceId),
         ]);
         setCaps(capabilities);
+        if (isWhiteboardRestrictedAccess(detail)) {
+          setRestrictedAccess(detail);
+          setArchivedAt(null);
+          return;
+        }
+        setRestrictedAccess(null);
+        setArchivedAt(detail.archivedAt ?? null);
         handleReload(detail);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load whiteboard');
@@ -582,13 +598,25 @@ export default function WhiteboardEditorPage() {
     setDeletingBoard(true);
     try {
       await deleteWhiteboard(workspaceId, whiteboardId);
-      showToast({ variant: 'green', title: 'Whiteboard deleted' });
+      showToast({ variant: 'green', title: 'Whiteboard archived' });
       navigate(`/workspaces/${workspaceId}/whiteboards`);
     } catch (e) {
       showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Delete failed' });
     } finally {
       setDeletingBoard(false);
       setDeleteBoardOpen(false);
+    }
+  };
+
+  const handleCloneBoard = async () => {
+    if (!workspaceId || !whiteboardId) return;
+    setMoreOpen(false);
+    try {
+      const board = await cloneWhiteboard(workspaceId, whiteboardId);
+      showToast({ variant: 'green', title: 'Whiteboard cloned' });
+      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+    } catch (e) {
+      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Clone failed' });
     }
   };
 
@@ -826,6 +854,17 @@ export default function WhiteboardEditorPage() {
   };
 
   if (loading) return <div style={{ padding: 32, color: '#667085' }}>Loading whiteboard…</div>;
+  if (restrictedAccess) {
+    return (
+      <ArchivedElementRestrictedView
+        kind="whiteboard"
+        elementLabel={restrictedAccess.title}
+        workspaceId={restrictedAccess.workspaceId}
+        archivedAt={restrictedAccess.archivedAt}
+        archivedBy={restrictedAccess.archivedBy}
+      />
+    );
+  }
   if (error) return <div style={{ padding: 32, color: '#B42318' }} role="alert">{error}</div>;
   if (caps.canViewWhiteboard === false) {
     return <div style={{ padding: 32, color: '#667085' }}>You do not have permission to view this whiteboard.</div>;
@@ -833,6 +872,11 @@ export default function WhiteboardEditorPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#FFFFFF', overflow: 'hidden', position: 'relative' }}>
+      {isArchived && workspaceId ? (
+        <div style={{ padding: '8px 16px 0', flexShrink: 0 }}>
+          <ArchivedElementBanner workspaceId={workspaceId} elementLabel={title} />
+        </div>
+      ) : null}
       <header style={{ height: 48, display: 'flex', alignItems: 'center', gap: 12, padding: '0 16px', borderBottom: '1px solid #EAECF0', flexShrink: 0, zIndex: 30 }}>
         <button type="button" onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards`)}
           style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#667085', border: 'none', background: 'transparent', cursor: 'pointer' }}>
@@ -889,15 +933,23 @@ export default function WhiteboardEditorPage() {
           <ActionButton text="Save" icon={Save} color="black" onClick={() => void handleSave()} enabled={autosave.status !== 'saving'} />
         ) : null}
 
-        {canManage ? (
+        {(canEdit || canManage) ? (
           <div style={{ position: 'relative' }}>
             <ActionButton text="" icon={MoreHorizontal} color="gray" onClick={() => setMoreOpen(!moreOpen)} />
             {moreOpen ? (
               <div style={{ position: 'absolute', top: 36, right: 0, background: '#FFF', border: '1px solid #EAECF0', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', minWidth: 160, zIndex: 50 }}>
-                <button type="button" onClick={() => { setDeleteBoardOpen(true); setMoreOpen(false); }}
-                  style={{ width: '100%', padding: '8px 12px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer' }}>
-                  <Trash2 size={14} /> Delete board
-                </button>
+                {canEdit ? (
+                  <button type="button" onClick={() => void handleCloneBoard()}
+                    style={{ width: '100%', padding: '8px 12px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054', cursor: 'pointer' }}>
+                    <Copy size={14} /> Clone
+                  </button>
+                ) : null}
+                {canManage ? (
+                  <button type="button" onClick={() => { setDeleteBoardOpen(true); setMoreOpen(false); }}
+                    style={{ width: '100%', padding: '8px 12px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#B42318', cursor: 'pointer' }}>
+                    <Trash2 size={14} /> Archive
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1020,11 +1072,11 @@ export default function WhiteboardEditorPage() {
 
       <ConfirmDeleteModal
         isOpen={deleteBoardOpen}
-        title="Delete whiteboard"
-        message="This whiteboard will be permanently removed."
+        title="Archive whiteboard?"
+        message="This whiteboard will move to the workspace Archive."
         itemLabel={title}
         requireTypedConfirm={false}
-        confirmButtonLabel="Delete"
+        confirmButtonLabel="Archive"
         loading={deletingBoard}
         onConfirm={() => void handleDeleteBoard()}
         onCancel={() => setDeleteBoardOpen(false)}

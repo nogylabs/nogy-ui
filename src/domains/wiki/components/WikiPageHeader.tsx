@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  Copy,
+  FilePlus,
   MoreHorizontal,
   Paperclip,
   Save,
@@ -18,12 +20,22 @@ type Props = {
   canManage: boolean;
   attachmentsOpen: boolean;
   saving?: boolean;
+  pageTitle: string;
+  titleEditing?: boolean;
+  titleDraft?: string;
+  onTitleDraftChange?: (value: string) => void;
+  onStartTitleEdit?: () => void;
+  onCommitTitleEdit?: () => void;
+  onCancelTitleEdit?: () => void;
+  commitTitleOnBlur?: boolean;
   onNavigate: (pageId: string) => void;
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
   onToggleAttachments: () => void;
   onDeletePage: () => void;
+  onNewSubPage?: () => void;
+  onDuplicate?: () => void;
 };
 
 export default function WikiPageHeader({
@@ -33,12 +45,22 @@ export default function WikiPageHeader({
   canManage,
   attachmentsOpen,
   saving,
+  pageTitle,
+  titleEditing = false,
+  titleDraft = '',
+  onTitleDraftChange,
+  onStartTitleEdit,
+  onCommitTitleEdit,
+  onCancelTitleEdit,
+  commitTitleOnBlur = true,
   onNavigate,
   onEdit,
   onSave,
   onCancel,
   onToggleAttachments,
   onDeletePage,
+  onNewSubPage,
+  onDuplicate,
 }: Props) {
   const pageId = crumbs[crumbs.length - 1]?.id ?? '';
   const [starred, setStarred] = useState(() => isWikiPageStarred(pageId));
@@ -48,9 +70,23 @@ export default function WikiPageHeader({
     setStarred(isWikiPageStarred(pageId));
   }, [pageId]);
 
+  const showPageTitleInCrumb = crumbs.length > 0;
+
   return (
     <header className="wiki-page-header">
-      <WikiBreadcrumbs crumbs={crumbs} onNavigate={onNavigate} />
+      <WikiBreadcrumbs
+        crumbs={crumbs}
+        onNavigate={onNavigate}
+        pageTitle={showPageTitleInCrumb ? pageTitle : undefined}
+        canEditTitle={canEdit && mode === 'view'}
+        titleEditing={mode === 'edit' || titleEditing}
+        titleDraft={titleDraft}
+        onTitleDraftChange={onTitleDraftChange}
+        onStartTitleEdit={onStartTitleEdit}
+        onCommitTitleEdit={onCommitTitleEdit}
+        onCancelTitleEdit={onCancelTitleEdit}
+        commitTitleOnBlur={commitTitleOnBlur}
+      />
       <div className="wiki-header-actions">
         {mode === 'view' ? (
           <>
@@ -70,7 +106,7 @@ export default function WikiPageHeader({
             >
               <Paperclip size={16} />
             </button>
-            {canManage && (
+            {canEdit && (onNewSubPage || onDuplicate || canManage) && (
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
@@ -90,17 +126,45 @@ export default function WikiPageHeader({
                       className="wiki-dropdown"
                       style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30 }}
                     >
-                      <button
-                        type="button"
-                        className="wiki-dropdown-item is-danger"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onDeletePage();
-                        }}
-                      >
-                        <Trash2 size={16} />
-                        Delete page
-                      </button>
+                      {onNewSubPage ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onNewSubPage();
+                          }}
+                        >
+                          <FilePlus size={16} />
+                          New sub-page
+                        </button>
+                      ) : null}
+                      {onDuplicate ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onDuplicate();
+                          }}
+                        >
+                          <Copy size={16} />
+                          Duplicate
+                        </button>
+                      ) : null}
+                      {canManage ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item is-danger"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onDeletePage();
+                          }}
+                        >
+                          <Trash2 size={16} />
+                          Archive
+                        </button>
+                      ) : null}
                     </div>
                   </>
                 )}
