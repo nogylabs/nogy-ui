@@ -45,6 +45,10 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+export function readGlobalSearchRecentItems(): GlobalSearchRecentItem[] {
+  return readJson<GlobalSearchRecentItem[]>(RECENT_ITEMS_KEY, []);
+}
+
 export function useGlobalSearchRecent() {
   const [recentQueries, setRecentQueries] = useState<string[]>(() =>
     readJson<string[]>(RECENT_QUERIES_KEY, []),

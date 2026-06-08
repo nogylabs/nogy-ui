@@ -1,8 +1,9 @@
 import { normalizeRichMarkdown } from '../../../shared/rich-document/serializer/normalize-rich-markdown';
+import { sanitizeActivityMentionsForLoad } from '../../../shared/rich-document/mentions/mention-sanitize-load';
 
 /** NG-512 / NG-517 — delegate to shared normalizer. */
 export function normalizeWikiMarkdown(input: string): string {
-  return normalizeRichMarkdown(input);
+  return normalizeRichMarkdown(sanitizeActivityMentionsForLoad(input));
 }
 
 export function markdownByteLength(markdown: string): number {

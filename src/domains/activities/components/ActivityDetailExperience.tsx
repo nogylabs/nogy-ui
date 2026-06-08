@@ -14,6 +14,7 @@ import {
 import ActivityCommentsSection from './ActivityCommentsSection';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActivityDescriptionField from './ActivityDescriptionField';
+import ActivityRelationshipsSection from '../../relationships/components/ActivityRelationshipsSection';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
 import ActivitySelector from '../../../shared/components/ActivitySelector';
@@ -836,6 +837,17 @@ export default function ActivityDetailExperience({
           />
         </div>
       </section>
+
+      {(activity.workspaceId || activity.workspace?.id) ? (
+        <>
+          <Divider />
+          <ActivityRelationshipsSection
+            activityId={activity.id}
+            activityKey={activity.key}
+            workspaceId={activity.workspaceId || activity.workspace?.id}
+          />
+        </>
+      ) : null}
 
       <Divider />
       <RailGroup title="System Dates">

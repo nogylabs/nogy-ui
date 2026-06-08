@@ -1,4 +1,5 @@
 @import './wiki-content.css';
+@import './wiki-mentions.css';
 
 /* View shell — page title stays outside .wiki-content (matches edit title field). */
 .wiki-markdown-view {

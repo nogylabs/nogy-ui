@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
@@ -13,6 +13,7 @@ import WikiInsertLinkModal from './WikiInsertLinkModal';
 import WikiInsertImageModal from './WikiInsertImageModal';
 import WikiInsertMermaidModal from './WikiInsertMermaidModal';
 import WikiTableContextBar from './WikiTableContextBar';
+import { useWikiSlashCommands } from './WikiSlashCommandHost';
 import WikiImageOverlay from './WikiImageOverlay';
 import WikiImageCropModal from './WikiImageCropModal';
 import WikiImageLightbox from './WikiImageLightbox';
@@ -42,6 +43,7 @@ type Props = {
   canEdit: boolean;
   canManage: boolean;
   attachmentsOpen: boolean;
+  viewSidebarExtra?: ReactNode;
   onToggleAttachments: () => void;
   onNavigate: (pageId: string) => void;
   onSave: (payload: {
@@ -52,6 +54,7 @@ type Props = {
   onDeletePage: () => void;
   onNewSubPage?: (parentId: string) => void;
   onDuplicate?: (pageId: string) => void;
+  onRelationshipCreated?: () => void;
 };
 
 function buildSnapshot(page: WikiPage): Snapshot {
@@ -67,12 +70,14 @@ export default function WikiPageEditor({
   canEdit,
   canManage,
   attachmentsOpen,
+  viewSidebarExtra,
   onToggleAttachments,
   onNavigate,
   onSave,
   onDeletePage,
   onNewSubPage,
   onDuplicate,
+  onRelationshipCreated,
 }: Props) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
@@ -105,6 +110,33 @@ export default function WikiPageEditor({
   const lightboxBlobRef = useRef<string | null>(null);
   const editorHandleRef = useRef<WikiEditorHandle>(null);
   const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorMountRef = useRef<HTMLDivElement>(null);
+
+  const {
+    picker: slashPicker,
+    onEditorKeyDown: onSlashKeyDown,
+    onEditorKeyUp: onSlashKeyUp,
+  } = useWikiSlashCommands({
+    wikiPageId: page.id,
+    editorRef: editorHandleRef,
+    onOpenImageModal: () => setImageModalOpen(true),
+    onOpenMermaidModal: () => setMermaidModalOpen(true),
+    onRelationshipCreated,
+  });
+
+  useEffect(() => {
+    if (mode !== 'edit' || editTab !== 'editor') return;
+    const root = editorMountRef.current;
+    if (!root) return;
+    const onKeyDown = (e: KeyboardEvent) => onSlashKeyDown(e, root);
+    const onKeyUp = (e: KeyboardEvent) => onSlashKeyUp(e, root);
+    root.addEventListener('keydown', onKeyDown);
+    root.addEventListener('keyup', onKeyUp);
+    return () => {
+      root.removeEventListener('keydown', onKeyDown);
+      root.removeEventListener('keyup', onKeyUp);
+    };
+  }, [mode, editTab, onSlashKeyDown, onSlashKeyUp]);
 
   useEffect(() => {
     if (!activeTableCell && !activeImage) return;
@@ -287,6 +319,7 @@ export default function WikiPageEditor({
   const titleEditingInCrumb = mode === 'edit' || renamingTitle;
 
   const showAttachments = attachmentsOpen && mode === 'view' && canEdit;
+  const showSidebar = mode === 'view' && (Boolean(viewSidebarExtra) || showAttachments);
 
   const isArchived = Boolean(page.archivedAt);
 
@@ -384,7 +417,7 @@ export default function WikiPageEditor({
             ) : (
               <>
                 {editTab === 'editor' ? (
-                  <div className="wiki-editor-mount">
+                  <div className="wiki-editor-mount" ref={editorMountRef}>
                     <WikiEditor
                       key={`${page.id}-${editSession}`}
                       ref={editorHandleRef}
@@ -409,9 +442,10 @@ export default function WikiPageEditor({
             )}
           </div>
         </div>
-        {showAttachments && (
+        {showSidebar && (
           <div className="wiki-attachments-rail">
-            <WikiAttachmentPanel pageId={page.id} canEdit={canEdit} />
+            {viewSidebarExtra}
+            {showAttachments ? <WikiAttachmentPanel pageId={page.id} canEdit={canEdit} /> : null}
           </div>
         )}
       </div>
@@ -512,6 +546,7 @@ export default function WikiPageEditor({
           editorHandleRef.current?.insertWikiMermaid(source);
         }}
       />
+      {slashPicker}
       <WikiImageCropModal
         open={!!cropTarget && !!cropModalSrc}
         src={cropModalSrc ?? ''}

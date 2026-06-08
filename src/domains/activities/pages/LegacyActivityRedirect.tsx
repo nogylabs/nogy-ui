@@ -56,7 +56,7 @@ export default function LegacyActivityRedirect() {
   }
 
   if (state.status === 'not-found') {
-    return <Navigate to="/workspaces" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   return (

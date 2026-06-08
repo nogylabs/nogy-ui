@@ -9,6 +9,7 @@ import WikiSidebarSearch from '../components/WikiSidebarSearch';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import WikiEmptyState from '../components/WikiEmptyState';
 import WikiAttachmentPanel from '../components/WikiAttachmentPanel';
+import WikiUsedByActivities from '../../relationships/components/WikiUsedByActivities';
 import {
   createWikiPage,
   deleteWikiPage,
@@ -44,6 +45,7 @@ export default function WorkspaceWikiPage() {
   const [createParentId, setCreateParentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [backlinksRefreshKey, setBacklinksRefreshKey] = useState(0);
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
@@ -245,12 +247,14 @@ export default function WorkspaceWikiPage() {
             canManage={!!caps.canManageWiki && !page.archivedAt}
             crumbs={crumbs}
             attachmentsOpen={attachmentsOpen}
+            viewSidebarExtra={<WikiUsedByActivities key={backlinksRefreshKey} pageId={page.id} />}
             onToggleAttachments={() => setAttachmentsOpen((v) => !v)}
             onNavigate={goToPage}
             onSave={handleSave}
             onDeletePage={() => requestDelete(page.id, page.title)}
             onNewSubPage={openCreate}
             onDuplicate={handleDuplicate}
+            onRelationshipCreated={() => setBacklinksRefreshKey((n) => n + 1)}
           />
         )}
       </div>
