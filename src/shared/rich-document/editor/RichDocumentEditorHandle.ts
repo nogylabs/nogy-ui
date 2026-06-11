@@ -1,5 +1,15 @@
 import type { RichImageAlign, RichImageCrop } from '../types';
 
+export type RichDocumentSlashCommandContext = {
+  filter: string;
+  anchorRect: DOMRect;
+};
+
+export type RichDocumentSlashCommandSplit = {
+  before: string;
+  after: string;
+};
+
 /** Imperative API for rich-document Toast host (NG-610 / NG-517). */
 export type RichDocumentEditorHandle = {
   getMarkdown: () => string;
@@ -28,4 +38,9 @@ export type RichDocumentEditorHandle = {
     patch: { width?: number; align?: RichImageAlign; crop?: RichImageCrop | null },
     hints?: { persistSrc?: string; alt?: string },
   ) => void;
+  /** NG-721 P8-A — slash menu state from Toast markdown + ProseMirror caret. */
+  getSlashCommandContext: () => RichDocumentSlashCommandContext | null;
+  /** NG-721 P8-B — remove `/` or `/filter` before modal insert or pick. */
+  removeSlashCommandAtCaret: () => void;
+  splitMarkdownAtSlashCommand: () => RichDocumentSlashCommandSplit | null;
 };

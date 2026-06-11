@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WikiPageHeader from './WikiPageHeader';
 import WikiPageMeta from './WikiPageMeta';
-import WikiMarkdownView from './WikiMarkdownView';
-import WikiEditor, { type WikiEditorHandle } from './WikiEditor';
+import WikiBlockEditor, { type WikiBlockEditorHandle } from './WikiBlockEditor';
+import type { MacroBlock } from '../blocks/types';
+import WikiContentRenderer from '../macros/WikiContentRenderer';
+import MacroConfigPanel from '../macros/MacroConfigPanel';
+import PageContextSidebar from '../../../shared/page-context/PageContextSidebar';
+import { useWikiAttachments } from '../hooks/useWikiAttachments';
+import type { WikiTreeNode } from '../api/wiki-api';
+import { findChildNodes } from '../utils/wiki-tree';
 import WikiEditorTabs, { type WikiEditorTab } from './WikiEditorTabs';
 import WikiFormatToolbar from './WikiFormatToolbar';
 import WikiInsertTableModal from './WikiInsertTableModal';
@@ -17,7 +23,6 @@ import { useWikiSlashCommands } from './WikiSlashCommandHost';
 import WikiImageOverlay from './WikiImageOverlay';
 import WikiImageCropModal from './WikiImageCropModal';
 import WikiImageLightbox from './WikiImageLightbox';
-import WikiAttachmentPanel from './WikiAttachmentPanel';
 import { fetchWikiAttachmentBlob } from '../api/wiki-attachments-api';
 import {
   getWikiImagePersistSrc,
@@ -39,12 +44,11 @@ type Snapshot = {
 
 type Props = {
   page: WikiPage;
+  tree: WikiTreeNode[];
+  workspaceId: string;
   crumbs: WikiBreadcrumb[];
   canEdit: boolean;
   canManage: boolean;
-  attachmentsOpen: boolean;
-  viewSidebarExtra?: ReactNode;
-  onToggleAttachments: () => void;
   onNavigate: (pageId: string) => void;
   onSave: (payload: {
     title: string;
@@ -53,6 +57,7 @@ type Props = {
   }) => Promise<void>;
   onDeletePage: () => void;
   onNewSubPage?: (parentId: string) => void;
+  onChangeParent?: () => void;
   onDuplicate?: (pageId: string) => void;
   onRelationshipCreated?: () => void;
 };
@@ -64,18 +69,136 @@ function buildSnapshot(page: WikiPage): Snapshot {
   };
 }
 
+function WikiMacroConfigFields({
+  block,
+  onChange,
+}: {
+  block: MacroBlock;
+  onChange: (patch: Partial<MacroBlock>) => void;
+}) {
+  const setAttribute = (key: string, value: string) => {
+    onChange({ attributes: { ...block.attributes, [key]: value } });
+  };
+
+  if (block.macroType === 'toc') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Depth
+          <select
+            value={block.attributes.depth ?? '3'}
+            onChange={(e) => setAttribute('depth', e.target.value)}
+          >
+            <option value="1">H1 only</option>
+            <option value="2">H1-H2</option>
+            <option value="3">H1-H3</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'callout') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Type
+          <select
+            value={block.attributes.type ?? 'info'}
+            onChange={(e) => setAttribute('type', e.target.value)}
+          >
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="decision">Decision</option>
+            <option value="success">Success</option>
+            <option value="tip">Tip</option>
+          </select>
+        </label>
+        <label>
+          Content
+          <textarea
+            value={block.body ?? ''}
+            rows={6}
+            onChange={(e) => onChange({ body: e.target.value })}
+          />
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'child-pages') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          View
+          <select
+            value={block.attributes.view ?? 'cards'}
+            onChange={(e) => setAttribute('view', e.target.value)}
+          >
+            <option value="cards">Cards</option>
+            <option value="list">List</option>
+            <option value="gallery">Gallery</option>
+          </select>
+        </label>
+        <label>
+          Depth
+          <select
+            value={block.attributes.depth ?? '2'}
+            onChange={(e) => setAttribute('depth', e.target.value)}
+          >
+            <option value="1">1 level</option>
+            <option value="2">2 levels</option>
+            <option value="3">3 levels</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'attachments-list' || block.macroType === 'activity-list') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Sort
+          <input
+            value={block.attributes.sort ?? ''}
+            placeholder="name, updated, created"
+            onChange={(e) => setAttribute('sort', e.target.value)}
+          />
+        </label>
+        <label>
+          Direction
+          <select
+            value={block.attributes.direction ?? 'asc'}
+            onChange={(e) => setAttribute('direction', e.target.value)}
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <p style={{ fontSize: 13, color: '#667085' }}>
+      This macro is preserved by the registry, but it does not expose editable fields yet.
+    </p>
+  );
+}
+
 export default function WikiPageEditor({
   page,
+  tree,
+  workspaceId,
   crumbs,
   canEdit,
   canManage,
-  attachmentsOpen,
-  viewSidebarExtra,
-  onToggleAttachments,
   onNavigate,
   onSave,
   onDeletePage,
   onNewSubPage,
+  onChangeParent,
   onDuplicate,
   onRelationshipCreated,
 }: Props) {
@@ -92,6 +215,7 @@ export default function WikiPageEditor({
   const [tableModalOpen, setTableModalOpen] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imageReplaceBlockId, setImageReplaceBlockId] = useState<string | null>(null);
   const [mermaidModalOpen, setMermaidModalOpen] = useState(false);
   const [activeTableCell, setActiveTableCell] = useState<HTMLTableCellElement | null>(null);
   const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
@@ -107,8 +231,22 @@ export default function WikiPageEditor({
   } | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [renamingTitle, setRenamingTitle] = useState(false);
+  const [macroConfigInfo, setMacroConfigInfo] = useState<{
+    blockId: string;
+    macroType: string;
+  } | null>(null);
+  const [macroConfigBlock, setMacroConfigBlock] = useState<MacroBlock | null>(null);
+  const { attachments, load: loadAttachments, downloadAttachment } = useWikiAttachments(page.id);
+
+  const downloadAttachmentById = useCallback(
+    (attachmentId: string) => {
+      const att = attachments.find((a) => a.attachmentId === attachmentId);
+      void downloadAttachment(attachmentId, att?.fileName ?? 'attachment');
+    },
+    [attachments, downloadAttachment]
+  );
   const lightboxBlobRef = useRef<string | null>(null);
-  const editorHandleRef = useRef<WikiEditorHandle>(null);
+  const editorHandleRef = useRef<WikiBlockEditorHandle | null>(null);
   const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
   const editorMountRef = useRef<HTMLDivElement>(null);
 
@@ -116,25 +254,42 @@ export default function WikiPageEditor({
     picker: slashPicker,
     onEditorKeyDown: onSlashKeyDown,
     onEditorKeyUp: onSlashKeyUp,
+    syncSlashFromEditor,
+    pickInsertCommand,
   } = useWikiSlashCommands({
     wikiPageId: page.id,
     editorRef: editorHandleRef,
-    onOpenImageModal: () => setImageModalOpen(true),
+    onOpenImageModal: () => {
+      setImageReplaceBlockId(null);
+      setImageModalOpen(true);
+    },
     onOpenMermaidModal: () => setMermaidModalOpen(true),
     onRelationshipCreated,
   });
 
   useEffect(() => {
     if (mode !== 'edit' || editTab !== 'editor') return;
-    const root = editorMountRef.current;
-    if (!root) return;
-    const onKeyDown = (e: KeyboardEvent) => onSlashKeyDown(e, root);
-    const onKeyUp = (e: KeyboardEvent) => onSlashKeyUp(e, root);
-    root.addEventListener('keydown', onKeyDown);
-    root.addEventListener('keyup', onKeyUp);
+    const isEditorEvent = (e: KeyboardEvent) => {
+      const root = editorMountRef.current;
+      if (!root) return false;
+      const target = e.target as Node | null;
+      const active = document.activeElement;
+      const inside = Boolean((target && root.contains(target)) || (active && root.contains(active)));
+      return inside;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onSlashKeyDown(e);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onSlashKeyUp(e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
     return () => {
-      root.removeEventListener('keydown', onKeyDown);
-      root.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     };
   }, [mode, editTab, onSlashKeyDown, onSlashKeyUp]);
 
@@ -178,6 +333,12 @@ export default function WikiPageEditor({
     setLightboxSrc(null);
     setRenamingTitle(false);
   }, [page.id, page.title, page.contentMarkdown, page.versionNumber]);
+
+  useEffect(() => {
+    void loadAttachments();
+  }, [page.id, loadAttachments]);
+
+  const childNodes = useMemo(() => findChildNodes(tree, page.id), [tree, page.id]);
 
   useEffect(() => {
     const el = markdownTextareaRef.current;
@@ -318,8 +479,9 @@ export default function WikiPageEditor({
   const headerTitle = mode === 'edit' ? title : renamingTitle ? title : page.title;
   const titleEditingInCrumb = mode === 'edit' || renamingTitle;
 
-  const showAttachments = attachmentsOpen && mode === 'view' && canEdit;
-  const showSidebar = mode === 'view' && (Boolean(viewSidebarExtra) || showAttachments);
+  const sidebarMarkdown =
+    mode === 'edit' ? normalizeWikiMarkdown(editMarkdown) : viewMarkdown;
+  const showMacroConfig = mode === 'edit' && editTab === 'editor' && macroConfigInfo;
 
   const isArchived = Boolean(page.archivedAt);
 
@@ -348,7 +510,6 @@ export default function WikiPageEditor({
         mode={mode}
         canEdit={canEdit}
         canManage={canManage}
-        attachmentsOpen={attachmentsOpen}
         saving={saving}
         pageTitle={headerTitle}
         titleEditing={titleEditingInCrumb}
@@ -362,9 +523,9 @@ export default function WikiPageEditor({
         onEdit={handleEdit}
         onSave={() => void handleSave()}
         onCancel={handleCancel}
-        onToggleAttachments={onToggleAttachments}
         onDeletePage={onDeletePage}
         onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
+        onChangeParent={onChangeParent}
         onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
       />
       {mode === 'edit' && (
@@ -375,8 +536,12 @@ export default function WikiPageEditor({
               editorRef={editorHandleRef}
               onInsertTable={() => setTableModalOpen(true)}
               onInsertLink={() => setLinkModalOpen(true)}
-              onInsertImage={() => setImageModalOpen(true)}
+              onInsertImage={() => {
+                setImageReplaceBlockId(null);
+                setImageModalOpen(true);
+              }}
               onInsertMermaid={() => setMermaidModalOpen(true)}
+              onPickInsertCommand={pickInsertCommand}
             />
           )}
         </>
@@ -393,8 +558,13 @@ export default function WikiPageEditor({
               <>
                 <WikiPageMeta page={page} tags={[]} />
                 <hr className="wiki-meta-divider" />
-                <WikiMarkdownView
+                <WikiContentRenderer
                   markdown={viewMarkdown}
+                  pageId={page.id}
+                  childNodes={childNodes}
+                  attachments={attachments}
+                  isEditing={false}
+                  onNavigate={onNavigate}
                   onImageClick={(src) => {
                     void (async () => {
                       const attachmentId = parseWikiAttachmentIdFromSrc(src);
@@ -412,19 +582,40 @@ export default function WikiPageEditor({
                       setLightboxSrc(src);
                     })();
                   }}
+                  onDownloadAttachment={downloadAttachmentById}
+                  onOpenActivity={(activityId, wsId) => {
+                    window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                  }}
                 />
               </>
             ) : (
               <>
                 {editTab === 'editor' ? (
                   <div className="wiki-editor-mount" ref={editorMountRef}>
-                    <WikiEditor
+                    <WikiBlockEditor
                       key={`${page.id}-${editSession}`}
                       ref={editorHandleRef}
                       initialMarkdown={editorInitialMarkdown}
+                      pageId={page.id}
+                      childNodes={childNodes}
+                      attachments={attachments}
                       onMarkdownChange={handleEditorChange}
+                      onEditorInput={syncSlashFromEditor}
+                      onMacroConfigure={(blockId, macroType) => {
+                        setMacroConfigInfo({ blockId, macroType });
+                        setMacroConfigBlock(editorHandleRef.current?.getMacroBlock(blockId) ?? null);
+                      }}
+                      onReplaceImageBlock={(blockId) => {
+                        setImageReplaceBlockId(blockId);
+                        setImageModalOpen(true);
+                      }}
                       onTableCellClick={setActiveTableCell}
                       onImageClick={setActiveImage}
+                      onNavigate={onNavigate}
+                      onDownloadAttachment={downloadAttachmentById}
+                      onOpenActivity={(activityId, wsId) => {
+                        window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                      }}
                     />
                   </div>
                 ) : (
@@ -442,11 +633,41 @@ export default function WikiPageEditor({
             )}
           </div>
         </div>
-        {showSidebar && (
-          <div className="wiki-attachments-rail">
-            {viewSidebarExtra}
-            {showAttachments ? <WikiAttachmentPanel pageId={page.id} canEdit={canEdit} /> : null}
-          </div>
+        {!(mode === 'edit' && editTab === 'editor') && (
+          <PageContextSidebar pageId={page.id} markdown={sidebarMarkdown} canEdit={canEdit} />
+        )}
+        {showMacroConfig && macroConfigInfo && macroConfigBlock && (
+          <MacroConfigPanel
+            macroType={macroConfigInfo.macroType}
+            onClose={() => {
+              setMacroConfigInfo(null);
+              setMacroConfigBlock(null);
+            }}
+          >
+            <WikiMacroConfigFields
+              block={macroConfigBlock}
+              onChange={(patch) => {
+                setMacroConfigBlock((current) =>
+                  current
+                    ? { ...current, ...patch, attributes: patch.attributes ?? current.attributes }
+                    : current
+                );
+              }}
+            />
+            <div className="wiki-macro-config-actions">
+              <button
+                type="button"
+                className="wiki-macro-config-save"
+                onClick={() => {
+                  editorHandleRef.current?.updateMacroBlock(macroConfigInfo.blockId, macroConfigBlock);
+                  setMacroConfigInfo(null);
+                  setMacroConfigBlock(null);
+                }}
+              >
+                Save
+              </button>
+            </div>
+          </MacroConfigPanel>
         )}
       </div>
 
@@ -534,9 +755,22 @@ export default function WikiPageEditor({
       <WikiInsertImageModal
         open={imageModalOpen}
         pageId={page.id}
-        onClose={() => setImageModalOpen(false)}
+        onClose={() => {
+          setImageModalOpen(false);
+          setImageReplaceBlockId(null);
+        }}
         onInsert={({ imageUrl, alt }) => {
-          editorHandleRef.current?.insertWikiImage({ imageUrl, alt });
+          if (imageReplaceBlockId) {
+            editorHandleRef.current?.replaceWikiImage(imageReplaceBlockId, {
+              imageUrl,
+              alt,
+              width: 700,
+            });
+          } else {
+            editorHandleRef.current?.insertWikiImage({ imageUrl, alt, width: 700 });
+          }
+          setImageModalOpen(false);
+          setImageReplaceBlockId(null);
         }}
       />
       <WikiInsertMermaidModal

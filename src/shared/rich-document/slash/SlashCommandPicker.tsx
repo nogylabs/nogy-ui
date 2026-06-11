@@ -64,7 +64,7 @@ export default function SlashCommandPicker({
   if (!open || !anchorRect) return null;
 
   const viewportH = window.innerHeight;
-  const menuHeight = 220;
+  const menuHeight = 320;
   const belowTop = anchorRect.bottom + 6;
   const placeAbove = belowTop + menuHeight > viewportH - 12;
   const top = placeAbove ? Math.max(12, anchorRect.top - menuHeight - 6) : belowTop;

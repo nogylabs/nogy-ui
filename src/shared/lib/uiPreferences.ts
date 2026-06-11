@@ -17,6 +17,13 @@ export type UiPreferencesV1 = {
     workspaceIds?: string[];
     boardIds?: string[];
   };
+  wikiTree?: {
+    version: 1;
+    byWorkspace: Record<
+      string,
+      { expandedPageIds: string[]; collapsedPageIds?: string[] }
+    >;
+  };
 };
 
 const STORAGE_KEY = 'nogira.ui.preferences.v1';

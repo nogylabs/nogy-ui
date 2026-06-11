@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Copy,
   FilePlus,
+  FolderInput,
   MoreHorizontal,
   Paperclip,
   Save,
@@ -18,7 +19,7 @@ type Props = {
   mode: 'view' | 'edit';
   canEdit: boolean;
   canManage: boolean;
-  attachmentsOpen: boolean;
+  attachmentsOpen?: boolean;
   saving?: boolean;
   pageTitle: string;
   titleEditing?: boolean;
@@ -32,9 +33,10 @@ type Props = {
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
-  onToggleAttachments: () => void;
+  onToggleAttachments?: () => void;
   onDeletePage: () => void;
   onNewSubPage?: () => void;
+  onChangeParent?: () => void;
   onDuplicate?: () => void;
 };
 
@@ -60,6 +62,7 @@ export default function WikiPageHeader({
   onToggleAttachments,
   onDeletePage,
   onNewSubPage,
+  onChangeParent,
   onDuplicate,
 }: Props) {
   const pageId = crumbs[crumbs.length - 1]?.id ?? '';
@@ -98,15 +101,7 @@ export default function WikiPageHeader({
             >
               <Star size={16} fill={starred ? '#fbbf24' : 'none'} />
             </button>
-            <button
-              type="button"
-              className={`wiki-btn-icon${attachmentsOpen ? ' is-active' : ''}`}
-              title="Attachments"
-              onClick={onToggleAttachments}
-            >
-              <Paperclip size={16} />
-            </button>
-            {canEdit && (onNewSubPage || onDuplicate || canManage) && (
+            {canEdit && (onNewSubPage || onChangeParent || onDuplicate || canManage) && (
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
@@ -137,6 +132,19 @@ export default function WikiPageHeader({
                         >
                           <FilePlus size={16} />
                           New sub-page
+                        </button>
+                      ) : null}
+                      {onChangeParent && canManage ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onChangeParent();
+                          }}
+                        >
+                          <FolderInput size={16} />
+                          Change parent
                         </button>
                       ) : null}
                       {onDuplicate ? (

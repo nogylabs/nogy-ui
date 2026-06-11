@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
 import {
   ChevronDown,
   ChevronRight,
   Copy,
   FilePlus,
   FileText,
+  FolderInput,
+  GripVertical,
   MoreHorizontal,
   Plus,
   Star,
   Trash2,
 } from 'lucide-react';
 import type { WikiTreeNode as WikiTreeNodeType } from '../api/wiki-api';
+import { wikiTreeDragId, wikiTreeDropId } from '../lib/wiki-tree-dnd';
 import { isWikiPageStarred } from '../hooks/useWikiPageStar';
+import { isWikiHomeNode } from '../utils/wiki-tree';
+import WikiTreeInsertLine from './WikiTreeInsertLine';
 
 type Props = {
   node: WikiTreeNodeType;
@@ -19,10 +25,14 @@ type Props = {
   selectedPageId?: string;
   canEdit: boolean;
   canManage: boolean;
+  isExpanded: (pageId: string, depth: number) => boolean;
+  onToggleExpand: (pageId: string) => void;
   onSelect: (pageId: string) => void;
   onNewSubPage: (parentId: string) => void;
+  onChangeParent?: (pageId: string) => void;
   onDuplicate: (pageId: string) => void;
   onDelete: (pageId: string, title: string) => void;
+  dndActive: boolean;
 };
 
 export default function WikiTreeNode({
@@ -31,18 +41,52 @@ export default function WikiTreeNode({
   selectedPageId,
   canEdit,
   canManage,
+  isExpanded,
+  onToggleExpand,
   onSelect,
   onNewSubPage,
+  onChangeParent,
   onDuplicate,
   onDelete,
+  dndActive,
 }: Props) {
-  const [open, setOpen] = useState(true);
+  const open = isExpanded(node.id, depth);
   const [menuOpen, setMenuOpen] = useState(false);
   const [starred, setStarred] = useState(() => isWikiPageStarred(node.id));
   const menuRef = useRef<HTMLDivElement>(null);
   const hasChildren = node.children.length > 0;
   const selected = selectedPageId === node.id;
   const padLeft = 8 + depth * 14;
+  const canDrag = canManage && !isWikiHomeNode(node);
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragRef,
+    isDragging,
+  } = useDraggable({
+    id: wikiTreeDragId(node.id),
+    disabled: !canDrag,
+  });
+
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: wikiTreeDropId(node.id),
+    disabled: !canManage,
+  });
+
+  const setRowRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      setDragRef(el);
+      setDropRef(el);
+    },
+    [setDragRef, setDropRef]
+  );
+
+  const rowStyle = {
+    paddingLeft: padLeft,
+    paddingRight: 6,
+    opacity: isDragging ? 0.45 : undefined,
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -56,18 +100,34 @@ export default function WikiTreeNode({
   }, [menuOpen]);
 
   return (
-    <div>
+    <div className="wiki-tree-node-block">
+      <WikiTreeInsertLine pageId={node.id} depth={depth} enabled={canManage} active={dndActive} />
       <div
-        className={`wiki-tree-row${selected ? ' is-selected' : ''}`}
-        style={{ paddingLeft: padLeft, paddingRight: 6 }}
+        ref={setRowRef}
+        className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}`}
+        style={rowStyle}
         onClick={() => onSelect(node.id)}
       >
+        {canDrag ? (
+          <button
+            type="button"
+            className="wiki-tree-drag-handle"
+            title="Drag to reorder or change parent"
+            onClick={(e) => e.stopPropagation()}
+            {...listeners}
+            {...attributes}
+          >
+            <GripVertical size={12} />
+          </button>
+        ) : (
+          <span className="wiki-tree-drag-handle is-placeholder" aria-hidden />
+        )}
         <button
           type="button"
           className={`wiki-tree-chevron${hasChildren ? '' : ' is-hidden'}`}
           onClick={(e) => {
             e.stopPropagation();
-            setOpen((v) => !v);
+            onToggleExpand(node.id);
           }}
         >
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -114,6 +174,19 @@ export default function WikiTreeNode({
                     <FilePlus size={16} />
                     New sub-page
                   </button>
+                  {onChangeParent && canManage && !isWikiHomeNode(node) ? (
+                    <button
+                      type="button"
+                      className="wiki-dropdown-item"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onChangeParent(node.id);
+                      }}
+                    >
+                      <FolderInput size={16} />
+                      Change parent
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="wiki-dropdown-item"
@@ -153,10 +226,14 @@ export default function WikiTreeNode({
             selectedPageId={selectedPageId}
             canEdit={canEdit}
             canManage={canManage}
+            isExpanded={isExpanded}
+            onToggleExpand={onToggleExpand}
             onSelect={onSelect}
             onNewSubPage={onNewSubPage}
+            onChangeParent={onChangeParent}
             onDuplicate={onDuplicate}
             onDelete={onDelete}
+            dndActive={dndActive}
           />
         ))}
     </div>

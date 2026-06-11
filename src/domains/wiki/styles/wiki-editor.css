@@ -185,3 +185,18 @@
 .wiki-editor-root .toastui-editor-contents a[href*='ngm=1']:hover {
   background: #eaecf0;
 }
+
+/* NG-721 P8-B — block macro React hosts inside Toast ProseMirror */
+.wiki-editor-root .ProseMirror .nogira-wiki-macro-host {
+  display: block;
+  margin: 16px 0;
+  user-select: none;
+}
+
+.wiki-editor-root .ProseMirror .nogira-wiki-macro-host .wiki-macro-wrapper {
+  margin: 0;
+}
+
+.wiki-editor-root .ProseMirror .nogira-wiki-macro-host .wiki-macro-configure-btn {
+  opacity: 1;
+}

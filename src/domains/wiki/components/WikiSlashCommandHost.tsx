@@ -1,22 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import SlashCommandPicker from '../../../shared/rich-document/slash/SlashCommandPicker';
 import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
-import {
-  getCaretClientRect,
-  parseSlashFilterBeforeCaret,
-} from '../../../shared/lib/caret-rect';
 import { buildActivityMentionMarkdown } from '../../../shared/rich-document/mentions/mention-markdown';
 import { createRelationship } from '../../relationships/api/relationships-api';
 import InsertActivityReferenceModal from '../../relationships/components/InsertActivityReferenceModal';
 import type { GlobalSearchActivityHit } from '../../search/api/global-search-api';
 import { showToast } from '../../../shared/components/toast';
 import type { WikiEditorHandle } from './WikiEditor';
-
-const WIKI_SLASH_COMMANDS: SlashCommandOption[] = [
-  { id: 'image', label: 'Image', description: 'Insert an image from attachments or URL' },
-  { id: 'mermaid', label: 'Mermaid', description: 'Insert a Mermaid diagram' },
-  { id: 'activity', label: 'Activity', description: 'Embed activity card (Reference link)' },
-];
+import {
+  isWikiModalInsertCommand,
+  WIKI_INSERT_COMMANDS,
+  wikiInsertMarkdownForCommand,
+} from '../utils/wiki-slash-commands';
 
 type Props = {
   wikiPageId: string;
@@ -37,11 +32,13 @@ export function useWikiSlashCommands({
   const [slashFilter, setSlashFilter] = useState('');
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const activityModalTriggeredRef = useRef(false);
 
   const closeSlash = useCallback(() => {
     setSlashOpen(false);
     setSlashFilter('');
     setAnchorRect(null);
+    activityModalTriggeredRef.current = false;
   }, []);
 
   const openActivityModal = useCallback(() => {
@@ -50,41 +47,63 @@ export function useWikiSlashCommands({
     setActivityModalOpen(true);
   }, [closeSlash, editorRef]);
 
-  const syncSlashFromCaret = useCallback(
-    (container: HTMLElement) => {
-      const filter = parseSlashFilterBeforeCaret(container);
-      if (filter === null) {
-        if (slashOpen) closeSlash();
-        return;
-      }
-      setSlashOpen(true);
-      setSlashFilter(filter);
-      setAnchorRect(getCaretClientRect(container));
-      if (filter.toLowerCase() === 'activity') {
-        openActivityModal();
+  const insertMacroMarkdown = useCallback(
+    (markdown: string) => {
+      editorRef.current?.saveMentionInsertSelection();
+      try {
+        editorRef.current?.insertMentionMarkdown(markdown);
+        editorRef.current?.focus();
+      } catch (err) {
+        showToast({
+          variant: 'red',
+          message: err instanceof Error ? err.message : 'Failed to insert macro',
+        });
       }
     },
-    [closeSlash, openActivityModal, slashOpen],
+    [editorRef],
   );
 
   const handlePickCommand = useCallback(
     (command: SlashCommandOption) => {
       if (command.id === 'image') {
+        editorRef.current?.removeSlashCommandAtCaret?.();
         closeSlash();
         onOpenImageModal();
         return;
       }
       if (command.id === 'mermaid') {
+        editorRef.current?.removeSlashCommandAtCaret?.();
         closeSlash();
         onOpenMermaidModal();
         return;
       }
       if (command.id === 'activity') {
         openActivityModal();
+        return;
+      }
+      const snippet = wikiInsertMarkdownForCommand(command.id);
+      if (snippet) {
+        closeSlash();
+        insertMacroMarkdown(snippet);
       }
     },
-    [closeSlash, onOpenImageModal, onOpenMermaidModal, openActivityModal],
+    [closeSlash, insertMacroMarkdown, onOpenImageModal, onOpenMermaidModal, openActivityModal],
   );
+
+  const syncSlashFromEditor = useCallback(() => {
+    const ctx = editorRef.current?.getSlashCommandContext?.();
+    if (!ctx) {
+      if (slashOpen) closeSlash();
+      return;
+    }
+    setSlashOpen(true);
+    setSlashFilter(ctx.filter);
+    setAnchorRect(ctx.anchorRect);
+    if (ctx.filter.toLowerCase() === 'activity' && !activityModalOpen && !activityModalTriggeredRef.current) {
+      activityModalTriggeredRef.current = true;
+      openActivityModal();
+    }
+  }, [activityModalOpen, closeSlash, editorRef, openActivityModal, slashOpen]);
 
   const handleActivitySelect = useCallback(
     async (hit: GlobalSearchActivityHit) => {
@@ -135,27 +154,25 @@ export function useWikiSlashCommands({
   );
 
   const onEditorKeyDown = useCallback(
-    (e: KeyboardEvent, container: HTMLElement) => {
-      if (!container.contains(e.target as Node)) return;
+    (e: KeyboardEvent) => {
       if (e.key === 'Escape' && slashOpen) {
         e.preventDefault();
         closeSlash();
         return;
       }
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        window.setTimeout(() => syncSlashFromCaret(container), 0);
+        window.setTimeout(() => syncSlashFromEditor(), 0);
       }
     },
-    [closeSlash, slashOpen, syncSlashFromCaret],
+    [closeSlash, slashOpen, syncSlashFromEditor],
   );
 
   const onEditorKeyUp = useCallback(
-    (e: KeyboardEvent, container: HTMLElement) => {
-      if (!container.contains(e.target as Node)) return;
+    (e: KeyboardEvent) => {
       if (e.key === 'Escape') return;
-      syncSlashFromCaret(container);
+      syncSlashFromEditor();
     },
-    [syncSlashFromCaret],
+    [syncSlashFromEditor],
   );
 
   const picker = (
@@ -163,7 +180,7 @@ export function useWikiSlashCommands({
       <SlashCommandPicker
         open={slashOpen && !activityModalOpen}
         anchorRect={anchorRect}
-        commands={WIKI_SLASH_COMMANDS}
+        commands={WIKI_INSERT_COMMANDS}
         filterText={slashFilter}
         onPickCommand={handlePickCommand}
         onClose={closeSlash}
@@ -176,5 +193,14 @@ export function useWikiSlashCommands({
     </>
   );
 
-  return { picker, onEditorKeyDown, onEditorKeyUp, closeSlashMenu: closeSlash };
+  return {
+    picker,
+    onEditorKeyDown,
+    onEditorKeyUp,
+    syncSlashFromEditor,
+    closeSlashMenu: closeSlash,
+    pickInsertCommand: handlePickCommand,
+  };
 }
+
+export { isWikiModalInsertCommand, WIKI_INSERT_COMMANDS };
