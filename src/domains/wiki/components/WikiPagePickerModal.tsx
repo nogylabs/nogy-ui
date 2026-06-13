@@ -3,6 +3,7 @@ import { FileCode, Search } from 'lucide-react';
 import { useDebouncedSearch } from '../../search/hooks/useDebouncedSearch';
 import { searchWikiPages } from '../api/wiki-attachments-api';
 import { loadWikiPagePickerRecents } from '../utils/wiki-page-picker-recents';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 export type WikiPagePickerItem = {
   pageId: string;
@@ -75,6 +76,8 @@ export default function WikiPagePickerModal({
     reset();
     onClose();
   }, [onClose, reset]);
+
+  useCancelOnEscape(open, close);
 
   useEffect(() => {
     if (!open) return;

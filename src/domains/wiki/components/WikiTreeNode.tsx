@@ -89,13 +89,22 @@ export default function WikiTreeNode({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (e: MouseEvent) => {
+    const closeOnOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
   }, [menuOpen]);
 
   const dragProps = canDrag ? { ...listeners, ...attributes } : {};
@@ -105,7 +114,7 @@ export default function WikiTreeNode({
       <WikiTreeInsertLine pageId={node.id} depth={depth} enabled={canManage} active={dndActive} />
       <div
         ref={setRowRef}
-        className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}`}
+        className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}${menuOpen ? ' is-menu-open' : ''}`}
         style={rowStyle}
         {...dragProps}
       >

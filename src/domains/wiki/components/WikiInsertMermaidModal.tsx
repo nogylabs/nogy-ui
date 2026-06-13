@@ -3,6 +3,7 @@ import { GitGraph } from 'lucide-react';
 import MermaidRenderer from '../../../shared/rich-document/mermaid/MermaidRenderer';
 import { validateMermaidSourceSize } from '../../../shared/rich-document/mermaid/mermaid-validation';
 import { showToast } from '../../../shared/components/toast';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 const DEFAULT_SOURCE = `graph TD
   A[Start] --> B[End]`;
@@ -30,12 +31,14 @@ export default function WikiInsertMermaidModal({
     if (open) setSource(initialSource ?? DEFAULT_SOURCE);
   }, [initialSource, open]);
 
-  if (!open) return null;
-
   const handleClose = () => {
     setSource(initialSource ?? DEFAULT_SOURCE);
     onClose();
   };
+
+  useCancelOnEscape(open, handleClose);
+
+  if (!open) return null;
 
   const handleInsert = () => {
     const trimmed = source.trim();

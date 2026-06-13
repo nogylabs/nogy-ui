@@ -1091,6 +1091,15 @@
   color: #101828;
 }
 
+.wiki-tree-row.is-menu-open {
+  position: relative;
+  z-index: 50;
+}
+
+.wiki-tree-row.is-menu-open .wiki-dropdown {
+  z-index: 60;
+}
+
 .wiki-dropdown {
   position: absolute;
   z-index: 40;
