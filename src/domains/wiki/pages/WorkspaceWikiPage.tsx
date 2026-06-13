@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
@@ -57,6 +57,7 @@ export default function WorkspaceWikiPage() {
     title: string;
     versionNumber: number;
   } | null>(null);
+  const [treeCollapsed, setTreeCollapsed] = useState(false);
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
@@ -246,7 +247,7 @@ export default function WorkspaceWikiPage() {
   }
 
   return (
-    <div className="wiki-shell">
+    <div className={`wiki-shell${treeCollapsed ? ' is-tree-collapsed' : ''}`}>
       <aside className="wiki-sidebar">
         <div className="wiki-sidebar-header">
           <div className="wiki-sidebar-title-row">
@@ -262,6 +263,15 @@ export default function WorkspaceWikiPage() {
                 <Plus size={14} />
               </button>
             )}
+            <button
+              type="button"
+              className="wiki-tree-collapse-btn"
+              title="Collapse page tree"
+              aria-label="Collapse page tree"
+              onClick={() => setTreeCollapsed(true)}
+            >
+              <ChevronLeft size={16} />
+            </button>
           </div>
           <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
         </div>
@@ -289,6 +299,17 @@ export default function WorkspaceWikiPage() {
       </aside>
 
       <div className="wiki-main">
+        {treeCollapsed && (
+          <button
+            type="button"
+            className="wiki-tree-expand-tab"
+            title="Expand page tree"
+            aria-label="Expand page tree"
+            onClick={() => setTreeCollapsed(false)}
+          >
+            <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
+          </button>
+        )}
         {loading && <p style={{ padding: 20 }}>Loading wiki…</p>}
         {error && <p style={{ padding: 20, color: '#B42318' }}>{error}</p>}
         {!loading && !error && !pageId && <WikiEmptyState />}

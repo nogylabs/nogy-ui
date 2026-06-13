@@ -7,7 +7,6 @@ import {
   FilePlus,
   FileText,
   FolderInput,
-  GripVertical,
   MoreHorizontal,
   Plus,
   Star,
@@ -56,7 +55,7 @@ export default function WikiTreeNode({
   const menuRef = useRef<HTMLDivElement>(null);
   const hasChildren = node.children.length > 0;
   const selected = selectedPageId === node.id;
-  const padLeft = 8 + depth * 14;
+  const padLeft = 4 + depth * 14;
   const canDrag = canManage && !isWikiHomeNode(node);
 
   const {
@@ -84,7 +83,7 @@ export default function WikiTreeNode({
 
   const rowStyle = {
     paddingLeft: padLeft,
-    paddingRight: 6,
+    paddingRight: 4,
     opacity: isDragging ? 0.45 : undefined,
   };
 
@@ -99,29 +98,17 @@ export default function WikiTreeNode({
     return () => document.removeEventListener('mousedown', close);
   }, [menuOpen]);
 
+  const dragProps = canDrag ? { ...listeners, ...attributes } : {};
+
   return (
     <div className="wiki-tree-node-block">
       <WikiTreeInsertLine pageId={node.id} depth={depth} enabled={canManage} active={dndActive} />
       <div
         ref={setRowRef}
-        className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}`}
+        className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}`}
         style={rowStyle}
-        onClick={() => onSelect(node.id)}
+        {...dragProps}
       >
-        {canDrag ? (
-          <button
-            type="button"
-            className="wiki-tree-drag-handle"
-            title="Drag to reorder or change parent"
-            onClick={(e) => e.stopPropagation()}
-            {...listeners}
-            {...attributes}
-          >
-            <GripVertical size={12} />
-          </button>
-        ) : (
-          <span className="wiki-tree-drag-handle is-placeholder" aria-hidden />
-        )}
         <button
           type="button"
           className={`wiki-tree-chevron${hasChildren ? '' : ' is-hidden'}`}
@@ -129,11 +116,21 @@ export default function WikiTreeNode({
             e.stopPropagation();
             onToggleExpand(node.id);
           }}
+          onPointerDown={(e) => e.stopPropagation()}
         >
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </button>
         <FileText size={14} style={{ flexShrink: 0, opacity: 0.5 }} />
-        <button type="button" className="wiki-tree-label" onClick={() => onSelect(node.id)}>
+        <button
+          type="button"
+          className="wiki-tree-label"
+          title={node.title}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(node.id);
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {node.title}
         </button>
         {starred && <Star size={12} fill="#fbbf24" color="#fbbf24" style={{ flexShrink: 0 }} />}
@@ -147,6 +144,7 @@ export default function WikiTreeNode({
                 e.stopPropagation();
                 onNewSubPage(node.id);
               }}
+              onPointerDown={(e) => e.stopPropagation()}
             >
               <Plus size={12} />
             </button>
@@ -158,6 +156,7 @@ export default function WikiTreeNode({
                   e.stopPropagation();
                   setMenuOpen((v) => !v);
                 }}
+                onPointerDown={(e) => e.stopPropagation()}
               >
                 <MoreHorizontal size={12} />
               </button>
