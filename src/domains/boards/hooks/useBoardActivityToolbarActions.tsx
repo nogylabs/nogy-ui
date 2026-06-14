@@ -96,7 +96,7 @@ export function useBoardActivityToolbarActions({
           setArchiveLoading(true);
           try {
             await archiveActivities(boardSelection.selectedVisibleIds, workspaceId);
-            showToast({ variant: 'green', message: 'Archived' });
+            showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
             setArchiveOpen(false);
             boardSelection.clear();
             await onAfterArchive();

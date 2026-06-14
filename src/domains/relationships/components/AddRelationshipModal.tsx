@@ -242,7 +242,7 @@ export default function AddRelationshipModal({
         targetType: selectedCategory,
         relationshipType: selectedRelationType,
       });
-      showToast({ variant: 'green', message: 'Link added' });
+      showToast({ variant: 'blue', message: 'Link added', icon: { name: 'Link2' } });
       if (result.parentChildWarning) {
         showToast({
           variant: 'yellow',

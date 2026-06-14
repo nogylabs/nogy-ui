@@ -128,7 +128,7 @@ export default function WorkspaceArchive() {
           ? bulkRestoreArchiveItems(workspaceId, 'whiteboard', groups.whiteboard)
           : Promise.resolve(),
       ]);
-      showToast({ variant: 'green', message: 'Items restored' });
+      showToast({ variant: 'green', message: 'Items restored', icon: { name: 'RotateCcw' } });
       setRestoreOpen(false);
       setSelected(new Set());
       await load();
@@ -154,7 +154,7 @@ export default function WorkspaceArchive() {
           ? bulkPurgeArchiveItems(workspaceId, 'whiteboard', groups.whiteboard)
           : Promise.resolve(),
       ]);
-      showToast({ variant: 'green', message: 'Items permanently deleted' });
+      showToast({ variant: 'yellow', message: 'Items permanently deleted', icon: { name: 'Trash2' } });
       setPurgeOpen(false);
       setSelected(new Set());
       await load();

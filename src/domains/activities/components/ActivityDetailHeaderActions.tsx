@@ -52,13 +52,13 @@ export default function ActivityDetailHeaderActions({
     setArchiveLoading(true);
     try {
       await archiveActivities([activityId], workspaceId);
-      showToast({ variant: 'green', title: 'Activity archived' });
+      showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
       setArchiveOpen(false);
       await onAfterArchive?.();
     } catch (e) {
       showToast({
         variant: 'red',
-        title: e instanceof Error ? e.message : 'Failed to archive activity',
+        message: e instanceof Error ? e.message : 'Failed to archive activity',
       });
     } finally {
       setArchiveLoading(false);

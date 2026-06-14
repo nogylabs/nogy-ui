@@ -66,15 +66,15 @@ export default function WhiteboardListPage() {
       if (nameModalMode === 'create') {
         const board = await create(nameValue.trim());
         closeNameModal();
-        showToast({ variant: 'green', title: 'Whiteboard created' });
+        showToast({ variant: 'green', message: 'Whiteboard created', icon: { name: 'Presentation' } });
         navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
       } else if (nameModalTargetId) {
         await rename(nameModalTargetId, nameValue.trim());
         closeNameModal();
-        showToast({ variant: 'green', title: 'Whiteboard renamed' });
+        showToast({ variant: 'blue', message: 'Whiteboard renamed', icon: { name: 'Presentation' } });
       }
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Save failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Save failed' });
     } finally {
       setNameModalSaving(false);
     }
@@ -85,10 +85,10 @@ export default function WhiteboardListPage() {
     setDeleting(true);
     try {
       await remove(deleteTarget.id);
-      showToast({ variant: 'green', title: 'Whiteboard archived' });
+      showToast({ variant: 'yellow', message: 'Whiteboard archived', icon: { name: 'Archive' } });
       setDeleteTarget(null);
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Delete failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Delete failed' });
     } finally {
       setDeleting(false);
     }
@@ -99,7 +99,7 @@ export default function WhiteboardListPage() {
     try {
       await toggleStar(id);
     } catch (err) {
-      showToast({ variant: 'red', title: err instanceof Error ? err.message : 'Failed to update star' });
+      showToast({ variant: 'red', message: err instanceof Error ? err.message : 'Failed to update star' });
     }
   };
 
@@ -108,10 +108,10 @@ export default function WhiteboardListPage() {
     setMenuOpenId(null);
     try {
       const board = await clone(id);
-      showToast({ variant: 'green', title: 'Whiteboard cloned' });
+      showToast({ variant: 'green', message: 'Whiteboard cloned', icon: { name: 'Presentation' } });
       navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Clone failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Clone failed' });
     }
   };
 

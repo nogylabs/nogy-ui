@@ -57,7 +57,7 @@ export default function ActivityCloneModal({
       }
       const data = await res.json();
       onClose();
-      showToast({ variant: 'green', message: 'Activity cloned' });
+      showToast({ variant: 'green', message: 'Activity cloned', icon: { name: 'Copy' } });
       await onCloned?.(data);
     } catch {
       showToast({ variant: 'red', message: 'Failed to clone activity' });

@@ -700,7 +700,7 @@ export default function WikiPageEditor({
               const externalSrc =
                 !attachmentId && isAllowedExternalImageSrc(persistSrc) ? persistSrc : null;
               if (!attachmentId && !externalSrc) {
-                showToast({ variant: 'red', message: 'Crop is not supported for this image URL' });
+                showToast({ variant: 'yellow', message: 'Crop is not supported for this image URL' });
                 return;
               }
               cropAttachmentIdRef.current = attachmentId;
@@ -806,7 +806,7 @@ export default function WikiPageEditor({
             URL.revokeObjectURL(cropModalBlobRef.current);
             cropModalBlobRef.current = null;
           }
-          showToast({ variant: 'green', message: 'Crop applied' });
+          showToast({ variant: 'green', message: 'Crop applied', icon: { name: 'FileImage' } });
         }}
       />
       {lightboxSrc && (

@@ -232,15 +232,12 @@ export default function Topbar({
         onSuccess={(payload) => {
           setCreateActivityModalOpen(false);
           const ws = workspaceIdResolved || payload.workspaceId;
-          if (ws && payload.activityId) {
-            navigate(`/workspaces/${ws}/activities?highlight=${payload.activityId}`);
-          }
           showToast({
             variant: 'green',
-            rich: true,
+            durationMs: 120000,
             icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
-            title: `${payload.key} created`,
-            subtitle: payload.summary,
+            title: payload.key,
+            message: payload.summary,
             reporter: payload.reporter,
             navigateTo: `/workspaces/${ws}/activities/${payload.key}`,
           });

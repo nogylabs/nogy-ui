@@ -106,7 +106,7 @@ export function useWhiteboardStickySlash({
           targetType: 'WHITEBOARD',
           relationshipType: 'REFERENCE',
         });
-        showToast({ variant: 'green', message: 'Activity linked as Reference' });
+        showToast({ variant: 'blue', message: 'Activity linked as Reference', icon: { name: 'Link2' } });
       } catch (err) {
         showToast({
           variant: 'red',

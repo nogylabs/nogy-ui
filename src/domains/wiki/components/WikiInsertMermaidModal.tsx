@@ -43,12 +43,12 @@ export default function WikiInsertMermaidModal({
   const handleInsert = () => {
     const trimmed = source.trim();
     if (!trimmed) {
-      showToast({ variant: 'red', message: 'Enter diagram source' });
+      showToast({ variant: 'yellow', message: 'Enter diagram source' });
       return;
     }
     const sizeCheck = validateMermaidSourceSize(trimmed);
     if (!sizeCheck.ok) {
-      showToast({ variant: 'red', message: sizeCheck.message });
+      showToast({ variant: 'yellow', message: sizeCheck.message });
       return;
     }
     onInsert(trimmed);

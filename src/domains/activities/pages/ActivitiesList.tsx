@@ -544,7 +544,7 @@ export default function ActivitiesList() {
 
       if (!isAllowed) {
         showToast({
-          variant: 'red',
+          variant: 'yellow',
           message: crossInside
             ? 'Move blocked: invalid portfolio ↔ development link.'
             : 'Move blocked: drop inside a parent exactly one level above, reorder within the same sibling set, or link development root to portfolio leaf (portfolio rollup view).',
@@ -1011,7 +1011,7 @@ export default function ActivitiesList() {
           setArchiveLoading(true);
           try {
             await archiveActivities(ids, workspaceId);
-            showToast({ variant: 'green', message: 'Archived' });
+            showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
             setArchiveActivityId(null);
             setBulkArchiveOpen(false);
             setSelectedActivities(new Set());
