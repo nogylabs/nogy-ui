@@ -107,6 +107,7 @@ export type CreateRelationshipResult = {
 };
 
 export type PlanBlockEdge = {
+  relationshipId?: string;
   sourceActivityId: string;
   targetActivityId: string;
 };

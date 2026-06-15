@@ -29,6 +29,8 @@ type Props = {
   activityId: string;
   workspaceId: string;
   existingRelationships: Array<{ targetId: string; relationshipId: string; relationType: RelationshipType }>;
+  initialTarget?: RelationshipSearchResult | null;
+  initialRelationshipType?: RelationshipType;
   adding?: boolean;
   onClose: () => void;
   onAdd: (input: CreateRelationshipInput) => Promise<{ parentChildWarning: boolean }>;
@@ -92,6 +94,8 @@ export default function AddRelationshipModal({
   activityId,
   workspaceId,
   existingRelationships,
+  initialTarget,
+  initialRelationshipType,
   adding = false,
   onClose,
   onAdd,
@@ -122,6 +126,15 @@ export default function AddRelationshipModal({
     reset();
     onClose();
   }, [onClose, reset]);
+
+  useEffect(() => {
+    if (!open || !initialTarget) return;
+    setStep(3);
+    setSelectedCategory(initialTarget.type);
+    setSelectedRelationType(initialRelationshipType || 'BLOCKS');
+    setSelectedTarget(initialTarget);
+    setQuery('');
+  }, [initialRelationshipType, initialTarget, open]);
 
   useEffect(() => {
     if (!open || step !== 3 || !selectedCategory) {
@@ -459,7 +472,7 @@ export default function AddRelationshipModal({
                   cursor: !selectedTarget || submitting || adding ? 'not-allowed' : 'pointer',
                 }}
               >
-                {submitting || adding ? 'Adding…' : 'Add link'}
+                {submitting || adding ? 'Adding…' : existingMatch ? 'Update link' : 'Add link'}
               </button>
             </div>
           </div>
