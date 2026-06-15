@@ -373,6 +373,7 @@ export default function WorkspaceWikiPage() {
             page={page}
             tree={tree}
             workspaceId={workspaceId}
+            canView={!!caps.canViewWiki}
             canEdit={!!caps.canEditWiki && !page.archivedAt}
             canManage={!!caps.canManageWiki && !page.archivedAt}
             crumbs={crumbs}
