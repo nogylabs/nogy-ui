@@ -33,6 +33,7 @@ type DependencyPath = {
 type Props = {
   edges: PlanBlockEdgeApi[];
   visibleRowMeta: Map<string, PlanDependencyBarMeta>;
+  warningEdgeKeys?: Set<string>;
   height: number;
   rowWidth: number;
   timelineWidth: number;
@@ -110,6 +111,7 @@ function buildDependencyPath(
   edge: PlanBlockEdgeApi | null,
   source: BarRect,
   target: Pick<BarRect, 'left' | 'right' | 'centerY'>,
+  warning: boolean,
   preview?: 'valid' | 'invalid'
 ): DependencyPath {
   const sourceX = source.right;
@@ -148,7 +150,7 @@ function buildDependencyPath(
       edge,
       d,
       arrow: arrowPolygon(targetX, targetY),
-      warning: Boolean(edge),
+      warning,
       preview,
     };
   } else {
@@ -166,7 +168,7 @@ function buildDependencyPath(
     edge,
     d: roundedOrthogonalPath(points),
     arrow: arrowPolygon(targetX, targetY),
-    warning: Boolean(edge && overlaps),
+    warning,
     preview,
   };
 }
@@ -174,6 +176,7 @@ function buildDependencyPath(
 export default function PlanTimelineDependencyOverlay({
   edges,
   visibleRowMeta,
+  warningEdgeKeys,
   height,
   rowWidth,
   timelineWidth,
@@ -198,7 +201,8 @@ export default function PlanTimelineDependencyOverlay({
           const source = barRectInOverlay(svg, container, edge.sourceActivityId);
           const target = barRectInOverlay(svg, container, edge.targetActivityId);
           if (!source || !target) return null;
-          return buildDependencyPath(`${edge.sourceActivityId}-${edge.targetActivityId}`, edge, source, target);
+          const key = `${edge.sourceActivityId}-${edge.targetActivityId}`;
+          return buildDependencyPath(key, edge, source, target, Boolean(warningEdgeKeys?.has(key)));
         })
         .filter((item): item is DependencyPath => Boolean(item));
 
@@ -211,6 +215,7 @@ export default function PlanTimelineDependencyOverlay({
               null,
               source,
               { left: preview.pointerX, right: preview.pointerX, centerY: preview.pointerY },
+              false,
               preview.valid ? 'valid' : 'invalid'
             )
           );
@@ -230,7 +235,7 @@ export default function PlanTimelineDependencyOverlay({
       resizeObserver.disconnect();
       window.removeEventListener('resize', calculatePaths);
     };
-  }, [edges, height, preview, rowWidth, timelineWidth, visibleRowMeta]);
+  }, [edges, height, preview, rowWidth, timelineWidth, visibleRowMeta, warningEdgeKeys]);
 
   if ((edges.length === 0 && !preview) || height <= 0) return null;
 

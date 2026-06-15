@@ -72,6 +72,16 @@ function ymdDiffDays(a: string, b: string): number {
   return Math.round((parseUtcYmd(b).getTime() - parseUtcYmd(a).getTime()) / 86400000);
 }
 
+function formatGhostScheduleDate(ymd: string): string {
+  return parseUtcYmd(ymd).toLocaleDateString('en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /** X position for a % along the timeline track, relative to full row width (matches milestone header %). */
 function timelineXCalc(percentAlongTimeline: number): string {
   const f = Math.max(0, Math.min(1, percentAlongTimeline / 100));
@@ -87,6 +97,14 @@ function findPlanActivity(nodes: PlanActivityApi[], id: string): PlanActivityApi
   return null;
 }
 
+function getDependencyOverlapDays(
+  source: Pick<PlanActivityApi, 'dueDate'> | null,
+  target: Pick<PlanActivityApi, 'startDate'> | null
+): number {
+  if (!source?.dueDate || !target?.startDate) return 0;
+  return Math.max(0, ymdDiffDays(target.startDate, source.dueDate));
+}
+
 function isPlanActivityDescendant(parent: PlanActivityApi, candidateId: string): boolean {
   return parent.children.some((child) => child.id === candidateId || isPlanActivityDescendant(child, candidateId));
 }
@@ -99,7 +117,15 @@ function TypeIcon({ icon, color }: { icon: string; color: string }) {
 }
 
 type DragPreview = Record<string, { startDate: string; dueDate: string }>;
-type PlanInteractionMode = 'idle' | 'selecting' | 'moving-bar' | 'resizing-left' | 'resizing-right' | 'creating-dependency' | 'dragging-row';
+type PlanInteractionMode =
+  | 'idle'
+  | 'selecting'
+  | 'moving-bar'
+  | 'resizing-left'
+  | 'resizing-right'
+  | 'creating-dependency'
+  | 'dragging-row'
+  | 'draft-scheduling';
 type PlanDropMode = 'before' | 'after' | 'inside';
 type RowDropPreview = { draggedId: string; targetId: string; mode: PlanDropMode } | null;
 type DependencyDropdownState = {
@@ -107,11 +133,20 @@ type DependencyDropdownState = {
   x: number;
   y: number;
 } | null;
+type GhostSchedulePreview = {
+  activityId: string;
+  startDate: string;
+  dueDate: string;
+  leftPct: number;
+  widthPct: number;
+};
 
 const PLAN_BAR_MOVE_THRESHOLD_PX = 5;
 const PLAN_BAR_RESIZE_THRESHOLD_PX = 3;
 const PLAN_DEPENDENCY_THRESHOLD_PX = 5;
 const PLAN_ROW_DND_THRESHOLD_PX = 8;
+const GHOST_SCHEDULE_HOVER_DELAY_MS = 100;
+const GHOST_SCHEDULE_DURATION_DAYS = 30;
 
 export default function WorkspacePlanView({
   workspaceId,
@@ -144,8 +179,21 @@ export default function WorkspacePlanView({
   const [rowDropPreview, setRowDropPreview] = useState<RowDropPreview>(null);
   const [dependencyPreview, setDependencyPreview] = useState<PlanDependencyPreview>(null);
   const [dependencyDropdown, setDependencyDropdown] = useState<DependencyDropdownState>(null);
+  const [ghostSchedulePreview, setGhostSchedulePreview] = useState<GhostSchedulePreview | null>(null);
   const interactionModeRef = useRef<PlanInteractionMode>('idle');
   const suppressSelectionUntilRef = useRef(0);
+  const ghostHoverTimerRef = useRef<number | null>(null);
+  const ghostHoverPendingRef = useRef<{
+    activity: PlanActivityApi;
+    trackEl: HTMLElement;
+    clientX: number;
+  } | null>(null);
+  const ghostDragRef = useRef<{
+    activityId: string;
+    pointerId: number;
+    latest: GhostSchedulePreview;
+    activated: boolean;
+  } | null>(null);
   const dragRef = useRef<{
     activityId: string;
     origStart: string;
@@ -211,8 +259,37 @@ export default function WorkspacePlanView({
   useEffect(() => {
     setDateOverrides({});
     setDragPreview({});
+    setGhostSchedulePreview(null);
     setLocalBlockEdges(plan?.blockEdges || []);
   }, [plan]);
+
+  useEffect(
+    () => () => {
+      if (ghostHoverTimerRef.current !== null) {
+        window.clearTimeout(ghostHoverTimerRef.current);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (interactionModeRef.current === 'draft-scheduling') {
+        interactionModeRef.current = 'idle';
+        ghostDragRef.current = null;
+        suppressSelectionUntilRef.current = Date.now() + 250;
+      }
+      setGhostSchedulePreview(null);
+      ghostHoverPendingRef.current = null;
+      if (ghostHoverTimerRef.current !== null) {
+        window.clearTimeout(ghostHoverTimerRef.current);
+        ghostHoverTimerRef.current = null;
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const timelineStart = useMemo(() => {
     if (viewRangeStart) return viewRangeStart;
@@ -264,6 +341,118 @@ export default function WorkspacePlanView({
     (a: PlanActivityApi) => dragPreview[a.id] ?? dateOverrides[a.id] ?? { startDate: a.startDate, dueDate: a.dueDate },
     [dateOverrides, dragPreview]
   );
+
+  const isGhostScheduleEligible = useCallback(
+    (activity: PlanActivityApi) => {
+      const dates = effectiveDates(activity);
+      return !dates.startDate && !dates.dueDate;
+    },
+    [effectiveDates]
+  );
+
+  const ghostPreviewFromPointer = useCallback(
+    (activity: PlanActivityApi, trackEl: HTMLElement, clientX: number): GhostSchedulePreview => {
+      const rect = trackEl.getBoundingClientRect();
+      const totalMs = timelineEnd.getTime() - timelineStart.getTime();
+      const rawRatio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const rawDays = totalMs > 0 ? Math.round(((rawRatio * totalMs) / 86400000)) : 0;
+      const snappedDays = snapDeltaDays(rawDays, timelineScale);
+      const startDate = addUtcDays(timelineStart.toISOString().slice(0, 10), snappedDays);
+      const dueDate = addUtcDays(startDate, GHOST_SCHEDULE_DURATION_DAYS - 1);
+      const leftPct = getPositionInTimeline(parseUtcYmd(startDate), timelineStart, timelineEnd);
+      const rightPct = getPositionInTimeline(parseUtcYmd(dueDate), timelineStart, timelineEnd);
+      return {
+        activityId: activity.id,
+        startDate,
+        dueDate,
+        leftPct,
+        widthPct: Math.max(1, rightPct - leftPct),
+      };
+    },
+    [timelineEnd, timelineScale, timelineStart]
+  );
+
+  const clearGhostHoverTimer = useCallback(() => {
+    if (ghostHoverTimerRef.current !== null) {
+      window.clearTimeout(ghostHoverTimerRef.current);
+      ghostHoverTimerRef.current = null;
+    }
+  }, []);
+
+  const clearGhostPreviewForActivity = useCallback(
+    (activityId: string) => {
+      clearGhostHoverTimer();
+      ghostHoverPendingRef.current = null;
+      setGhostSchedulePreview((current) => (current?.activityId === activityId ? null : current));
+    },
+    [clearGhostHoverTimer]
+  );
+
+  const scheduleGhostPreview = useCallback(
+    (activity: PlanActivityApi, trackEl: HTMLElement, clientX: number) => {
+      if (!isGhostScheduleEligible(activity)) {
+        clearGhostPreviewForActivity(activity.id);
+        return;
+      }
+      if (interactionModeRef.current !== 'idle') return;
+
+      const previousPending = ghostHoverPendingRef.current;
+      if (previousPending && previousPending.activity.id !== activity.id) {
+        clearGhostHoverTimer();
+      }
+      ghostHoverPendingRef.current = { activity, trackEl, clientX };
+      setGhostSchedulePreview((current) => {
+        if (current && current.activityId === activity.id) {
+          return ghostPreviewFromPointer(activity, trackEl, clientX);
+        }
+        return current?.activityId === activity.id ? current : null;
+      });
+
+      if (ghostHoverTimerRef.current !== null) return;
+      ghostHoverTimerRef.current = window.setTimeout(() => {
+        ghostHoverTimerRef.current = null;
+        const pending = ghostHoverPendingRef.current;
+        if (!pending || interactionModeRef.current !== 'idle' || !isGhostScheduleEligible(pending.activity)) return;
+        setGhostSchedulePreview(ghostPreviewFromPointer(pending.activity, pending.trackEl, pending.clientX));
+      }, GHOST_SCHEDULE_HOVER_DELAY_MS);
+    },
+    [clearGhostPreviewForActivity, ghostPreviewFromPointer, isGhostScheduleEligible]
+  );
+
+  const commitGhostSchedule = useCallback(
+    async (preview: GhostSchedulePreview) => {
+      try {
+        await patchActivityDates(preview.activityId, preview.startDate, preview.dueDate);
+        setDateOverrides((prev) => ({
+          ...prev,
+          [preview.activityId]: { startDate: preview.startDate, dueDate: preview.dueDate },
+        }));
+        setGhostSchedulePreview(null);
+        showToast({ variant: 'green', message: 'Activity scheduled', icon: { name: 'CalendarDays' } });
+      } catch {
+        setGhostSchedulePreview(null);
+        showToast({ variant: 'red', message: 'Schedule update failed' });
+        await reload();
+      }
+    },
+    [patchActivityDates, reload]
+  );
+
+  const dependencyWarningEdgeKeys = useMemo(() => {
+    if (!plan) return new Set<string>();
+    return new Set(
+      localBlockEdges
+        .filter((edge) => {
+          const source = findPlanActivity(plan.activities, edge.sourceActivityId);
+          const target = findPlanActivity(plan.activities, edge.targetActivityId);
+          if (!source || !target) return false;
+          const sourceDates = effectiveDates(source);
+          const targetDates = effectiveDates(target);
+          return getDependencyOverlapDays({ dueDate: sourceDates.dueDate }, { startDate: targetDates.startDate }) > 0;
+        })
+        .map((edge) => `${edge.sourceActivityId}-${edge.targetActivityId}`)
+    );
+  }, [effectiveDates, localBlockEdges, plan]);
 
   const reorderPlanActivity = useCallback(
     async (draggedId: string, targetId: string, mode: PlanDropMode) => {
@@ -630,6 +819,80 @@ export default function WorkspacePlanView({
     document.addEventListener('pointercancel', end);
   };
 
+  const onGhostTrackPointerMove = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    const trackEl = e.currentTarget as HTMLElement;
+    scheduleGhostPreview(activity, trackEl, e.clientX);
+  };
+
+  const onGhostTrackPointerLeave = (activity: PlanActivityApi) => {
+    if (ghostDragRef.current?.activityId === activity.id && interactionModeRef.current === 'draft-scheduling') return;
+    clearGhostPreviewForActivity(activity.id);
+  };
+
+  const onGhostTrackPointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    if (e.button !== 0 || interactionModeRef.current !== 'idle' || !isGhostScheduleEligible(activity)) return;
+    e.stopPropagation();
+    e.preventDefault();
+
+    const trackEl = e.currentTarget as HTMLElement;
+    clearGhostHoverTimer();
+    ghostHoverPendingRef.current = null;
+    const initial = ghostSchedulePreview?.activityId === activity.id
+      ? ghostSchedulePreview
+      : ghostPreviewFromPointer(activity, trackEl, e.clientX);
+
+    interactionModeRef.current = 'draft-scheduling';
+    suppressSelectionUntilRef.current = Date.now() + 250;
+    setGhostSchedulePreview(initial);
+    ghostDragRef.current = {
+      activityId: activity.id,
+      pointerId: e.pointerId,
+      latest: initial,
+      activated: false,
+    };
+
+    try {
+      trackEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const move = (ev: PointerEvent) => {
+      const cur = ghostDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      if (!cur.activated && Math.abs(ev.clientX - e.clientX) < PLAN_BAR_MOVE_THRESHOLD_PX) return;
+      cur.activated = true;
+      const next = ghostPreviewFromPointer(activity, trackEl, ev.clientX);
+      cur.latest = next;
+      setGhostSchedulePreview(next);
+    };
+
+    const end = async (ev: PointerEvent) => {
+      const cur = ghostDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      ghostDragRef.current = null;
+      interactionModeRef.current = 'idle';
+      suppressSelectionUntilRef.current = Date.now() + 250;
+      try {
+        trackEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      if (ev.type === 'pointercancel') {
+        setGhostSchedulePreview(null);
+        return;
+      }
+      await commitGhostSchedule(cur.latest);
+    };
+
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  };
+
   const onRowPointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
     if (e.button !== 0 || interactionModeRef.current !== 'idle') return;
     const target = e.target as HTMLElement;
@@ -731,6 +994,7 @@ export default function WorkspacePlanView({
       const innerPct = activity.innerProgressPct;
       const dropPreview = rowDropPreview?.targetId === activity.id ? rowDropPreview : null;
       const isBarInteractionTarget = hoveredBarId === activity.id || selectedId === activity.id;
+      const ghostPreview = ghostSchedulePreview?.activityId === activity.id ? ghostSchedulePreview : null;
 
       meta.set(activity.id, { rowIndex, dims });
       rowIndex += 1;
@@ -838,7 +1102,16 @@ export default function WorkspacePlanView({
             </div>
           </div>
           <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
-            <div style={{ position: 'relative', height: 56, width: '100%' }}>
+            <div
+              style={{ position: 'relative', height: 56, width: '100%' }}
+              onPointerEnter={(ev) => onGhostTrackPointerMove(ev, activity)}
+              onPointerMove={(ev) => onGhostTrackPointerMove(ev, activity)}
+              onPointerLeave={() => onGhostTrackPointerLeave(activity)}
+              onPointerDown={(ev) => onGhostTrackPointerDown(ev, activity)}
+              onClick={(ev) => {
+                if (isGhostScheduleEligible(activity)) ev.stopPropagation();
+              }}
+            >
               {timelineColumns.map((_, idx) =>
                 idx === 0 ? null : (
                   <div
@@ -854,6 +1127,53 @@ export default function WorkspacePlanView({
                   />
                 ),
               )}
+              {!dims && ghostPreview ? (
+                <>
+                  <div
+                    role="presentation"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 4,
+                      left: `${ghostPreview.leftPct}%`,
+                      width: `${ghostPreview.widthPct}%`,
+                      height: hasChildren ? 32 : 24,
+                      borderRadius: 6,
+                      background: barFill,
+                      border: '1px dashed rgba(16, 24, 40, 0.35)',
+                      opacity: 0.25,
+                      pointerEvents: 'none',
+                      zIndex: 4,
+                    }}
+                  />
+                  <div
+                    role="tooltip"
+                    style={{
+                      position: 'absolute',
+                      top: -52,
+                      left: `${Math.min(96, Math.max(4, ghostPreview.leftPct + ghostPreview.widthPct / 2))}%`,
+                      transform: 'translateX(-50%)',
+                      display: 'grid',
+                      gap: 2,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: '#101828',
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      lineHeight: 1.25,
+                      boxShadow: '0 8px 20px rgba(16, 24, 40, 0.18)',
+                      pointerEvents: 'none',
+                      zIndex: 8,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>{formatGhostScheduleDate(ghostPreview.startDate)}</span>
+                    <span style={{ color: '#D0D5DD', fontWeight: 600 }}>{GHOST_SCHEDULE_DURATION_DAYS} days</span>
+                    <span>{formatGhostScheduleDate(ghostPreview.dueDate)}</span>
+                  </div>
+                </>
+              ) : null}
               {dims ? (
                 <div
                   role="presentation"
@@ -987,6 +1307,7 @@ export default function WorkspacePlanView({
     selectedId,
     hoveredBarId,
     rowDropPreview,
+    ghostSchedulePreview,
     timelineColumns,
     timelineMinW,
     effectiveDates,
@@ -994,7 +1315,11 @@ export default function WorkspacePlanView({
     guardedSelectActivity,
     onBarPointerDown,
     onDependencyHandlePointerDown,
+    onGhostTrackPointerDown,
+    onGhostTrackPointerLeave,
+    onGhostTrackPointerMove,
     onRowPointerDown,
+    isGhostScheduleEligible,
   ]);
 
   const markerElements = useMemo(() => {
@@ -1638,6 +1963,7 @@ export default function WorkspacePlanView({
               <PlanTimelineDependencyOverlay
                 edges={localBlockEdges}
                 visibleRowMeta={visibleRowMeta}
+                warningEdgeKeys={dependencyWarningEdgeKeys}
                 height={dependencyOverlayHeight}
                 rowWidth={rowMinW}
                 timelineWidth={dependencyTimelineWidth}
@@ -2002,16 +2328,7 @@ function DependencyDetailsDropdown({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const overlapDays =
-    source?.startDate && source.dueDate && target?.startDate && target.dueDate
-      ? Math.max(
-          0,
-          ymdDiffDays(
-            source.startDate > target.startDate ? source.startDate : target.startDate,
-            source.dueDate < target.dueDate ? source.dueDate : target.dueDate
-          ) + 1
-        )
-      : 0;
+  const overlapDays = getDependencyOverlapDays(source, target);
 
   return (
     <>
