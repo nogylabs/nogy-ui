@@ -1,0 +1,54 @@
+import { blockRegistry } from './registry/macro-registry';
+import type { WikiBlock } from './types';
+import { formatCanonicalImageBlock } from '../../../shared/rich-document/serializer/format-canonical-image-block';
+
+function serializeCodeBlock(block: Extract<WikiBlock, { type: 'code' }>) {
+  return block.raw ?? `\`\`\`${block.lang}\n${block.source}\n\`\`\``;
+}
+
+function serializeDiagramBlock(block: Extract<WikiBlock, { type: 'diagram' }>) {
+  return block.raw ?? `\`\`\`mermaid\n${block.source}\n\`\`\``;
+}
+
+function serializeImageBlock(block: Extract<WikiBlock, { type: 'image' }>) {
+  return (
+    block.raw ??
+    formatCanonicalImageBlock({
+      src: block.src,
+      alt: block.alt ?? 'image',
+      width: block.width,
+      align: block.align ?? 'center',
+      crop: block.crop,
+    })
+  );
+}
+
+function serializeBlock(block: WikiBlock) {
+  switch (block.type) {
+    case 'text':
+      return block.markdown;
+    case 'separator':
+      return '---';
+    case 'code':
+      return serializeCodeBlock(block);
+    case 'diagram':
+      return serializeDiagramBlock(block);
+    case 'image':
+      return serializeImageBlock(block);
+    case 'macro':
+      return blockRegistry.resolve(block.macroType).serialize(block);
+    case 'unknown':
+      return block.raw;
+    default: {
+      const exhaustive: never = block;
+      return exhaustive;
+    }
+  }
+}
+
+export function blocksToMarkdown(blocks: WikiBlock[]): string {
+  return [...blocks]
+    .sort((a, b) => a.position - b.position)
+    .map(serializeBlock)
+    .join('');
+}

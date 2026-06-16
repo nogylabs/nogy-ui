@@ -8,7 +8,7 @@ import type { RichImageAlign, RichImageCrop, RichImageNode } from '../types';
 import type { RichDocumentEditorImageBridge } from './rich-document-editor-bridge';
 import type { RichDocumentEditorHandle } from './RichDocumentEditorHandle';
 import { ensureTrailingParagraphAfterBlockQuote } from './rich-document-blockquote-trailing-paragraph';
-import { insertMentionInlineAtSelection, isCorruptedEditorMarkdown } from '../slash/insert-mention-at-selection';
+import { insertMentionInlineAtSelection, isCorruptedEditorMarkdown, stripSlashCommandBeforeSelection } from '../slash/insert-mention-at-selection';
 import type { RichDocumentEditorSelection } from './editor-selection-offset';
 import { mergeActivityMentionTokensInMarkdown } from '../mentions/mention-markdown-merge';
 import {
@@ -16,6 +16,13 @@ import {
   sanitizeActivityMentionsForLoad,
 } from '../mentions/mention-sanitize-load';
 import { parseActivityMentionBlocks } from '../mentions/mention-markdown';
+import { getSlashCommandContextFromToastEditor } from '../slash/toast-editor-slash-context';
+import type {
+  RichDocumentSlashCommandContext,
+  RichDocumentSlashCommandSplit,
+} from './RichDocumentEditorHandle';
+import { selectionStartOffset } from './editor-selection-offset';
+import { stripToastTabChromeMarkdown } from './toast-tab-chrome';
 
 export type { RichDocumentEditorHandle };
 
@@ -30,6 +37,7 @@ type ToastEditorInstance = {
   exec: (name: string, payload?: Record<string, unknown>) => void;
   getMarkdown: () => string;
   setMarkdown: (markdown: string, cursorToEnd?: boolean) => void;
+  getSelection: () => RichDocumentEditorSelection;
   moveCursorToEnd: (focus?: boolean) => void;
   focus: () => void;
   isWysiwygMode?: () => boolean;
@@ -47,6 +55,8 @@ type Props = {
   onMarkdownChange: (markdown: string) => void;
   onTableCellClick?: (cell: HTMLTableCellElement | null) => void;
   onImageClick?: (img: HTMLImageElement | null) => void;
+  /** Toast WYSIWYG input — slash menu sync (NG-721 P8-A). */
+  onEditorInput?: () => void;
   /** Toast editor height — use `auto` for inline fields (NG-610). */
   editorHeight?: string;
 };
@@ -58,6 +68,7 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     onMarkdownChange,
     onTableCellClick,
     onImageClick,
+    onEditorInput,
     editorHeight = '100%',
   },
   ref,
@@ -82,6 +93,23 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
 
   const getInstance = () => editorRef.current?.getInstance();
 
+  const toDisplayMarkdown = useCallback(
+    (canonical: string) => bridge.prepareEditorMarkdown?.(canonical) ?? canonical,
+    [bridge],
+  );
+
+  const toastMarkdownToCanonical = useCallback(
+    (toastMd: string) => bridge.mergeEditorMacroStateIntoMarkdown?.(rootRef.current, toastMd) ?? toastMd,
+    [bridge],
+  );
+
+  const setEditorCanonicalMarkdown = useCallback(
+    (inst: ToastEditorInstance, canonical: string) => {
+      inst.setMarkdown(toDisplayMarkdown(canonical));
+    },
+    [toDisplayMarkdown],
+  );
+
   const endProgrammaticSync = () => {
     requestAnimationFrame(() => {
       programmaticSyncRef.current = false;
@@ -97,21 +125,44 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     }
   };
 
-  const scheduleHydrateAndLayout = (markdown: string) => {
+  const readToastMarkdown = useCallback((): string => {
+    return stripToastTabChromeMarkdown(getInstance()?.getMarkdown() ?? '');
+  }, []);
+
+  const getEditorDisplayMarkdown = useCallback((): string => {
+    const toastRaw = readToastMarkdown();
+    return bridge.mergeEditorImageStateIntoMarkdown(rootRef.current, toastRaw);
+  }, [bridge, readToastMarkdown]);
+
+  const displayMarkdownToCanonical = useCallback(
+    (displayMd: string): string => {
+      const restored = toastMarkdownToCanonical(displayMd);
+      return canonicalizeActivityMentionsInMarkdown(mergeMentions(restored));
+    },
+    [mergeMentions, toastMarkdownToCanonical],
+  );
+
+  const bootstrapEditorContent = useCallback(
+    async (canonicalMarkdown: string) => {
+      await bridge.hydrateEditorImages(rootRef.current);
+      await bridge.hydrateEditorMacros?.(rootRef.current, canonicalMarkdown);
+      bridge.applyLayoutFromMarkdownToDom(rootRef.current, canonicalMarkdown);
+    },
+    [bridge],
+  );
+
+  const scheduleHydrateAndLayout = (canonicalMarkdown: string) => {
     requestAnimationFrame(() => {
-      void (async () => {
-        await bridge.hydrateEditorImages(rootRef.current);
-        bridge.applyLayoutFromMarkdownToDom(rootRef.current, markdown);
-      })();
+      void bootstrapEditorContent(canonicalMarkdown);
     });
   };
 
   const buildCanonicalMarkdown = (preferredMd?: string): string => {
-    const seed = preferredMd ?? getInstance()?.getMarkdown() ?? '';
+    const seed = preferredMd ?? readToastMarkdown();
     if (isCorruptedEditorMarkdown(seed)) {
       return bridge.mergeEditorImageStateIntoMarkdown(rootRef.current, mentionTrustedRef.current);
     }
-    const merged = mergeMentions(seed);
+    const merged = mergeMentions(toastMarkdownToCanonical(seed));
     const withLayout = mentionTrustedRef.current || merged;
     bridge.applyLayoutFromMarkdownToDom(rootRef.current, withLayout);
     return bridge.mergeEditorImageStateIntoMarkdown(
@@ -121,12 +172,13 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
   };
 
   const publishCanonical = (md: string) => {
-    const merged = mergeMentions(md);
+    const merged = mergeMentions(toastMarkdownToCanonical(md));
     const canonical = bridge.mergeEditorImageStateIntoMarkdown(
       rootRef.current,
       canonicalizeActivityMentionsInMarkdown(merged),
     );
     lastCanonicalMdRef.current = canonical;
+    mentionTrustedRef.current = canonical;
     onMarkdownChange(canonical);
   };
 
@@ -143,14 +195,6 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
   };
 
   const exportMarkdown = () => buildCanonicalMarkdown();
-
-  const bootstrapEditorImages = useCallback(
-    async (markdown: string) => {
-      await bridge.hydrateEditorImages(rootRef.current);
-      bridge.applyLayoutFromMarkdownToDom(rootRef.current, markdown);
-    },
-    [bridge],
-  );
 
   const applyImagePatch = useCallback(
     (
@@ -174,32 +218,32 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           bridge.setImageCropOnElement(img, patch.crop);
         }
 
-        const rawMd = inst.getMarkdown();
+        const rawMd = readToastMarkdown();
         let md = bridge.patchMarkdownImageByPersistSrc(rawMd, node.persistSrc, patch, {
           alt: node.alt ?? (img.getAttribute('alt') || undefined),
           attachmentId: node.attachmentId,
         });
         md = bridge.mergeEditorImageStateIntoMarkdown(rootRef.current, md);
         lastCanonicalMdRef.current = md;
-        inst.setMarkdown(md);
+        mentionTrustedRef.current = md;
+        setEditorCanonicalMarkdown(inst, md);
         publishTrustedMarkdown(md);
-        void bootstrapEditorImages(md);
+        void bootstrapEditorContent(md);
       });
     },
-    [bridge, bootstrapEditorImages],
+    [bridge, bootstrapEditorContent, readToastMarkdown, setEditorCanonicalMarkdown],
   );
 
   useImperativeHandle(
     ref,
     () => ({
-      getMarkdown: () => getInstance()?.getMarkdown() ?? '',
+      getMarkdown: () => readToastMarkdown(),
       getMarkdownForSave: () => exportMarkdown(),
       flushMarkdownForTab: async () => {
         programmaticSyncRef.current = true;
         try {
-          await bridge.hydrateEditorImages(rootRef.current);
-          bridge.applyLayoutFromMarkdownToDom(rootRef.current, lastCanonicalMdRef.current);
-          const raw = getInstance()?.getMarkdown() ?? '';
+          await bootstrapEditorContent(lastCanonicalMdRef.current);
+          const raw = readToastMarkdown();
           if (isCorruptedEditorMarkdown(raw)) {
             const trusted = bridge.mergeEditorImageStateIntoMarkdown(
               rootRef.current,
@@ -210,7 +254,7 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             onMarkdownChange(trusted);
             return trusted;
           }
-          const merged = mergeMentions(raw);
+          const merged = mergeMentions(toastMarkdownToCanonical(raw));
           const md = bridge.mergeEditorImageStateIntoMarkdown(
             rootRef.current,
             canonicalizeActivityMentionsInMarkdown(merged),
@@ -228,16 +272,17 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           const inst = getInstance();
           if (!inst) return;
           lastCanonicalMdRef.current = markdown;
-          inst.setMarkdown(markdown);
-          const canonical = syncMarkdownToParent(markdown);
-          scheduleHydrateAndLayout(canonical);
+          mentionTrustedRef.current = markdown;
+          setEditorCanonicalMarkdown(inst, markdown);
+          publishTrustedMarkdown(markdown);
+          scheduleHydrateAndLayout(markdown);
         });
       },
       insertAtCursor: (text: string) => {
         const inst = getInstance();
         if (!inst) return;
         inst.insertText(text);
-        syncMarkdownToParent(inst.getMarkdown());
+        syncMarkdownToParent(readToastMarkdown());
       },
       insertMermaid: (source: string) => {
         const trimmed = source.trim();
@@ -249,19 +294,21 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           const inst = getInstance();
           if (!inst) return;
           inst.focus();
-          const current = bridge.mergeEditorImageStateIntoMarkdown(
-            rootRef.current,
-            inst.getMarkdown(),
-          );
+          const toastMd = getEditorDisplayMarkdown();
+          const current = isCorruptedEditorMarkdown(toastMd)
+            ? mentionTrustedRef.current
+            : toastMd;
           const selection = inst.getSelection() as
             | [number, number]
             | [[number, number], [number, number]]
             | null;
-          const md = bridge.insertMermaidFenceInMarkdown(current, trimmed, selection);
+          const displayMd = bridge.insertMermaidFenceInMarkdown(current, trimmed, selection);
+          const md = displayMarkdownToCanonical(displayMd);
           lastCanonicalMdRef.current = md;
-          inst.setMarkdown(md);
+          mentionTrustedRef.current = md;
+          setEditorCanonicalMarkdown(inst, md);
           publishTrustedMarkdown(md);
-          void bootstrapEditorImages(md);
+          void bootstrapEditorContent(md);
         });
       },
       insertMentionMarkdown: (markdownBlock: string) => {
@@ -270,28 +317,33 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         runProgrammaticSync(() => {
           const inst = getInstance();
           if (!inst) return;
-          const toastRaw = inst.getMarkdown();
-          const toastMerged = bridge.mergeEditorImageStateIntoMarkdown(rootRef.current, toastRaw);
-          const base = isCorruptedEditorMarkdown(toastMerged)
+          const toastMd = getEditorDisplayMarkdown();
+          const canonicalBase = displayMarkdownToCanonical(toastMd);
+          const base = isCorruptedEditorMarkdown(toastMd)
             ? mentionTrustedRef.current
-            : mergeMentions(toastMerged);
+            : canonicalBase;
           const selection =
             pendingMentionSelectionRef.current ??
             (inst.getSelection() as RichDocumentEditorSelection);
           pendingMentionSelectionRef.current = null;
-          const md = canonicalizeActivityMentionsInMarkdown(
-            insertMentionInlineAtSelection(base, selection, block),
-          );
+          const displayMd = insertMentionInlineAtSelection(base, selection, block);
+          const md = displayMarkdownToCanonical(displayMd);
           mentionTrustedRef.current = md;
           lastCanonicalMdRef.current = md;
-          inst.setMarkdown(md);
+          setEditorCanonicalMarkdown(inst, md);
           publishTrustedMarkdown(md);
-          void bootstrapEditorImages(md);
+          scheduleHydrateAndLayout(md);
         });
       },
       saveMentionInsertSelection: () => {
         const inst = getInstance();
         if (!inst) return;
+        const hasEditorFocus =
+          inst.wwEditor?.view?.hasFocus?.() ||
+          Boolean(rootRef.current?.contains(document.activeElement));
+        if (!hasEditorFocus && pendingMentionSelectionRef.current) {
+          return;
+        }
         pendingMentionSelectionRef.current = inst.getSelection() as RichDocumentEditorSelection;
       },
       insertRichImage: ({ imageUrl, alt, width = 700, align = 'center' }) => {
@@ -307,7 +359,7 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             const persistSrc = imageUrl.trim();
             inst.exec('addImage', { imageUrl: persistSrc, altText: alt });
             let md = bridge.replaceMarkdownImageLinkWithFigureBlock(
-              inst.getMarkdown(),
+              readToastMarkdown(),
               persistSrc,
               alt,
               w,
@@ -319,24 +371,26 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             }
             md = bridge.promoteBareAllowedImgToFigureBlocks(md);
             lastCanonicalMdRef.current = md;
-            inst.setMarkdown(md);
+            mentionTrustedRef.current = md;
+            setEditorCanonicalMarkdown(inst, md);
             publishTrustedMarkdown(md);
-            void bootstrapEditorImages(md);
+            void bootstrapEditorContent(md);
             return;
           }
 
           const persistSrc = bridge.toStoredImageSrc(imageUrl);
           const editorUrl = bridge.toEditorImageUrl(imageUrl);
           inst.exec('addImage', { imageUrl: editorUrl, altText: alt });
+          const currentMd = readToastMarkdown();
           let md = bridge.patchMarkdownImageByAttachmentId(
-            inst.getMarkdown(),
+            currentMd,
             insertedId,
             { width: w, align },
             { persistSrc, alt },
           );
-          if (md === inst.getMarkdown()) {
+          if (md === currentMd) {
             md = bridge.replaceMarkdownImageLinkWithFigureBlock(
-              inst.getMarkdown(),
+              currentMd,
               editorUrl,
               alt,
               w,
@@ -344,9 +398,10 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             );
           }
           lastCanonicalMdRef.current = md;
-          inst.setMarkdown(md);
+          mentionTrustedRef.current = md;
+          setEditorCanonicalMarkdown(inst, md);
           publishTrustedMarkdown(md);
-          void bootstrapEditorImages(md);
+          void bootstrapEditorContent(md);
         });
       },
       exec: (command: string, payload?: Record<string, unknown>) => {
@@ -358,13 +413,13 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         } else if (command === 'blockQuote') {
           inst.exec('blockQuote', payload);
           ensureTrailingParagraphAfterBlockQuote(inst, () => {
-            syncMarkdownToParent(inst.getMarkdown());
+            syncMarkdownToParent(readToastMarkdown());
           });
           return;
         } else {
           inst.exec(command, payload);
         }
-        syncMarkdownToParent(inst.getMarkdown());
+        syncMarkdownToParent(readToastMarkdown());
       },
       focus: () => {
         getInstance()?.focus();
@@ -384,16 +439,17 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         runProgrammaticSync(() => {
           const inst = getInstance();
           if (!inst) return;
-          const rawMd = inst.getMarkdown();
+          const rawMd = readToastMarkdown();
           const patched = bridge.patchMarkdownImageByPersistSrc(rawMd, persistSrc, patch, {
             alt: hints.alt,
             attachmentId,
           });
           const md = bridge.mergeEditorImageStateIntoMarkdown(rootRef.current, patched);
           lastCanonicalMdRef.current = md;
-          inst.setMarkdown(md);
+          mentionTrustedRef.current = md;
+          setEditorCanonicalMarkdown(inst, md);
           publishTrustedMarkdown(md);
-          void bootstrapEditorImages(md);
+          void bootstrapEditorContent(md);
         });
       },
       patchImageFromElement: (img, patch) => {
@@ -405,8 +461,66 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         getInstance()?.focus();
         applyImagePatch(live, node, patch);
       },
+      getSlashCommandContext: (): RichDocumentSlashCommandContext | null => {
+        const inst = getInstance() as ToastEditorInstance | undefined;
+        if (!inst) return null;
+        const markdown = getEditorDisplayMarkdown();
+        const selection = inst.getSelection() as RichDocumentEditorSelection;
+        return getSlashCommandContextFromToastEditor({
+          markdown,
+          selection,
+          editorInstance: inst,
+          fallbackEl: rootRef.current,
+        });
+      },
+      removeSlashCommandAtCaret: () => {
+        runProgrammaticSync(() => {
+          const inst = getInstance();
+          if (!inst) return;
+          const selection = inst.getSelection() as RichDocumentEditorSelection;
+          const toastMd = getEditorDisplayMarkdown();
+          const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
+            toastMd,
+            selection,
+          );
+          if (removed === 0) return;
+          const md = displayMarkdownToCanonical(stripped);
+          lastCanonicalMdRef.current = md;
+          mentionTrustedRef.current = md;
+          setEditorCanonicalMarkdown(inst, md);
+          publishTrustedMarkdown(md);
+          void bootstrapEditorContent(md);
+        });
+      },
+      splitMarkdownAtSlashCommand: (): RichDocumentSlashCommandSplit | null => {
+        const inst = getInstance();
+        if (!inst) return null;
+        const selection =
+          pendingMentionSelectionRef.current ??
+          (inst.getSelection() as RichDocumentEditorSelection);
+        const toastMd = getEditorDisplayMarkdown();
+        const start = selectionStartOffset(toastMd, selection);
+        const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
+          toastMd,
+          selection,
+        );
+        if (removed === 0) return null;
+        const insertAt = start - removed;
+        return {
+          before: displayMarkdownToCanonical(stripped.slice(0, insertAt)),
+          after: displayMarkdownToCanonical(stripped.slice(insertAt)),
+        };
+      },
     }),
-    [bridge, applyImagePatch, bootstrapEditorImages],
+    [
+      bridge,
+      applyImagePatch,
+      bootstrapEditorContent,
+      displayMarkdownToCanonical,
+      getEditorDisplayMarkdown,
+      readToastMarkdown,
+      setEditorCanonicalMarkdown,
+    ],
   );
 
   useEffect(() => {
@@ -416,7 +530,10 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
   }, [initialMarkdown]);
 
   useEffect(() => {
-    return () => bridge.revokeEditorImageBlobs(rootRef.current);
+    return () => {
+      bridge.unmountEditorMacros?.(rootRef.current);
+      bridge.revokeEditorImageBlobs(rootRef.current);
+    };
   }, [bridge]);
 
   useEffect(() => {
@@ -448,15 +565,15 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
   }, [bridge, onTableCellClick, onImageClick]);
 
   const onEditorLoad = () => {
-    void bootstrapEditorImages(initialMarkdown);
+    void bootstrapEditorContent(sanitizedInitial);
   };
 
   useEffect(() => {
     programmaticSyncRef.current = true;
-    void bootstrapEditorImages(sanitizedInitial).finally(() => {
+    void bootstrapEditorContent(sanitizedInitial).finally(() => {
       endProgrammaticSync();
     });
-  }, [initialMarkdown, bootstrapEditorImages, sanitizedInitial]);
+  }, [initialMarkdown, bootstrapEditorContent, sanitizedInitial]);
 
   return (
     <div
@@ -465,29 +582,30 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     >
       <Editor
         ref={editorRef}
-        initialValue={sanitizedInitial}
+        initialValue={toDisplayMarkdown(sanitizedInitial)}
         initialEditType="wysiwyg"
-        previewStyle="tab"
+        previewStyle="vertical"
         height={editorHeight}
         usageStatistics={false}
         hideModeSwitch
         toolbarItems={[]}
         customHTMLSanitizer={sanitizePastedHtml}
+        widgetRules={bridge.editorWidgetRules ?? []}
         onLoad={onEditorLoad}
         onChange={() => {
           if (programmaticSyncRef.current) return;
           const inst = getInstance();
-          const raw = inst?.getMarkdown() ?? '';
+          const raw = stripToastTabChromeMarkdown(inst?.getMarkdown() ?? '');
           if (isCorruptedEditorMarkdown(raw)) {
             runProgrammaticSync(() => {
-              inst?.setMarkdown(mentionTrustedRef.current);
+              inst?.setMarkdown(toDisplayMarkdown(mentionTrustedRef.current));
             });
             syncMarkdownToParent(mentionTrustedRef.current);
             return;
           }
-          const merged = mergeMentions(raw);
-          syncMarkdownToParent(merged);
-          scheduleHydrateAndLayout(mentionTrustedRef.current);
+          syncMarkdownToParent(raw);
+          scheduleHydrateAndLayout(lastCanonicalMdRef.current);
+          onEditorInput?.();
         }}
       />
     </div>

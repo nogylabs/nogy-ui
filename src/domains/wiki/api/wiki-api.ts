@@ -97,6 +97,7 @@ export async function updateWikiPage(
     lastKnownVersionNumber: number;
     title?: string;
     contentMarkdown?: string;
+    parentPageId?: string | null;
   }
 ): Promise<WikiPage> {
   const res = await fetch(`${base()}/api/wiki/pages/${pageId}`, {
@@ -138,4 +139,26 @@ export async function archiveWikiPage(pageId: string): Promise<void> {
 /** @deprecated Use archiveWikiPage — permanent delete only from Archive page */
 export async function deleteWikiPage(pageId: string): Promise<void> {
   return archiveWikiPage(pageId);
+}
+
+export async function changeWikiPageParent(
+  pageId: string,
+  body: { lastKnownVersionNumber: number; parentPageId: string | null }
+): Promise<WikiPage> {
+  return updateWikiPage(pageId, body);
+}
+
+export async function reorderWikiPages(
+  workspaceId: string,
+  items: Array<{ id: string; sortOrder: number; parentPageId: string | null }>
+): Promise<void> {
+  const res = await fetch(`${base()}/api/wiki/pages/reorder`, {
+    method: 'PATCH',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify({ workspaceId, items }),
+  });
+  if (!res.ok) {
+    throw new Error((await res.json().catch(() => ({}))).error || 'Failed to reorder pages');
+  }
 }

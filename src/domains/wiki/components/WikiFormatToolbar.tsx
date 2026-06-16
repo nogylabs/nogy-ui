@@ -17,7 +17,9 @@ import {
   Strikethrough,
   Table,
 } from 'lucide-react';
+import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
 import type { WikiEditorHandle } from './WikiEditor';
+import WikiInsertMoreMenu from './WikiInsertMoreMenu';
 
 type Props = {
   editorRef: React.RefObject<WikiEditorHandle | null>;
@@ -25,6 +27,7 @@ type Props = {
   onInsertLink: () => void;
   onInsertImage: () => void;
   onInsertMermaid: () => void;
+  onPickInsertCommand: (command: SlashCommandOption) => void;
 };
 
 function ToolbarButton({
@@ -79,6 +82,7 @@ export default function WikiFormatToolbar({
   onInsertLink,
   onInsertImage,
   onInsertMermaid,
+  onPickInsertCommand,
 }: Props) {
   const run = (command: string, payload?: Record<string, unknown>) => {
     editorRef.current?.exec(command, payload);
@@ -107,6 +111,12 @@ export default function WikiFormatToolbar({
       <ToolbarButton icon={Link} label="Insert link" onClick={onInsertLink} />
       <ToolbarButton icon={Image} label="Insert image" onClick={onInsertImage} />
       <ToolbarButton icon={GitGraph} label="Insert Mermaid diagram" onClick={onInsertMermaid} />
+      <WikiInsertMoreMenu
+        onBeforeOpen={() => {
+          editorRef.current?.saveMentionInsertSelection();
+        }}
+        onPickCommand={onPickInsertCommand}
+      />
     </div>
   );
 }

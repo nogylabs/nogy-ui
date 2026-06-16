@@ -59,6 +59,6 @@ export function getTextBeforeCaretInRoot(root: HTMLElement, maxChars = 120): str
 
 export function parseSlashFilterBeforeCaret(root: HTMLElement): string | null {
   const text = getTextBeforeCaretInRoot(root);
-  const match = text.match(/\/([a-z]*)$/i);
+  const match = text.match(/\/([a-z][a-z-]*)?$/i);
   return match ? (match[1] ?? '') : null;
 }

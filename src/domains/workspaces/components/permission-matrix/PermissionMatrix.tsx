@@ -29,6 +29,15 @@ const PERMISSION_ORDER = [
   'CONFIGURE_WORKSPACE',
 ] as const;
 
+/** Wiki matrix row order (NG-721 P5 — COMMENT_WIKI after EDIT_WIKI). */
+const WIKI_PERMISSION_ORDER = [
+  'VIEW_WIKI',
+  'EDIT_WIKI',
+  'COMMENT_WIKI',
+  'ARCHIVE_WIKI_PAGES',
+  'MANAGE_WIKI',
+] as const;
+
 const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
 
 const sectionTitleStyle: React.CSSProperties = {
@@ -60,10 +69,12 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
     () => sortByCatalog(draft.filter((r) => r.category === 'activity')),
     [draft]
   );
-  const wikiRows = useMemo(
-    () => draft.filter((r) => r.category === 'wiki'),
-    [draft]
-  );
+  const wikiRows = useMemo(() => {
+    const order = new Map<string, number>(WIKI_PERMISSION_ORDER.map((c, i) => [c, i]));
+    return [...draft.filter((r) => r.category === 'wiki')].sort(
+      (a, b) => (order.get(a.permissionCode) ?? 99) - (order.get(b.permissionCode) ?? 99),
+    );
+  }, [draft]);
   const whiteboardRows = useMemo(
     () => draft.filter((r) => r.category === 'whiteboard'),
     [draft]

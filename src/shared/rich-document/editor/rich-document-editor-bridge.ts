@@ -1,6 +1,11 @@
 import type { RichImageAlign, RichImageCrop } from '../types';
 import type { RichDocumentEditorSelection } from '../mermaid/insert-mermaid-fence-in-markdown';
 
+export type RichDocumentEditorWidgetRule = {
+  rule: RegExp;
+  toDOM: (text: string) => HTMLElement;
+};
+
 export type RichDocumentEditorImageBridge = {
   rootClassName: string;
   embeddedClassName: string;
@@ -52,4 +57,10 @@ export type RichDocumentEditorImageBridge = {
     source: string,
     selection?: RichDocumentEditorSelection,
   ) => string;
+  /** Wiki macros — optional (NG-721 P8-B). */
+  prepareEditorMarkdown?: (markdown: string) => string;
+  mergeEditorMacroStateIntoMarkdown?: (root: HTMLElement | null, markdown: string) => string;
+  hydrateEditorMacros?: (root: HTMLElement | null, pageMarkdown: string) => Promise<void>;
+  unmountEditorMacros?: (root: HTMLElement | null) => void;
+  editorWidgetRules?: RichDocumentEditorWidgetRule[];
 };

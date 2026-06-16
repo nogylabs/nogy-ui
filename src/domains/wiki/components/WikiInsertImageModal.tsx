@@ -3,6 +3,7 @@ import { ExternalLink, FileImage, Globe, Upload, X } from 'lucide-react';
 import { listWikiPageAttachments, uploadWikiAttachment } from '../api/wiki-attachments-api';
 import { isAllowedExternalImageSrc } from '../utils/wiki-image-markdown';
 import { showToast } from '../../../shared/components/toast';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 type Tab = 'upload' | 'link' | 'attachments';
 
@@ -80,12 +81,14 @@ export default function WikiInsertImageModal({ open, pageId, onClose, onInsert }
     };
   }, [open, tab, pageId]);
 
-  if (!open) return null;
-
   const handleClose = () => {
     reset();
     onClose();
   };
+
+  useCancelOnEscape(open, handleClose);
+
+  if (!open) return null;
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith('image/')) {

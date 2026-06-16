@@ -12,12 +12,18 @@ export type WikiEditorHandle = RichDocumentEditorHandle & {
 
 type Props = {
   initialMarkdown: string;
+  editorHeight?: string;
   onMarkdownChange: (markdown: string) => void;
   onTableCellClick?: (cell: HTMLTableCellElement | null) => void;
   onImageClick?: (img: HTMLImageElement | null) => void;
+  onEditorInput?: () => void;
+  onMacroConfigure?: (macroType: string) => void;
 };
 
-const WikiEditor = forwardRef<WikiEditorHandle, Props>(function WikiEditor(props, ref) {
+const WikiEditor = forwardRef<WikiEditorHandle, Props>(function WikiEditor(
+  { onMacroConfigure: _onMacroConfigure, editorHeight, ...props },
+  ref,
+) {
   const bridge = useMemo(() => createWikiRichDocumentEditorBridge(), []);
 
   return (
@@ -45,6 +51,7 @@ const WikiEditor = forwardRef<WikiEditorHandle, Props>(function WikiEditor(props
         }
       }}
       bridge={bridge}
+      editorHeight={editorHeight}
       {...props}
     />
   );

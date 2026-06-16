@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
 import WikiPageEditor from '../components/WikiPageEditor';
 import WikiSidebarSearch from '../components/WikiSidebarSearch';
+import WikiChangeParentModal from '../components/WikiChangeParentModal';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import WikiEmptyState from '../components/WikiEmptyState';
-import WikiAttachmentPanel from '../components/WikiAttachmentPanel';
-import WikiUsedByActivities from '../../relationships/components/WikiUsedByActivities';
+import { useWikiTreeExpansion } from '../hooks/useWikiTreeExpansion';
 import {
+  changeWikiPageParent,
   createWikiPage,
   deleteWikiPage,
   duplicateWikiPage,
   fetchWikiPage,
   fetchWikiTree,
   isWikiRestrictedAccess,
+  reorderWikiPages,
   updateWikiPage,
   type WikiPage,
   type WikiRestrictedAccess,
   type WikiTreeNode,
 } from '../api/wiki-api';
-import { buildWikiBreadcrumbs, findFirstTreePageId } from '../utils/wiki-tree';
+import {
+  buildWikiBreadcrumbs,
+  findFirstTreePageId,
+  findWikiTreeNode,
+  isWikiHomeNode,
+} from '../utils/wiki-tree';
+import type { WikiTreeMovePlan } from '../lib/wiki-tree-dnd';
 import '../styles/wiki-shell.css';
 
 type Caps = {
@@ -40,12 +48,16 @@ export default function WorkspaceWikiPage() {
   const [caps, setCaps] = useState<Caps>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createParentId, setCreateParentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [backlinksRefreshKey, setBacklinksRefreshKey] = useState(0);
+  const [changeParentTarget, setChangeParentTarget] = useState<{
+    pageId: string;
+    title: string;
+    versionNumber: number;
+  } | null>(null);
+  const [treeCollapsed, setTreeCollapsed] = useState(false);
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
@@ -149,6 +161,43 @@ export default function WorkspaceWikiPage() {
     setDeleteTarget({ id, title });
   };
 
+  const requestChangeParent = useCallback(
+    (targetPageId: string) => {
+      const node = findWikiTreeNode(tree, targetPageId);
+      if (!node || isWikiHomeNode(node)) return;
+      setChangeParentTarget({
+        pageId: node.id,
+        title: node.title,
+        versionNumber: node.versionNumber,
+      });
+    },
+    [tree]
+  );
+
+  const handleWikiTreeMove = useCallback(
+    async (plan: WikiTreeMovePlan) => {
+      if (!workspaceId) return;
+      try {
+        if (plan.reparent) {
+          await changeWikiPageParent(plan.reparent.pageId, {
+            lastKnownVersionNumber: plan.reparent.versionNumber,
+            parentPageId: plan.reparent.parentPageId,
+          });
+        }
+        if (plan.reorder.length > 0) {
+          await reorderWikiPages(workspaceId, plan.reorder);
+        }
+        await loadTree();
+        if (pageId && plan.reorder.some((item) => item.id === pageId)) {
+          await loadPage(pageId);
+        }
+      } catch (e: unknown) {
+        alert((e as Error)?.message || 'Move failed');
+      }
+    },
+    [workspaceId, loadTree, loadPage, pageId]
+  );
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -179,6 +228,7 @@ export default function WorkspaceWikiPage() {
   };
 
   const crumbs = pageId ? buildWikiBreadcrumbs(tree, pageId) : [];
+  const { isExpanded, toggleExpanded } = useWikiTreeExpansion(workspaceId ?? '', tree, pageId);
 
   if (!workspaceId) {
     return <p>Select a workspace.</p>;
@@ -197,7 +247,7 @@ export default function WorkspaceWikiPage() {
   }
 
   return (
-    <div className="wiki-shell">
+    <div className={`wiki-shell${treeCollapsed ? ' is-tree-collapsed' : ''}`}>
       <aside className="wiki-sidebar">
         <div className="wiki-sidebar-header">
           <div className="wiki-sidebar-title-row">
@@ -213,6 +263,15 @@ export default function WorkspaceWikiPage() {
                 <Plus size={14} />
               </button>
             )}
+            <button
+              type="button"
+              className="wiki-tree-collapse-btn"
+              title="Collapse page tree"
+              aria-label="Collapse page tree"
+              onClick={() => setTreeCollapsed(true)}
+            >
+              <ChevronLeft size={16} />
+            </button>
           </div>
           <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
         </div>
@@ -223,8 +282,12 @@ export default function WorkspaceWikiPage() {
               selectedPageId={pageId}
               canEdit={!!caps.canEditWiki}
               canManage={!!caps.canManageWiki}
+              isExpanded={isExpanded}
+              onToggleExpand={toggleExpanded}
               onSelect={goToPage}
               onCreateChild={openCreate}
+              onChangeParent={caps.canManageWiki ? requestChangeParent : undefined}
+              onWikiTreeMove={caps.canManageWiki ? handleWikiTreeMove : undefined}
               onDuplicate={handleDuplicate}
               onDelete={requestDelete}
             />
@@ -236,6 +299,17 @@ export default function WorkspaceWikiPage() {
       </aside>
 
       <div className="wiki-main">
+        {treeCollapsed && (
+          <button
+            type="button"
+            className="wiki-tree-expand-tab"
+            title="Expand page tree"
+            aria-label="Expand page tree"
+            onClick={() => setTreeCollapsed(false)}
+          >
+            <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
+          </button>
+        )}
         {loading && <p style={{ padding: 20 }}>Loading wiki…</p>}
         {error && <p style={{ padding: 20, color: '#B42318' }}>{error}</p>}
         {!loading && !error && !pageId && <WikiEmptyState />}
@@ -243,18 +317,21 @@ export default function WorkspaceWikiPage() {
         {!loading && !error && page && (
           <WikiPageEditor
             page={page}
+            tree={tree}
+            workspaceId={workspaceId}
             canEdit={!!caps.canEditWiki && !page.archivedAt}
             canManage={!!caps.canManageWiki && !page.archivedAt}
             crumbs={crumbs}
-            attachmentsOpen={attachmentsOpen}
-            viewSidebarExtra={<WikiUsedByActivities key={backlinksRefreshKey} pageId={page.id} />}
-            onToggleAttachments={() => setAttachmentsOpen((v) => !v)}
             onNavigate={goToPage}
             onSave={handleSave}
             onDeletePage={() => requestDelete(page.id, page.title)}
             onNewSubPage={openCreate}
             onDuplicate={handleDuplicate}
-            onRelationshipCreated={() => setBacklinksRefreshKey((n) => n + 1)}
+            onChangeParent={
+              caps.canManageWiki && page && !isWikiHomeNode(page)
+                ? () => requestChangeParent(page.id)
+                : undefined
+            }
           />
         )}
       </div>
@@ -264,6 +341,28 @@ export default function WorkspaceWikiPage() {
         onClose={() => setCreateOpen(false)}
         onCreate={handleCreate}
       />
+
+      {changeParentTarget && workspaceId ? (
+        <WikiChangeParentModal
+          open
+          workspaceId={workspaceId}
+          pageId={changeParentTarget.pageId}
+          pageTitle={changeParentTarget.title}
+          tree={tree}
+          onClose={() => setChangeParentTarget(null)}
+          onConfirm={async (parentPageId) => {
+            await changeWikiPageParent(changeParentTarget.pageId, {
+              lastKnownVersionNumber: changeParentTarget.versionNumber,
+              parentPageId,
+            });
+            setChangeParentTarget(null);
+            await loadTree();
+            if (pageId === changeParentTarget.pageId) {
+              await loadPage(changeParentTarget.pageId);
+            }
+          }}
+        />
+      ) : null}
 
       <ConfirmDeleteModal
         isOpen={!!deleteTarget}

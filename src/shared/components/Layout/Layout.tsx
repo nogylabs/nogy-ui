@@ -2,6 +2,7 @@ import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-rout
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive } from 'lucide-react';
 import Topbar from './Topbar';
+import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
@@ -299,7 +300,16 @@ export default function Layout() {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: sidebarCollapsed ? '64px 1fr' : '256px 1fr', height: '100vh', transition: 'grid-template-columns 0.2s', background: '#fff' }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: sidebarCollapsed ? '64px 1fr' : 'var(--workspace-sidebar-width, 240px) 1fr',
+        height: '100vh',
+        transition: 'grid-template-columns 0.2s',
+        background: '#fff',
+        ['--workspace-sidebar-width' as string]: '240px',
+      }}
+    >
       <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto', background: '#fff' }}>
         <div style={sidebarHeaderStyle}>
           {!sidebarCollapsed && (
@@ -475,25 +485,15 @@ export default function Layout() {
             {effectiveSelected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
-                <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {boards.map((board) => {
-                    const IconComponent = getBoardIconComponent(board.type);
-                    return (
-                      <NavLink
-                        key={board.id}
-                        to={workspaceBoardNavPath(
-                          effectiveSelected.id,
-                          board,
-                          scrumActiveSprintMap.get(board.id),
-                        )}
-                        style={iconOnlyStyle}
-                        title={board.name}
-                      >
-                        <IconComponent size={20} />
-                      </NavLink>
-                    );
-                  })}
-                </div>
+                <WorkspaceCollapsedMenu
+                  workspaceId={effectiveSelected.id}
+                  workspaceIcon={getWorkspaceIcon(effectiveSelected.type, 20)}
+                  boards={boards}
+                  scrumActiveSprintMap={scrumActiveSprintMap}
+                  caps={workspaceCaps}
+                  isPortfolio={routeWorkspaceDetail?.type === 'PORTFOLIO'}
+                  onCreateBoard={() => setShowCreateBoardModal(true)}
+                />
               </>
             )}
           </div>

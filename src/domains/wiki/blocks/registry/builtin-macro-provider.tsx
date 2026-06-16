@@ -1,0 +1,272 @@
+import { Bell, FileText, FolderTree, List, MessageSquareWarning } from 'lucide-react';
+import AttachmentsListMacro from '../../macros/AttachmentsListMacro';
+import CalloutMacro from '../../macros/CalloutMacro';
+import ChildPagesMacro from '../../macros/ChildPagesMacro';
+import TocMacro from '../../macros/TocMacro';
+import ActivityListMacro from '../../macros/ActivityListMacro';
+import InlineActivityReferenceCardResolved from '../../../../shared/rich-document/mentions/InlineActivityReferenceCardResolved';
+import {
+  activityMentionPayloadFromTokenMatch,
+  buildWhiteboardActivityMentionToken,
+  WHITEBOARD_MENTION_TOKEN_RE,
+} from '../../../../shared/rich-document/mentions/mention-markdown';
+import type { ActivityMentionPayload } from '../../../../shared/rich-document/mentions/mention-types';
+import type { MacroBlock, WikiMacroToken } from '../types';
+import {
+  MacroCategory,
+  type MacroDefinition,
+  type MacroProvider,
+  type MacroRenderProps,
+} from './macro-definition';
+
+function makeMacroBlock(
+  token: WikiMacroToken,
+  version: number
+): MacroBlock {
+  return {
+    id: '',
+    position: 0,
+    type: 'macro',
+    macroType: token.macroType,
+    attributes: token.attributes,
+    body: token.body,
+    raw: token.raw,
+    definitionVersion: version,
+  };
+}
+
+function serializeAttributes(attributes: Record<string, string>) {
+  return Object.entries(attributes)
+    .filter(([, value]) => value !== undefined && value !== '')
+    .map(([key, value]) => `${key}="${value.replace(/"/g, '&quot;')}"`)
+    .join(' ');
+}
+
+function serializeVoidMacro(type: string, attributes: Record<string, string>) {
+  const attrs = serializeAttributes(attributes);
+  return attrs ? `{{${type} ${attrs}}}` : `{{${type}}}`;
+}
+
+function serializeBodyMacro(type: string, attributes: Record<string, string>, body = '') {
+  const attrs = serializeAttributes(attributes);
+  const open = attrs ? `{{${type} ${attrs}}}` : `{{${type}}}`;
+  return `${open}${body}{{/${type}}}`;
+}
+
+const configurePlaceholder = ({ block }: { block: MacroBlock }) => (
+  <p style={{ fontSize: 13, color: '#667085' }}>
+    Configure {block.macroType} attributes in the Markdown tab for this slice.
+  </p>
+);
+
+function activityMentionPayloadFromRawToken(raw?: string): ActivityMentionPayload | null {
+  if (!raw) return null;
+  const re = new RegExp(WHITEBOARD_MENTION_TOKEN_RE.source);
+  const match = re.exec(raw);
+  return match ? activityMentionPayloadFromTokenMatch(match) : null;
+}
+
+function serializeActivityMention(block: MacroBlock) {
+  const payload = activityMentionPayloadFromRawToken(block.raw);
+  return payload ? buildWhiteboardActivityMentionToken(payload) : block.raw ?? '{{nogira-mention}}';
+}
+
+function ActivityMentionMacroBlock({
+  block,
+  onOpenActivity,
+}: {
+  block: MacroBlock;
+  onOpenActivity?: (activityId: string, workspaceId: string) => void;
+}) {
+  const payload = activityMentionPayloadFromRawToken(block.raw);
+
+  if (!payload) {
+    return (
+      <div className="wiki-macro-unknown" data-macro-type="nogira-mention">
+        Unknown activity mention
+      </div>
+    );
+  }
+
+  return (
+    <InlineActivityReferenceCardResolved
+      activityId={payload.activityId}
+      keyLabel={payload.key}
+      title={payload.title}
+      workspaceId={payload.workspaceId}
+      activityTypeIcon={payload.activityTypeIcon}
+      activityTypeColor={payload.activityTypeColor}
+      statusName={payload.status}
+      statusCategory={payload.statusCategory}
+      statusColor={payload.statusColor}
+      onClick={
+        onOpenActivity
+          ? () => onOpenActivity(payload.activityId || payload.key, payload.workspaceId)
+          : undefined
+      }
+    />
+  );
+}
+
+const tocDefinition: MacroDefinition = {
+  type: 'toc',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: (block) => serializeVoidMacro('toc', block.attributes),
+  render({ context, isEditing, onConfigure }: MacroRenderProps) {
+    return (
+      <TocMacro
+        markdown={context.markdown}
+        isEditing={isEditing}
+        onConfigure={onConfigure}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => false,
+  icon: () => <List size={16} />,
+  displayName: () => 'Table of contents',
+  category: () => MacroCategory.NAVIGATION,
+  description: () => 'Show headings from this wiki page.',
+  defaultAttributes: () => ({}),
+  slashMetadata: () => ({ keywords: ['toc', 'contents', 'table'], order: 10 }),
+};
+
+const calloutDefinition: MacroDefinition = {
+  type: 'callout',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: (block) => serializeBodyMacro('callout', block.attributes, block.body ?? ''),
+  render({ block, isEditing, onConfigure, onUpdate }: MacroRenderProps) {
+    return (
+      <CalloutMacro
+        type={block.attributes.type}
+        content={block.body ?? ''}
+        isEditing={isEditing}
+        onConfigure={onConfigure}
+        onContentChange={(body) => onUpdate?.({ body })}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => true,
+  icon: () => <MessageSquareWarning size={16} />,
+  displayName: () => 'Callout',
+  category: () => MacroCategory.CONTENT,
+  description: () => 'Highlight information, warnings, decisions, success, or tips.',
+  defaultAttributes: () => ({ type: 'info' }),
+  slashMetadata: () => ({ keywords: ['callout', 'info', 'warning', 'decision'], order: 20 }),
+};
+
+const childPagesDefinition: MacroDefinition = {
+  type: 'child-pages',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: (block) => serializeVoidMacro('child-pages', block.attributes),
+  render({ block, context, isEditing, onConfigure, onUpdate }: MacroRenderProps) {
+    return (
+      <ChildPagesMacro
+        children={context.childNodes}
+        initialView={(block.attributes.view as 'cards' | 'list' | 'gallery') || 'cards'}
+        isEditing={isEditing}
+        onConfigure={onConfigure}
+        onViewChange={(view) => onUpdate?.({ attributes: { ...block.attributes, view } })}
+        onNavigate={context.onNavigate}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => false,
+  icon: () => <FolderTree size={16} />,
+  displayName: () => 'Child pages',
+  category: () => MacroCategory.NAVIGATION,
+  description: () => 'Show child pages for the current page.',
+  defaultAttributes: () => ({ depth: '2', view: 'cards' }),
+  slashMetadata: () => ({ keywords: ['child', 'children', 'pages'], order: 30 }),
+};
+
+const attachmentsListDefinition: MacroDefinition = {
+  type: 'attachments-list',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: (block) => serializeVoidMacro('attachments-list', block.attributes),
+  render({ context, isEditing, onConfigure }: MacroRenderProps) {
+    return (
+      <AttachmentsListMacro
+        attachments={context.attachments}
+        isEditing={isEditing}
+        onConfigure={onConfigure}
+        onDownload={context.onDownloadAttachment}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => false,
+  icon: () => <FileText size={16} />,
+  displayName: () => 'Attachments list',
+  category: () => MacroCategory.CONTENT,
+  description: () => 'Show attachments for this page.',
+  defaultAttributes: () => ({}),
+  slashMetadata: () => ({ keywords: ['attachments', 'files'], order: 40 }),
+};
+
+const activityListDefinition: MacroDefinition = {
+  type: 'activity-list',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: (block) => serializeVoidMacro('activity-list', block.attributes),
+  render({ context, isEditing, onConfigure }: MacroRenderProps) {
+    return (
+      <ActivityListMacro
+        pageId={context.pageId}
+        isEditing={isEditing}
+        onConfigure={onConfigure}
+        onOpenActivity={context.onOpenActivity}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => false,
+  icon: () => <Bell size={16} />,
+  displayName: () => 'Activity list',
+  category: () => MacroCategory.REPORTING,
+  description: () => 'Show activities linked to this wiki page.',
+  defaultAttributes: () => ({}),
+  slashMetadata: () => ({ keywords: ['activity', 'activities', 'work'], order: 50 }),
+};
+
+const activityMentionDefinition: MacroDefinition = {
+  type: 'nogira-mention',
+  version: 1,
+  parse: (token) => makeMacroBlock(token, 1),
+  serialize: serializeActivityMention,
+  render({ block, context }: MacroRenderProps) {
+    return (
+      <ActivityMentionMacroBlock
+        block={block}
+        onOpenActivity={context.onOpenActivity}
+      />
+    );
+  },
+  configure: configurePlaceholder,
+  supportsBody: () => false,
+  icon: () => <Bell size={16} />,
+  displayName: () => 'Activity mention',
+  category: () => MacroCategory.CONTENT,
+  description: () => 'Render a linked NoGira activity mention token.',
+  defaultAttributes: () => ({}),
+  slashMetadata: () => ({ keywords: ['mention', 'activity'], order: 999 }),
+  includeInSlashMenu: false,
+};
+
+export const builtinMacroProvider: MacroProvider = {
+  id: 'builtin',
+  getMacros: () => [
+    tocDefinition,
+    calloutDefinition,
+    childPagesDefinition,
+    attachmentsListDefinition,
+    activityListDefinition,
+    activityMentionDefinition,
+  ],
+};

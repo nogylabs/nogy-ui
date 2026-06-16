@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FilePlus } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 type Props = {
   open: boolean;
@@ -14,6 +15,8 @@ export default function WikiCreatePageModal({ open, onClose, onCreate }: Props) 
   useEffect(() => {
     if (open) setTitle('');
   }, [open]);
+
+  useCancelOnEscape(open, onClose);
 
   if (!open) return null;
 
