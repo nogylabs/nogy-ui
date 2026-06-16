@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
-import { ChevronDown, ChevronRight, Flag, Package } from 'lucide-react';
+import { ChevronDown, ChevronRight, Flag, Link2, Package, Trash2 } from 'lucide-react';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
+import { createRelationship, deleteRelationship } from '../../../relationships/api/relationships-api';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../../shared/components/ConfirmDeleteModal';
+import { showToast } from '../../../../shared/components/toast';
 import {
   normalizeStatusCategory,
   STATUS_CATEGORY_BAR_FILL,
@@ -31,6 +33,7 @@ import {
   type PlanToolbarScale,
 } from './planTimelineUtils';
 import { KANBAN_COLUMN_COLOR_OPTIONS, PLAN_MARKER_DEFAULT_LINE_COLOR } from '../../../../shared/lib/kanbanColumnColors';
+import PlanTimelineDependencyOverlay, { type PlanDependencyPreview } from './PlanTimelineDependencyOverlay';
 
 const LEFT_W = 320;
 const ROW_MIN_W = 1200;
@@ -60,14 +63,50 @@ function addUtcDays(ymd: string, deltaDays: number): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
+function snapDeltaDays(deltaDays: number, scale: PlanToolbarScale): number {
+  const step = scale === 'month' ? 1 : scale === 'quarter' ? 7 : 30;
+  return Math.round(deltaDays / step) * step;
+}
+
 function ymdDiffDays(a: string, b: string): number {
   return Math.round((parseUtcYmd(b).getTime() - parseUtcYmd(a).getTime()) / 86400000);
+}
+
+function formatGhostScheduleDate(ymd: string): string {
+  return parseUtcYmd(ymd).toLocaleDateString('en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 /** X position for a % along the timeline track, relative to full row width (matches milestone header %). */
 function timelineXCalc(percentAlongTimeline: number): string {
   const f = Math.max(0, Math.min(1, percentAlongTimeline / 100));
   return `calc(${LEFT_W}px + (100% - ${LEFT_W}px) * ${f})`;
+}
+
+function findPlanActivity(nodes: PlanActivityApi[], id: string): PlanActivityApi | null {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const child = findPlanActivity(node.children || [], id);
+    if (child) return child;
+  }
+  return null;
+}
+
+function getDependencyOverlapDays(
+  source: Pick<PlanActivityApi, 'dueDate'> | null,
+  target: Pick<PlanActivityApi, 'startDate'> | null
+): number {
+  if (!source?.dueDate || !target?.startDate) return 0;
+  return Math.max(0, ymdDiffDays(target.startDate, source.dueDate));
+}
+
+function isPlanActivityDescendant(parent: PlanActivityApi, candidateId: string): boolean {
+  return parent.children.some((child) => child.id === candidateId || isPlanActivityDescendant(child, candidateId));
 }
 
 function TypeIcon({ icon, color }: { icon: string; color: string }) {
@@ -78,6 +117,36 @@ function TypeIcon({ icon, color }: { icon: string; color: string }) {
 }
 
 type DragPreview = Record<string, { startDate: string; dueDate: string }>;
+type PlanInteractionMode =
+  | 'idle'
+  | 'selecting'
+  | 'moving-bar'
+  | 'resizing-left'
+  | 'resizing-right'
+  | 'creating-dependency'
+  | 'dragging-row'
+  | 'draft-scheduling';
+type PlanDropMode = 'before' | 'after' | 'inside';
+type RowDropPreview = { draggedId: string; targetId: string; mode: PlanDropMode } | null;
+type DependencyDropdownState = {
+  edge: PlanBlockEdgeApi;
+  x: number;
+  y: number;
+} | null;
+type GhostSchedulePreview = {
+  activityId: string;
+  startDate: string;
+  dueDate: string;
+  leftPct: number;
+  widthPct: number;
+};
+
+const PLAN_BAR_MOVE_THRESHOLD_PX = 5;
+const PLAN_BAR_RESIZE_THRESHOLD_PX = 3;
+const PLAN_DEPENDENCY_THRESHOLD_PX = 5;
+const PLAN_ROW_DND_THRESHOLD_PX = 8;
+const GHOST_SCHEDULE_HOVER_DELAY_MS = 100;
+const GHOST_SCHEDULE_DURATION_DAYS = 30;
 
 export default function WorkspacePlanView({
   workspaceId,
@@ -104,6 +173,27 @@ export default function WorkspacePlanView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dragPreview, setDragPreview] = useState<DragPreview>({});
+  const [dateOverrides, setDateOverrides] = useState<DragPreview>({});
+  const [localBlockEdges, setLocalBlockEdges] = useState<PlanBlockEdgeApi[]>([]);
+  const [hoveredBarId, setHoveredBarId] = useState<string | null>(null);
+  const [rowDropPreview, setRowDropPreview] = useState<RowDropPreview>(null);
+  const [dependencyPreview, setDependencyPreview] = useState<PlanDependencyPreview>(null);
+  const [dependencyDropdown, setDependencyDropdown] = useState<DependencyDropdownState>(null);
+  const [ghostSchedulePreview, setGhostSchedulePreview] = useState<GhostSchedulePreview | null>(null);
+  const interactionModeRef = useRef<PlanInteractionMode>('idle');
+  const suppressSelectionUntilRef = useRef(0);
+  const ghostHoverTimerRef = useRef<number | null>(null);
+  const ghostHoverPendingRef = useRef<{
+    activity: PlanActivityApi;
+    trackEl: HTMLElement;
+    clientX: number;
+  } | null>(null);
+  const ghostDragRef = useRef<{
+    activityId: string;
+    pointerId: number;
+    latest: GhostSchedulePreview;
+    activated: boolean;
+  } | null>(null);
   const dragRef = useRef<{
     activityId: string;
     origStart: string;
@@ -112,6 +202,22 @@ export default function WorkspacePlanView({
     trackWidth: number;
     anchorClientX: number;
     pointerId: number;
+    mode: 'move' | 'resize-left' | 'resize-right';
+    activated: boolean;
+  } | null>(null);
+  const dependencyDragRef = useRef<{
+    sourceActivityId: string;
+    anchorClientX: number;
+    anchorClientY: number;
+    pointerId: number;
+    activated: boolean;
+  } | null>(null);
+  const rowDragRef = useRef<{
+    activityId: string;
+    anchorClientX: number;
+    anchorClientY: number;
+    pointerId: number;
+    activated: boolean;
   } | null>(null);
   const pendingDragCommit = useRef<{ activityId: string; startDate: string; dueDate: string } | null>(null);
   const planBodyScrollRef = useRef<HTMLDivElement>(null);
@@ -149,6 +255,41 @@ export default function WorkspacePlanView({
   useEffect(() => {
     setExpanded(new Set());
   }, [plan?.activities]);
+
+  useEffect(() => {
+    setDateOverrides({});
+    setDragPreview({});
+    setGhostSchedulePreview(null);
+    setLocalBlockEdges(plan?.blockEdges || []);
+  }, [plan]);
+
+  useEffect(
+    () => () => {
+      if (ghostHoverTimerRef.current !== null) {
+        window.clearTimeout(ghostHoverTimerRef.current);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (interactionModeRef.current === 'draft-scheduling') {
+        interactionModeRef.current = 'idle';
+        ghostDragRef.current = null;
+        suppressSelectionUntilRef.current = Date.now() + 250;
+      }
+      setGhostSchedulePreview(null);
+      ghostHoverPendingRef.current = null;
+      if (ghostHoverTimerRef.current !== null) {
+        window.clearTimeout(ghostHoverTimerRef.current);
+        ghostHoverTimerRef.current = null;
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const timelineStart = useMemo(() => {
     if (viewRangeStart) return viewRangeStart;
@@ -197,9 +338,144 @@ export default function WorkspacePlanView({
   );
 
   const effectiveDates = useCallback(
-    (a: PlanActivityApi) => dragPreview[a.id] ?? { startDate: a.startDate, dueDate: a.dueDate },
-    [dragPreview]
+    (a: PlanActivityApi) => dragPreview[a.id] ?? dateOverrides[a.id] ?? { startDate: a.startDate, dueDate: a.dueDate },
+    [dateOverrides, dragPreview]
   );
+
+  const isGhostScheduleEligible = useCallback(
+    (activity: PlanActivityApi) => {
+      const dates = effectiveDates(activity);
+      return !dates.startDate && !dates.dueDate;
+    },
+    [effectiveDates]
+  );
+
+  const ghostPreviewFromPointer = useCallback(
+    (activity: PlanActivityApi, trackEl: HTMLElement, clientX: number): GhostSchedulePreview => {
+      const rect = trackEl.getBoundingClientRect();
+      const totalMs = timelineEnd.getTime() - timelineStart.getTime();
+      const rawRatio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const rawDays = totalMs > 0 ? Math.round(((rawRatio * totalMs) / 86400000)) : 0;
+      const snappedDays = snapDeltaDays(rawDays, timelineScale);
+      const startDate = addUtcDays(timelineStart.toISOString().slice(0, 10), snappedDays);
+      const dueDate = addUtcDays(startDate, GHOST_SCHEDULE_DURATION_DAYS - 1);
+      const leftPct = getPositionInTimeline(parseUtcYmd(startDate), timelineStart, timelineEnd);
+      const rightPct = getPositionInTimeline(parseUtcYmd(dueDate), timelineStart, timelineEnd);
+      return {
+        activityId: activity.id,
+        startDate,
+        dueDate,
+        leftPct,
+        widthPct: Math.max(1, rightPct - leftPct),
+      };
+    },
+    [timelineEnd, timelineScale, timelineStart]
+  );
+
+  const clearGhostHoverTimer = useCallback(() => {
+    if (ghostHoverTimerRef.current !== null) {
+      window.clearTimeout(ghostHoverTimerRef.current);
+      ghostHoverTimerRef.current = null;
+    }
+  }, []);
+
+  const clearGhostPreviewForActivity = useCallback(
+    (activityId: string) => {
+      clearGhostHoverTimer();
+      ghostHoverPendingRef.current = null;
+      setGhostSchedulePreview((current) => (current?.activityId === activityId ? null : current));
+    },
+    [clearGhostHoverTimer]
+  );
+
+  const scheduleGhostPreview = useCallback(
+    (activity: PlanActivityApi, trackEl: HTMLElement, clientX: number) => {
+      if (!isGhostScheduleEligible(activity)) {
+        clearGhostPreviewForActivity(activity.id);
+        return;
+      }
+      if (interactionModeRef.current !== 'idle') return;
+
+      const previousPending = ghostHoverPendingRef.current;
+      if (previousPending && previousPending.activity.id !== activity.id) {
+        clearGhostHoverTimer();
+      }
+      ghostHoverPendingRef.current = { activity, trackEl, clientX };
+      setGhostSchedulePreview((current) => {
+        if (current && current.activityId === activity.id) {
+          return ghostPreviewFromPointer(activity, trackEl, clientX);
+        }
+        return current?.activityId === activity.id ? current : null;
+      });
+
+      if (ghostHoverTimerRef.current !== null) return;
+      ghostHoverTimerRef.current = window.setTimeout(() => {
+        ghostHoverTimerRef.current = null;
+        const pending = ghostHoverPendingRef.current;
+        if (!pending || interactionModeRef.current !== 'idle' || !isGhostScheduleEligible(pending.activity)) return;
+        setGhostSchedulePreview(ghostPreviewFromPointer(pending.activity, pending.trackEl, pending.clientX));
+      }, GHOST_SCHEDULE_HOVER_DELAY_MS);
+    },
+    [clearGhostPreviewForActivity, ghostPreviewFromPointer, isGhostScheduleEligible]
+  );
+
+  const commitGhostSchedule = useCallback(
+    async (preview: GhostSchedulePreview) => {
+      try {
+        await patchActivityDates(preview.activityId, preview.startDate, preview.dueDate);
+        setDateOverrides((prev) => ({
+          ...prev,
+          [preview.activityId]: { startDate: preview.startDate, dueDate: preview.dueDate },
+        }));
+        setGhostSchedulePreview(null);
+        showToast({ variant: 'green', message: 'Activity scheduled', icon: { name: 'CalendarDays' } });
+      } catch {
+        setGhostSchedulePreview(null);
+        showToast({ variant: 'red', message: 'Schedule update failed' });
+        await reload();
+      }
+    },
+    [patchActivityDates, reload]
+  );
+
+  const dependencyWarningEdgeKeys = useMemo(() => {
+    if (!plan) return new Set<string>();
+    return new Set(
+      localBlockEdges
+        .filter((edge) => {
+          const source = findPlanActivity(plan.activities, edge.sourceActivityId);
+          const target = findPlanActivity(plan.activities, edge.targetActivityId);
+          if (!source || !target) return false;
+          const sourceDates = effectiveDates(source);
+          const targetDates = effectiveDates(target);
+          return getDependencyOverlapDays({ dueDate: sourceDates.dueDate }, { startDate: targetDates.startDate }) > 0;
+        })
+        .map((edge) => `${edge.sourceActivityId}-${edge.targetActivityId}`)
+    );
+  }, [effectiveDates, localBlockEdges, plan]);
+
+  const reorderPlanActivity = useCallback(
+    async (draggedId: string, targetId: string, mode: PlanDropMode) => {
+      if (!workspaceId) return;
+      const token = localStorage.getItem('token');
+      const r = await fetch(`${base}/api/activities/reorder-tree`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaceId, draggedId, targetId, mode }),
+      });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { message?: string; error?: string };
+        throw new Error(j.message || j.error || 'Move failed');
+      }
+    },
+    [base, workspaceId]
+  );
+
+  const guardedSelectActivity = useCallback((activityId: string) => {
+    if (interactionModeRef.current !== 'idle' && interactionModeRef.current !== 'selecting') return;
+    if (Date.now() < suppressSelectionUntilRef.current) return;
+    setSelectedId(activityId);
+  }, []);
 
   const barDims = useCallback(
     (a: PlanActivityApi) => {
@@ -318,13 +594,17 @@ export default function WorkspacePlanView({
     [canConfigure]
   );
 
-  const onBarPointerDown = (e: React.PointerEvent, a: PlanActivityApi) => {
+  const onBarPointerDown = (e: React.PointerEvent, a: PlanActivityApi, mode: 'move' | 'resize-left' | 'resize-right' = 'move') => {
     const eff = effectiveDates(a);
     if (!eff.startDate || !eff.dueDate) return;
+    if (interactionModeRef.current !== 'idle') return;
     e.stopPropagation();
+    e.preventDefault();
     const barEl = e.currentTarget as HTMLElement;
     const track = barEl.closest('[data-plan-track]') as HTMLElement;
     const rect = track.getBoundingClientRect();
+    interactionModeRef.current =
+      mode === 'move' ? 'selecting' : mode === 'resize-left' ? 'resizing-left' : 'resizing-right';
     const d = {
       activityId: a.id,
       origStart: eff.startDate,
@@ -333,6 +613,8 @@ export default function WorkspacePlanView({
       trackWidth: Math.max(1, rect.width),
       anchorClientX: e.clientX,
       pointerId: e.pointerId,
+      mode,
+      activated: false,
     };
     dragRef.current = d;
     pendingDragCommit.current = { activityId: a.id, startDate: eff.startDate, dueDate: eff.dueDate };
@@ -346,12 +628,19 @@ export default function WorkspacePlanView({
       const cur = dragRef.current;
       if (!cur || ev.pointerId !== cur.pointerId) return;
       const deltaPx = ev.clientX - cur.anchorClientX;
+      const threshold = cur.mode === 'move' ? PLAN_BAR_MOVE_THRESHOLD_PX : PLAN_BAR_RESIZE_THRESHOLD_PX;
+      if (!cur.activated && Math.abs(deltaPx) < threshold) return;
+      if (!cur.activated) {
+        cur.activated = true;
+        interactionModeRef.current =
+          cur.mode === 'move' ? 'moving-bar' : cur.mode === 'resize-left' ? 'resizing-left' : 'resizing-right';
+      }
       const totalMs = timelineEnd.getTime() - timelineStart.getTime();
       if (totalMs <= 0) return;
       const deltaMs = (deltaPx / cur.trackWidth) * totalMs;
-      const deltaDays = Math.round(deltaMs / 86400000);
-      const ns = addUtcDays(cur.origStart, deltaDays);
-      const nd = addUtcDays(cur.origDue, deltaDays);
+      const deltaDays = snapDeltaDays(Math.round(deltaMs / 86400000), timelineScale);
+      const ns = cur.mode === 'resize-right' ? cur.origStart : addUtcDays(cur.origStart, deltaDays);
+      const nd = cur.mode === 'resize-left' ? cur.origDue : addUtcDays(cur.origDue, deltaDays);
       if (ymdDiffDays(ns, nd) < 0) return;
       pendingDragCommit.current = { activityId: cur.activityId, startDate: ns, dueDate: nd };
       setDragPreview((prev) => ({ ...prev, [cur.activityId]: { startDate: ns, dueDate: nd } }));
@@ -371,7 +660,21 @@ export default function WorkspacePlanView({
       }
       const pending = pendingDragCommit.current;
       pendingDragCommit.current = null;
+      interactionModeRef.current = 'idle';
+      if (ev.type === 'pointercancel') {
+        setDragPreview((prev) => {
+          const n = { ...prev };
+          delete n[cur.activityId];
+          return n;
+        });
+        return;
+      }
       if (!pending) return;
+      if (!cur.activated) {
+        guardedSelectActivity(cur.activityId);
+        return;
+      }
+      suppressSelectionUntilRef.current = Date.now() + 250;
       if (pending.startDate === cur.origStart && pending.dueDate === cur.origDue) {
         setDragPreview((prev) => {
           const n = { ...prev };
@@ -382,19 +685,290 @@ export default function WorkspacePlanView({
       }
       try {
         await patchActivityDates(pending.activityId, pending.startDate, pending.dueDate);
+        setDateOverrides((prev) => ({
+          ...prev,
+          [pending.activityId]: { startDate: pending.startDate, dueDate: pending.dueDate },
+        }));
         setDragPreview((prev) => {
           const n = { ...prev };
           delete n[cur.activityId];
           return n;
         });
-        await reload();
+        showToast({ variant: 'green', message: 'Timeline dates updated', icon: { name: 'CalendarDays' } });
       } catch {
         setDragPreview((prev) => {
           const n = { ...prev };
           delete n[cur.activityId];
           return n;
         });
+        showToast({ variant: 'red', message: 'Date update failed' });
         await reload();
+      }
+    };
+
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  };
+
+  const onDependencyHandlePointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    if (interactionModeRef.current !== 'idle') return;
+    e.stopPropagation();
+    e.preventDefault();
+    const handleEl = e.currentTarget as HTMLElement;
+    interactionModeRef.current = 'creating-dependency';
+    dependencyDragRef.current = {
+      sourceActivityId: activity.id,
+      anchorClientX: e.clientX,
+      anchorClientY: e.clientY,
+      pointerId: e.pointerId,
+      activated: false,
+    };
+    const canvasPoint = (ev: PointerEvent) => {
+      const body = planBodyScrollRef.current;
+      if (!body) return { x: ev.clientX, y: ev.clientY };
+      const rect = body.getBoundingClientRect();
+      return {
+        x: ev.clientX - rect.left + body.scrollLeft,
+        y: ev.clientY - rect.top + body.scrollTop,
+      };
+    };
+    const previewFromPointer = (ev: PointerEvent): PlanDependencyPreview => {
+      const point = canvasPoint(ev);
+      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-plan-bar-id]') as HTMLElement | null;
+      const targetId = targetEl?.dataset.planBarId || null;
+      const valid =
+        Boolean(targetId) &&
+        targetId !== activity.id &&
+        !localBlockEdges.some((edge) => edge.sourceActivityId === activity.id && edge.targetActivityId === targetId);
+      return { sourceActivityId: activity.id, pointerX: point.x, pointerY: point.y, valid };
+    };
+    try {
+      handleEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const move = (ev: PointerEvent) => {
+      const cur = dependencyDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      const dx = ev.clientX - cur.anchorClientX;
+      const dy = ev.clientY - cur.anchorClientY;
+      if (!cur.activated) {
+        if (Math.hypot(dx, dy) < PLAN_DEPENDENCY_THRESHOLD_PX) return;
+        cur.activated = true;
+      }
+      setDependencyPreview(previewFromPointer(ev));
+    };
+
+    const end = async (ev: PointerEvent) => {
+      const cur = dependencyDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      dependencyDragRef.current = null;
+      interactionModeRef.current = 'idle';
+      setDependencyPreview(null);
+      suppressSelectionUntilRef.current = Date.now() + 250;
+      try {
+        handleEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      if (!cur.activated || ev.type === 'pointercancel') return;
+
+      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-plan-bar-id]') as HTMLElement | null;
+      const targetId = targetEl?.dataset.planBarId || null;
+      if (!targetId) {
+        showToast({ variant: 'yellow', message: 'Drop on another scheduled bar to create a dependency' });
+        return;
+      }
+      if (targetId === cur.sourceActivityId) {
+        showToast({ variant: 'yellow', message: 'An activity cannot depend on itself' });
+        return;
+      }
+      if (localBlockEdges.some((edge) => edge.sourceActivityId === cur.sourceActivityId && edge.targetActivityId === targetId)) {
+        showToast({ variant: 'yellow', message: 'Dependency already exists' });
+        return;
+      }
+
+      try {
+        const result = await createRelationship({
+          sourceId: cur.sourceActivityId,
+          targetId,
+          targetType: 'ACTIVITY',
+          relationshipType: 'BLOCKS',
+        });
+        setLocalBlockEdges((prev) => [
+          ...prev,
+          {
+            relationshipId: result.relationship.id,
+            sourceActivityId: cur.sourceActivityId,
+            targetActivityId: targetId,
+          },
+        ]);
+        showToast({ variant: 'blue', message: 'Dependency added', icon: { name: 'Link2' } });
+      } catch (err) {
+        showToast({ variant: 'red', message: err instanceof Error ? err.message : 'Dependency rejected' });
+      }
+    };
+
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  };
+
+  const onGhostTrackPointerMove = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    const trackEl = e.currentTarget as HTMLElement;
+    scheduleGhostPreview(activity, trackEl, e.clientX);
+  };
+
+  const onGhostTrackPointerLeave = (activity: PlanActivityApi) => {
+    if (ghostDragRef.current?.activityId === activity.id && interactionModeRef.current === 'draft-scheduling') return;
+    clearGhostPreviewForActivity(activity.id);
+  };
+
+  const onGhostTrackPointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    if (e.button !== 0 || interactionModeRef.current !== 'idle' || !isGhostScheduleEligible(activity)) return;
+    e.stopPropagation();
+    e.preventDefault();
+
+    const trackEl = e.currentTarget as HTMLElement;
+    clearGhostHoverTimer();
+    ghostHoverPendingRef.current = null;
+    const initial = ghostSchedulePreview?.activityId === activity.id
+      ? ghostSchedulePreview
+      : ghostPreviewFromPointer(activity, trackEl, e.clientX);
+
+    interactionModeRef.current = 'draft-scheduling';
+    suppressSelectionUntilRef.current = Date.now() + 250;
+    setGhostSchedulePreview(initial);
+    ghostDragRef.current = {
+      activityId: activity.id,
+      pointerId: e.pointerId,
+      latest: initial,
+      activated: false,
+    };
+
+    try {
+      trackEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const move = (ev: PointerEvent) => {
+      const cur = ghostDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      if (!cur.activated && Math.abs(ev.clientX - e.clientX) < PLAN_BAR_MOVE_THRESHOLD_PX) return;
+      cur.activated = true;
+      const next = ghostPreviewFromPointer(activity, trackEl, ev.clientX);
+      cur.latest = next;
+      setGhostSchedulePreview(next);
+    };
+
+    const end = async (ev: PointerEvent) => {
+      const cur = ghostDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      ghostDragRef.current = null;
+      interactionModeRef.current = 'idle';
+      suppressSelectionUntilRef.current = Date.now() + 250;
+      try {
+        trackEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      if (ev.type === 'pointercancel') {
+        setGhostSchedulePreview(null);
+        return;
+      }
+      await commitGhostSchedule(cur.latest);
+    };
+
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  };
+
+  const onRowPointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
+    if (e.button !== 0 || interactionModeRef.current !== 'idle') return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button, input, textarea, select, [data-plan-bar-id], [data-plan-dependency-handle]')) return;
+    interactionModeRef.current = 'selecting';
+    rowDragRef.current = {
+      activityId: activity.id,
+      anchorClientX: e.clientX,
+      anchorClientY: e.clientY,
+      pointerId: e.pointerId,
+      activated: false,
+    };
+    const rowEl = e.currentTarget as HTMLElement;
+    try {
+      rowEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const planFromPointer = (ev: PointerEvent): RowDropPreview => {
+      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-plan-row-id]') as HTMLElement | null;
+      const targetId = targetEl?.dataset.planRowId || null;
+      const draggedId = rowDragRef.current?.activityId;
+      if (!targetEl || !targetId || !draggedId || targetId === draggedId) return null;
+      const rect = targetEl.getBoundingClientRect();
+      const yPct = (ev.clientY - rect.top) / Math.max(1, rect.height);
+      const mode: PlanDropMode = yPct < 0.3 ? 'before' : yPct > 0.7 ? 'after' : 'inside';
+      return { draggedId, targetId, mode };
+    };
+
+    const move = (ev: PointerEvent) => {
+      const cur = rowDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      const dx = ev.clientX - cur.anchorClientX;
+      const dy = ev.clientY - cur.anchorClientY;
+      if (!cur.activated && Math.hypot(dx, dy) < PLAN_ROW_DND_THRESHOLD_PX) return;
+      if (!cur.activated) {
+        cur.activated = true;
+        interactionModeRef.current = 'dragging-row';
+      }
+      setRowDropPreview(planFromPointer(ev));
+    };
+
+    const end = async (ev: PointerEvent) => {
+      const cur = rowDragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      rowDragRef.current = null;
+      interactionModeRef.current = 'idle';
+      setRowDropPreview(null);
+      try {
+        rowEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      if (ev.type === 'pointercancel') return;
+      if (!cur.activated) {
+        guardedSelectActivity(cur.activityId);
+        return;
+      }
+      suppressSelectionUntilRef.current = Date.now() + 250;
+      const drop = planFromPointer(ev);
+      if (!drop || !plan) return;
+      const dragged = findPlanActivity(plan.activities, drop.draggedId);
+      if (dragged && drop.mode === 'inside' && isPlanActivityDescendant(dragged, drop.targetId)) {
+        showToast({ variant: 'yellow', message: 'Cannot move an activity under its own descendant' });
+        return;
+      }
+      try {
+        await reorderPlanActivity(drop.draggedId, drop.targetId, drop.mode);
+        showToast({ variant: 'blue', message: drop.mode === 'inside' ? 'Activity moved under parent' : 'Activity reordered', icon: { name: 'ListTree' } });
+        await reload();
+      } catch (err) {
+        showToast({ variant: 'red', message: err instanceof Error ? err.message : 'Activity move rejected' });
       }
     };
 
@@ -418,6 +992,9 @@ export default function WorkspacePlanView({
       const cat = normalizeStatusCategory(activity.statusCategory);
       const barFill = STATUS_CATEGORY_BAR_FILL[cat];
       const innerPct = activity.innerProgressPct;
+      const dropPreview = rowDropPreview?.targetId === activity.id ? rowDropPreview : null;
+      const isBarInteractionTarget = hoveredBarId === activity.id || selectedId === activity.id;
+      const ghostPreview = ghostSchedulePreview?.activityId === activity.id ? ghostSchedulePreview : null;
 
       meta.set(activity.id, { rowIndex, dims });
       rowIndex += 1;
@@ -425,15 +1002,17 @@ export default function WorkspacePlanView({
       nestedRows.push(
         <div
           key={activity.id}
+          data-plan-row-id={activity.id}
           role="button"
           tabIndex={0}
           onKeyDown={(ev) => {
             if (ev.key === 'Enter' || ev.key === ' ') {
               ev.preventDefault();
-              setSelectedId(activity.id);
+              guardedSelectActivity(activity.id);
             }
           }}
-          onClick={() => setSelectedId(activity.id)}
+          onPointerDown={(ev) => onRowPointerDown(ev, activity)}
+          onClick={() => guardedSelectActivity(activity.id)}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -441,6 +1020,18 @@ export default function WorkspacePlanView({
             borderBottom: '1px solid #EAECF0',
             cursor: 'pointer',
             background: selectedId === activity.id ? '#F2F4F7' : undefined,
+            outline:
+              dropPreview?.mode === 'inside'
+                ? '2px solid #1570EF'
+                : dropPreview
+                  ? '1px solid transparent'
+                  : undefined,
+            boxShadow:
+              dropPreview?.mode === 'before'
+                ? 'inset 0 3px 0 #1570EF'
+                : dropPreview?.mode === 'after'
+                  ? 'inset 0 -3px 0 #1570EF'
+                  : undefined,
           }}
           onMouseEnter={(ev) => {
             if (selectedId !== activity.id) {
@@ -511,7 +1102,16 @@ export default function WorkspacePlanView({
             </div>
           </div>
           <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
-            <div style={{ position: 'relative', height: 56, width: '100%' }}>
+            <div
+              style={{ position: 'relative', height: 56, width: '100%' }}
+              onPointerEnter={(ev) => onGhostTrackPointerMove(ev, activity)}
+              onPointerMove={(ev) => onGhostTrackPointerMove(ev, activity)}
+              onPointerLeave={() => onGhostTrackPointerLeave(activity)}
+              onPointerDown={(ev) => onGhostTrackPointerDown(ev, activity)}
+              onClick={(ev) => {
+                if (isGhostScheduleEligible(activity)) ev.stopPropagation();
+              }}
+            >
               {timelineColumns.map((_, idx) =>
                 idx === 0 ? null : (
                   <div
@@ -527,10 +1127,60 @@ export default function WorkspacePlanView({
                   />
                 ),
               )}
+              {!dims && ghostPreview ? (
+                <>
+                  <div
+                    role="presentation"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 4,
+                      left: `${ghostPreview.leftPct}%`,
+                      width: `${ghostPreview.widthPct}%`,
+                      height: hasChildren ? 32 : 24,
+                      borderRadius: 6,
+                      background: barFill,
+                      border: '1px dashed rgba(16, 24, 40, 0.35)',
+                      opacity: 0.25,
+                      pointerEvents: 'none',
+                      zIndex: 4,
+                    }}
+                  />
+                  <div
+                    role="tooltip"
+                    style={{
+                      position: 'absolute',
+                      top: -52,
+                      left: `${Math.min(96, Math.max(4, ghostPreview.leftPct + ghostPreview.widthPct / 2))}%`,
+                      transform: 'translateX(-50%)',
+                      display: 'grid',
+                      gap: 2,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: '#101828',
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      lineHeight: 1.25,
+                      boxShadow: '0 8px 20px rgba(16, 24, 40, 0.18)',
+                      pointerEvents: 'none',
+                      zIndex: 8,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>{formatGhostScheduleDate(ghostPreview.startDate)}</span>
+                    <span style={{ color: '#D0D5DD', fontWeight: 600 }}>{GHOST_SCHEDULE_DURATION_DAYS} days</span>
+                    <span>{formatGhostScheduleDate(ghostPreview.dueDate)}</span>
+                  </div>
+                </>
+              ) : null}
               {dims ? (
                 <div
                   role="presentation"
+                  data-plan-bar-id={activity.id}
                   onPointerDown={(ev) => onBarPointerDown(ev, activity)}
+                  onMouseEnter={() => setHoveredBarId(activity.id)}
+                  onMouseLeave={() => setHoveredBarId((current) => (current === activity.id ? null : current))}
                   style={{
                     position: 'absolute',
                     top: 4,
@@ -540,28 +1190,82 @@ export default function WorkspacePlanView({
                     borderRadius: 6,
                     boxShadow: '0 1px 2px rgba(16,24,40,0.08)',
                     zIndex: 5,
-                    overflow: 'hidden',
+                    overflow: 'visible',
                     touchAction: 'none',
                     cursor: 'grab',
                   }}
                 >
-                  <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6 }} />
+                  <div style={{ position: 'absolute', inset: 0, background: '#E4E7EC', borderRadius: 6, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: `${innerPct}%`,
+                        background: barFill,
+                        borderRadius: 6,
+                        display: 'flex',
+                        alignItems: 'center',
+                        paddingLeft: 8,
+                      }}
+                    >
+                      {dims.widthPct > 8 && innerPct > 12 ? (
+                        <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{innerPct}%</span>
+                      ) : null}
+                    </div>
+                  </div>
                   <div
+                    role="presentation"
+                    title="Resize start"
+                    onPointerDown={(ev) => onBarPointerDown(ev, activity, 'resize-left')}
                     style={{
                       position: 'absolute',
-                      inset: 0,
-                      width: `${innerPct}%`,
-                      background: barFill,
-                      borderRadius: 6,
-                      display: 'flex',
-                      alignItems: 'center',
-                      paddingLeft: 8,
+                      top: -2,
+                      left: -3,
+                      width: 8,
+                      height: hasChildren ? 36 : 28,
+                      borderRadius: 4,
+                      cursor: 'ew-resize',
+                      background: isBarInteractionTarget ? 'rgba(21,112,239,0.2)' : 'transparent',
                     }}
-                  >
-                    {dims.widthPct > 8 && innerPct > 12 ? (
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 1px rgba(0,0,0,0.25)' }}>{innerPct}%</span>
-                    ) : null}
-                  </div>
+                  />
+                  <div
+                    role="presentation"
+                    title="Resize end"
+                    onPointerDown={(ev) => onBarPointerDown(ev, activity, 'resize-right')}
+                    style={{
+                      position: 'absolute',
+                      top: -2,
+                      right: -3,
+                      width: 8,
+                      height: hasChildren ? 36 : 28,
+                      borderRadius: 4,
+                      cursor: 'ew-resize',
+                      background: isBarInteractionTarget ? 'rgba(21,112,239,0.2)' : 'transparent',
+                    }}
+                  />
+                  {isBarInteractionTarget ? (
+                    <button
+                      type="button"
+                      data-plan-dependency-handle
+                      title="Create dependency"
+                      onPointerDown={(ev) => onDependencyHandlePointerDown(ev, activity)}
+                      style={{
+                        position: 'absolute',
+                        top: '50%',
+                        right: -13,
+                        width: 14,
+                        height: 14,
+                        transform: 'translateY(-50%)',
+                        borderRadius: 999,
+                        border: '2px solid #1570EF',
+                        background: '#FFFFFF',
+                        boxShadow: '0 1px 2px rgba(16,24,40,0.16)',
+                        cursor: 'crosshair',
+                        padding: 0,
+                        zIndex: 7,
+                      }}
+                    />
+                  ) : null}
                 </div>
               ) : null}
               <div style={{ position: 'absolute', top: 40, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
@@ -601,11 +1305,21 @@ export default function WorkspacePlanView({
     barDims,
     rowMinW,
     selectedId,
+    hoveredBarId,
+    rowDropPreview,
+    ghostSchedulePreview,
     timelineColumns,
     timelineMinW,
     effectiveDates,
     toggle,
+    guardedSelectActivity,
     onBarPointerDown,
+    onDependencyHandlePointerDown,
+    onGhostTrackPointerDown,
+    onGhostTrackPointerLeave,
+    onGhostTrackPointerMove,
+    onRowPointerDown,
+    isGhostScheduleEligible,
   ]);
 
   const markerElements = useMemo(() => {
@@ -1246,12 +1960,15 @@ export default function WorkspacePlanView({
           >
             <div style={{ position: 'relative', minWidth: rowMinW }}>
               {activityRows}
-              <PlanDependencyOverlay
-                edges={plan?.blockEdges || []}
+              <PlanTimelineDependencyOverlay
+                edges={localBlockEdges}
                 visibleRowMeta={visibleRowMeta}
+                warningEdgeKeys={dependencyWarningEdgeKeys}
                 height={dependencyOverlayHeight}
                 rowWidth={rowMinW}
                 timelineWidth={dependencyTimelineWidth}
+                preview={dependencyPreview}
+                onEdgeClick={(edge, point) => setDependencyDropdown({ edge, x: point.x, y: point.y })}
               />
               {markerElements.grid}
               <div
@@ -1465,6 +2182,32 @@ export default function WorkspacePlanView({
           />
         </div>
       ) : null}
+      {dependencyDropdown && plan ? (
+        <DependencyDetailsDropdown
+          edge={dependencyDropdown.edge}
+          x={dependencyDropdown.x}
+          y={dependencyDropdown.y}
+          source={findPlanActivity(plan.activities, dependencyDropdown.edge.sourceActivityId)}
+          target={findPlanActivity(plan.activities, dependencyDropdown.edge.targetActivityId)}
+          onClose={() => setDependencyDropdown(null)}
+          onRemove={async () => {
+            if (!dependencyDropdown.edge.relationshipId) {
+              showToast({ variant: 'red', message: 'Dependency id missing; reload and try again' });
+              return;
+            }
+            try {
+              await deleteRelationship(dependencyDropdown.edge.relationshipId);
+              setLocalBlockEdges((prev) =>
+                prev.filter((edge) => edge.relationshipId !== dependencyDropdown.edge.relationshipId)
+              );
+              setDependencyDropdown(null);
+              showToast({ variant: 'blue', message: 'Dependency removed', icon: { name: 'Unlink' } });
+            } catch (err) {
+              showToast({ variant: 'red', message: err instanceof Error ? err.message : 'Remove dependency failed' });
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1558,64 +2301,127 @@ function Legend({ dot, label }: { dot: string; label: string }) {
   );
 }
 
-function PlanDependencyOverlay({
-  edges,
-  visibleRowMeta,
-  height,
-  rowWidth,
-  timelineWidth,
+function DependencyDetailsDropdown({
+  edge,
+  x,
+  y,
+  source,
+  target,
+  onClose,
+  onRemove,
 }: {
-  edges: PlanBlockEdgeApi[];
-  visibleRowMeta: Map<string, { rowIndex: number; dims: { leftPct: number; widthPct: number } | null }>;
-  height: number;
-  rowWidth: number;
-  timelineWidth: number;
+  edge: PlanBlockEdgeApi;
+  x: number;
+  y: number;
+  source: PlanActivityApi | null;
+  target: PlanActivityApi | null;
+  onClose: () => void;
+  onRemove: () => void | Promise<void>;
 }) {
-  if (edges.length === 0 || height <= 0) return null;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
-  const paths = edges
-    .map((edge) => {
-      const source = visibleRowMeta.get(edge.sourceActivityId);
-      const target = visibleRowMeta.get(edge.targetActivityId);
-      if (!source?.dims || !target?.dims) return null;
-
-      const sourcePct = source.dims.leftPct + source.dims.widthPct / 2;
-      const targetPct = target.dims.leftPct + target.dims.widthPct / 2;
-      const x1 = LEFT_W + (timelineWidth * sourcePct) / 100;
-      const x2 = LEFT_W + (timelineWidth * targetPct) / 100;
-      const y1 = source.rowIndex * PLAN_ROW_HEIGHT + PLAN_ROW_HEIGHT / 2;
-      const y2 = target.rowIndex * PLAN_ROW_HEIGHT + PLAN_ROW_HEIGHT / 2;
-      const midX = (x1 + x2) / 2;
-      const bend = y1 === y2 ? y1 - 18 : (y1 + y2) / 2;
-      return { key: `${edge.sourceActivityId}-${edge.targetActivityId}`, d: `M ${x1} ${y1} Q ${midX} ${bend} ${x2} ${y2}` };
-    })
-    .filter((item): item is { key: string; d: string } => Boolean(item));
-
-  if (paths.length === 0) return null;
+  const overlapDays = getDependencyOverlapDays(source, target);
 
   return (
-    <svg
-      width={rowWidth}
-      height={height}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        pointerEvents: 'none',
-        zIndex: 1,
-        overflow: 'visible',
-      }}
-    >
-      {paths.map((path) => (
-        <path
-          key={path.key}
-          d={path.d}
-          fill="none"
-          stroke="rgba(180, 35, 24, 0.25)"
-          strokeWidth={2}
-          strokeDasharray="5 5"
-          strokeLinecap="round"
-        />
-      ))}
-    </svg>
+    <>
+      <button
+        type="button"
+        aria-label="Close dependency details"
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, zIndex: 190, border: 'none', background: 'transparent', padding: 0 }}
+      />
+      <div
+        role="dialog"
+        aria-modal="false"
+        aria-label="Dependency details"
+        style={{
+          position: 'fixed',
+          left: Math.min(x + 8, window.innerWidth - 340),
+          top: Math.min(y + 8, window.innerHeight - 260),
+          width: 320,
+          background: '#FFFFFF',
+          border: '1px solid #EAECF0',
+          borderRadius: 10,
+          boxShadow: '0 8px 24px rgba(16, 24, 40, 0.12)',
+          zIndex: 200,
+          padding: 10,
+        }}
+      >
+        <DependencyActivityRow activity={source} fallback="Source activity" />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 10, padding: '10px 6px' }}>
+          <div style={{ height: 1, background: '#D0D5DD' }} />
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 999,
+              background: '#344054',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            title="blocks"
+          >
+            <Link2 size={15} />
+          </div>
+          <div style={{ height: 1, background: '#D0D5DD' }} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 6px 10px' }}>
+          <span style={{ fontSize: 13, color: '#344054', fontWeight: 600 }}>blocks</span>
+          <button
+            type="button"
+            title="Remove dependency"
+            aria-label={`Remove dependency ${source?.key || edge.sourceActivityId} to ${target?.key || edge.targetActivityId}`}
+            onClick={() => void onRemove()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 30,
+              height: 30,
+              border: '1px solid #EAECF0',
+              borderRadius: 8,
+              background: '#FFFFFF',
+              color: '#B42318',
+              cursor: 'pointer',
+            }}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+        <DependencyActivityRow activity={target} fallback="Target activity" />
+        {overlapDays > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 10px', borderRadius: 8, background: '#FFFAEB', color: '#B54708', fontSize: 12, fontWeight: 600 }}>
+            <Flag size={14} />
+            Dates overlap ({overlapDays} {overlapDays === 1 ? 'day' : 'days'})
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function DependencyActivityRow({ activity, fallback }: { activity: PlanActivityApi | null; fallback: string }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 6px', minWidth: 0 }}>
+      {activity ? <TypeIcon icon={activity.activityTypeIcon} color={activity.activityTypeColor} /> : <Link2 size={16} />}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <span style={{ fontSize: 12, fontFamily: 'monospace', color: '#1570EF', fontWeight: 700 }}>{activity?.key || 'Activity'}</span>
+          <span style={{ fontSize: 12, color: '#667085', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {activity?.summary || fallback}
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }

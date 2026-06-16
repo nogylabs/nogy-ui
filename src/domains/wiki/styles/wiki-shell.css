@@ -1134,6 +1134,12 @@
   color: #b42318;
 }
 
+.wiki-dropdown-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: #eaecf0;
+}
+
 .wiki-empty-state {
   flex: 1;
   display: flex;

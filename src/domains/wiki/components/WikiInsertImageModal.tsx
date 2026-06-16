@@ -92,7 +92,7 @@ export default function WikiInsertImageModal({ open, pageId, onClose, onInsert }
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      showToast({ variant: 'red', message: 'Please select an image file' });
+      showToast({ variant: 'yellow', message: 'Please select an image file' });
       return;
     }
     revokePreview();
@@ -124,7 +124,7 @@ export default function WikiInsertImageModal({ open, pageId, onClose, onInsert }
   const handleInsertLink = () => {
     const url = linkUrl.trim();
     if (!isAllowedExternalImageSrc(url)) {
-      showToast({ variant: 'red', message: 'Enter a valid https image URL (JPEG, PNG, or WebP)' });
+      showToast({ variant: 'yellow', message: 'Enter a valid https image URL (JPEG, PNG, or WebP)' });
       return;
     }
     onInsert({ imageUrl: url, alt: linkAlt.trim() || 'image' });

@@ -36,6 +36,7 @@ type Props = {
   onCreateChild: (parentPageId: string | null) => void;
   onChangeParent?: (pageId: string) => void;
   onWikiTreeMove?: (plan: WikiTreeMovePlan) => void | Promise<void>;
+  onRejectMessage?: (message: string) => void;
   onDuplicate: (pageId: string) => void;
   onDelete: (pageId: string, title: string) => void;
 };
@@ -90,6 +91,7 @@ export default function WikiTree({
   onCreateChild,
   onChangeParent,
   onWikiTreeMove,
+  onRejectMessage,
   onDuplicate,
   onDelete,
 }: Props) {
@@ -124,7 +126,9 @@ export default function WikiTree({
     if (insertBeforeId) {
       const validation = validateWikiTreeInsertBefore({ draggedId, insertBeforeId, tree: nodes });
       if (!validation.ok) {
-        alert(wikiTreeDnDRejectMessage(validation.reason));
+        const message = wikiTreeDnDRejectMessage(validation.reason);
+        if (onRejectMessage) onRejectMessage(message);
+        else alert(message);
         return;
       }
       plan = buildInsertBeforeMovePlan(nodes, draggedId, insertBeforeId);
@@ -136,7 +140,9 @@ export default function WikiTree({
         isExpanded,
       });
       if (!validation.ok) {
-        alert(wikiTreeDnDRejectMessage(validation.reason));
+        const message = wikiTreeDnDRejectMessage(validation.reason);
+        if (onRejectMessage) onRejectMessage(message);
+        else alert(message);
         return;
       }
       plan = buildNestUnderMovePlan(nodes, draggedId, nestTargetId);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Copy,
+  FileDown,
   FilePlus,
   FolderInput,
   MoreHorizontal,
@@ -17,10 +18,12 @@ import { isWikiPageStarred, toggleWikiPageStarred } from '../hooks/useWikiPageSt
 type Props = {
   crumbs: WikiBreadcrumb[];
   mode: 'view' | 'edit';
+  canView: boolean;
   canEdit: boolean;
   canManage: boolean;
   attachmentsOpen?: boolean;
   saving?: boolean;
+  exportingPdf?: boolean;
   pageTitle: string;
   titleEditing?: boolean;
   titleDraft?: string;
@@ -35,6 +38,7 @@ type Props = {
   onCancel: () => void;
   onToggleAttachments?: () => void;
   onDeletePage: () => void;
+  onExportPdf?: () => void;
   onNewSubPage?: () => void;
   onChangeParent?: () => void;
   onDuplicate?: () => void;
@@ -43,10 +47,12 @@ type Props = {
 export default function WikiPageHeader({
   crumbs,
   mode,
+  canView,
   canEdit,
   canManage,
   attachmentsOpen,
   saving,
+  exportingPdf = false,
   pageTitle,
   titleEditing = false,
   titleDraft = '',
@@ -61,6 +67,7 @@ export default function WikiPageHeader({
   onCancel,
   onToggleAttachments,
   onDeletePage,
+  onExportPdf,
   onNewSubPage,
   onChangeParent,
   onDuplicate,
@@ -74,6 +81,9 @@ export default function WikiPageHeader({
   }, [pageId]);
 
   const showPageTitleInCrumb = crumbs.length > 0;
+  const showActionsMenu =
+    canView &&
+    (onExportPdf || (canEdit && (onNewSubPage || onChangeParent || onDuplicate || canManage)));
 
   return (
     <header className="wiki-page-header">
@@ -101,7 +111,7 @@ export default function WikiPageHeader({
             >
               <Star size={16} fill={starred ? '#fbbf24' : 'none'} />
             </button>
-            {canEdit && (onNewSubPage || onChangeParent || onDuplicate || canManage) && (
+            {showActionsMenu && (
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
@@ -121,6 +131,24 @@ export default function WikiPageHeader({
                       className="wiki-dropdown"
                       style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30 }}
                     >
+                      {onExportPdf ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item"
+                          disabled={exportingPdf}
+                          onClick={() => {
+                            if (exportingPdf) return;
+                            setMenuOpen(false);
+                            onExportPdf();
+                          }}
+                        >
+                          <FileDown size={16} />
+                          {exportingPdf ? 'Exporting…' : 'Export to PDF'}
+                        </button>
+                      ) : null}
+                      {onExportPdf && (onNewSubPage || (onChangeParent && canManage) || onDuplicate || canManage) ? (
+                        <div className="wiki-dropdown-divider" role="separator" />
+                      ) : null}
                       {onNewSubPage ? (
                         <button
                           type="button"

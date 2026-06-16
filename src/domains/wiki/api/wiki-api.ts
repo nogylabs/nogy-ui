@@ -2,6 +2,13 @@ import { getToken } from '../../../shared/lib/auth';
 
 const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
+function authHeaders(): HeadersInit {
+  const token = getToken();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 function headers(): HeadersInit {
   const token = getToken();
   return {
@@ -161,4 +168,16 @@ export async function reorderWikiPages(
   if (!res.ok) {
     throw new Error((await res.json().catch(() => ({}))).error || 'Failed to reorder pages');
   }
+}
+
+export async function exportWikiPagePdf(pageId: string): Promise<Blob> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/export/pdf`, {
+    headers: authHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Could not export this page to PDF.');
+  }
+  return res.blob();
 }

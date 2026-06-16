@@ -224,7 +224,8 @@ export default function Search() {
     try {
       const result = await archiveActivities(idsToArchive);
       showToast({
-        variant: 'green',
+        variant: 'yellow',
+        icon: { name: 'Archive' },
         message: `Archived ${result.archived} item${result.archived === 1 ? '' : 's'}${result.skipped ? ` (${result.skipped} skipped)` : ''}`,
       });
       setArchiveModalOpen(false);

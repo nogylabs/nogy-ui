@@ -8,6 +8,7 @@ export const STANDARD_ACTIVITY_TABLE_COLUMNS = [
   'Reporter',
   'Assignee',
   'Status',
+  'Priority',
   'Updated',
 ] as const;
 
@@ -17,7 +18,6 @@ export const OPTIONAL_ACTIVITY_TABLE_COLUMNS = [
   'Start Date',
   'Completed',
   'Labels',
-  'Priority',
 ] as const;
 
 export type ActivityTableColumnName =

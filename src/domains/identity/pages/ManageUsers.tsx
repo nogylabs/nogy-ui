@@ -172,7 +172,7 @@ export default function ManageUsers() {
         showToast({ variant: 'red', message: data?.message || 'Failed to archive user' });
         return;
       }
-      showToast({ variant: 'green', message: 'User archived' });
+      showToast({ variant: 'yellow', message: 'User archived', icon: { name: 'Archive' } });
       setArchiveUser(null);
       await fetchUsers();
     } catch {
@@ -197,7 +197,7 @@ export default function ManageUsers() {
         showToast({ variant: 'red', message: data?.message || 'Failed to restore user' });
         return;
       }
-      showToast({ variant: 'green', message: 'User restored' });
+      showToast({ variant: 'green', message: 'User restored', icon: { name: 'User' } });
       setRestoreUser(null);
       await fetchUsers();
     } catch {
@@ -222,7 +222,7 @@ export default function ManageUsers() {
         showToast({ variant: 'red', message: data?.message || 'Failed to delete user' });
         return;
       }
-      showToast({ variant: 'green', message: 'User deleted' });
+      showToast({ variant: 'yellow', message: 'User deleted', icon: { name: 'Trash2' } });
       setAnonymizeUser(null);
       await fetchUsers();
     } catch {

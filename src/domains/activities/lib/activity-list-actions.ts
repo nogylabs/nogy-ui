@@ -81,8 +81,9 @@ export async function reorderActivities(
   const token = localStorage.getItem('token');
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 
-  await fetch(`${base}/api/activities/reorder-tree`, {
+  const response = await fetch(`${base}/api/activities/reorder-tree`, {
     method: 'PATCH',
+    credentials: 'include',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -95,5 +96,36 @@ export async function reorderActivities(
     }),
   });
 
+  if (!response.ok) {
+    let message = `Failed to reorder activity (${response.status})`;
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body?.error) message = body.error;
+    } catch {
+      /* ignore parse errors */
+    }
+    throw new Error(message);
+  }
+
   return activities;
+}
+
+/** Optimistic sibling reorder for visible tree rows (before API refresh). */
+export function reorderSiblingActivities<T extends { id: string }>(
+  items: T[],
+  draggedId: string,
+  targetId: string,
+  mode: 'before' | 'after',
+): T[] {
+  const fromIdx = items.findIndex((a) => a.id === draggedId);
+  const toIdx = items.findIndex((a) => a.id === targetId);
+  if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return items;
+  const next = [...items];
+  const [moved] = next.splice(fromIdx, 1);
+  let insertIdx = toIdx;
+  if (fromIdx < toIdx) insertIdx -= 1;
+  if (mode === 'after') insertIdx += 1;
+  insertIdx = Math.max(0, Math.min(insertIdx, next.length));
+  next.splice(insertIdx, 0, moved);
+  return next;
 }

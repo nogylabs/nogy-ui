@@ -13,6 +13,7 @@ import ActivityCard from '../../kanban/components/ActivityCard';
 import {
   getActivitiesForColumn,
   isColumnExceeded,
+  type RankDropIndicator,
 } from '../../kanban/lib/kanban-dnd';
 
 type ActivityStatus = {
@@ -57,7 +58,9 @@ type Props = {
     onDragStart: (e: any) => void;
     onDragOver: (e: any) => void;
     onDragEnd: (e: any) => void;
+    onDragCancel: () => void;
   };
+  rankDropIndicator?: RankDropIndicator;
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
@@ -72,6 +75,7 @@ export default function ScrumActiveSprintView({
   selectedActivityId,
   onActivityClick,
   dndHandlers,
+  rankDropIndicator,
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
@@ -108,6 +112,7 @@ export default function ScrumActiveSprintView({
                 showCardCheckboxes={showCardCheckboxes}
                 isCardSelected={isCardSelected}
                 onCardSelectionChange={onCardSelectionChange}
+                rankDropIndicator={rankDropIndicator}
               />
             );
           })}
@@ -136,6 +141,7 @@ function KanbanColumn({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  rankDropIndicator,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -148,6 +154,7 @@ function KanbanColumn({
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  rankDropIndicator?: RankDropIndicator;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((s) => column.statusMapping.includes(s.id))
@@ -203,6 +210,9 @@ function KanbanColumn({
                   showCheckbox={showCardCheckboxes}
                   checked={isCardSelected?.(activity.id)}
                   onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
+                  rankDropPosition={
+                    rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
+                  }
                 />
               </div>
             ))

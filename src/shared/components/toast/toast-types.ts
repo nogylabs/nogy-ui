@@ -21,16 +21,17 @@ export type ToastReporterPayload = {
 export type ToastPayload = {
   variant: ToastVariant;
   /**
-   * Split layout: left Lucide rail + title + subtitle + reporter row.
-   * Use for create-success; simple errors stay compact (`message` only).
+   * Legacy compatibility flag. The host now renders the generic semantic toast
+   * layout for all payloads, so callers do not need to set this.
    */
   rich?: boolean;
   icon?: ToastIconConfig;
+  /** Optional small header line above the main message. */
   title?: string;
-  /** e.g. summary; truncated with ellipsis in UI when long */
+  /** Legacy fallback for the main message body. */
   subtitle?: string;
   reporter?: ToastReporterPayload;
-  /** Single-line body (compact toasts, e.g. errors). */
+  /** Main semantic body text. */
   message?: string;
   /** Legacy multi-line body (non-rich). */
   lines?: Array<{ text: string; semibold?: boolean }>;

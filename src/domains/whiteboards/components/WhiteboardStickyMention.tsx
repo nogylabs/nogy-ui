@@ -128,7 +128,7 @@ export function useWhiteboardStickyMentions({
           targetType: 'WHITEBOARD',
           relationshipType,
         });
-        showToast({ variant: 'green', message: 'Activity linked from sticky mention' });
+        showToast({ variant: 'blue', message: 'Activity linked from sticky mention', icon: { name: 'Link2' } });
       } catch (err) {
         showToast({
           variant: 'red',

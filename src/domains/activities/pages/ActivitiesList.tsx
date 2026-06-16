@@ -10,6 +10,7 @@ import {
   postWorkspaceActivitiesExportCsv,
   postWorkspaceActivitySubtreeIds,
   reorderActivities,
+  reorderSiblingActivities,
 } from '../lib/activity-list-actions';
 import {
   isCrossWorkspaceBridgeInsideDrop,
@@ -174,6 +175,8 @@ export default function ActivitiesList() {
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ targetId: string; mode: 'before' | 'after' | 'inside' } | null>(null);
+  const dropIndicatorRef = useRef(dropIndicator);
+  dropIndicatorRef.current = dropIndicator;
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
   const [archiveActivityId, setArchiveActivityId] = useState<string | null>(null);
   const [showActionsMenu, setShowActionsMenu] = useState(false);
@@ -419,6 +422,45 @@ export default function ActivitiesList() {
     }
   };
 
+  const refreshLazyChildrenForParents = useCallback(
+    async (parentIds: Iterable<string>, expandedSnapshot: Set<string>) => {
+      if (!workspaceId || hierarchyDisabled) return;
+      const ids = [...new Set(parentIds)].filter((id) => expandedSnapshot.has(id));
+      if (ids.length === 0) return;
+
+      const token = localStorage.getItem('token');
+      const rollupQs = workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
+      const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+      const entries = await Promise.all(
+        ids.map(async (parentId) => {
+          try {
+            const res = await fetch(
+              `${baseApi}/api/workspaces/${workspaceId}/activities/${parentId}/children${rollupQs}`,
+              { credentials: 'include', headers },
+            );
+            if (!res.ok) return null;
+            const data = (await res.json()) as { items?: Activity[] };
+            const items = Array.isArray(data.items) ? data.items : [];
+            return [parentId, items] as const;
+          } catch (e) {
+            console.error('Failed to refresh child activities:', e);
+            return null;
+          }
+        }),
+      );
+
+      setLazyChildrenByParentId((prev) => {
+        const next = new Map(prev);
+        for (const entry of entries) {
+          if (entry) next.set(entry[0], entry[1]);
+        }
+        return next;
+      });
+    },
+    [workspaceId, hierarchyDisabled, workspaceType, baseApi],
+  );
+
   const refreshFromDetailPanel = useCallback(() => {
     void fetchActivities({ silent: true });
   }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
@@ -509,11 +551,17 @@ export default function ActivitiesList() {
       return;
     }
 
+    const expandedBefore = new Set(expandedIds);
+
     try {
-      const mode = dropIndicator?.targetId === targetActivityId ? dropIndicator.mode : 'before';
+      const indicator = dropIndicatorRef.current;
+      const mode = indicator?.targetId === targetActivityId ? indicator.mode : 'before';
 
       const dragged = mergedActivities.find(a => a.id === draggedActivityId);
       const target = mergedActivities.find(a => a.id === targetActivityId);
+      const sourceParentId = dragged?.parentId ?? null;
+      const destinationParentId =
+        mode === 'inside' ? targetActivityId : (target?.parentId ?? null);
       const draggedLevel = dragged?.activityTypeLevel ?? null;
       const targetLevel = target?.activityTypeLevel ?? null;
 
@@ -544,7 +592,7 @@ export default function ActivitiesList() {
 
       if (!isAllowed) {
         showToast({
-          variant: 'red',
+          variant: 'yellow',
           message: crossInside
             ? 'Move blocked: invalid portfolio ↔ development link.'
             : 'Move blocked: drop inside a parent exactly one level above, reorder within the same sibling set, or link development root to portfolio leaf (portfolio rollup view).',
@@ -552,6 +600,40 @@ export default function ActivitiesList() {
         setDraggedActivityId(null);
         setDropIndicator(null);
         return;
+      }
+
+      const parentIdForReorder = mode === 'inside' ? targetActivityId : (target?.parentId ?? null);
+      if (mode === 'inside') {
+        const updatedDragged = { ...dragged!, parentId: targetActivityId };
+        const oldParentId = dragged?.parentId ?? null;
+        if (oldParentId === null) {
+          setRootRows((prev) => prev.filter((a) => a.id !== draggedActivityId));
+        } else {
+          setLazyChildrenByParentId((prev) => {
+            const next = new Map(prev);
+            const children = next.get(oldParentId);
+            if (children) next.set(oldParentId, children.filter((c) => c.id !== draggedActivityId));
+            return next;
+          });
+        }
+        if (expandedBefore.has(targetActivityId)) {
+          setLazyChildrenByParentId((prev) => {
+            const next = new Map(prev);
+            const children = [...(next.get(targetActivityId) || []).filter((c) => c.id !== draggedActivityId), updatedDragged];
+            next.set(targetActivityId, children);
+            return next;
+          });
+        }
+      } else if (parentIdForReorder === null) {
+        setRootRows((prev) => reorderSiblingActivities(prev, draggedActivityId, targetActivityId, mode));
+      } else {
+        setLazyChildrenByParentId((prev) => {
+          const next = new Map(prev);
+          const children = next.get(parentIdForReorder);
+          if (!children) return prev;
+          next.set(parentIdForReorder, reorderSiblingActivities(children, draggedActivityId, targetActivityId, mode));
+          return next;
+        });
       }
 
       await reorderActivities(
@@ -564,10 +646,22 @@ export default function ActivitiesList() {
       setDraggedActivityId(null);
       setDropIndicator(null);
 
-      await fetchActivities();
+      await fetchActivities({ silent: true });
+
+      const parentsToRefresh: string[] = [];
+      if (sourceParentId && expandedBefore.has(sourceParentId)) parentsToRefresh.push(sourceParentId);
+      if (destinationParentId && expandedBefore.has(destinationParentId)) {
+        parentsToRefresh.push(destinationParentId);
+      }
+      if (mode === 'inside' && expandedBefore.has(targetActivityId)) {
+        parentsToRefresh.push(targetActivityId);
+      }
+      await refreshLazyChildrenForParents(parentsToRefresh, expandedBefore);
     } catch (error) {
       console.error('Failed to reorder activities:', error);
-      await fetchActivities();
+      const message = error instanceof Error ? error.message : 'Failed to reorder activity';
+      showToast({ variant: 'red', message });
+      await fetchActivities({ silent: true });
       setDraggedActivityId(null);
       setDropIndicator(null);
     }
@@ -1011,7 +1105,7 @@ export default function ActivitiesList() {
           setArchiveLoading(true);
           try {
             await archiveActivities(ids, workspaceId);
-            showToast({ variant: 'green', message: 'Archived' });
+            showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
             setArchiveActivityId(null);
             setBulkArchiveOpen(false);
             setSelectedActivities(new Set());

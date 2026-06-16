@@ -14,6 +14,7 @@ import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } fr
 import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
+import { usePreferences } from '../../lib/usePreferences';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -79,6 +80,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ id?: string; workspaceId?: string }>();
+  const { preferences, setNamespace } = usePreferences();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -96,6 +98,7 @@ export default function Layout() {
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
+  const sidebarPrefTouchedRef = useRef(false);
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -182,6 +185,11 @@ export default function Layout() {
         .catch(() => setBoards([]));
     }
   }, [selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (sidebarPrefTouchedRef.current) return;
+    setSidebarCollapsed(preferences.layout?.sidebarCollapsed ?? false);
+  }, [preferences.layout?.sidebarCollapsed]);
 
   useEffect(() => {
     if (!selectedWorkspaceId) {
@@ -299,6 +307,15 @@ export default function Layout() {
     navigate(`/workspaces/${workspaceId}/activities`);
   };
 
+  const handleToggleSidebarCollapsed = () => {
+    sidebarPrefTouchedRef.current = true;
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      void setNamespace('layout', { version: 1, sidebarCollapsed: next }, { source: 'user' });
+      return next;
+    });
+  };
+
   return (
     <div
       style={{
@@ -322,7 +339,7 @@ export default function Layout() {
               <span>NoGira</span>
             </button>
           )}
-          <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} style={sidebarToggleStyle}>
+          <button onClick={handleToggleSidebarCollapsed} style={sidebarToggleStyle}>
             <Menu size={20} />
           </button>
         </div>

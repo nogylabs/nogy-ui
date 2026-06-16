@@ -75,6 +75,7 @@ export function useWikiTreeExpansion(workspaceId: string, tree: WikiTreeNode[], 
       const byWorkspace = {
         ...wikiTree.byWorkspace,
         [workspaceId]: {
+          ...(wikiTree.byWorkspace[workspaceId] ?? {}),
           expandedPageIds: [...expanded],
           collapsedPageIds: [...collapsed],
         },

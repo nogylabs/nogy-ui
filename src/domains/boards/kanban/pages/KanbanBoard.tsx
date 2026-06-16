@@ -33,6 +33,7 @@ import {
   getActivitiesForColumn,
   isColumnExceeded,
   createDndHandlers,
+  type RankDropIndicator,
 } from '../lib/kanban-dnd';
 import { intersectActivitiesByIds } from '../../shared/lib/intersectActivitiesByIds';
 import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet';
@@ -107,6 +108,7 @@ export default function KanbanBoard() {
   const [sortBy, setSortBy] = useState<SortOption>('rank');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
+  const [rankDropIndicator, setRankDropIndicator] = useState<RankDropIndicator>(null);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<string | false | { type: 'column'; column: BoardColumn }>(false);
   /** Shared with Kanban toolbar selectors and Share modal — workspace-scoped (NG-604 Ph7). */
@@ -313,6 +315,7 @@ export default function KanbanBoard() {
     sortBy,
     setDraggedActivity,
     setActivities,
+    setRankDropIndicator,
     getValidTransitions,
     fetchActivities,
   });
@@ -483,6 +486,7 @@ export default function KanbanBoard() {
             onDragStart={dndHandlers.onDragStart}
             onDragOver={dndHandlers.onDragOver}
             onDragEnd={dndHandlers.onDragEnd}
+            onDragCancel={dndHandlers.onDragCancel}
           >
             <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
               {sortedColumns.map((column) => {
@@ -504,6 +508,7 @@ export default function KanbanBoard() {
                     isCardSelected={boardSelection.isSelected}
                     onCardSelectionChange={boardSelection.toggle}
                     showCardCheckboxes
+                    rankDropIndicator={rankDropIndicator}
                   />
                 );
               })}
@@ -680,6 +685,7 @@ function Column({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  rankDropIndicator,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -692,6 +698,7 @@ function Column({
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  rankDropIndicator?: RankDropIndicator;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
@@ -768,6 +775,7 @@ function Column({
                   showCardCheckboxes={showCardCheckboxes}
                   isCardSelected={isCardSelected}
                   onCardSelectionChange={onCardSelectionChange}
+                  rankDropIndicator={rankDropIndicator}
                 />
               );
             })}
@@ -784,19 +792,24 @@ function Column({
             No activities
           </div>
         ) : (
-          activities.map((activity) => (
-            <div key={activity.id} style={{ marginBottom: '8px' }}>
-              <ActivityCard
-                activity={activity}
-                onClick={() => onActivityClick(activity.id)}
-                isSelected={selectedActivityId === activity.id}
-                doneColumnTint={doneOnlyColumn}
-                showCheckbox={showCardCheckboxes}
-                checked={isCardSelected?.(activity.id)}
-                onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
-              />
-            </div>
-          ))
+          <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+            {activities.map((activity) => (
+              <div key={activity.id} style={{ marginBottom: '8px' }}>
+                <ActivityCard
+                  activity={activity}
+                  onClick={() => onActivityClick(activity.id)}
+                  isSelected={selectedActivityId === activity.id}
+                  doneColumnTint={doneOnlyColumn}
+                  showCheckbox={showCardCheckboxes}
+                  checked={isCardSelected?.(activity.id)}
+                  onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
+                  rankDropPosition={
+                    rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
+                  }
+                />
+              </div>
+            ))}
+          </SortableContext>
         )}
       </div>
     </div>
@@ -817,6 +830,7 @@ function StatusZone({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  rankDropIndicator,
 }: {
   zoneId: string;
   columnId: string;
@@ -831,6 +845,7 @@ function StatusZone({
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  rankDropIndicator?: RankDropIndicator;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: zoneId,
@@ -865,6 +880,9 @@ function StatusZone({
               showCheckbox={showCardCheckboxes}
               checked={isCardSelected?.(activity.id)}
               onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
+              rankDropPosition={
+                rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
+              }
             />
           </div>
         ))}

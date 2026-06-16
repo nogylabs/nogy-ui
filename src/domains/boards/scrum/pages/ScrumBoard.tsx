@@ -10,7 +10,7 @@ import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import type { StatusTagOption } from '../../../../shared/components/StatusTagSelector';
-import { createDndHandlers, SortOption } from '../../kanban/lib/kanban-dnd';
+import { createDndHandlers, SortOption, type RankDropIndicator } from '../../kanban/lib/kanban-dnd';
 import type { ScrumViewMode, ScrumSprint, ScrumTask } from '../lib/scrum-types';
 import { fetchBoardToolbarFilterOptions, workflowStatusesForBoardColumns } from '../../shared/board-toolbar-filter-options';
 import { formatBoardToolbarTitle } from '../../shared/board-display';
@@ -108,6 +108,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   const [sortBy, setSortBy] = useState<SortOption>('rank');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null);
+  const [rankDropIndicator, setRankDropIndicator] = useState<RankDropIndicator>(null);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -341,6 +342,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     sortBy,
     setDraggedActivity,
     setActivities,
+    setRankDropIndicator,
     getValidTransitions,
     fetchActivities: (opts) => void fetchActivities(opts),
   });
@@ -593,6 +595,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           selectedActivityId={expandedActivityId}
           onActivityClick={setExpandedActivityId}
           dndHandlers={dndHandlers}
+          rankDropIndicator={rankDropIndicator}
           showCardCheckboxes
           isCardSelected={boardActions.boardSelection.isSelected}
           onCardSelectionChange={boardActions.boardSelection.toggle}

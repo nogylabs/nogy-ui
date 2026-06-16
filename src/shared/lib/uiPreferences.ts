@@ -1,5 +1,9 @@
 export type UiPreferencesV1 = {
   version: 1;
+  layout?: {
+    version: 1;
+    sidebarCollapsed?: boolean;
+  };
   myWork?: {
     version: 1;
     quadrants?: Partial<
@@ -21,7 +25,7 @@ export type UiPreferencesV1 = {
     version: 1;
     byWorkspace: Record<
       string,
-      { expandedPageIds: string[]; collapsedPageIds?: string[] }
+      { expandedPageIds: string[]; collapsedPageIds?: string[]; treeCollapsed?: boolean }
     >;
   };
 };

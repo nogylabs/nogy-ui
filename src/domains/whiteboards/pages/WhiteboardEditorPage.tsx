@@ -197,7 +197,7 @@ export default function WhiteboardEditorPage() {
     versionNumber,
     onReload: handleReload,
     onSaveSuccess: (detail) => setVersionNumber(detail.versionNumber),
-    onConflict: () => showToast({ variant: 'yellow', title: 'Reloaded latest version' }),
+    onConflict: () => showToast({ variant: 'yellow', message: 'Reloaded latest version' }),
   });
 
   const socket = useWhiteboardSocket({
@@ -601,9 +601,9 @@ export default function WhiteboardEditorPage() {
   const handleSave = async () => {
     try {
       await autosave.saveNow();
-      showToast({ variant: 'green', title: 'Whiteboard saved' });
+      showToast({ variant: 'green', message: 'Whiteboard saved', icon: { name: 'Presentation' } });
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Save failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Save failed' });
     }
   };
 
@@ -612,10 +612,10 @@ export default function WhiteboardEditorPage() {
     setDeletingBoard(true);
     try {
       await deleteWhiteboard(workspaceId, whiteboardId);
-      showToast({ variant: 'green', title: 'Whiteboard archived' });
+      showToast({ variant: 'yellow', message: 'Whiteboard archived', icon: { name: 'Archive' } });
       navigate(`/workspaces/${workspaceId}/whiteboards`);
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Delete failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Delete failed' });
     } finally {
       setDeletingBoard(false);
       setDeleteBoardOpen(false);
@@ -627,10 +627,10 @@ export default function WhiteboardEditorPage() {
     setMoreOpen(false);
     try {
       const board = await cloneWhiteboard(workspaceId, whiteboardId);
-      showToast({ variant: 'green', title: 'Whiteboard cloned' });
+      showToast({ variant: 'green', message: 'Whiteboard cloned', icon: { name: 'Presentation' } });
       navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Clone failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Clone failed' });
     }
   };
 
@@ -656,7 +656,7 @@ export default function WhiteboardEditorPage() {
       setSelectedId(id);
       setTool('select');
     } catch (e) {
-      showToast({ variant: 'red', title: e instanceof Error ? e.message : 'Upload failed' });
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Upload failed' });
     }
   };
 

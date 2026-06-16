@@ -37,6 +37,7 @@ export type PlanReleaseApi = {
 };
 
 export type PlanBlockEdgeApi = {
+  relationshipId?: string;
   sourceActivityId: string;
   targetActivityId: string;
 };

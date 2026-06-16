@@ -82,7 +82,7 @@ export default function ActivityRelationshipsSection({
   const handleRemove = async (item: RelationshipTarget) => {
     try {
       await removeRelationship(item.relationshipId);
-      showToast({ variant: 'green', message: 'Link removed' });
+      showToast({ variant: 'blue', message: 'Link removed', icon: { name: 'Link2' } });
     } catch (err) {
       showToast({
         variant: 'red',

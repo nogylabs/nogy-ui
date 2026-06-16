@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
+import { showToast } from '../../../shared/components/toast';
 import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
 import WikiPageEditor from '../components/WikiPageEditor';
 import WikiSidebarSearch from '../components/WikiSidebarSearch';
@@ -31,6 +32,7 @@ import {
   isWikiHomeNode,
 } from '../utils/wiki-tree';
 import type { WikiTreeMovePlan } from '../lib/wiki-tree-dnd';
+import { usePreferences } from '../../../shared/lib/usePreferences';
 import '../styles/wiki-shell.css';
 
 type Caps = {
@@ -42,6 +44,7 @@ type Caps = {
 export default function WorkspaceWikiPage() {
   const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
   const navigate = useNavigate();
+  const { preferences, setNamespace } = usePreferences();
   const [tree, setTree] = useState<WikiTreeNode[]>([]);
   const [page, setPage] = useState<WikiPage | null>(null);
   const [restrictedPage, setRestrictedPage] = useState<WikiRestrictedAccess | null>(null);
@@ -58,8 +61,52 @@ export default function WorkspaceWikiPage() {
     versionNumber: number;
   } | null>(null);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
+  const treeCollapsedTouchedRef = useRef(false);
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+
+  useEffect(() => {
+    treeCollapsedTouchedRef.current = false;
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (!workspaceId || treeCollapsedTouchedRef.current) return;
+    setTreeCollapsed(Boolean(preferences.wikiTree?.byWorkspace?.[workspaceId]?.treeCollapsed));
+  }, [workspaceId, preferences.wikiTree]);
+
+  const persistTreeCollapsed = useCallback(
+    (next: boolean) => {
+      if (!workspaceId) return;
+      treeCollapsedTouchedRef.current = true;
+      const wikiTree = preferences.wikiTree ?? { version: 1 as const, byWorkspace: {} };
+      const currentWorkspacePrefs = wikiTree.byWorkspace[workspaceId] ?? { expandedPageIds: [] };
+      void setNamespace(
+        'wikiTree',
+        {
+          version: 1,
+          byWorkspace: {
+            ...wikiTree.byWorkspace,
+            [workspaceId]: {
+              ...currentWorkspacePrefs,
+              expandedPageIds: currentWorkspacePrefs.expandedPageIds ?? [],
+              collapsedPageIds: currentWorkspacePrefs.collapsedPageIds ?? [],
+              treeCollapsed: next,
+            },
+          },
+        },
+        { source: 'user' },
+      );
+    },
+    [workspaceId, preferences.wikiTree, setNamespace],
+  );
+
+  const setPersistedTreeCollapsed = useCallback(
+    (next: boolean) => {
+      setTreeCollapsed(next);
+      persistTreeCollapsed(next);
+    },
+    [persistTreeCollapsed],
+  );
 
   const loadCaps = useCallback(async () => {
     if (!workspaceId) return;
@@ -143,7 +190,7 @@ export default function WorkspaceWikiPage() {
       await loadTree();
       goToPage(created.id);
     } catch (e: unknown) {
-      alert((e as Error)?.message || 'Create failed');
+      showToast({ variant: 'red', message: (e as Error)?.message || 'Create failed' });
     }
   };
 
@@ -153,7 +200,7 @@ export default function WorkspaceWikiPage() {
       await loadTree();
       goToPage(created.id);
     } catch (e: unknown) {
-      alert((e as Error)?.message || 'Duplicate failed');
+      showToast({ variant: 'red', message: (e as Error)?.message || 'Duplicate failed' });
     }
   };
 
@@ -178,11 +225,13 @@ export default function WorkspaceWikiPage() {
     async (plan: WikiTreeMovePlan) => {
       if (!workspaceId) return;
       try {
+        let parentChanged = false;
         if (plan.reparent) {
           await changeWikiPageParent(plan.reparent.pageId, {
             lastKnownVersionNumber: plan.reparent.versionNumber,
             parentPageId: plan.reparent.parentPageId,
           });
+          parentChanged = true;
         }
         if (plan.reorder.length > 0) {
           await reorderWikiPages(workspaceId, plan.reorder);
@@ -191,8 +240,11 @@ export default function WorkspaceWikiPage() {
         if (pageId && plan.reorder.some((item) => item.id === pageId)) {
           await loadPage(pageId);
         }
+        if (parentChanged) {
+          showToast({ variant: 'blue', message: 'Wiki page parent changed', icon: { name: 'BookOpen' } });
+        }
       } catch (e: unknown) {
-        alert((e as Error)?.message || 'Move failed');
+        showToast({ variant: 'red', message: (e as Error)?.message || 'Move failed' });
       }
     },
     [workspaceId, loadTree, loadPage, pageId]
@@ -209,8 +261,9 @@ export default function WorkspaceWikiPage() {
         navigate(`/workspaces/${workspaceId}/wiki`);
         setPage(null);
       }
+      showToast({ variant: 'yellow', message: 'Wiki page archived', icon: { name: 'Archive' } });
     } catch (e: unknown) {
-      alert((e as Error)?.message || 'Delete failed');
+      showToast({ variant: 'red', message: (e as Error)?.message || 'Delete failed' });
     } finally {
       setDeleting(false);
     }
@@ -268,7 +321,7 @@ export default function WorkspaceWikiPage() {
               className="wiki-tree-collapse-btn"
               title="Collapse page tree"
               aria-label="Collapse page tree"
-              onClick={() => setTreeCollapsed(true)}
+              onClick={() => setPersistedTreeCollapsed(true)}
             >
               <ChevronLeft size={16} />
             </button>
@@ -288,6 +341,7 @@ export default function WorkspaceWikiPage() {
               onCreateChild={openCreate}
               onChangeParent={caps.canManageWiki ? requestChangeParent : undefined}
               onWikiTreeMove={caps.canManageWiki ? handleWikiTreeMove : undefined}
+              onRejectMessage={(message) => showToast({ variant: 'yellow', message })}
               onDuplicate={handleDuplicate}
               onDelete={requestDelete}
             />
@@ -305,7 +359,7 @@ export default function WorkspaceWikiPage() {
             className="wiki-tree-expand-tab"
             title="Expand page tree"
             aria-label="Expand page tree"
-            onClick={() => setTreeCollapsed(false)}
+            onClick={() => setPersistedTreeCollapsed(false)}
           >
             <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
           </button>
@@ -319,6 +373,7 @@ export default function WorkspaceWikiPage() {
             page={page}
             tree={tree}
             workspaceId={workspaceId}
+            canView={!!caps.canViewWiki}
             canEdit={!!caps.canEditWiki && !page.archivedAt}
             canManage={!!caps.canManageWiki && !page.archivedAt}
             crumbs={crumbs}
@@ -360,6 +415,7 @@ export default function WorkspaceWikiPage() {
             if (pageId === changeParentTarget.pageId) {
               await loadPage(changeParentTarget.pageId);
             }
+            showToast({ variant: 'blue', message: 'Wiki page parent changed', icon: { name: 'BookOpen' } });
           }}
         />
       ) : null}

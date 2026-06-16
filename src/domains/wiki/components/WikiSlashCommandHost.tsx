@@ -139,7 +139,7 @@ export function useWikiSlashCommands({
           targetType: 'WIKI_PAGE',
           relationshipType: 'REFERENCE',
         });
-        showToast({ variant: 'green', message: 'Activity embedded as Reference' });
+        showToast({ variant: 'blue', message: 'Activity embedded as Reference', icon: { name: 'Link2' } });
         onRelationshipCreated?.();
       } catch (err) {
         showToast({
