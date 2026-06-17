@@ -1,4 +1,8 @@
-import { selectionStartOffset, type RichDocumentEditorSelection } from '../editor/editor-selection-offset';
+import {
+  markdownSelectionStartOffset,
+  type RichDocumentEditorSelection,
+  type ToastEditorSelectionBridge,
+} from '../editor/editor-selection-offset';
 
 /** Slash filter at markdown caret — `/` alone yields `''` (show all commands). */
 export function parseSlashFilterBeforeMarkdownOffset(markdown: string, offset: number): string | null {
@@ -8,7 +12,7 @@ export function parseSlashFilterBeforeMarkdownOffset(markdown: string, offset: n
   return match[1] ?? '';
 }
 
-type ToastEditorInstance = {
+type ToastEditorInstance = ToastEditorSelectionBridge & {
   wwEditor?: { view: import('prosemirror-view').EditorView };
 };
 
@@ -63,7 +67,11 @@ export function getSlashCommandContextFromToastEditor(args: {
   const pmContext = getSlashContextFromProseMirror(args.editorInstance, args.fallbackEl);
   if (pmContext) return pmContext;
 
-  const offset = selectionStartOffset(args.markdown, args.selection);
+  const offset = markdownSelectionStartOffset(
+    args.markdown,
+    args.selection,
+    args.editorInstance,
+  );
   const filter = parseSlashFilterBeforeMarkdownOffset(args.markdown, offset);
   if (filter === null) return null;
   const anchorRect = getToastEditorCaretRect(args.editorInstance, args.fallbackEl);

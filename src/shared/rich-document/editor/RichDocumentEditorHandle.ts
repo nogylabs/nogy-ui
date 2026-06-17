@@ -43,4 +43,8 @@ export type RichDocumentEditorHandle = {
   /** NG-721 P8-B — remove `/` or `/filter` before modal insert or pick. */
   removeSlashCommandAtCaret: () => void;
   splitMarkdownAtSlashCommand: () => RichDocumentSlashCommandSplit | null;
+  /** NG-722-P16 — split active text block at caret (toolbar / Insert menu). */
+  splitMarkdownAtCursor: () => RichDocumentSlashCommandSplit | null;
+  /** NG-722-P19-D — exact block insertion split preservation. */
+  splitMarkdownForBlockInsert: () => RichDocumentSlashCommandSplit | null;
 };

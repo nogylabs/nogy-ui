@@ -9,34 +9,79 @@
   border-radius: 12px;
 }
 
+/* NG-722-P17 — shared editable text-block surface (preview hover + active edit) */
+.wiki-text-block {
+  --wiki-text-block-surface-bg: #f9fafb;
+  --wiki-text-block-surface-border: #eaecf0;
+  --wiki-text-block-surface-radius: 12px;
+  --wiki-text-block-surface-padding: 12px;
+}
+
 .wiki-text-block-preview {
   width: 100%;
-  padding: 12px;
+  padding: var(--wiki-text-block-surface-padding);
   text-align: left;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--wiki-text-block-surface-radius);
   color: inherit;
   cursor: text;
+  box-sizing: border-box;
 }
 
 .wiki-text-block-preview:hover {
-  background: #f9fafb;
-  border-color: #eaecf0;
+  background: var(--wiki-text-block-surface-bg);
+  border-color: var(--wiki-text-block-surface-border);
 }
 
+/* Active edit — surface on editor root (parity with preview button, not outer wrapper) */
+.wiki-text-block.is-editing > .wiki-editor-root,
+.wiki-text-block.is-editing > .wiki-plain-text-block {
+  width: 100%;
+  padding: var(--wiki-text-block-surface-padding);
+  background: var(--wiki-text-block-surface-bg);
+  border: 1px solid var(--wiki-text-block-surface-border);
+  border-radius: var(--wiki-text-block-surface-radius);
+  box-sizing: border-box;
+}
+
+.wiki-text-block.is-editing > .wiki-plain-text-block:focus {
+  border-color: var(--wiki-text-block-surface-border);
+  background: var(--wiki-text-block-surface-bg);
+  outline: none;
+}
+
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-defaultUI,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-main,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-main-container,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-ww-container,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor.ww-mode,
+.wiki-text-block.is-editing .wiki-editor-root .ProseMirror,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-contents {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor.ww-mode {
+  min-height: 0 !important;
+  height: auto !important;
+}
 .wiki-plain-text-block {
   width: 100%;
   min-height: 32px;
   resize: none;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--wiki-text-block-surface-radius, 12px);
   background: transparent;
   padding: 8px 12px;
   color: #101828;
   font: inherit;
   line-height: 1.5;
   outline: none;
+  box-sizing: border-box;
+  overflow-y: hidden;
 }
 
 .wiki-plain-text-block:focus {
@@ -100,11 +145,20 @@
 
 .wiki-code-block,
 .wiki-diagram-block,
-.wiki-separator-block,
 .wiki-unknown-block {
   border: 1px solid #eaecf0;
   background: #fff;
   padding: 12px;
+}
+
+.wiki-separator-block {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 8px 40px 8px 0;
+  border: 0;
+  background: transparent;
 }
 
 .wiki-image-block {
@@ -348,8 +402,31 @@
 }
 
 .wiki-separator-block hr {
+  margin: 0;
   border: 0;
   border-top: 1px solid #d0d5dd;
+}
+
+.wiki-separator-block-controls {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #e4e7ec;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.wiki-separator-block:hover .wiki-separator-block-controls,
+.wiki-separator-block:focus-within .wiki-separator-block-controls {
+  opacity: 1;
 }
 
 .wiki-unknown-block {

@@ -56,6 +56,7 @@ export type RichDocumentEditorImageBridge = {
     markdown: string,
     source: string,
     selection?: RichDocumentEditorSelection,
+    toastBridge?: import('./editor-selection-offset').ToastEditorSelectionBridge | null,
   ) => string;
   /** Wiki macros — optional (NG-721 P8-B). */
   prepareEditorMarkdown?: (markdown: string) => string;

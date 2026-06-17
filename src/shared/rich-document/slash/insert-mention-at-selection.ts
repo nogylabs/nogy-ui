@@ -1,7 +1,8 @@
 import {
-  selectionEndOffset,
-  selectionStartOffset,
+  markdownSelectionEndOffset,
+  markdownSelectionStartOffset,
   type RichDocumentEditorSelection,
+  type ToastEditorSelectionBridge,
 } from '../editor/editor-selection-offset';
 import { isToastTabChromeMarkdown } from '../editor/toast-tab-chrome';
 
@@ -11,9 +12,10 @@ export type { RichDocumentEditorSelection };
 export function stripSlashCommandBeforeSelection(
   markdown: string,
   selection: RichDocumentEditorSelection,
+  bridge?: ToastEditorSelectionBridge | null,
 ): { markdown: string; removed: number } {
-  const start = selectionStartOffset(markdown, selection);
-  const end = selectionEndOffset(markdown, selection);
+  const start = markdownSelectionStartOffset(markdown, selection, bridge);
+  const end = markdownSelectionEndOffset(markdown, selection, bridge);
   const before = markdown.slice(0, start);
   const after = markdown.slice(Math.max(start, end));
   const direct = before.match(/\/([a-z][a-z-]*)?$/i);
@@ -30,9 +32,14 @@ export function insertMentionInlineAtSelection(
   markdown: string,
   selection: RichDocumentEditorSelection,
   inlineHtml: string,
+  bridge?: ToastEditorSelectionBridge | null,
 ): string {
-  const start = selectionStartOffset(markdown, selection);
-  const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(markdown, selection);
+  const start = markdownSelectionStartOffset(markdown, selection, bridge);
+  const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
+    markdown,
+    selection,
+    bridge,
+  );
   const insertAt = start - removed;
   if (removed === 0) {
     const fallback = markdown.match(/\/([a-z][a-z-]*)?\s*$/i);

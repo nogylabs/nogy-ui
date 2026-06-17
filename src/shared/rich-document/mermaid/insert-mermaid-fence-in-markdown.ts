@@ -1,8 +1,10 @@
 import { buildMermaidFence } from './mermaid-validation';
 
 import {
-  selectionStartOffset,
+  markdownSelectionEndOffset,
+  markdownSelectionStartOffset,
   type RichDocumentEditorSelection,
+  type ToastEditorSelectionBridge,
 } from '../editor/editor-selection-offset';
 
 /** Toast UI `getSelection()` — flat offsets or 1-based line/col pairs. */
@@ -29,17 +31,11 @@ export function insertMermaidFenceInMarkdown(
   markdown: string,
   source: string,
   selection?: RichDocumentEditorSelection,
+  bridge?: ToastEditorSelectionBridge | null,
 ): string {
   const fence = buildMermaidFence(source);
-  const start = selectionStartOffset(markdown, selection);
-  const end =
-    selection &&
-    Array.isArray(selection) &&
-    selection.length === 2 &&
-    typeof selection[0] === 'number' &&
-    typeof selection[1] === 'number'
-      ? Math.min(Math.max(start, selection[1]), markdown.length)
-      : start;
+  const start = markdownSelectionStartOffset(markdown, selection, bridge);
+  const end = markdownSelectionEndOffset(markdown, selection, bridge);
   const before = markdown.slice(0, start);
   const after = markdown.slice(end);
   const { lead, trail } = padNewlines(before, after);

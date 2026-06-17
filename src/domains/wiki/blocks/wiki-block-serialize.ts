@@ -46,9 +46,42 @@ function serializeBlock(block: WikiBlock) {
   }
 }
 
+function isTextBlock(block: WikiBlock) {
+  return block.type === 'text';
+}
+
+function hasDoubleNewlineSuffix(value: string) {
+  return /\n\n$/.test(value);
+}
+
+function hasDoubleNewlinePrefix(value: string) {
+  return /^\n\n/.test(value);
+}
+
+function interBlockGap(prev: WikiBlock, next: WikiBlock, prevChunk: string, nextChunk: string) {
+  if (isTextBlock(prev) && isTextBlock(next)) return '';
+  if (hasDoubleNewlineSuffix(prevChunk) || hasDoubleNewlinePrefix(nextChunk)) return '';
+  if (prevChunk.endsWith('\n') || nextChunk.startsWith('\n')) return '';
+  return '\n\n';
+}
+
 export function blocksToMarkdown(blocks: WikiBlock[]): string {
-  return [...blocks]
-    .sort((a, b) => a.position - b.position)
-    .map(serializeBlock)
-    .join('');
+  const ordered = [...blocks].sort((a, b) => a.position - b.position);
+  if (ordered.length === 0) return '';
+
+  let output = '';
+  let prevBlock: WikiBlock | null = null;
+  let prevChunk = '';
+
+  for (const block of ordered) {
+    const chunk = serializeBlock(block);
+    if (prevBlock) {
+      output += interBlockGap(prevBlock, block, prevChunk, chunk);
+    }
+    output += chunk;
+    prevBlock = block;
+    prevChunk = chunk;
+  }
+
+  return output;
 }

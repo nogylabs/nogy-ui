@@ -9,7 +9,11 @@ import type { RichDocumentEditorImageBridge } from './rich-document-editor-bridg
 import type { RichDocumentEditorHandle } from './RichDocumentEditorHandle';
 import { ensureTrailingParagraphAfterBlockQuote } from './rich-document-blockquote-trailing-paragraph';
 import { insertMentionInlineAtSelection, isCorruptedEditorMarkdown, stripSlashCommandBeforeSelection } from '../slash/insert-mention-at-selection';
-import type { RichDocumentEditorSelection } from './editor-selection-offset';
+import {
+  markdownSelectionStartOffset,
+  type RichDocumentEditorSelection,
+  type ToastEditorSelectionBridge,
+} from './editor-selection-offset';
 import { mergeActivityMentionTokensInMarkdown } from '../mentions/mention-markdown-merge';
 import {
   canonicalizeActivityMentionsInMarkdown,
@@ -21,7 +25,7 @@ import type {
   RichDocumentSlashCommandContext,
   RichDocumentSlashCommandSplit,
 } from './RichDocumentEditorHandle';
-import { selectionStartOffset } from './editor-selection-offset';
+import { splitMarkdownAtOffset } from './block-insert-split';
 import { stripToastTabChromeMarkdown } from './toast-tab-chrome';
 
 export type { RichDocumentEditorHandle };
@@ -33,7 +37,7 @@ function sanitizePastedHtml(html: string): string {
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 }
 
-type ToastEditorInstance = {
+type ToastEditorInstance = ToastEditorSelectionBridge & {
   exec: (name: string, payload?: Record<string, unknown>) => void;
   getMarkdown: () => string;
   setMarkdown: (markdown: string, cursorToEnd?: boolean) => void;
@@ -41,12 +45,25 @@ type ToastEditorInstance = {
   moveCursorToEnd: (focus?: boolean) => void;
   focus: () => void;
   isWysiwygMode?: () => boolean;
+  convertor?: { toMarkdownText: (wwNode: unknown) => string };
   wwEditor?: { view: import('prosemirror-view').EditorView };
 };
 
 /** Toast WYSIWYG has no `paragraph` command — `heading` without level resets to `<p>` (NGB-052-B). */
 function setNormalParagraph(inst: ToastEditorInstance) {
   inst.exec('heading', {});
+}
+
+/** Toast has no underline / paragraph-align commands — use contenteditable exec (NG-722-P18). */
+function runWysiwygDocumentCommand(inst: ToastEditorInstance, command: string): boolean {
+  const dom = inst.wwEditor?.view?.dom;
+  if (!dom || !(dom instanceof HTMLElement)) return false;
+  dom.focus();
+  try {
+    return document.execCommand(command, false);
+  } catch {
+    return false;
+  }
 }
 
 type Props = {
@@ -302,7 +319,12 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             | [number, number]
             | [[number, number], [number, number]]
             | null;
-          const displayMd = bridge.insertMermaidFenceInMarkdown(current, trimmed, selection);
+          const displayMd = bridge.insertMermaidFenceInMarkdown(
+            current,
+            trimmed,
+            selection,
+            inst,
+          );
           const md = displayMarkdownToCanonical(displayMd);
           lastCanonicalMdRef.current = md;
           mentionTrustedRef.current = md;
@@ -326,7 +348,7 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             pendingMentionSelectionRef.current ??
             (inst.getSelection() as RichDocumentEditorSelection);
           pendingMentionSelectionRef.current = null;
-          const displayMd = insertMentionInlineAtSelection(base, selection, block);
+          const displayMd = insertMentionInlineAtSelection(base, selection, block, inst);
           const md = displayMarkdownToCanonical(displayMd);
           mentionTrustedRef.current = md;
           lastCanonicalMdRef.current = md;
@@ -416,6 +438,23 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
             syncMarkdownToParent(readToastMarkdown());
           });
           return;
+        } else if (command === 'underline') {
+          if (runWysiwygDocumentCommand(inst, 'underline')) {
+            syncMarkdownToParent(readToastMarkdown());
+          }
+          return;
+        } else if (command === 'align') {
+          const align = payload?.align as string | undefined;
+          const execName =
+            align === 'center'
+              ? 'justifyCenter'
+              : align === 'end' || align === 'right'
+                ? 'justifyRight'
+                : 'justifyLeft';
+          if (runWysiwygDocumentCommand(inst, execName)) {
+            syncMarkdownToParent(readToastMarkdown());
+          }
+          return;
         } else {
           inst.exec(command, payload);
         }
@@ -482,6 +521,7 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
             toastMd,
             selection,
+            inst,
           );
           if (removed === 0) return;
           const md = displayMarkdownToCanonical(stripped);
@@ -499,16 +539,45 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           pendingMentionSelectionRef.current ??
           (inst.getSelection() as RichDocumentEditorSelection);
         const toastMd = getEditorDisplayMarkdown();
-        const start = selectionStartOffset(toastMd, selection);
+        const start = markdownSelectionStartOffset(toastMd, selection, inst);
         const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
           toastMd,
           selection,
+          inst,
         );
         if (removed === 0) return null;
         const insertAt = start - removed;
         return {
           before: displayMarkdownToCanonical(stripped.slice(0, insertAt)),
           after: displayMarkdownToCanonical(stripped.slice(insertAt)),
+        };
+      },
+      splitMarkdownAtCursor: (): RichDocumentSlashCommandSplit | null => {
+        const inst = getInstance();
+        if (!inst) return null;
+        const selection =
+          pendingMentionSelectionRef.current ??
+          (inst.getSelection() as RichDocumentEditorSelection);
+        const toastMd = getEditorDisplayMarkdown();
+        const start = markdownSelectionStartOffset(toastMd, selection, inst);
+        return {
+          before: displayMarkdownToCanonical(toastMd.slice(0, start)),
+          after: displayMarkdownToCanonical(toastMd.slice(start)),
+        };
+      },
+      splitMarkdownForBlockInsert: (): RichDocumentSlashCommandSplit | null => {
+        const inst = getInstance();
+        if (!inst) return null;
+        const selection =
+          pendingMentionSelectionRef.current ??
+          (inst.getSelection() as RichDocumentEditorSelection);
+        pendingMentionSelectionRef.current = null;
+        const toastMd = getEditorDisplayMarkdown();
+        const offset = markdownSelectionStartOffset(toastMd, selection, inst);
+        const split = splitMarkdownAtOffset(toastMd, offset);
+        return {
+          before: displayMarkdownToCanonical(split.before),
+          after: displayMarkdownToCanonical(split.after),
         };
       },
     }),

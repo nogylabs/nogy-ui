@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'lucide-react';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 type Props = {
   open: boolean;
@@ -17,6 +18,8 @@ export default function WikiInsertLinkModal({ open, onClose, onInsert }: Props) 
       setUrl('');
     }
   }, [open]);
+
+  useCancelOnEscape(open, onClose);
 
   if (!open) return null;
 
