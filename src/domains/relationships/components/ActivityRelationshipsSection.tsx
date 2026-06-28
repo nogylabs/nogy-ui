@@ -324,7 +324,16 @@ function RelationshipList({
                 {item.key ? ' ' : ''}
                 {item.title}
               </span>
-              <span style={itemMetaStyle}>{item.workspaceName}</span>
+              <span style={itemMetaStyle}>
+                {item.workspaceName}
+                {item.relationType === 'BLOCKS' && item.requiredStatus?.length ? (
+                  <>
+                    {' · '}
+                    requires {item.requiredStatus.join(', ')}
+                    {item.blockerCurrentStatusKey ? ` (now ${item.blockerCurrentStatusKey})` : ''}
+                  </>
+                ) : null}
+              </span>
             </span>
             {item.isUpdatedSinceLink ? <UpdatedBadge /> : null}
           </button>
