@@ -1,10 +1,15 @@
-import { Outlet, NavLink } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, FolderTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails } from 'lucide-react';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
+import MobileAppBar from './MobileAppBar';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 
 export default function SettingsLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   const linkStyle = (isActive: boolean): React.CSSProperties => ({
     display: 'flex',
@@ -36,8 +41,9 @@ export default function SettingsLayout() {
   });
 
   return (
-    <div style={{ display: 'flex', height: '100vh' }}>
+    <div style={{ display: 'flex', height: '100dvh', minWidth: 0 }}>
       {/* Settings Sidebar */}
+      {!isMobileShell ? (
       <aside style={{ ...sidebarStyle, width: collapsed ? 64 : 260 }}>
         {/* Header with collapse button and branding */}
         <div style={{ padding: 12, borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -165,12 +171,22 @@ export default function SettingsLayout() {
             </NavLink>
           </div>
       </aside>
+      ) : null}
 
       {/* Right Side: Topbar + Main Content */}
-      <div style={{ display: 'grid', gridTemplateRows: '56px 1fr', flex: 1, overflow: 'hidden' }}>
-        <Topbar sidebarCollapsed={collapsed} />
+      <div style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', flex: 1, minWidth: 0, overflow: 'hidden' }}>
+        {isMobileShell ? (
+          <MobileAppBar
+            title="Settings"
+            onMenu={() => navigate('/home')}
+            menuLabel="Back to Home"
+            leadingIcon={<ArrowLeft size={22} />}
+          />
+        ) : (
+          <Topbar sidebarCollapsed={collapsed} />
+        )}
         
-        <main style={mainStyle}>
+        <main style={{ ...mainStyle, padding: isMobileShell ? 12 : 24 }}>
           <Outlet />
         </main>
       </div>
@@ -197,8 +213,8 @@ const sectionTitleStyle: React.CSSProperties = {
 };
 
 const mainStyle: React.CSSProperties = {
-  overflowY: 'auto',
-  padding: 24,
+  minWidth: 0,
+  overflow: 'auto',
   background: '#fff',
 };
 

@@ -30,6 +30,8 @@ import {
   isColumnExceeded,
   createDndHandlers,
 } from '../lib/kanban-dnd';
+import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
+import { DETAIL_SPLIT_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -83,8 +85,6 @@ type Board = {
   columns: BoardColumn[];
 };
 
-const SPLIT_PANEL_MIN_WIDTH_PX = 960;
-
 export default function KanbanBoard() {
   const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
   const navigate = useNavigate();
@@ -110,17 +110,7 @@ export default function KanbanBoard() {
   const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
   const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
   const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
-  const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
-    const onChange = () => setUseSplitDetailPanel(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+  const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })

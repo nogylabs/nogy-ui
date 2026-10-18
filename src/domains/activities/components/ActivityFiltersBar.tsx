@@ -17,6 +17,8 @@ export type ActivityFiltersBarProps = {
   reporterIds: string;
   typeKeys: string;
   statusKeys: string;
+  statusCategories?: string;
+  presentation?: 'inline' | 'sheet';
   onUpdate: (updates: Partial<Record<keyof SearchUrlState, string | null>>) => void;
   workspaces: WorkspaceSelectorOption[];
   users: UserSelectorOption[];
@@ -36,6 +38,8 @@ export default function ActivityFiltersBar({
   reporterIds,
   typeKeys,
   statusKeys,
+  statusCategories = '',
+  presentation = 'inline',
   onUpdate,
   workspaces,
   users,
@@ -46,10 +50,23 @@ export default function ActivityFiltersBar({
   csv,
   showMyselfFilterOption = false,
 }: ActivityFiltersBarProps) {
-  const gridCols = mode === 'global' ? 'repeat(6, minmax(160px, 1fr))' : 'repeat(5, minmax(160px, 1fr))';
+  const gridCols =
+    presentation === 'sheet' ? 'minmax(0, 1fr)' : mode === 'global' ? 'repeat(6, minmax(160px, 1fr))' : 'repeat(5, minmax(160px, 1fr))';
+  const activeCategories = statusCategories
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
 
   return (
-    <div style={filtersRowStyle}>
+    <div style={presentation === 'sheet' ? sheetRowStyle : filtersRowStyle}>
+      {activeCategories.length > 0 ? (
+        <div style={categoryNoticeStyle}>
+          <span>Category: {activeCategories.join(', ')}</span>
+          <button type="button" onClick={() => onUpdate({ statusCategories: null, cursor: null })} style={clearCategoryStyle}>
+            Clear
+          </button>
+        </div>
+      ) : null}
       <div style={{ ...filtersGridStyle, gridTemplateColumns: gridCols }}>
         <div>
           <div style={filterLabelStyle}>Search</div>
@@ -126,7 +143,7 @@ export default function ActivityFiltersBar({
           <StatusTagSelector
             statuses={statuses}
             value={parseCsv(statusKeys)}
-            onChange={(val) => onUpdate({ statusKeys: csv(val), cursor: null })}
+            onChange={(val) => onUpdate({ statusKeys: csv(val), statusCategories: null, cursor: null })}
             placeholder={optionsLoading ? 'Loading…' : 'Any status'}
             multiple
             allowClear
@@ -154,6 +171,33 @@ const filterLabelStyle: CSSProperties = {
   fontWeight: 800,
   color: '#475467',
   marginBottom: 6,
+};
+
+const sheetRowStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  padding: 16,
+  background: '#fff',
+};
+
+const categoryNoticeStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+  color: '#344054',
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+const clearCategoryStyle: CSSProperties = {
+  border: 0,
+  background: 'transparent',
+  color: '#344054',
+  fontSize: 13,
+  fontWeight: 700,
+  cursor: 'pointer',
 };
 
 const searchInputFluidStyle: CSSProperties = {

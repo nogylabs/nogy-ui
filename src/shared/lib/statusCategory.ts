@@ -29,6 +29,14 @@ export function normalizeStatusCategory(input: string | null | undefined): Opera
   return 'IN_PROGRESS';
 }
 
+/** Mobile category chips and the activity-card status badge. 20% smaller than the original toolbar chips. */
+export const MOBILE_STATUS_CHIP = {
+  minHeight: 26,
+  padding: '5px 8px',
+  fontSize: 10,
+  fontWeight: 700,
+} as const;
+
 export function statusColorStyles(color: StatusLabelColorKey): { background: string; text: string } {
   // Match NoGiraSample badge palette (bg-100, text-700, border-300 equivalents)
   if (color === 'gray') return { background: '#F3F4F6', text: '#374151' };

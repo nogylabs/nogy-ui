@@ -11,6 +11,12 @@ import {
   reorderActivities,
 } from '../lib/activity-list-actions';
 import ActivityFiltersBar from '../components/ActivityFiltersBar';
+import CreateActivityModal from '../components/CreateActivityModal';
+import MobileActivityCreateFab from '../components/MobileActivityCreateFab';
+import MobileActivityList from '../components/MobileActivityList';
+import MobileActivityToolbar from '../components/MobileActivityToolbar';
+import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
+import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import type { StatusTagOption } from '../../../shared/components/StatusTagSelector';
@@ -19,6 +25,8 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showToast } from '../../../shared/components/toast';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 
 type Activity = {
   id: string;
@@ -28,6 +36,8 @@ type Activity = {
   description?: string | null;
   rank?: string | null;
   parentId?: string | null;
+  parent?: { id?: string; key?: string; summary?: string | null } | null;
+  priority?: { key: string; label: string; color: string | null } | null;
   activityTypeLevel?: number | null;
   /** Hierarchy rendering helpers (computed client-side) */
   treeDepth?: number;
@@ -68,8 +78,6 @@ type FieldDefinition = {
   isSystem: boolean;
 };
 
-const SPLIT_PANEL_MIN_WIDTH_PX = 960;
-
 export default function ActivitiesList() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
@@ -87,12 +95,15 @@ export default function ActivitiesList() {
       .filter(Boolean);
   }
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [filterUsers, setFilterUsers] = useState<UserSelectorOption[]>([]);
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<StatusTagOption[]>([]);
+  const [workspaceName, setWorkspaceName] = useState('');
 
-  const { q, assigneeIds, reporterIds, typeKeys, statusKeys, workspaceIds: filterWorkspaceIds } = filterUrl;
+  const { q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, workspaceIds: filterWorkspaceIds } = filterUrl;
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
@@ -117,15 +128,19 @@ export default function ActivitiesList() {
           users: UserSelectorOption[];
           types: ActivityTypeTagOption[];
           statuses: StatusTagOption[];
+          workspaces?: Array<{ id: string; name: string }>;
         };
         setFilterUsers(Array.isArray(data.users) ? data.users : []);
         setFilterTypes(Array.isArray(data.types) ? data.types : []);
         setFilterStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+        const named = (data.workspaces || []).find((workspace) => workspace.id === workspaceId);
+        setWorkspaceName(named?.name || '');
       } catch (e) {
         console.error(e);
         setFilterUsers([]);
         setFilterTypes([]);
         setFilterStatuses([]);
+        setWorkspaceName('');
       } finally {
         setOptionsLoading(false);
       }
@@ -173,29 +188,20 @@ export default function ActivitiesList() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
-  const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
-  );
+  const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   // NG-095 Critical 4: filters or workspace change clears selection (not pagination offset).
   useEffect(() => {
     setSelectedActivities(new Set());
     setOffset(0);
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   useEffect(() => {
     setFetchAttempted(false);
     setRootRows([]);
     setLazyChildrenByParentId(new Map());
   }, [workspaceId]);
-
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
-    const onChange = () => setUseSplitDetailPanel(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
 
   const debounceActivitiesRef = useRef<number | null>(null);
   const prevWorkspaceForFetch = useRef<string | undefined>(undefined);
@@ -224,7 +230,7 @@ export default function ActivitiesList() {
       if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams]);
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, offset, searchParams, isMobileShell]);
 
   const prevHighlightParamRef = useRef<string | null>(null);
   useEffect(() => {
@@ -312,7 +318,7 @@ export default function ActivitiesList() {
         setHasScheme(!!schemesData.screenScheme);
       }
 
-      const listMode = hierarchyDisabled ? 'flat' : 'roots';
+      const listMode = isMobileShell || hierarchyDisabled ? 'flat' : 'roots';
       let pageOffset = offset;
       const highlightInUrl = searchParams.get('highlight');
 
@@ -324,6 +330,7 @@ export default function ActivitiesList() {
         if (reporterIds) alignQs.set('reporterIds', reporterIds);
         if (typeKeys) alignQs.set('typeKeys', typeKeys);
         if (statusKeys) alignQs.set('statusKeys', statusKeys);
+        if (statusCategories) alignQs.set('statusCategories', statusCategories);
         const ar = await fetch(
           `${baseApi}/api/workspaces/${workspaceId}/activities/highlight-offset?${alignQs.toString()}`,
           { credentials: 'include', headers },
@@ -346,6 +353,7 @@ export default function ActivitiesList() {
       if (reporterIds) qs.set('reporterIds', reporterIds);
       if (typeKeys) qs.set('typeKeys', typeKeys);
       if (statusKeys) qs.set('statusKeys', statusKeys);
+      if (statusCategories) qs.set('statusCategories', statusCategories);
 
       const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
         credentials: 'include',
@@ -692,7 +700,106 @@ export default function ActivitiesList() {
   const showDetail = Boolean(detailActivityId);
   const showSplitPanel = useSplitDetailPanel && showDetail;
 
-  const listMain = (
+  const activeFilterCount = [assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories].filter(Boolean).length;
+  const mobileCards: MobileActivityCardModel[] = rootRows.map((activity) => ({
+    id: activity.id,
+    key: activity.key,
+    summary: activity.summary,
+    description: activity.description,
+    createdAt: activity.createdAt,
+    parent: activity.parent,
+    workspace: workspaceId && workspaceName ? { id: workspaceId, name: workspaceName } : undefined,
+    currentStatus: activity.currentStatus,
+    assignee: activity.assignee,
+    priority: activity.priority,
+  }));
+  const hasMobileFilters = Boolean(q || activeFilterCount);
+
+  const listMain = isMobileShell ? (
+    <>
+      <MobileActivityToolbar
+        q={q}
+        statusCategories={statusCategories}
+        activeFilterCount={activeFilterCount}
+        onUpdate={updateFilterUrl}
+        onOpenFilters={() => setFiltersOpen(true)}
+      />
+      {listLoading && rootRows.length === 0 ? (
+        <div style={{ padding: 32, textAlign: 'center', color: '#667085' }}>Loading activities…</div>
+      ) : (
+        <MobileActivityList
+          items={mobileCards}
+          loading={listLoading}
+          emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
+          emptyMessage={
+            hasMobileFilters ? 'Try adjusting filters or clear the search query.' : 'Create an activity to get started.'
+          }
+          showWorkspace
+          highlightedId={highlightedActivityId}
+          pageLabel={`Showing ${startIndex} - ${endIndex} of ${total}`}
+          canPrev={offset > 0}
+          canNext={offset + limit < total}
+          onPrev={handlePrevPage}
+          onNext={handleNextPage}
+          onOpen={(activity) => navigate(`/workspaces/${workspaceId}/activities/${activity.key}`)}
+        />
+      )}
+      <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
+      <MobileActivityFilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        mode="workspace"
+        workspaceId={workspaceId}
+        values={{
+          q,
+          workspaceIds: filterWorkspaceIds,
+          assigneeIds,
+          reporterIds,
+          typeKeys,
+          statusKeys,
+          statusCategories,
+        }}
+        onApply={(draft) =>
+          updateFilterUrl({
+            q: draft.q || null,
+            workspaceIds: draft.workspaceIds || null,
+            assigneeIds: draft.assigneeIds || null,
+            reporterIds: draft.reporterIds || null,
+            typeKeys: draft.typeKeys || null,
+            statusKeys: draft.statusKeys || null,
+            statusCategories: draft.statusCategories || null,
+            cursor: null,
+          })
+        }
+        workspaces={[]}
+        users={filterUsers}
+        types={filterTypes}
+        statuses={filterStatuses}
+        optionsLoading={optionsLoading}
+        parseCsv={parseCsv}
+        csv={csv}
+        showMyselfFilterOption
+      />
+      <CreateActivityModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        defaultWorkspaceId={workspaceId}
+        onSuccess={(payload) => {
+          setCreateOpen(false);
+          navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
+          showToast({
+            variant: 'green',
+            rich: true,
+            icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
+            title: `${payload.key} created`,
+            subtitle: payload.summary,
+            reporter: payload.reporter,
+            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+          });
+        }}
+      />
+    </>
+  ) : (
     <>
       {/* Header with actions */}
       <div style={headerStyle}>
@@ -755,6 +862,7 @@ export default function ActivitiesList() {
         reporterIds={reporterIds}
         typeKeys={typeKeys}
         statusKeys={statusKeys}
+        statusCategories={statusCategories}
         onUpdate={updateFilterUrl}
         workspaces={[]}
         users={filterUsers}
@@ -774,10 +882,10 @@ export default function ActivitiesList() {
         <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center' }}>
           <ListTodo size={48} style={{ color: '#D0D5DD', marginBottom: 16 }} />
           <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, color: '#111827' }}>
-            {q || assigneeIds || reporterIds || typeKeys || statusKeys ? 'No matching activities' : 'No activities yet'}
+            {q || assigneeIds || reporterIds || typeKeys || statusKeys || statusCategories ? 'No matching activities' : 'No activities yet'}
           </h3>
           <p style={{ color: '#667085', fontSize: 14 }}>
-            {q || assigneeIds || reporterIds || typeKeys || statusKeys
+            {q || assigneeIds || reporterIds || typeKeys || statusKeys || statusCategories
               ? 'Try adjusting filters or clear the search query.'
               : 'Create your first activity using the "+ Create" button in the top bar.'}
           </p>

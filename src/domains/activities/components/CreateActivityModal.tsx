@@ -3,6 +3,8 @@ import * as LucideIcons from 'lucide-react';
 import { useActivityForm, type CreateActivitySuccessPayload } from '../hooks/useActivityForm';
 import type { ScreenField } from '../hooks/useActivityForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import ActivityTypeSelector from './ActivityTypeSelector';
 import UserSelector from '../../../shared/components/UserSelector';
 
@@ -60,6 +62,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
     };
   }, [parentOpen, parentQuery, base, token, form.selectedWorkspaceId, form.selectedTypeId]);
 
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   const selectedParent = useMemo(() => {
     if (!form.parentId) return null;
     return parentItems.find((i) => i.id === form.parentId) || null;
@@ -263,8 +266,8 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
   if (!open) return null;
 
   return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+    <div style={{ ...overlayStyle, ...(isMobileShell ? mobileOverlayStyle : null) }} onClick={onClose}>
+      <div style={{ ...modalStyle, ...(isMobileShell ? mobileModalStyle : null) }} onClick={(e) => e.stopPropagation()}>
         <div style={modalHeaderStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600 }}>Create Activity</h3>
           <button onClick={onClose} style={closeBtnStyle}>
@@ -464,7 +467,9 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
 }
 
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+const mobileOverlayStyle: React.CSSProperties = { alignItems: 'stretch', justifyContent: 'stretch' };
 const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, width: '90%', maxWidth: 600, maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' };
+const mobileModalStyle: React.CSSProperties = { width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', borderRadius: 0 };
 const modalHeaderStyle: React.CSSProperties = { padding: '20px 24px', borderBottom: '1px solid #EAECF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
 const modalBodyStyle: React.CSSProperties = { padding: '24px', overflowY: 'auto', flex: 1 };
 const modalFooterStyle: React.CSSProperties = { padding: '16px 24px', borderTop: '1px solid #EAECF0', display: 'flex', gap: 12, justifyContent: 'flex-end' };

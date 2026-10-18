@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
@@ -12,11 +13,21 @@ import type { StatusTagOption } from '../../../shared/components/StatusTagSelect
 import type { ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
 import ActivityFiltersBar from '../components/ActivityFiltersBar';
+import CreateActivityModal from '../components/CreateActivityModal';
+import MobileActivityCreateFab from '../components/MobileActivityCreateFab';
+import MobileActivityList from '../components/MobileActivityList';
+import MobileActivityToolbar from '../components/MobileActivityToolbar';
+import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
+import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
+import { showToast } from '../../../shared/components/toast';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 
 export default function Search() {
+  const navigate = useNavigate();
   const { state: url, update: updateUrl } = useSearchUrlState();
 
   // Pure helpers should be function declarations (hoisted) to avoid TDZ in prod bundles.
@@ -53,6 +64,8 @@ export default function Search() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Updated']);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
@@ -64,7 +77,7 @@ export default function Search() {
   const debounceRef = useRef<number | null>(null);
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
-  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys } = url;
+  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   const queryUrl = useMemo(() => {
@@ -78,8 +91,9 @@ export default function Search() {
     if (reporterIds) url.searchParams.set('reporterIds', reporterIds);
     if (typeKeys) url.searchParams.set('typeKeys', typeKeys);
     if (statusKeys) url.searchParams.set('statusKeys', statusKeys);
+    if (statusCategories) url.searchParams.set('statusCategories', statusCategories);
     return url.toString();
-  }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   const optionsUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search/options`);
@@ -124,12 +138,12 @@ export default function Search() {
     setCursorBackStack([]);
     nextPageCacheRef.current = {};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   // NG-095 Critical 4: clear selection when filters change — not on cursor-only paging; not on sort-only change.
   useEffect(() => {
     setSelectedIds([]);
-  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys]);
+  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   const fetchItems = (immediate: boolean) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
@@ -255,8 +269,8 @@ export default function Search() {
       .catch(() => {});
   }, [nextCursor, loading, queryUrl]);
 
-  const SPLIT_PANEL_MIN_WIDTH_PX = 960;
-  const useSplitPanel = typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX;
+  const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   const showRightPanel = useSplitPanel && Boolean(selectedActivityId);
 
   const pageIndex = cursorBackStack.length + 1;
@@ -274,8 +288,103 @@ export default function Search() {
       reporterIds: null,
       typeKeys: null,
       statusKeys: null,
+      statusCategories: null,
       cursor: null,
     });
+
+  const activeFilterCount = [workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories].filter(Boolean).length;
+  const mobileCards: MobileActivityCardModel[] = items.map((activity) => ({
+    id: activity.id,
+    key: activity.key,
+    summary: activity.summary,
+    description: activity.description,
+    createdAt: activity.createdAt,
+    workspace: activity.workspace,
+    parent: activity.parent,
+    currentStatus: activity.currentStatus,
+    assignee: activity.assignee,
+    priority: activity.priority,
+  }));
+  const hasMobileFilters = Boolean(q || activeFilterCount);
+
+  if (isMobileShell) {
+    return (
+      <div style={mobilePageStyle}>
+        <MobileActivityToolbar
+          q={q}
+          statusCategories={statusCategories}
+          activeFilterCount={activeFilterCount}
+          onUpdate={updateUrl}
+          onOpenFilters={() => setFiltersOpen(true)}
+        />
+        <MobileActivityList
+          items={mobileCards}
+          loading={loading}
+          error={error}
+          emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
+          emptyMessage={hasMobileFilters ? 'Try adjusting filters or clear the search query.' : 'Create an activity to get started.'}
+          showWorkspace
+          pageLabel={
+            typeof totalCount === 'number'
+              ? `${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} of ${totalCount.toLocaleString()}`
+              : 'Activities'
+          }
+          canPrev={cursorBackStack.length > 0}
+          canNext={Boolean(nextCursor)}
+          onPrev={handlePrevPage}
+          onNext={handleNextPage}
+          onOpen={(activity) => {
+            if (!activity.workspace?.id) return;
+            navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
+          }}
+        />
+        <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
+        <MobileActivityFilterSheet
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          mode="global"
+          values={{ q, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories }}
+          onApply={(draft) =>
+            updateUrl({
+              q: draft.q || null,
+              workspaceIds: draft.workspaceIds || null,
+              assigneeIds: draft.assigneeIds || null,
+              reporterIds: draft.reporterIds || null,
+              typeKeys: draft.typeKeys || null,
+              statusKeys: draft.statusKeys || null,
+              statusCategories: draft.statusCategories || null,
+              cursor: null,
+            })
+          }
+          workspaces={workspaces}
+          users={users}
+          types={types}
+          statuses={statuses}
+          optionsLoading={optionsLoading}
+          parseCsv={parseCsv}
+          csv={csv}
+          showMyselfFilterOption
+        />
+        <CreateActivityModal
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onSuccess={(payload) => {
+            setCreateOpen(false);
+            navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
+            showToast({
+              variant: 'green',
+              rich: true,
+              icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
+              title: `${payload.key} created`,
+              subtitle: payload.summary,
+              reporter: payload.reporter,
+              navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+            });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={pageStyle}>
@@ -360,6 +469,7 @@ export default function Search() {
         reporterIds={reporterIds}
         typeKeys={typeKeys}
         statusKeys={statusKeys}
+        statusCategories={statusCategories}
         onUpdate={updateUrl}
         workspaces={workspaces}
         users={users}
@@ -452,12 +562,22 @@ type Activity = {
   id: string;
   key: string;
   summary: string;
+  description?: string | null;
+  createdAt?: string;
   updatedAt: string;
   workspace?: { id: string; slug: string; name: string };
+  parent?: { id?: string; key?: string; summary?: string | null } | null;
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
-  reporter: { id: string; email: string; fullName?: string };
-  assignee?: { id: string; email: string; fullName?: string } | null;
+  reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
+  assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
+  priority?: { key: string; label: string; color: string | null } | null;
+};
+
+const mobilePageStyle: React.CSSProperties = {
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
 };
 
 const pageStyle: React.CSSProperties = {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderClock, FolderCode, FolderDot, FolderGit2, FolderRoot, Folders, X } from 'lucide-react';
+import ResponsiveSheet from './ResponsiveSheet';
 
 export type WorkspaceSelectorAllowedTypes = 'PORTFOLIO' | 'DEVELOPMENT' | 'ANY';
 
@@ -20,6 +21,8 @@ type WorkspaceSelectorPropsSingle = {
   multiple?: false;
   maxResults?: number;
   allowedTypes?: WorkspaceSelectorAllowedTypes;
+  presentation?: 'dropdown' | 'sheet';
+  sheetTitle?: string;
 };
 
 type WorkspaceSelectorPropsMulti = {
@@ -32,6 +35,8 @@ type WorkspaceSelectorPropsMulti = {
   multiple: true;
   maxResults?: number;
   allowedTypes?: WorkspaceSelectorAllowedTypes;
+  presentation?: 'dropdown' | 'sheet';
+  sheetTitle?: string;
 };
 
 type WorkspaceSelectorProps = WorkspaceSelectorPropsSingle | WorkspaceSelectorPropsMulti;
@@ -63,6 +68,8 @@ export default function WorkspaceSelector({
   multiple = false,
   maxResults = 8,
   allowedTypes = 'ANY',
+  presentation = 'dropdown',
+  sheetTitle = 'Select workspace',
 }: WorkspaceSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -91,6 +98,7 @@ export default function WorkspaceSelector({
   }, [filteredWorkspacesByType, query, maxResults]);
 
   useEffect(() => {
+    if (presentation === 'sheet') return;
     const onOutsideClick = (event: MouseEvent) => {
       if (!wrapperRef.current) return;
       if (!wrapperRef.current.contains(event.target as Node)) {
@@ -99,13 +107,14 @@ export default function WorkspaceSelector({
     };
     document.addEventListener('mousedown', onOutsideClick);
     return () => document.removeEventListener('mousedown', onOutsideClick);
-  }, []);
+  }, [presentation]);
 
   const clearSelection = () => {
     if (disabled || !allowClear) return;
     if (multiple) (onChange as WorkspaceSelectorPropsMulti['onChange'])([]);
     else (onChange as WorkspaceSelectorPropsSingle['onChange'])(null);
     setQuery('');
+    if (!multiple) setOpen(false);
   };
 
   const toggleMultiWorkspace = (workspaceId: string) => {
@@ -126,9 +135,49 @@ export default function WorkspaceSelector({
 
   const labelFor = (w: WorkspaceSelectorOption) => w.name || w.slug || w.id;
 
+  const optionsContent = (
+    <>
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search by key or name..."
+        style={presentation === 'sheet' ? sheetSearchStyle : searchStyle}
+        autoFocus
+      />
+      <div style={presentation === 'sheet' ? sheetListStyle : listStyle}>
+        {filtered.map((w) => {
+          const selected = multiple ? selectedIds.includes(w.id) : w.id === selectedSingleId;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              onClick={() => (multiple ? toggleMultiWorkspace(w.id) : selectSingleWorkspace(w.id))}
+              style={{
+                ...itemStyle,
+                ...(presentation === 'sheet' ? sheetItemStyle : null),
+                ...(selected ? selectedItemStyle : null),
+              }}
+            >
+              <span style={itemIconStyle}>{getWorkspaceTypeIcon(w.type, 16)}</span>
+              <div style={itemTextWrapStyle}>
+                <span style={{ fontSize: 13, color: '#111827', fontWeight: 600 }}>{w.name}</span>
+                <span style={{ fontSize: 12, color: '#667085', fontFamily: 'monospace' }}>{w.slug}</span>
+              </div>
+            </button>
+          );
+        })}
+        {filtered.length === 0 ? <div style={emptyStyle}>No workspaces found</div> : null}
+      </div>
+    </>
+  );
+
   return (
     <div ref={wrapperRef} style={containerStyle}>
       <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         style={{
           ...controlStyle,
           ...(disabled ? disabledControlStyle : null),
@@ -136,6 +185,14 @@ export default function WorkspaceSelector({
         onClick={() => {
           if (disabled) return;
           setOpen((current) => !current);
+        }}
+        onKeyDown={(event) => {
+          if (disabled) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setOpen((current) => !current);
+          }
+          if (event.key === 'Escape') setOpen(false);
         }}
       >
         {!multiple ? (
@@ -182,40 +239,25 @@ export default function WorkspaceSelector({
         )}
       </div>
 
-      {open && !disabled && (
+      {open && !disabled && presentation === 'dropdown' && (
         <div style={dropdownStyle}>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by key or name..."
-            style={searchStyle}
-            autoFocus
-          />
-          <div style={listStyle}>
-            {filtered.map((w) => {
-              const selected = multiple ? selectedIds.includes(w.id) : w.id === selectedSingleId;
-              return (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => (multiple ? toggleMultiWorkspace(w.id) : selectSingleWorkspace(w.id))}
-                  style={{
-                    ...itemStyle,
-                    ...(selected ? selectedItemStyle : null),
-                  }}
-                >
-                  <span style={itemIconStyle}>{getWorkspaceTypeIcon(w.type, 16)}</span>
-                  <div style={itemTextWrapStyle}>
-                    <span style={{ fontSize: 13, color: '#111827', fontWeight: 600 }}>{w.name}</span>
-                    <span style={{ fontSize: 12, color: '#667085', fontFamily: 'monospace' }}>{w.slug}</span>
-                  </div>
-                </button>
-              );
-            })}
-            {filtered.length === 0 ? <div style={emptyStyle}>No workspaces found</div> : null}
-          </div>
+          {optionsContent}
         </div>
       )}
+
+      {presentation === 'sheet' ? (
+        <ResponsiveSheet
+          open={open && !disabled}
+          onClose={() => {
+            setOpen(false);
+            setQuery('');
+          }}
+          title={sheetTitle}
+          zIndex={1200}
+        >
+          {optionsContent}
+        </ResponsiveSheet>
+      ) : null}
     </div>
   );
 }
@@ -348,6 +390,21 @@ const listStyle: React.CSSProperties = {
   overflowY: 'auto',
 };
 
+const sheetSearchStyle: React.CSSProperties = {
+  width: 'calc(100% - 32px)',
+  margin: 16,
+  border: '1px solid #D0D5DD',
+  borderRadius: 8,
+  outline: 'none',
+  fontSize: 16,
+  padding: '12px 14px',
+};
+
+const sheetListStyle: React.CSSProperties = {
+  overflowY: 'auto',
+  padding: '0 16px 16px',
+};
+
 const itemStyle: React.CSSProperties = {
   width: '100%',
   textAlign: 'left',
@@ -359,6 +416,13 @@ const itemStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
+};
+
+const sheetItemStyle: React.CSSProperties = {
+  minHeight: 52,
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  marginBottom: 8,
 };
 
 const selectedItemStyle: React.CSSProperties = {
