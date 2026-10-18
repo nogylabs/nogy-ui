@@ -563,6 +563,7 @@ export default function WikiPageEditor({
           {editTab === 'editor' && (
             <WikiFormatToolbar
               editorRef={editorHandleRef}
+              onInsertSeparator={() => editorHandleRef.current?.insertSeparatorBlock()}
               onInsertTable={() => setTableModalOpen(true)}
               onInsertLink={() => setLinkModalOpen(true)}
               onInsertImage={() => {

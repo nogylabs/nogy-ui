@@ -1,5 +1,7 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { autosizeTextarea } from '../../../shared/lib/autosize-textarea';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
+import { splitMarkdownAtOffset } from '../../../shared/rich-document/editor/block-insert-split';
 import type { WikiEditorHandle } from './WikiEditor';
 
 type Props = {
@@ -31,6 +33,7 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
   const [markdown, setMarkdownState] = useState(initialMarkdown);
   const markdownRef = useRef(initialMarkdown);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pendingCaretRef = useRef<number | null>(null);
 
   const setMarkdown = (next: string) => {
     markdownRef.current = next;
@@ -42,6 +45,10 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
     markdownRef.current = initialMarkdown;
     setMarkdownState(initialMarkdown);
   }, [initialMarkdown]);
+
+  useLayoutEffect(() => {
+    autosizeTextarea(textareaRef.current);
+  }, [markdown, initialMarkdown]);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -79,7 +86,10 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
       );
       setMarkdown(next);
     },
-    saveMentionInsertSelection: () => undefined,
+    saveMentionInsertSelection: () => {
+      pendingCaretRef.current =
+        textareaRef.current?.selectionStart ?? markdownRef.current.length;
+    },
     exec: () => undefined,
     focus: () => textareaRef.current?.focus(),
     patchImageFromElement: (
@@ -118,6 +128,24 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
         before: markdownRef.current.slice(0, match.index),
         after: markdownRef.current.slice(caret),
       };
+    },
+    splitMarkdownAtCursor: () => {
+      const textarea = textareaRef.current;
+      const caret =
+        pendingCaretRef.current ??
+        textarea?.selectionStart ??
+        markdownRef.current.length;
+      pendingCaretRef.current = null;
+      return splitMarkdownAtOffset(markdownRef.current, caret);
+    },
+    splitMarkdownForBlockInsert: () => {
+      const textarea = textareaRef.current;
+      const caret =
+        pendingCaretRef.current ??
+        textarea?.selectionStart ??
+        markdownRef.current.length;
+      pendingCaretRef.current = null;
+      return splitMarkdownAtOffset(markdownRef.current, caret);
     },
   }));
 

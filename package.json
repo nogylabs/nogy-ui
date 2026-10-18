@@ -9,7 +9,7 @@
     "start": "serve -s dist -l ${PORT:-3001}",
     "lint": "eslint src/ --ext .ts,.tsx --max-warnings 0",
     "test": "npm run test:wiki-blocks",
-    "test:wiki-blocks": "tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r1.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r2.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r3.test.ts"
+    "test:wiki-blocks": "tsx src/shared/rich-document/editor/__tests__/editor-selection-offset.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r1.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r2.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-roundtrip-r3.test.ts && tsx src/domains/wiki/blocks/__tests__/wiki-block-split-offset.test.ts && tsx src/domains/wiki/utils/__tests__/wiki-separator-canonicalize.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

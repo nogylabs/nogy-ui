@@ -2,6 +2,7 @@ import type { SlashCommandOption } from '../../../shared/rich-document/slash/sla
 
 /** Slash / toolbar insert commands for wiki editor (NG-721). */
 export const WIKI_INSERT_COMMANDS: SlashCommandOption[] = [
+  { id: 'separator', label: 'Separator', description: 'Insert a horizontal rule (---)' },
   { id: 'image', label: 'Image', description: 'Insert an image from attachments or URL' },
   { id: 'mermaid', label: 'Mermaid', description: 'Insert a Mermaid diagram' },
   { id: 'activity', label: 'Activity', description: 'Embed activity card (Reference link)' },
@@ -25,6 +26,8 @@ export function isWikiModalInsertCommand(id: string): boolean {
 /** Markdown snippet inserted at caret (macros + callouts). */
 export function wikiInsertMarkdownForCommand(id: string): string | null {
   switch (id) {
+    case 'separator':
+      return '\n\n---\n\n';
     case 'toc':
       return '\n\n{{toc}}\n\n';
     case 'child-pages':

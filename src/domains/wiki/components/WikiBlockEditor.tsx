@@ -21,9 +21,11 @@ import {
   parseWikiAttachmentIdFromSrc,
   toWikiStoredImageSrc,
 } from '../utils/wiki-image-markdown';
+import { normalizeWikiMarkdown } from '../utils/normalize-wiki-markdown';
 import '../styles/wiki-block-editor.css';
 
 export type WikiBlockEditorHandle = WikiEditorHandle & {
+  insertSeparatorBlock: () => void;
   getMacroBlock: (blockId: string) => MacroBlock | null;
   updateMacroBlock: (blockId: string, patch: Partial<MacroBlock>) => void;
   getDiagramBlock: (blockId: string) => Extract<WikiBlock, { type: 'diagram' }> | null;
@@ -181,12 +183,20 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
   };
 
   const insertBlocksAtActiveBoundary = (insertion: WikiBlock[]) => {
-    const split = activeTextEditorRef.current?.splitMarkdownAtSlashCommand();
+    activeTextEditorRef.current?.saveMentionInsertSelection();
+    const split = activeTextEditorRef.current?.splitMarkdownForBlockInsert();
     const synced = syncActiveTextBlock();
     const activeIndex = synced.findIndex((block) => block.id === activeBlockId);
-    const insertAt = activeIndex >= 0 ? activeIndex + 1 : synced.length;
-    if (!split || activeIndex < 0) {
-      emitBlocks([...synced.slice(0, insertAt), ...insertion, ...synced.slice(insertAt)]);
+    if (activeIndex < 0) {
+      emitBlocks([...synced, ...insertion]);
+      return;
+    }
+    if (!split) {
+      emitBlocks([
+        ...synced.slice(0, activeIndex + 1),
+        ...insertion,
+        ...synced.slice(activeIndex + 1),
+      ]);
       return;
     }
 
@@ -214,6 +224,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
       ...synced.slice(activeIndex + 1),
     ]);
     setActiveBlockId(afterBlock.id);
+    requestAnimationFrame(() => activeTextEditorRef.current?.focus());
   };
 
   useEffect(() => {
@@ -223,9 +234,13 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     setActiveBlockId(next.find((block) => block.type === 'text')?.id ?? '');
   }, [initialMarkdown]);
 
+  const insertSeparatorBlock = () => {
+    insertBlocksAtActiveBoundary([{ id: nextBlockId(), position: 0, type: 'separator' }]);
+  };
+
   useImperativeHandle(ref, () => ({
     getMarkdown: () => blocksToMarkdown(syncActiveTextBlock()),
-    getMarkdownForSave: () => blocksToMarkdown(syncActiveTextBlock()),
+    getMarkdownForSave: () => normalizeWikiMarkdown(blocksToMarkdown(syncActiveTextBlock())),
     flushMarkdownForTab: async () => {
       const activeMarkdown = await activeTextEditorRef.current?.flushMarkdownForTab();
       if (activeMarkdown !== undefined && activeBlockId) {
@@ -236,15 +251,16 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             : block
         );
         emitBlocks(nextBlocks);
-        return blocksToMarkdown(nextBlocks);
+        return normalizeWikiMarkdown(blocksToMarkdown(nextBlocks));
       }
-      return blocksToMarkdown(syncActiveTextBlock());
+      return normalizeWikiMarkdown(blocksToMarkdown(syncActiveTextBlock()));
     },
     setMarkdown: (markdown: string) => {
       const next = ensureBlocks(markdown);
       emitBlocks(next);
       setActiveBlockId(next.find((block) => block.type === 'text')?.id ?? '');
     },
+    insertSeparatorBlock,
     insertAtCursor: (text: string) => activeTextEditorRef.current?.insertAtCursor(text),
     insertRichImage: (params: {
       imageUrl: string;
@@ -336,6 +352,9 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     removeSlashCommandAtCaret: () => activeTextEditorRef.current?.removeSlashCommandAtCaret(),
     splitMarkdownAtSlashCommand: () =>
       activeTextEditorRef.current?.splitMarkdownAtSlashCommand() ?? null,
+    splitMarkdownAtCursor: () => activeTextEditorRef.current?.splitMarkdownAtCursor() ?? null,
+    splitMarkdownForBlockInsert: () =>
+      activeTextEditorRef.current?.splitMarkdownForBlockInsert() ?? null,
     getMacroBlock: (blockId: string) => {
       const block = blocksRef.current.find((item) => item.id === blockId);
       return block?.type === 'macro' ? block : null;
@@ -372,7 +391,10 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
               block.markdown.trim().startsWith('/') ||
               plainTextBlockIdsRef.current.has(block.id));
           return (
-            <div key={block.id} className="wiki-block wiki-text-block">
+            <div
+              key={block.id}
+              className={`wiki-block wiki-text-block${isActive ? ' is-editing' : ''}`}
+            >
               {usePlainTextEditor ? (
                 <WikiPlainTextBlock
                   key={block.id}

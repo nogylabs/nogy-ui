@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Table } from 'lucide-react';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 type Props = {
   open: boolean;
@@ -17,6 +18,8 @@ export default function WikiInsertTableModal({ open, onClose, onInsert }: Props)
       setCols('3');
     }
   }, [open]);
+
+  useCancelOnEscape(open, onClose);
 
   if (!open) return null;
 

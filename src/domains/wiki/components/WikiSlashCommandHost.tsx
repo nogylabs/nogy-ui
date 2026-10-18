@@ -6,7 +6,7 @@ import { createRelationship } from '../../relationships/api/relationships-api';
 import InsertActivityReferenceModal from '../../relationships/components/InsertActivityReferenceModal';
 import type { GlobalSearchActivityHit } from '../../search/api/global-search-api';
 import { showToast } from '../../../shared/components/toast';
-import type { WikiEditorHandle } from './WikiEditor';
+import type { WikiBlockEditorHandle } from './WikiBlockEditor';
 import {
   isWikiModalInsertCommand,
   WIKI_INSERT_COMMANDS,
@@ -15,7 +15,7 @@ import {
 
 type Props = {
   wikiPageId: string;
-  editorRef: React.RefObject<WikiEditorHandle | null>;
+  editorRef: React.RefObject<WikiBlockEditorHandle | null>;
   onOpenImageModal: () => void;
   onOpenMermaidModal: () => void;
   onRelationshipCreated?: () => void;
@@ -81,6 +81,11 @@ export function useWikiSlashCommands({
         openActivityModal();
         return;
       }
+      if (command.id === 'separator') {
+        closeSlash();
+        editorRef.current?.insertSeparatorBlock();
+        return;
+      }
       const snippet = wikiInsertMarkdownForCommand(command.id);
       if (snippet) {
         closeSlash();
@@ -95,6 +100,9 @@ export function useWikiSlashCommands({
     if (!ctx) {
       if (slashOpen) closeSlash();
       return;
+    }
+    if (!slashOpen) {
+      editorRef.current?.saveMentionInsertSelection();
     }
     setSlashOpen(true);
     setSlashFilter(ctx.filter);
