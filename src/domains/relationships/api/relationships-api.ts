@@ -35,6 +35,8 @@ export type RelationshipTarget = {
   activityTypeIcon?: string;
   activityTypeColor?: string;
   activityTypeName?: string;
+  requiredStatus?: string[];
+  blockerCurrentStatusKey?: string;
 };
 
 export type ActivityRelationships = {
