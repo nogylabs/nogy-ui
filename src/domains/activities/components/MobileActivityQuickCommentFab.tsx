@@ -15,7 +15,7 @@ export default function MobileActivityQuickCommentFab({ onClick }: Props) {
 
 const fabStyle: CSSProperties = {
   position: 'fixed',
-  right: 68,
+  right: 16,
   bottom: 'calc(16px + env(safe-area-inset-bottom))',
   zIndex: 30,
   width: 44,
@@ -25,8 +25,8 @@ const fabStyle: CSSProperties = {
   justifyContent: 'center',
   border: 0,
   borderRadius: 999,
-  background: '#FFFFFF',
-  color: '#111827',
+  background: '#1F2937',
+  color: '#FFFFFF',
   boxShadow: '0 10px 24px rgba(16, 24, 40, 0.24)',
   cursor: 'pointer',
 };

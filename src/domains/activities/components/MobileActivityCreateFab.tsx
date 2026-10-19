@@ -3,11 +3,12 @@ import { Plus } from 'lucide-react';
 
 type MobileActivityCreateFabProps = {
   onClick: () => void;
+  label?: string;
 };
 
-export default function MobileActivityCreateFab({ onClick }: MobileActivityCreateFabProps) {
+export default function MobileActivityCreateFab({ onClick, label = 'Create activity' }: MobileActivityCreateFabProps) {
   return (
-    <button type="button" aria-label="Create activity" onClick={onClick} style={fabStyle}>
+    <button type="button" aria-label={label} onClick={onClick} style={fabStyle}>
       <Plus size={20} />
     </button>
   );
@@ -15,7 +16,7 @@ export default function MobileActivityCreateFab({ onClick }: MobileActivityCreat
 
 const fabStyle: CSSProperties = {
   position: 'fixed',
-  right: 68,
+  right: 16,
   bottom: 'calc(16px + env(safe-area-inset-bottom))',
   zIndex: 30,
   width: 44,

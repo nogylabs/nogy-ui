@@ -1,12 +1,17 @@
+import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import { refreshCurrentUserFromServer, IDENTITY_USER_UPDATED_EVENT } from '../../../shared/lib/auth';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { showToast } from '../../../shared/components/toast';
+import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 import AccountSidebar from '../components/account/AccountSidebar';
 import ChangePasswordModal from '../components/account/ChangePasswordModal';
 import DeleteAccountModal from '../components/account/DeleteAccountModal';
+import MobileAccountLayout from '../components/account/MobileAccountLayout';
 import ModalShell from '../components/account/ModalShell';
 import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipTable';
 import PersonalAccessTokensSection from '../components/account/PersonalAccessTokensSection';
@@ -88,6 +93,7 @@ function directoryBadgeLabel(directoryType: string): string {
 }
 
 export default function ManageAccount() {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [workspaceRows, setWorkspaceRows] = useState<AccountWorkspaceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +106,7 @@ export default function ManageAccount() {
   const [draftTz, setDraftTz] = useState('UTC');
   const [draftAvatarFile, setDraftAvatarFile] = useState<File | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const isMobile = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   const fetchAccount = useCallback(async () => {
     try {
@@ -280,9 +287,10 @@ export default function ManageAccount() {
   };
 
   const pageStyle: CSSProperties = {
-    padding: '24px 32px',
+    padding: isMobile ? 0 : '24px 32px',
     height: '100%',
     overflow: 'auto',
+    background: isMobile ? '#F9FAFB' : undefined,
   };
 
   if (loading) {
@@ -333,6 +341,113 @@ export default function ManageAccount() {
       <ActionButton text="Upload" color="black" enabled={!avatarBusy && !!draftAvatarFile} onClick={() => void uploadAvatar()} />
     </div>
   );
+
+  const editorBodyStyle: CSSProperties = isMobile ? { padding: 16 } : {};
+  const editors = (
+    <>
+      {modal === 'name' && (
+        isMobile ? (
+          <ResponsiveSheet open title="Full name" placement="bottom" onClose={() => setModal(null)} footer={nameModalFooter}>
+            <div style={editorBodyStyle}>
+              <label style={labelStyle} htmlFor="acct-fullname">Full name</label>
+              <input id="acct-fullname" type="text" value={draftName} onChange={(e) => setDraftName(e.target.value)} style={inputStyle} autoFocus />
+            </div>
+          </ResponsiveSheet>
+        ) : (
+          <ModalShell title="Edit full name" onClose={() => setModal(null)} footer={nameModalFooter}>
+            <label style={labelStyle} htmlFor="acct-fullname">Full name</label>
+            <input id="acct-fullname" type="text" value={draftName} onChange={(e) => setDraftName(e.target.value)} style={inputStyle} autoFocus />
+          </ModalShell>
+        )
+      )}
+      {modal === 'timezone' && (
+        isMobile ? (
+          <ResponsiveSheet open title="Timezone" placement="bottom" onClose={() => setModal(null)} footer={tzModalFooter}>
+            <div style={editorBodyStyle}>
+              <label style={labelStyle} htmlFor="acct-tz">Timezone</label>
+              <select id="acct-tz" value={draftTz} onChange={(e) => setDraftTz(e.target.value)} style={inputStyle}>
+                {TIMEZONES.map((tz) => (
+                  <option key={tz} value={tz}>{tz}</option>
+                ))}
+              </select>
+            </div>
+          </ResponsiveSheet>
+        ) : (
+          <ModalShell title="Timezone" onClose={() => setModal(null)} footer={tzModalFooter}>
+            <label style={labelStyle} htmlFor="acct-tz">Timezone</label>
+            <select id="acct-tz" value={draftTz} onChange={(e) => setDraftTz(e.target.value)} style={inputStyle}>
+              {TIMEZONES.map((tz) => (
+                <option key={tz} value={tz}>{tz}</option>
+              ))}
+            </select>
+          </ModalShell>
+        )
+      )}
+      {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)} />}
+      {modal === 'delete-account' && <DeleteAccountModal onClose={() => setModal(null)} />}
+      {modal === 'avatar' && (
+        isMobile ? (
+          <ResponsiveSheet open title="Profile photo" placement="bottom" onClose={closeModal} footer={avatarModalFooter}>
+            <div style={editorBodyStyle}>
+              <p style={{ marginTop: 0, color: '#344054', fontSize: 14 }}>
+                Square images work best. JPEG, PNG, GIF, or WebP up to 5&nbsp;MB.
+              </p>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                style={{ marginTop: 8 }}
+                onChange={(e) => setDraftAvatarFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
+          </ResponsiveSheet>
+        ) : (
+          <ModalShell title="Profile photo" onClose={closeModal} footer={avatarModalFooter}>
+            <p style={{ marginTop: 0, color: '#344054', fontSize: 14 }}>
+              Square images work best. JPEG, PNG, GIF, or WebP up to 5&nbsp;MB.
+            </p>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              style={{ marginTop: 8 }}
+              onChange={(e) => setDraftAvatarFile(e.target.files?.[0] ?? null)}
+            />
+          </ModalShell>
+        )
+      )}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <div style={pageStyle}>
+        <MobileAccountLayout
+          fullName={displayName}
+          email={profile.email}
+          roleLabel={globalRoleLabel(profile.globalRole)}
+          directoryLabel={directoryBadgeLabel(profile.directoryType)}
+          memberSinceLabel={memberSince}
+          lastLoginLabel={lastLogin}
+          statusLabel={profile.emailVerified ? 'Active' : 'Pending'}
+          userId={profile.id}
+          avatarFileId={profile.avatarFileId}
+          timezone={profile.timezone || 'UTC'}
+          canDeleteAccount={Boolean(profile.canDeleteAccount)}
+          workspaceRows={workspaceRows}
+          onBack={() => {
+            if (window.history.length > 1) navigate(-1);
+            else navigate('/home/search');
+          }}
+          onClose={() => navigate('/home/search')}
+          onEditName={() => openModal('name')}
+          onChangePhoto={() => openModal('avatar')}
+          onChangePassword={() => openModal('password')}
+          onEditTimezone={() => openModal('timezone')}
+          onDeleteAccount={() => setModal('delete-account')}
+        />
+        {editors}
+      </div>
+    );
+  }
 
   return (
     <div style={pageStyle}>
@@ -476,55 +591,7 @@ export default function ManageAccount() {
           </main>
         </div>
       </div>
-
-      {modal === 'name' && (
-        <ModalShell title="Edit full name" onClose={() => setModal(null)} footer={nameModalFooter}>
-          <label style={labelStyle} htmlFor="acct-fullname">
-            Full name
-          </label>
-          <input
-            id="acct-fullname"
-            type="text"
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            style={inputStyle}
-            autoFocus
-          />
-        </ModalShell>
-      )}
-
-      {modal === 'timezone' && (
-        <ModalShell title="Timezone" onClose={() => setModal(null)} footer={tzModalFooter}>
-          <label style={labelStyle} htmlFor="acct-tz">
-            Timezone
-          </label>
-          <select id="acct-tz" value={draftTz} onChange={(e) => setDraftTz(e.target.value)} style={inputStyle}>
-            {TIMEZONES.map((tz) => (
-              <option key={tz} value={tz}>
-                {tz}
-              </option>
-            ))}
-          </select>
-        </ModalShell>
-      )}
-
-      {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)} />}
-
-      {modal === 'delete-account' && <DeleteAccountModal onClose={() => setModal(null)} />}
-
-      {modal === 'avatar' && (
-        <ModalShell title="Profile photo" onClose={closeModal} footer={avatarModalFooter}>
-          <p style={{ marginTop: 0, color: '#344054', fontSize: 14 }}>
-            Square images work best. JPEG, PNG, GIF, or WebP up to 5&nbsp;MB.
-          </p>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            style={{ marginTop: 8 }}
-            onChange={(e) => setDraftAvatarFile(e.target.files?.[0] ?? null)}
-          />
-        </ModalShell>
-      )}
+      {editors}
     </div>
   );
 }

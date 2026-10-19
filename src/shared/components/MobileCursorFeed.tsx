@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
+import { mobilePillChipStyle } from '../lib/mobilePillChip';
 
 type Props = {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -52,8 +53,8 @@ export default function MobileCursorFeed({
         />
         {hint ? <p style={hintStyle}>{hint}</p> : null}
         <div style={sortRowStyle}>
-          <button type="button" onClick={() => onSort('updatedAt')} style={sortStyle(sort === 'updatedAt')}>Last Updated</button>
-          <button type="button" onClick={() => onSort('createdAt')} style={sortStyle(sort === 'createdAt')}>Created</button>
+          <button type="button" onClick={() => onSort('updatedAt')} style={mobilePillChipStyle(sort === 'updatedAt')}>Last Updated</button>
+          <button type="button" onClick={() => onSort('createdAt')} style={mobilePillChipStyle(sort === 'createdAt')}>Created</button>
         </div>
       </div>
       <div style={listStyle}>
@@ -117,16 +118,3 @@ const retryStyle: CSSProperties = {
   background: '#fff',
   color: '#175CD3',
 };
-
-function sortStyle(active: boolean): CSSProperties {
-  return {
-    minHeight: 36,
-    padding: '0 12px',
-    borderRadius: 999,
-    border: '1px solid #EAECF0',
-    background: active ? '#111827' : '#FFFFFF',
-    color: active ? '#FFFFFF' : '#344054',
-    fontSize: 13,
-    fontWeight: 600,
-  };
-}

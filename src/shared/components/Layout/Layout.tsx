@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -14,6 +14,9 @@ import FirstSessionOnboardingModal from '../../../domains/onboarding/components/
 import WorkspaceSelector from '../WorkspaceSelector';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout, refreshCurrentUserFromServer } from '../../lib/auth';
+import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
+import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
+import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 import { knowledgeFeedFromPath, knowledgeFeedHref } from '../../lib/knowledgeFeedPaths';
@@ -116,7 +119,16 @@ export default function Layout() {
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const [, setAccountAvatarTick] = useState(0);
   const sidebarPrefTouchedRef = useRef(false);
+  const accountUser = getCurrentUser();
+  const accountAvatarBlob = useMeAvatarObjectUrl(accountUser?.avatarFileId);
+  const accountAvatarSrc = accountUser?.id
+    ? resolveUserAvatarSrc(
+        { userId: accountUser.id, avatarFileId: accountUser.avatarFileId ?? null },
+        accountAvatarBlob,
+      )
+    : dicebearIdenticonUrl('anonymous');
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -135,6 +147,7 @@ export default function Layout() {
 
   useEffect(() => {
     const syncFirstRunModal = () => {
+      setAccountAvatarTick((n) => n + 1);
       const u = getCurrentUser();
       if (!u) {
         setOnboardingFirstRunOpen(false);
@@ -583,7 +596,7 @@ export default function Layout() {
                 onClick={() => navigate('/account')}
                 style={mobileAccountButtonStyle}
               >
-                <User size={20} />
+                <img src={accountAvatarSrc} alt="" style={mobileAccountAvatarStyle} />
               </button>
             }
           />
@@ -708,7 +721,7 @@ export default function Layout() {
         open={onboardingRepeatOpen}
         onClose={() => setOnboardingRepeatOpen(false)}
       />
-      <ChatWidget />
+      {isMobileShell ? null : <ChatWidget />}
       {showCreateBoardModal && effectiveSelected && (
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
@@ -827,6 +840,13 @@ const archivedBannerStyle: React.CSSProperties = {
   color: '#7A2E0E',
   fontSize: 13,
   lineHeight: 1.5,
+};
+
+const mobileAccountAvatarStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: '50%',
+  objectFit: 'cover',
 };
 
 const mobileAccountButtonStyle: React.CSSProperties = {

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Filter } from 'lucide-react';
-import { MOBILE_STATUS_CHIP, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../../shared/lib/statusCategory';
+import { STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../../shared/lib/statusCategory';
+import { mobilePillChipStyle } from '../../../shared/lib/mobilePillChip';
 import type { SearchUrlState } from './search/searchUrlState';
 
 const CATEGORIES: OperationalStatusCategory[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'];
@@ -61,7 +62,7 @@ export default function MobileActivityToolbar({
               key={category}
               type="button"
               onClick={() => toggleCategory(category)}
-              style={chipStyle(active)}
+              style={mobilePillChipStyle(active)}
               aria-pressed={active}
             >
               {STATUS_CATEGORY_META[category].label.toUpperCase()}
@@ -137,18 +138,3 @@ const chipRowStyle: CSSProperties = {
   overflowX: 'auto',
   paddingBottom: 2,
 };
-
-function chipStyle(active: boolean): CSSProperties {
-  return {
-    flex: '0 0 auto',
-    minHeight: MOBILE_STATUS_CHIP.minHeight,
-    border: `1px solid ${active ? '#111827' : '#D0D5DD'}`,
-    borderRadius: 999,
-    padding: MOBILE_STATUS_CHIP.padding,
-    background: active ? '#111827' : '#FFFFFF',
-    color: active ? '#FFFFFF' : '#344054',
-    fontSize: MOBILE_STATUS_CHIP.fontSize,
-    fontWeight: MOBILE_STATUS_CHIP.fontWeight,
-    cursor: 'pointer',
-  };
-}

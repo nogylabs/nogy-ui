@@ -31,6 +31,7 @@ import '../styles/wiki-content.css';
 
 type WikiNavState = {
   wikiNav?: boolean;
+  startEditing?: boolean;
 };
 
 function hasChildPagesMacro(markdown: string): boolean {
@@ -91,6 +92,7 @@ export default function MobileWikiPage() {
         ]);
         if (cancelled) return;
         setTree(nextTree);
+        let canEditPage = false;
         if (capsRes.ok) {
           const caps = await capsRes.json();
           if (caps.canViewWiki === false) {
@@ -98,7 +100,8 @@ export default function MobileWikiPage() {
             setLoading(false);
             return;
           }
-          setCanEdit(caps.canEditWiki === true);
+          canEditPage = caps.canEditWiki === true;
+          setCanEdit(canEditPage);
         }
         if (!pageId) {
           setLoading(false);
@@ -111,6 +114,7 @@ export default function MobileWikiPage() {
           setPage(null);
         } else {
           setPage(result);
+          if (canEditPage && (location.state as WikiNavState | null)?.startEditing) setEditing(true);
         }
       } catch (e: unknown) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load wiki');
@@ -121,7 +125,7 @@ export default function MobileWikiPage() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, pageId, navigate]);
+  }, [workspaceId, pageId, navigate, location.state]);
 
   const handleBack = () => {
     if (editing) {

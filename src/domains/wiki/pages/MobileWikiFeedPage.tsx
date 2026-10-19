@@ -3,6 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, FileText } from 'lucide-react';
 import MobileCursorFeed, { formatFeedTime } from '../../../shared/components/MobileCursorFeed';
 import { useCursorInfiniteFeed } from '../../../shared/hooks/useCursorInfiniteFeed';
+import { showToast } from '../../../shared/components/toast';
+import MobileActivityCreateFab from '../../activities/components/MobileActivityCreateFab';
+import WikiCreatePageModal from '../components/WikiCreatePageModal';
+import { createWikiPage, fetchWikiTree } from '../api/wiki-api';
+import { findWikiHomePage } from '../utils/wiki-tree';
+import '../styles/wiki-shell.css';
 import { fetchWikiSearchFeed, knowledgeSearchParams, type WikiSearchFeedItem } from '../../search/api/knowledge-search-api';
 
 type FeedRow = WikiSearchFeedItem & { id: string };
@@ -35,8 +41,43 @@ export default function MobileWikiFeedPage() {
     queryKey,
     fetchPage,
   });
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const singleWorkspaceId = workspaceId && !workspaceId.includes(',') ? workspaceId : null;
+
+  const openCreate = () => {
+    if (!singleWorkspaceId) {
+      showToast({ variant: 'yellow', message: 'Select a workspace to create a wiki page.' });
+      return;
+    }
+    setCreateOpen(true);
+  };
+
+  const handleCreate = async (title: string) => {
+    if (!singleWorkspaceId || creating) return;
+    setCreating(true);
+    try {
+      const tree = await fetchWikiTree(singleWorkspaceId);
+      const home = findWikiHomePage(tree);
+      const created = await createWikiPage({
+        workspaceId: singleWorkspaceId,
+        parentPageId: home?.id ?? null,
+        title,
+        contentMarkdown: '',
+      });
+      setCreateOpen(false);
+      navigate(`/workspaces/${singleWorkspaceId}/wiki/${created.id}`, {
+        state: { wikiNav: true, startEditing: true },
+      });
+    } catch (e: unknown) {
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Create failed' });
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
+    <>
     <MobileCursorFeed
       rootRef={feed.rootRef}
       sentinelRef={feed.sentinelRef}
@@ -78,6 +119,9 @@ export default function MobileWikiFeedPage() {
         </button>
       ))}
     </MobileCursorFeed>
+    <MobileActivityCreateFab label="Create wiki page" onClick={openCreate} />
+    <WikiCreatePageModal open={createOpen} onClose={() => setCreateOpen(false)} onCreate={(title) => void handleCreate(title)} />
+    </>
   );
 }
 
