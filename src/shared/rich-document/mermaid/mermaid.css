@@ -1,0 +1,43 @@
+/* NG-607 — shared Mermaid view styles (wiki + future NG-610) */
+.wiki-mermaid-diagram {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  background: #fafafa;
+  overflow-x: auto;
+}
+
+.wiki-mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.wiki-mermaid-diagram--error {
+  border-color: #fecdca;
+  background: #fffaf9;
+}
+
+.wiki-mermaid-error {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #b42318;
+}
+
+.wiki-mermaid-loading {
+  margin: 0;
+  font-size: 13px;
+  color: #667085;
+}
+
+.wiki-mermaid-source-fallback {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #f2f4f7;
+  border-radius: 6px;
+  overflow-x: auto;
+}

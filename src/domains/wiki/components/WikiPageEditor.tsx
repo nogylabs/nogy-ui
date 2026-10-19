@@ -1,0 +1,856 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { exportWikiPagePdf, type WikiPage } from '../api/wiki-api';
+import { showToast } from '../../../shared/components/toast';
+import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
+import WikiPageHeader from './WikiPageHeader';
+import WikiPageMeta from './WikiPageMeta';
+import WikiBlockEditor, { type WikiBlockEditorHandle } from './WikiBlockEditor';
+import type { MacroBlock } from '../blocks/types';
+import WikiContentRenderer from '../macros/WikiContentRenderer';
+import MacroConfigPanel from '../macros/MacroConfigPanel';
+import PageContextSidebar from '../../../shared/page-context/PageContextSidebar';
+import { useWikiAttachments } from '../hooks/useWikiAttachments';
+import type { WikiTreeNode } from '../api/wiki-api';
+import { findChildNodes } from '../utils/wiki-tree';
+import WikiEditorTabs, { type WikiEditorTab } from './WikiEditorTabs';
+import WikiFormatToolbar from './WikiFormatToolbar';
+import WikiInsertTableModal from './WikiInsertTableModal';
+import WikiInsertLinkModal from './WikiInsertLinkModal';
+import WikiInsertImageModal from './WikiInsertImageModal';
+import WikiInsertMermaidModal from './WikiInsertMermaidModal';
+import WikiTableContextBar from './WikiTableContextBar';
+import { useWikiSlashCommands } from './WikiSlashCommandHost';
+import WikiImageOverlay from './WikiImageOverlay';
+import WikiImageCropModal from './WikiImageCropModal';
+import WikiImageLightbox from './WikiImageLightbox';
+import { fetchWikiAttachmentBlob } from '../api/wiki-attachments-api';
+import {
+  getWikiImagePersistSrc,
+  parseWikiImageCropFromElement,
+} from '../utils/wiki-editor-image-hydrate';
+import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
+import { isAllowedExternalImageSrc } from '../utils/wiki-image-markdown';
+import '../styles/wiki-image-editor.css';
+import {
+  isLargeWikiDocument,
+  normalizeWikiMarkdown,
+} from '../utils/normalize-wiki-markdown';
+import type { WikiBreadcrumb } from '../utils/wiki-tree';
+
+type Snapshot = {
+  title: string;
+  contentMarkdown: string;
+};
+
+type Props = {
+  page: WikiPage;
+  tree: WikiTreeNode[];
+  workspaceId: string;
+  crumbs: WikiBreadcrumb[];
+  canView: boolean;
+  canEdit: boolean;
+  canManage: boolean;
+  onNavigate: (pageId: string) => void;
+  onSave: (payload: {
+    title: string;
+    contentMarkdown: string;
+    lastKnownVersionNumber: number;
+  }) => Promise<void>;
+  onDeletePage: () => void;
+  onNewSubPage?: (parentId: string) => void;
+  onChangeParent?: () => void;
+  onDuplicate?: (pageId: string) => void;
+  onRelationshipCreated?: () => void;
+};
+
+function buildSnapshot(page: WikiPage): Snapshot {
+  return {
+    title: page.title.trim(),
+    contentMarkdown: normalizeWikiMarkdown(page.contentMarkdown),
+  };
+}
+
+function WikiMacroConfigFields({
+  block,
+  onChange,
+}: {
+  block: MacroBlock;
+  onChange: (patch: Partial<MacroBlock>) => void;
+}) {
+  const setAttribute = (key: string, value: string) => {
+    onChange({ attributes: { ...block.attributes, [key]: value } });
+  };
+
+  if (block.macroType === 'toc') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Depth
+          <select
+            value={block.attributes.depth ?? '3'}
+            onChange={(e) => setAttribute('depth', e.target.value)}
+          >
+            <option value="1">H1 only</option>
+            <option value="2">H1-H2</option>
+            <option value="3">H1-H3</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'callout') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Type
+          <select
+            value={block.attributes.type ?? 'info'}
+            onChange={(e) => setAttribute('type', e.target.value)}
+          >
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="decision">Decision</option>
+            <option value="success">Success</option>
+            <option value="tip">Tip</option>
+          </select>
+        </label>
+        <label>
+          Content
+          <textarea
+            value={block.body ?? ''}
+            rows={6}
+            onChange={(e) => onChange({ body: e.target.value })}
+          />
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'child-pages') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          View
+          <select
+            value={block.attributes.view ?? 'cards'}
+            onChange={(e) => setAttribute('view', e.target.value)}
+          >
+            <option value="cards">Cards</option>
+            <option value="list">List</option>
+            <option value="gallery">Gallery</option>
+          </select>
+        </label>
+        <label>
+          Depth
+          <select
+            value={block.attributes.depth ?? '2'}
+            onChange={(e) => setAttribute('depth', e.target.value)}
+          >
+            <option value="1">1 level</option>
+            <option value="2">2 levels</option>
+            <option value="3">3 levels</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  if (block.macroType === 'attachments-list' || block.macroType === 'activity-list') {
+    return (
+      <div className="wiki-macro-config-form">
+        <label>
+          Sort
+          <input
+            value={block.attributes.sort ?? ''}
+            placeholder="name, updated, created"
+            onChange={(e) => setAttribute('sort', e.target.value)}
+          />
+        </label>
+        <label>
+          Direction
+          <select
+            value={block.attributes.direction ?? 'asc'}
+            onChange={(e) => setAttribute('direction', e.target.value)}
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <p style={{ fontSize: 13, color: '#667085' }}>
+      This macro is preserved by the registry, but it does not expose editable fields yet.
+    </p>
+  );
+}
+
+export default function WikiPageEditor({
+  page,
+  tree,
+  workspaceId,
+  crumbs,
+  canView,
+  canEdit,
+  canManage,
+  onNavigate,
+  onSave,
+  onDeletePage,
+  onNewSubPage,
+  onChangeParent,
+  onDuplicate,
+  onRelationshipCreated,
+}: Props) {
+  const [mode, setMode] = useState<'view' | 'edit'>('view');
+  const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => buildSnapshot(page));
+  const [title, setTitle] = useState(page.title);
+  const [editMarkdown, setEditMarkdown] = useState(page.contentMarkdown);
+  const [editorInitialMarkdown, setEditorInitialMarkdown] = useState(page.contentMarkdown);
+  const [editSession, setEditSession] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [tableModalOpen, setTableModalOpen] = useState(false);
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imageReplaceBlockId, setImageReplaceBlockId] = useState<string | null>(null);
+  const [mermaidModalOpen, setMermaidModalOpen] = useState(false);
+  const [activeTableCell, setActiveTableCell] = useState<HTMLTableCellElement | null>(null);
+  const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
+  const [cropTarget, setCropTarget] = useState<HTMLImageElement | null>(null);
+  const [cropModalSrc, setCropModalSrc] = useState<string | null>(null);
+  const cropModalBlobRef = useRef<string | null>(null);
+  const cropAttachmentIdRef = useRef<string | null>(null);
+  const [cropInitialRect, setCropInitialRect] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [renamingTitle, setRenamingTitle] = useState(false);
+  const [macroConfigInfo, setMacroConfigInfo] = useState<{
+    blockId: string;
+    macroType: string;
+  } | null>(null);
+  const [macroConfigBlock, setMacroConfigBlock] = useState<MacroBlock | null>(null);
+  const { attachments, load: loadAttachments, downloadAttachment } = useWikiAttachments(page.id);
+
+  const downloadAttachmentById = useCallback(
+    (attachmentId: string) => {
+      const att = attachments.find((a) => a.attachmentId === attachmentId);
+      void downloadAttachment(attachmentId, att?.fileName ?? 'attachment');
+    },
+    [attachments, downloadAttachment]
+  );
+  const lightboxBlobRef = useRef<string | null>(null);
+  const editorHandleRef = useRef<WikiBlockEditorHandle | null>(null);
+  const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorMountRef = useRef<HTMLDivElement>(null);
+
+  const {
+    picker: slashPicker,
+    onEditorKeyDown: onSlashKeyDown,
+    onEditorKeyUp: onSlashKeyUp,
+    syncSlashFromEditor,
+    pickInsertCommand,
+  } = useWikiSlashCommands({
+    wikiPageId: page.id,
+    editorRef: editorHandleRef,
+    onOpenImageModal: () => {
+      setImageReplaceBlockId(null);
+      setImageModalOpen(true);
+    },
+    onOpenMermaidModal: () => setMermaidModalOpen(true),
+    onRelationshipCreated,
+  });
+
+  useEffect(() => {
+    if (mode !== 'edit' || editTab !== 'editor') return;
+    const isEditorEvent = (e: KeyboardEvent) => {
+      const root = editorMountRef.current;
+      if (!root) return false;
+      const target = e.target as Node | null;
+      const active = document.activeElement;
+      const inside = Boolean((target && root.contains(target)) || (active && root.contains(active)));
+      return inside;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onSlashKeyDown(e);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onSlashKeyUp(e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [mode, editTab, onSlashKeyDown, onSlashKeyUp]);
+
+  useEffect(() => {
+    if (!activeTableCell && !activeImage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveTableCell(null);
+        setActiveImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTableCell, activeImage]);
+
+  useEffect(() => {
+    return () => {
+      if (lightboxBlobRef.current) {
+        URL.revokeObjectURL(lightboxBlobRef.current);
+        lightboxBlobRef.current = null;
+      }
+      if (cropModalBlobRef.current) {
+        URL.revokeObjectURL(cropModalBlobRef.current);
+        cropModalBlobRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    setSnapshot(buildSnapshot(page));
+    setTitle(page.title);
+    setEditMarkdown(page.contentMarkdown);
+    setError(null);
+    setVersionConflict(false);
+    setMode('view');
+    setEditTab('editor');
+    setActiveTableCell(null);
+    setActiveImage(null);
+    setCropTarget(null);
+    setCropModalSrc(null);
+    setLightboxSrc(null);
+    setRenamingTitle(false);
+  }, [page.id, page.title, page.contentMarkdown, page.versionNumber]);
+
+  useEffect(() => {
+    void loadAttachments();
+  }, [page.id, loadAttachments]);
+
+  const childNodes = useMemo(() => findChildNodes(tree, page.id), [tree, page.id]);
+
+  useEffect(() => {
+    const el = markdownTextareaRef.current;
+    if (!el || editTab !== 'markdown' || mode !== 'edit') return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(el.scrollHeight, 384)}px`;
+  }, [editMarkdown, editTab, mode]);
+
+  const currentSnapshot = useMemo((): Snapshot => {
+    const content =
+      mode === 'edit'
+        ? normalizeWikiMarkdown(editMarkdown)
+        : normalizeWikiMarkdown(page.contentMarkdown);
+    return {
+      title: title.trim(),
+      contentMarkdown: content,
+    };
+  }, [mode, title, editMarkdown, page.contentMarkdown]);
+
+  const viewMarkdown = normalizeWikiMarkdown(page.contentMarkdown);
+  const largeDocWarning = isLargeWikiDocument(
+    mode === 'edit' ? currentSnapshot.contentMarkdown : viewMarkdown
+  );
+
+  const handleEdit = () => {
+    const seed = normalizeWikiMarkdown(snapshot.contentMarkdown);
+    setEditorInitialMarkdown(seed);
+    setEditMarkdown(seed);
+    setTitle(snapshot.title);
+    setEditTab('editor');
+    setEditSession((n) => n + 1);
+    setActiveTableCell(null);
+    setActiveImage(null);
+    setMode('edit');
+  };
+
+  const handleCancel = () => {
+    setTitle(snapshot.title);
+    setEditMarkdown(snapshot.contentMarkdown);
+    setMode('view');
+    setEditTab('editor');
+    setActiveTableCell(null);
+    setActiveImage(null);
+    setError(null);
+    setVersionConflict(false);
+  };
+
+  const handleEditorChange = useCallback((md: string) => {
+    setEditMarkdown(md);
+  }, []);
+
+  const handleTabChange = (tab: WikiEditorTab) => {
+    void (async () => {
+      if (tab === 'markdown' && editTab === 'editor') {
+        const md = (await editorHandleRef.current?.flushMarkdownForTab()) ?? editMarkdown;
+        setEditMarkdown(md);
+      }
+      if (tab === 'editor' && editTab === 'markdown') {
+        const normalized = normalizeWikiMarkdown(editMarkdown);
+        setEditMarkdown(normalized);
+        setEditorInitialMarkdown(normalized);
+        setEditSession((n) => n + 1);
+      }
+      setEditTab(tab);
+      setActiveTableCell(null);
+      setActiveImage(null);
+    })();
+  };
+
+  const handleSave = async () => {
+    const rawMd =
+      mode === 'edit' && editTab === 'editor'
+        ? (await editorHandleRef.current?.flushMarkdownForTab()) ?? editMarkdown
+        : editMarkdown;
+    const payload = {
+      title: title.trim(),
+      contentMarkdown: normalizeWikiMarkdown(rawMd),
+      lastKnownVersionNumber: page.versionNumber,
+    };
+    setSaving(true);
+    setError(null);
+    setVersionConflict(false);
+    try {
+      await onSave(payload);
+      setMode('view');
+      setEditTab('editor');
+      setActiveTableCell(null);
+      setActiveImage(null);
+    } catch (e: unknown) {
+      const err = e as { message?: string; code?: string };
+      const msg = err?.message || 'Save failed';
+      setError(msg);
+      if (err?.code === 'VERSION_CONFLICT') {
+        setVersionConflict(true);
+        showToast({ variant: 'red', message: msg });
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleStartTitleEdit = () => {
+    setTitle(page.title);
+    setRenamingTitle(true);
+  };
+
+  const handleCancelTitleEdit = () => {
+    setTitle(page.title);
+    setRenamingTitle(false);
+  };
+
+  const handleCommitTitleEdit = () => {
+    if (mode === 'edit') return;
+    const next = title.trim();
+    setRenamingTitle(false);
+    if (!next || next === page.title.trim()) {
+      setTitle(page.title);
+      return;
+    }
+    void (async () => {
+      setSaving(true);
+      setError(null);
+      try {
+        await onSave({
+          title: next,
+          contentMarkdown: normalizeWikiMarkdown(page.contentMarkdown),
+          lastKnownVersionNumber: page.versionNumber,
+        });
+      } catch (e: unknown) {
+        setTitle(page.title);
+        setError((e as Error)?.message || 'Rename failed');
+      } finally {
+        setSaving(false);
+      }
+    })();
+  };
+
+  const headerTitle = mode === 'edit' ? title : renamingTitle ? title : page.title;
+  const titleEditingInCrumb = mode === 'edit' || renamingTitle;
+
+  const sidebarMarkdown =
+    mode === 'edit' ? normalizeWikiMarkdown(editMarkdown) : viewMarkdown;
+  const showMacroConfig = mode === 'edit' && editTab === 'editor' && macroConfigInfo;
+
+  const isArchived = Boolean(page.archivedAt);
+
+  const handleExportPdf = useCallback(async () => {
+    if (!canView || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const blob = await exportWikiPagePdf(page.id);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${page.title || 'wiki-page'}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e: unknown) {
+      showToast({
+        variant: 'red',
+        message: (e as Error)?.message || 'Could not export this page to PDF.',
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [canView, exportingPdf, page.id, page.title]);
+
+  return (
+    <>
+      {versionConflict && (
+        <div className="wiki-conflict-banner">
+          <span>This page was modified by someone else.</span>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+        </div>
+      )}
+      {largeDocWarning && mode === 'edit' && (
+        <div className="wiki-conflict-banner" style={{ background: '#fffaeb', borderColor: '#fec84b' }}>
+          Large document — saving may be slow.
+        </div>
+      )}
+      {isArchived && page.workspaceId ? (
+        <div style={{ padding: '0 16px' }}>
+          <ArchivedElementBanner workspaceId={page.workspaceId} elementLabel={page.title} />
+        </div>
+      ) : null}
+      <WikiPageHeader
+        crumbs={crumbs}
+        mode={mode}
+        canView={canView}
+        canEdit={canEdit}
+        canManage={canManage}
+        saving={saving}
+        exportingPdf={exportingPdf}
+        pageTitle={headerTitle}
+        titleEditing={titleEditingInCrumb}
+        titleDraft={title}
+        onTitleDraftChange={setTitle}
+        onStartTitleEdit={handleStartTitleEdit}
+        onCommitTitleEdit={handleCommitTitleEdit}
+        onCancelTitleEdit={handleCancelTitleEdit}
+        commitTitleOnBlur={mode === 'view'}
+        onNavigate={onNavigate}
+        onEdit={handleEdit}
+        onSave={() => void handleSave()}
+        onCancel={handleCancel}
+        onDeletePage={onDeletePage}
+        onExportPdf={canView ? () => void handleExportPdf() : undefined}
+        onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
+        onChangeParent={onChangeParent}
+        onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
+      />
+      {mode === 'edit' && (
+        <>
+          <WikiEditorTabs activeTab={editTab} onTabChange={handleTabChange} />
+          {editTab === 'editor' && (
+            <WikiFormatToolbar
+              editorRef={editorHandleRef}
+              onInsertSeparator={() => editorHandleRef.current?.insertSeparatorBlock()}
+              onInsertTable={() => setTableModalOpen(true)}
+              onInsertLink={() => setLinkModalOpen(true)}
+              onInsertImage={() => {
+                setImageReplaceBlockId(null);
+                setImageModalOpen(true);
+              }}
+              onInsertMermaid={() => setMermaidModalOpen(true)}
+              onPickInsertCommand={pickInsertCommand}
+            />
+          )}
+        </>
+      )}
+      {error && !versionConflict && (
+        <div style={{ padding: '8px 16px', background: '#FEF3F2', color: '#B42318', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+      <div className="wiki-page-body">
+        <div className="wiki-content-column">
+          <div className="wiki-content-inner">
+            {mode === 'view' ? (
+              <>
+                <WikiPageMeta page={page} tags={[]} />
+                <hr className="wiki-meta-divider" />
+                <WikiContentRenderer
+                  markdown={viewMarkdown}
+                  pageId={page.id}
+                  childNodes={childNodes}
+                  attachments={attachments}
+                  isEditing={false}
+                  onNavigate={onNavigate}
+                  onImageClick={(src) => {
+                    void (async () => {
+                      const attachmentId = parseWikiAttachmentIdFromSrc(src);
+                      if (attachmentId) {
+                        try {
+                          const blob = await fetchWikiAttachmentBlob(attachmentId, 'original');
+                          if (lightboxBlobRef.current) URL.revokeObjectURL(lightboxBlobRef.current);
+                          lightboxBlobRef.current = URL.createObjectURL(blob);
+                          setLightboxSrc(lightboxBlobRef.current);
+                          return;
+                        } catch {
+                          /* fall through */
+                        }
+                      }
+                      setLightboxSrc(src);
+                    })();
+                  }}
+                  onDownloadAttachment={downloadAttachmentById}
+                  onOpenActivity={(activityId, wsId) => {
+                    window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                {editTab === 'editor' ? (
+                  <div className="wiki-editor-mount" ref={editorMountRef}>
+                    <WikiBlockEditor
+                      key={`${page.id}-${editSession}`}
+                      ref={editorHandleRef}
+                      initialMarkdown={editorInitialMarkdown}
+                      pageId={page.id}
+                      childNodes={childNodes}
+                      attachments={attachments}
+                      onMarkdownChange={handleEditorChange}
+                      onEditorInput={syncSlashFromEditor}
+                      onMacroConfigure={(blockId, macroType) => {
+                        setMacroConfigInfo({ blockId, macroType });
+                        setMacroConfigBlock(editorHandleRef.current?.getMacroBlock(blockId) ?? null);
+                      }}
+                      onReplaceImageBlock={(blockId) => {
+                        setImageReplaceBlockId(blockId);
+                        setImageModalOpen(true);
+                      }}
+                      onTableCellClick={setActiveTableCell}
+                      onImageClick={setActiveImage}
+                      onNavigate={onNavigate}
+                      onDownloadAttachment={downloadAttachmentById}
+                      onOpenActivity={(activityId, wsId) => {
+                        window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="wiki-markdown-mount">
+                    <textarea
+                      ref={markdownTextareaRef}
+                      className="wiki-markdown-source"
+                      value={editMarkdown}
+                      spellCheck={false}
+                      onChange={(e) => setEditMarkdown(e.target.value)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        {!(mode === 'edit' && editTab === 'editor') && (
+          <PageContextSidebar pageId={page.id} markdown={sidebarMarkdown} canEdit={canEdit} />
+        )}
+        {showMacroConfig && macroConfigInfo && macroConfigBlock && (
+          <MacroConfigPanel
+            macroType={macroConfigInfo.macroType}
+            onClose={() => {
+              setMacroConfigInfo(null);
+              setMacroConfigBlock(null);
+            }}
+          >
+            <WikiMacroConfigFields
+              block={macroConfigBlock}
+              onChange={(patch) => {
+                setMacroConfigBlock((current) =>
+                  current
+                    ? { ...current, ...patch, attributes: patch.attributes ?? current.attributes }
+                    : current
+                );
+              }}
+            />
+            <div className="wiki-macro-config-actions">
+              <button
+                type="button"
+                className="wiki-macro-config-save"
+                onClick={() => {
+                  editorHandleRef.current?.updateMacroBlock(macroConfigInfo.blockId, macroConfigBlock);
+                  setMacroConfigInfo(null);
+                  setMacroConfigBlock(null);
+                }}
+              >
+                Save
+              </button>
+            </div>
+          </MacroConfigPanel>
+        )}
+      </div>
+
+      {mode === 'edit' && editTab === 'editor' && activeTableCell && !activeImage && (
+        <WikiTableContextBar
+          cell={activeTableCell}
+          editorRef={editorHandleRef}
+          onClose={() => setActiveTableCell(null)}
+        />
+      )}
+
+      {mode === 'edit' && editTab === 'editor' && activeImage && (
+        <WikiImageOverlay
+          image={activeImage}
+          editorRef={editorHandleRef}
+          onClose={() => setActiveImage(null)}
+          onLightbox={(src) => {
+            if (lightboxBlobRef.current) URL.revokeObjectURL(lightboxBlobRef.current);
+            if (src.startsWith('blob:')) {
+              lightboxBlobRef.current = src;
+            } else {
+              lightboxBlobRef.current = null;
+            }
+            setLightboxSrc(src);
+          }}
+          onCrop={(img) => {
+            void (async () => {
+              const persistSrc = getWikiImagePersistSrc(img);
+              const attachmentId = parseWikiAttachmentIdFromSrc(persistSrc);
+              const externalSrc =
+                !attachmentId && isAllowedExternalImageSrc(persistSrc) ? persistSrc : null;
+              if (!attachmentId && !externalSrc) {
+                showToast({ variant: 'yellow', message: 'Crop is not supported for this image URL' });
+                return;
+              }
+              cropAttachmentIdRef.current = attachmentId;
+              const existing = parseWikiImageCropFromElement(img);
+              setCropInitialRect(
+                existing
+                  ? { x: existing.x, y: existing.y, w: existing.width, h: existing.height }
+                  : null
+              );
+              setCropTarget(img);
+              setActiveImage(null);
+              if (externalSrc) {
+                setCropModalSrc(img.src.startsWith('blob:') ? externalSrc : img.src || externalSrc);
+                return;
+              }
+              try {
+                const blob = await fetchWikiAttachmentBlob(attachmentId!, 'original');
+                if (cropModalBlobRef.current) {
+                  URL.revokeObjectURL(cropModalBlobRef.current);
+                }
+                cropModalBlobRef.current = URL.createObjectURL(blob);
+                setCropModalSrc(cropModalBlobRef.current);
+              } catch {
+                showToast({ variant: 'red', message: 'Could not load image for crop' });
+                setCropTarget(null);
+                cropAttachmentIdRef.current = null;
+              }
+            })();
+          }}
+        />
+      )}
+
+      <WikiInsertTableModal
+        open={tableModalOpen}
+        onClose={() => setTableModalOpen(false)}
+        onInsert={(rows, cols) => {
+          editorHandleRef.current?.focus();
+          editorHandleRef.current?.exec('addTable', { rowCount: rows, columnCount: cols });
+        }}
+      />
+      <WikiInsertLinkModal
+        open={linkModalOpen}
+        onClose={() => setLinkModalOpen(false)}
+        onInsert={(text, url) => {
+          editorHandleRef.current?.focus();
+          editorHandleRef.current?.exec('addLink', {
+            linkUrl: url,
+            linkText: text,
+          });
+        }}
+      />
+      <WikiInsertImageModal
+        open={imageModalOpen}
+        pageId={page.id}
+        onClose={() => {
+          setImageModalOpen(false);
+          setImageReplaceBlockId(null);
+        }}
+        onInsert={({ imageUrl, alt }) => {
+          if (imageReplaceBlockId) {
+            editorHandleRef.current?.replaceWikiImage(imageReplaceBlockId, {
+              imageUrl,
+              alt,
+              width: 700,
+            });
+          } else {
+            editorHandleRef.current?.insertWikiImage({ imageUrl, alt, width: 700 });
+          }
+          setImageModalOpen(false);
+          setImageReplaceBlockId(null);
+        }}
+      />
+      <WikiInsertMermaidModal
+        open={mermaidModalOpen}
+        onClose={() => setMermaidModalOpen(false)}
+        onInsert={(source) => {
+          editorHandleRef.current?.insertWikiMermaid(source);
+        }}
+      />
+      {slashPicker}
+      <WikiImageCropModal
+        open={!!cropTarget && !!cropModalSrc}
+        src={cropModalSrc ?? ''}
+        initialCrop={cropInitialRect}
+        onClose={() => {
+          setCropTarget(null);
+          setCropModalSrc(null);
+          setCropInitialRect(null);
+          cropAttachmentIdRef.current = null;
+          if (cropModalBlobRef.current) {
+            URL.revokeObjectURL(cropModalBlobRef.current);
+            cropModalBlobRef.current = null;
+          }
+        }}
+        onApply={(crop) => {
+          if (!cropTarget) return;
+          editorHandleRef.current?.patchImageFromElement(cropTarget, { crop });
+          setCropTarget(null);
+          setCropModalSrc(null);
+          setCropInitialRect(null);
+          cropAttachmentIdRef.current = null;
+          if (cropModalBlobRef.current) {
+            URL.revokeObjectURL(cropModalBlobRef.current);
+            cropModalBlobRef.current = null;
+          }
+          showToast({ variant: 'green', message: 'Crop applied', icon: { name: 'FileImage' } });
+        }}
+      />
+      {lightboxSrc && (
+        <WikiImageLightbox
+          src={lightboxSrc}
+          onClose={() => {
+            if (lightboxBlobRef.current) {
+              URL.revokeObjectURL(lightboxBlobRef.current);
+              lightboxBlobRef.current = null;
+            }
+            setLightboxSrc(null);
+          }}
+        />
+      )}
+    </>
+  );
+}

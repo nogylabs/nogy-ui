@@ -1,0 +1,605 @@
+/* NG-721 macro render styles (NoGiraSample-macros parity) */
+
+.wiki-macro-wrapper {
+  position: relative;
+  margin: 20px 0;
+}
+
+.wiki-macro-wrapper:hover .wiki-macro-configure-btn {
+  opacity: 1;
+}
+
+.wiki-macro-configure-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #e4e7ec;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  font-size: 12px;
+  color: #667085;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.wiki-macro-configure-btn:hover {
+  color: #101828;
+  border-color: #d0d5dd;
+}
+
+.wiki-macro-card-shell {
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.wiki-macro-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e4e7ec;
+  background: rgba(249, 250, 251, 0.8);
+}
+
+.wiki-macro-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.wiki-macro-card-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: #667085;
+}
+
+.wiki-macro-card-header-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.wiki-macro-view-switcher {
+  display: inline-flex;
+  border: 1px solid #e4e7ec;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.wiki-macro-view-btn {
+  padding: 6px 8px;
+  border: none;
+  background: #fff;
+  color: #667085;
+  cursor: pointer;
+}
+
+.wiki-macro-view-btn.is-active {
+  background: rgba(3, 2, 19, 0.08);
+  color: #030213;
+}
+
+.wiki-macro-card-body {
+  padding: 16px;
+}
+
+.wiki-macro-empty-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed #d0d5dd;
+  border-radius: 8px;
+  background: #f9fafb;
+  color: #667085;
+}
+
+.wiki-macro-empty-title {
+  margin: 0 0 4px;
+  color: #344054;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wiki-macro-empty-copy {
+  margin: 0;
+  color: #667085;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wiki-macro-child-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.wiki-macro-child-card {
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: left;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.wiki-macro-child-card:hover {
+  border-color: #d0d5dd;
+  background: #f9fafb;
+}
+
+.wiki-macro-child-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #101828;
+  margin-bottom: 6px;
+}
+
+.wiki-macro-child-card-meta {
+  font-size: 12px;
+  color: #667085;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.wiki-macro-child-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.wiki-macro-child-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border: none;
+  border-bottom: 1px solid #f2f4f7;
+  background: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-macro-child-list-row:hover {
+  background: rgba(249, 250, 251, 0.8);
+}
+
+.wiki-macro-child-list-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.wiki-macro-child-list-date {
+  font-size: 12px;
+  color: #667085;
+}
+
+.wiki-macro-child-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.wiki-macro-child-gallery-card {
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.wiki-macro-child-gallery-thumb {
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f2f4f7, #f9fafb);
+  color: #98a2b3;
+}
+
+.wiki-macro-child-gallery-meta {
+  padding: 12px;
+}
+
+.wiki-macro-child-gallery-title {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0 0 4px;
+  color: #101828;
+}
+
+.wiki-macro-child-gallery-date {
+  font-size: 12px;
+  color: #667085;
+  margin: 0;
+}
+
+.wiki-macro-toc {
+  display: inline-block;
+  min-width: 192px;
+  max-width: 320px;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #fff;
+  padding: 16px;
+}
+
+.wiki-macro-toc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e4e7ec;
+}
+
+.wiki-macro-toc-icon {
+  color: #667085;
+}
+
+.wiki-macro-toc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.wiki-macro-toc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wiki-macro-toc-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  padding: 2px 0;
+}
+
+.wiki-macro-toc-level-1 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.wiki-macro-toc-level-2 {
+  padding-left: 16px;
+  font-size: 14px;
+  color: #344054;
+}
+
+.wiki-macro-toc-level-3 {
+  padding-left: 32px;
+  font-size: 12px;
+  color: #667085;
+}
+
+.wiki-macro-toc-chevron {
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.wiki-macro-toc-empty {
+  font-size: 12px;
+  color: #667085;
+  font-style: italic;
+  margin: 0;
+}
+
+.wiki-macro-attachments-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.wiki-macro-attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f2f4f7;
+}
+
+.wiki-macro-attachment-row:hover {
+  background: rgba(249, 250, 251, 0.8);
+}
+
+.wiki-macro-file-icon.image { color: #667085; }
+.wiki-macro-file-icon.pdf { color: #667085; }
+.wiki-macro-file-icon.default { color: #667085; }
+
+.wiki-macro-attachment-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-macro-attachment-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #101828;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-macro-attachment-meta {
+  font-size: 12px;
+  color: #667085;
+  margin: 2px 0 0;
+}
+
+.wiki-macro-attachment-download {
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #667085;
+  cursor: pointer;
+}
+
+.wiki-macro-attachment-download:hover {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.wiki-macro-activity-table-wrap {
+  overflow-x: auto;
+}
+
+.wiki-macro-activity-table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+
+.wiki-macro-activity-table th {
+  text-align: left;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #667085;
+  background: rgba(249, 250, 251, 0.8);
+  border-bottom: 1px solid #e4e7ec;
+}
+
+.wiki-macro-activity-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid #f2f4f7;
+}
+
+.wiki-macro-activity-table tbody tr:hover {
+  background: rgba(249, 250, 251, 0.8);
+}
+
+.wiki-macro-activity-key {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: #101828;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.wiki-macro-activity-key:hover {
+  text-decoration: underline;
+}
+
+.wiki-macro-activity-badge {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #f2f4f7;
+  color: #344054;
+  border: 1px solid #e4e7ec;
+}
+
+.wiki-macro-activity-loading {
+  text-align: center;
+  color: #667085;
+  font-size: 13px;
+}
+
+.wiki-callout {
+  display: flex;
+  gap: 12px;
+  border-radius: 8px;
+  border: 1px solid;
+  padding: 14px 16px;
+}
+
+.wiki-callout-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.wiki-callout-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.wiki-callout-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-callout-text {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.wiki-callout-text-editor {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  resize: vertical;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  outline: none;
+}
+
+.wiki-callout-text-editor::placeholder {
+  color: #98a2b3;
+}
+
+.wiki-callout-info { background: #eff6ff; border-color: #bfdbfe; }
+.wiki-callout-info .wiki-callout-icon { color: #3b82f6; }
+.wiki-callout-info .wiki-callout-label { color: #1d4ed8; }
+.wiki-callout-info .wiki-callout-text { color: #1e3a8a; }
+
+.wiki-callout-warning { background: #fffbeb; border-color: #fde68a; }
+.wiki-callout-warning .wiki-callout-icon { color: #f59e0b; }
+.wiki-callout-warning .wiki-callout-label { color: #b45309; }
+.wiki-callout-warning .wiki-callout-text { color: #78350f; }
+
+.wiki-callout-decision { background: #faf5ff; border-color: #e9d5ff; }
+.wiki-callout-decision .wiki-callout-icon { color: #a855f7; }
+.wiki-callout-decision .wiki-callout-label { color: #7e22ce; }
+.wiki-callout-decision .wiki-callout-text { color: #581c87; }
+
+.wiki-callout-success { background: #f0fdf4; border-color: #bbf7d0; }
+.wiki-callout-success .wiki-callout-icon { color: #22c55e; }
+.wiki-callout-success .wiki-callout-label { color: #15803d; }
+.wiki-callout-success .wiki-callout-text { color: #14532d; }
+
+.wiki-callout-tip { background: #f0fdfa; border-color: #99f6e4; }
+.wiki-callout-tip .wiki-callout-icon { color: #14b8a6; }
+.wiki-callout-tip .wiki-callout-label { color: #0f766e; }
+.wiki-callout-tip .wiki-callout-text { color: #134e4a; }
+
+.wiki-macro-unknown {
+  font-size: 12px;
+  color: #667085;
+  font-style: italic;
+  padding: 8px;
+  border: 1px dashed #e4e7ec;
+  border-radius: 6px;
+}
+
+.wiki-macro-config-panel {
+  width: 288px;
+  flex-shrink: 0;
+  border-left: 1px solid #e4e7ec;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wiki-macro-config-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e4e7ec;
+}
+
+.wiki-macro-config-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.wiki-macro-config-close {
+  padding: 4px;
+  border: none;
+  background: none;
+  color: #667085;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.wiki-macro-config-close:hover {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.wiki-macro-config-body {
+  padding: 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.wiki-macro-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wiki-macro-config-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wiki-macro-config-form input,
+.wiki-macro-config-form select,
+.wiki-macro-config-form textarea {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #101828;
+  font: inherit;
+}
+
+.wiki-macro-config-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.wiki-macro-config-save {
+  border: 1px solid #030213;
+  border-radius: 8px;
+  background: #030213;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.wiki-macro-config-save:hover {
+  background: #1d1b2f;
+}

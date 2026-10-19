@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { WorkspacePlanApiV1 } from '../model/planApi.types';
+import { fetchWorkspaceBlockEdges } from '../../../relationships/api/relationships-api';
 
 const base = () => (window as unknown as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL ?? '';
 
@@ -22,16 +23,17 @@ export function useWorkspacePlan(workspaceId: string | undefined) {
     const token = localStorage.getItem('token');
     const headers: HeadersInit = { Authorization: `Bearer ${token}` };
     try {
-      const [planRes, capRes] = await Promise.all([
+      const [planRes, capRes, blockEdges] = await Promise.all([
         fetch(`${base()}/api/workspaces/${workspaceId}/plan`, { headers }),
         fetch(`${base()}/api/workspaces/${workspaceId}/capabilities`, { headers }),
+        fetchWorkspaceBlockEdges(workspaceId).catch(() => []),
       ]);
       if (!planRes.ok) {
         const j = await planRes.json().catch(() => ({}));
         throw new Error((j as { message?: string }).message || `Plan failed (${planRes.status})`);
       }
       const data = (await planRes.json()) as WorkspacePlanApiV1;
-      setPlan(data);
+      setPlan({ ...data, blockEdges });
       if (capRes.ok) {
         setCapabilities((await capRes.json()) as Capabilities);
       } else {

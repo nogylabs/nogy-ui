@@ -20,6 +20,24 @@ export async function refreshCurrentUserFromServer(): Promise<Record<string, unk
   }
 }
 
+/** Session validation endpoint — 403 here is treated like expired session (NG-724-P5-C). */
+export function isSessionMeEndpoint(url: string): boolean {
+  try {
+    const path = url.startsWith('http') ? new URL(url).pathname : url;
+    return path === '/api/auth/me' || path.startsWith('/api/auth/me/');
+  } catch {
+    return url.includes('/api/auth/me');
+  }
+}
+
+function redirectToLogin(): void {
+  localStorage.removeItem('token');
+  sessionStorage.removeItem('currentUser');
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.href = '/login';
+  }
+}
+
 // Auto-logout when token expires
 export function setupAuthInterceptor() {
   // Intercept all fetch requests globally to attach Authorization and handle 401/403
@@ -58,20 +76,18 @@ export function setupAuthInterceptor() {
 
     const response = await originalFetch(input, nextInit);
 
-    // If unauthorized, logout; if forbidden, go to /forbidden
+    // If unauthorized, logout; if forbidden on /api/auth/me, treat as session expiry
     const url = typeof input === 'string' ? input : input.toString();
     if (response.status === 401) {
       if (!url.includes('/api/auth/login') && !url.includes('/api/auth/register') && !url.includes('/api/auth/activate')) {
         console.log('Token expired or invalid, logging out...');
-        localStorage.removeItem('token');
-        sessionStorage.removeItem('currentUser');
-        if (!window.location.pathname.startsWith('/login')) {
-          window.location.href = '/login';
-        }
+        redirectToLogin();
       }
     } else if (response.status === 403) {
-      // Do not logout; redirect to forbidden
-      if (!window.location.pathname.startsWith('/forbidden')) {
+      if (isSessionMeEndpoint(url)) {
+        console.log('Session validation denied, logging out...');
+        redirectToLogin();
+      } else if (!window.location.pathname.startsWith('/forbidden')) {
         window.location.href = '/forbidden';
       }
     }

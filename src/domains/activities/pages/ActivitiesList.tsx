@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
+import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import ActivityTable from '../components/ActivityTable';
@@ -9,13 +10,19 @@ import {
   postWorkspaceActivitiesExportCsv,
   postWorkspaceActivitySubtreeIds,
   reorderActivities,
+  reorderSiblingActivities,
 } from '../lib/activity-list-actions';
+import {
+  isCrossWorkspaceBridgeInsideDrop,
+  type RollupBridgeMeta,
+} from '../lib/ng606-portfolio-bridge';
 import ActivityFiltersBar from '../components/ActivityFiltersBar';
 import CreateActivityModal from '../components/CreateActivityModal';
 import MobileActivityCreateFab from '../components/MobileActivityCreateFab';
 import MobileActivityList from '../components/MobileActivityList';
 import MobileActivityToolbar from '../components/MobileActivityToolbar';
 import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
+import MobileActivityActionsSheet from '../components/MobileActivityActionsSheet';
 import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
 import { useSearchUrlState } from '../components/search/useSearchUrlState';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
@@ -24,9 +31,15 @@ import type { ActivityTypeTagOption } from '../../../shared/components/ActivityT
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
+import ActivityCloneModal from '../components/ActivityCloneModal';
 import { showToast } from '../../../shared/components/toast';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
+import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
+import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
+import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
 type Activity = {
   id: string;
@@ -68,6 +81,15 @@ type Activity = {
     avatarFileId?: string | null;
   } | null;
   updatedAt: string;
+  lastActivityAt?: string | null;
+  lastActivityType?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  tags?: unknown;
+  priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
+  /** NG-606 portfolio rollup — workspace that owns this row (for lazy children API). */
+  rollupSourceWorkspaceId?: string;
 };
 
 type FieldDefinition = {
@@ -97,6 +119,8 @@ export default function ActivitiesList() {
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [workspaceType, setWorkspaceType] = useState<string | null>(null);
+  const [rollupBridge, setRollupBridge] = useState<RollupBridgeMeta | null>(null);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [filterUsers, setFilterUsers] = useState<UserSelectorOption[]>([]);
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
@@ -107,10 +131,17 @@ export default function ActivitiesList() {
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
-  const optionsUrl = useMemo(() => {
-    const u = new URL(`${baseApi}/api/search/options`);
-    if (workspaceId) u.searchParams.set('workspaceIds', workspaceId);
-    return u.toString();
+  useEffect(() => {
+    if (!workspaceId) return;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
+    fetch(`${baseApi}/api/workspaces/${workspaceId}`, { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        setWorkspaceType(data?.type ?? null);
+        setWorkspaceName(data?.name || '');
+      })
+      .catch(() => setWorkspaceType(null));
   }, [baseApi, workspaceId]);
 
   useEffect(() => {
@@ -119,22 +150,10 @@ export default function ActivitiesList() {
       setOptionsLoading(true);
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(optionsUrl, {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        if (!res.ok) throw new Error(`options ${res.status}`);
-        const data = (await res.json()) as {
-          users: UserSelectorOption[];
-          types: ActivityTypeTagOption[];
-          statuses: StatusTagOption[];
-          workspaces?: Array<{ id: string; name: string }>;
-        };
-        setFilterUsers(Array.isArray(data.users) ? data.users : []);
-        setFilterTypes(Array.isArray(data.types) ? data.types : []);
-        setFilterStatuses(Array.isArray(data.statuses) ? data.statuses : []);
-        const named = (data.workspaces || []).find((workspace) => workspace.id === workspaceId);
-        setWorkspaceName(named?.name || '');
+        const { users, types, statuses } = await fetchBoardToolbarFilterOptions(baseApi, workspaceId, token);
+        setFilterUsers(users);
+        setFilterTypes(types);
+        setFilterStatuses(statuses);
       } catch (e) {
         console.error(e);
         setFilterUsers([]);
@@ -146,7 +165,7 @@ export default function ActivitiesList() {
       }
     };
     void run();
-  }, [optionsUrl, workspaceId]);
+  }, [baseApi, workspaceId]);
 
   const [listLoading, setListLoading] = useState(true);
   const [fetchAttempted, setFetchAttempted] = useState(false);
@@ -174,14 +193,30 @@ export default function ActivitiesList() {
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [draggedActivityId, setDraggedActivityId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ targetId: string; mode: 'before' | 'after' | 'inside' } | null>(null);
+  const dropIndicatorRef = useRef(dropIndicator);
+  dropIndicatorRef.current = dropIndicator;
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
-  const [deleteActivityId, setDeleteActivityId] = useState<string | null>(null);
+  const [archiveActivityId, setArchiveActivityId] = useState<string | null>(null);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
   const [cloneSummary, setCloneSummary] = useState('');
   const [cloneDescription, setCloneDescription] = useState('');
-  const [cloneWithChildren, setCloneWithChildren] = useState(false);
-  const [cloneWithAttachments, setCloneWithAttachments] = useState(false);
-  const [cloneLoading, setCloneLoading] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const archiveModalOpen = Boolean(archiveActivityId || bulkArchiveOpen);
+  const archiveTargetIds = useMemo(
+    () =>
+      bulkArchiveOpen
+        ? [...selectedActivities]
+        : archiveActivityId
+          ? [archiveActivityId]
+          : [],
+    [bulkArchiveOpen, selectedActivities, archiveActivityId],
+  );
+  const { warningBullets: archiveWarningBullets, loading: archiveImpactLoading } =
+    useActivityArchiveImpact(archiveTargetIds, {
+      workspaceId: workspaceId ?? undefined,
+      enabled: archiveModalOpen && archiveTargetIds.length > 0,
+    });
   const [availableFields, setAvailableFields] = useState<FieldDefinition[]>([]);
   const [selectedFields, setSelectedFields] = useState<string[]>([]);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
@@ -190,11 +225,21 @@ export default function ActivitiesList() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const [feedCursor, setFeedCursor] = useState<string | null>(null);
+  const [mobileNextCursor, setMobileNextCursor] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [revealedId, setRevealedId] = useState<string | null>(null);
+  const [actionActivity, setActionActivity] = useState<MobileActivityCardModel | null>(null);
+  const [newActivityAvailable, setNewActivityAvailable] = useState(false);
+  const appendFeedRef = useRef(false);
 
   // NG-095 Critical 4: filters or workspace change clears selection (not pagination offset).
   useEffect(() => {
     setSelectedActivities(new Set());
     setOffset(0);
+    setFeedCursor(null);
+    appendFeedRef.current = false;
+    setSelecting(false);
   }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   useEffect(() => {
@@ -230,7 +275,7 @@ export default function ActivitiesList() {
       if (debounceActivitiesRef.current) window.clearTimeout(debounceActivitiesRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, offset, searchParams, isMobileShell]);
+  }, [workspaceId, workspaceType, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, offset, searchParams, isMobileShell, feedCursor]);
 
   const prevHighlightParamRef = useRef<string | null>(null);
   useEffect(() => {
@@ -270,7 +315,13 @@ export default function ActivitiesList() {
         const res = await fetch(`${baseApi}/api/activities/${cur}`, { credentials: 'include', headers });
         if (!res.ok || cancelled) return;
         const d = (await res.json()) as { parentId?: string | null; workspaceId?: string };
-        if (d.workspaceId && d.workspaceId !== workspaceId) return;
+        if (
+          d.workspaceId &&
+          workspaceType !== 'PORTFOLIO' &&
+          d.workspaceId !== workspaceId
+        ) {
+          return;
+        }
         if (!d.parentId) break;
         ancestors.push(d.parentId);
         cur = d.parentId;
@@ -280,10 +331,15 @@ export default function ActivitiesList() {
       const map = new Map(lazyChildrenRef.current);
       for (const pid of expandIds) {
         if (map.has(pid)) continue;
-        const res = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities/${pid}/children`, {
-          credentials: 'include',
-          headers,
-        });
+        const rollupQs =
+          workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
+        const res = await fetch(
+          `${baseApi}/api/workspaces/${workspaceId}/activities/${pid}/children${rollupQs}`,
+          {
+            credentials: 'include',
+            headers,
+          },
+        );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as { items?: Activity[] };
         map.set(pid, Array.isArray(data.items) ? data.items : []);
@@ -301,9 +357,9 @@ export default function ActivitiesList() {
     };
   }, [highlightedActivityId, hierarchyDisabled, workspaceId, baseApi, rootRows]);
 
-  const fetchActivities = async () => {
+  const fetchActivities = async (opts?: { silent?: boolean }) => {
     if (!workspaceId) return;
-    setListLoading(true);
+    if (!opts?.silent) setListLoading(true);
     try {
       const token = localStorage.getItem('token');
       const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
@@ -354,6 +410,15 @@ export default function ActivitiesList() {
       if (typeKeys) qs.set('typeKeys', typeKeys);
       if (statusKeys) qs.set('statusKeys', statusKeys);
       if (statusCategories) qs.set('statusCategories', statusCategories);
+      if (workspaceType === 'PORTFOLIO' && !q?.trim() && !isMobileShell) {
+        qs.set('scope', 'portfolioRollup');
+      }
+      if (isMobileShell) {
+        qs.set('sort', 'lastActivity:desc');
+        qs.set('limit', '20');
+        qs.set('offset', '0');
+        if (appendFeedRef.current && feedCursor) qs.set('cursor', feedCursor);
+      }
 
       const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
         credentials: 'include',
@@ -366,19 +431,83 @@ export default function ActivitiesList() {
         items?: Activity[];
         activities?: Activity[];
         total?: number;
+        nextCursor?: string | null;
+        rollupBridge?: RollupBridgeMeta | null;
       };
       const items = data.items ?? data.activities ?? [];
-      setRootRows(Array.isArray(items) ? items : []);
+      const incoming = Array.isArray(items) ? items : [];
+      if (isMobileShell && appendFeedRef.current) {
+        setRootRows((prev) => {
+          const seen = new Set(prev.map((row) => row.id));
+          return [...prev, ...incoming.filter((row) => !seen.has(row.id))];
+        });
+        appendFeedRef.current = false;
+      } else {
+        setRootRows(incoming);
+      }
+      setMobileNextCursor(data.nextCursor ?? null);
+      setRollupBridge(data.rollupBridge ?? null);
       setTotal(typeof data.total === 'number' ? data.total : 0);
-      setLazyChildrenByParentId(new Map());
-      setExpandedIds(new Set());
+      if (!opts?.silent) {
+        setLazyChildrenByParentId(new Map());
+        setExpandedIds(new Set());
+      }
     } catch (error) {
       console.error('Failed to fetch activities:', error);
     } finally {
-      setListLoading(false);
+      if (!opts?.silent) setListLoading(false);
       setFetchAttempted(true);
     }
   };
+
+  const refreshLazyChildrenForParents = useCallback(
+    async (parentIds: Iterable<string>, expandedSnapshot: Set<string>) => {
+      if (!workspaceId || hierarchyDisabled) return;
+      const ids = [...new Set(parentIds)].filter((id) => expandedSnapshot.has(id));
+      if (ids.length === 0) return;
+
+      const token = localStorage.getItem('token');
+      const rollupQs = workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
+      const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+      const entries = await Promise.all(
+        ids.map(async (parentId) => {
+          try {
+            const res = await fetch(
+              `${baseApi}/api/workspaces/${workspaceId}/activities/${parentId}/children${rollupQs}`,
+              { credentials: 'include', headers },
+            );
+            if (!res.ok) return null;
+            const data = (await res.json()) as { items?: Activity[] };
+            const items = Array.isArray(data.items) ? data.items : [];
+            return [parentId, items] as const;
+          } catch (e) {
+            console.error('Failed to refresh child activities:', e);
+            return null;
+          }
+        }),
+      );
+
+      setLazyChildrenByParentId((prev) => {
+        const next = new Map(prev);
+        for (const entry of entries) {
+          if (entry) next.set(entry[0], entry[1]);
+        }
+        return next;
+      });
+    },
+    [workspaceId, hierarchyDisabled, workspaceType, baseApi],
+  );
+
+  const refreshFromDetailPanel = useCallback(() => {
+    if (isMobileShell) {
+      setNewActivityAvailable(true);
+      return;
+    }
+    void fetchActivities({ silent: true });
+  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams, isMobileShell]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   const fetchPreferences = async () => {
     try {
@@ -417,9 +546,9 @@ export default function ActivitiesList() {
         setAvailableFields(data.fields || []);
         
         if (!selectedFields.length && data.fields) {
-          const defaultFields = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
           const fieldKeys = data.fields.map((f: FieldDefinition) => f.key);
-          setSelectedFields(defaultFields.filter(f => fieldKeys.includes(f) || ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'].includes(f)));
+          setSelectedFields(defaultFields.filter((f) => fieldKeys.includes(f) || defaultFields.includes(f as any)));
         }
       }
     } catch (error) {
@@ -464,19 +593,38 @@ export default function ActivitiesList() {
       return;
     }
 
+    const expandedBefore = new Set(expandedIds);
+
     try {
-      const mode = dropIndicator?.targetId === targetActivityId ? dropIndicator.mode : 'before';
+      const indicator = dropIndicatorRef.current;
+      const mode = indicator?.targetId === targetActivityId ? indicator.mode : 'before';
 
       const dragged = mergedActivities.find(a => a.id === draggedActivityId);
       const target = mergedActivities.find(a => a.id === targetActivityId);
+      const sourceParentId = dragged?.parentId ?? null;
+      const destinationParentId =
+        mode === 'inside' ? targetActivityId : (target?.parentId ?? null);
       const draggedLevel = dragged?.activityTypeLevel ?? null;
       const targetLevel = target?.activityTypeLevel ?? null;
+
+      const draggedWs = dragged?.rollupSourceWorkspaceId ?? workspaceId!;
+      const targetWs = target?.rollupSourceWorkspaceId ?? workspaceId!;
+
+      const crossInside = isCrossWorkspaceBridgeInsideDrop({
+        mode,
+        draggedWorkspaceId: draggedWs,
+        targetWorkspaceId: targetWs,
+        draggedLevel,
+        targetLevel,
+        bridge: rollupBridge,
+      });
 
       const isAllowed = (() => {
         if (!dragged || !target) return false;
         if (draggedLevel == null || targetLevel == null) return false;
+        if (crossInside) return true;
+        if (draggedWs !== targetWs) return false;
         if (mode === 'inside') return targetLevel === draggedLevel + 1;
-        // orphaning (drop before/after a root item) is allowed
         if ((target.parentId ?? null) === null) return true;
         return (
           draggedLevel === targetLevel &&
@@ -486,12 +634,48 @@ export default function ActivitiesList() {
 
       if (!isAllowed) {
         showToast({
-          variant: 'red',
-          message: 'Move blocked: drop inside a parent exactly one level above, or reorder within the same sibling set.',
+          variant: 'yellow',
+          message: crossInside
+            ? 'Move blocked: invalid portfolio ↔ development link.'
+            : 'Move blocked: drop inside a parent exactly one level above, reorder within the same sibling set, or link development root to portfolio leaf (portfolio rollup view).',
         });
         setDraggedActivityId(null);
         setDropIndicator(null);
         return;
+      }
+
+      const parentIdForReorder = mode === 'inside' ? targetActivityId : (target?.parentId ?? null);
+      if (mode === 'inside') {
+        const updatedDragged = { ...dragged!, parentId: targetActivityId };
+        const oldParentId = dragged?.parentId ?? null;
+        if (oldParentId === null) {
+          setRootRows((prev) => prev.filter((a) => a.id !== draggedActivityId));
+        } else {
+          setLazyChildrenByParentId((prev) => {
+            const next = new Map(prev);
+            const children = next.get(oldParentId);
+            if (children) next.set(oldParentId, children.filter((c) => c.id !== draggedActivityId));
+            return next;
+          });
+        }
+        if (expandedBefore.has(targetActivityId)) {
+          setLazyChildrenByParentId((prev) => {
+            const next = new Map(prev);
+            const children = [...(next.get(targetActivityId) || []).filter((c) => c.id !== draggedActivityId), updatedDragged];
+            next.set(targetActivityId, children);
+            return next;
+          });
+        }
+      } else if (parentIdForReorder === null) {
+        setRootRows((prev) => reorderSiblingActivities(prev, draggedActivityId, targetActivityId, mode));
+      } else {
+        setLazyChildrenByParentId((prev) => {
+          const next = new Map(prev);
+          const children = next.get(parentIdForReorder);
+          if (!children) return prev;
+          next.set(parentIdForReorder, reorderSiblingActivities(children, draggedActivityId, targetActivityId, mode));
+          return next;
+        });
       }
 
       await reorderActivities(
@@ -504,10 +688,22 @@ export default function ActivitiesList() {
       setDraggedActivityId(null);
       setDropIndicator(null);
 
-      await fetchActivities();
+      await fetchActivities({ silent: true });
+
+      const parentsToRefresh: string[] = [];
+      if (sourceParentId && expandedBefore.has(sourceParentId)) parentsToRefresh.push(sourceParentId);
+      if (destinationParentId && expandedBefore.has(destinationParentId)) {
+        parentsToRefresh.push(destinationParentId);
+      }
+      if (mode === 'inside' && expandedBefore.has(targetActivityId)) {
+        parentsToRefresh.push(targetActivityId);
+      }
+      await refreshLazyChildrenForParents(parentsToRefresh, expandedBefore);
     } catch (error) {
       console.error('Failed to reorder activities:', error);
-      await fetchActivities();
+      const message = error instanceof Error ? error.message : 'Failed to reorder activity';
+      showToast({ variant: 'red', message });
+      await fetchActivities({ silent: true });
       setDraggedActivityId(null);
       setDropIndicator(null);
     }
@@ -580,7 +776,7 @@ export default function ActivitiesList() {
     }
   };
 
-  const defaultColumns = ['Type', 'Key', 'Summary', 'Reporter', 'Assignee', 'Status', 'Updated'];
+  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
   const buildLazyHierarchy = (
@@ -619,7 +815,7 @@ export default function ActivitiesList() {
 
   const hierarchyActivities = useMemo(
     () => buildLazyHierarchy(rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled),
-    [rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled],
+    [rootRows, expandedIds, lazyChildrenByParentId, hierarchyDisabled, rollupBridge, workspaceType, workspaceId],
   );
   const visibleActivities = hierarchyActivities;
   const startIndex = rootRows.length === 0 ? 0 : offset + 1;
@@ -673,8 +869,10 @@ export default function ActivitiesList() {
     try {
       if (!lazyChildrenByParentId.has(activityId)) {
         const token = localStorage.getItem('token');
+        const rollupQs =
+          workspaceType === 'PORTFOLIO' ? '?scope=portfolioRollup' : '';
         const res = await fetch(
-          `${baseApi}/api/workspaces/${workspaceId}/activities/${activityId}/children`,
+          `${baseApi}/api/workspaces/${workspaceId}/activities/${activityId}/children${rollupQs}`,
           {
             credentials: 'include',
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -700,6 +898,18 @@ export default function ActivitiesList() {
   const showDetail = Boolean(detailActivityId);
   const showSplitPanel = useSplitDetailPanel && showDetail;
 
+  const openCloneForActivity = (id: string) => {
+    const a = mergedActivities.find((x) => x.id === id);
+    setCloneActivityId(id);
+    setCloneSummary(a ? `${a.summary} (clone)` : '');
+    setCloneDescription(a?.description || '');
+  };
+
+  const handleToolbarClone = () => {
+    if (selectedActivities.size !== 1) return;
+    openCloneForActivity([...selectedActivities][0]);
+  };
+
   const activeFilterCount = [assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories].filter(Boolean).length;
   const mobileCards: MobileActivityCardModel[] = rootRows.map((activity) => ({
     id: activity.id,
@@ -707,6 +917,10 @@ export default function ActivitiesList() {
     summary: activity.summary,
     description: activity.description,
     createdAt: activity.createdAt,
+    lastActivityAt: activity.lastActivityAt,
+    lastActivityType: activity.lastActivityType,
+    activityType: activity.activityType,
+    priorityOption: activity.priorityOption,
     parent: activity.parent,
     workspace: workspaceId && workspaceName ? { id: workspaceId, name: workspaceName } : undefined,
     currentStatus: activity.currentStatus,
@@ -727,6 +941,7 @@ export default function ActivitiesList() {
       {listLoading && rootRows.length === 0 ? (
         <div style={{ padding: 32, textAlign: 'center', color: '#667085' }}>Loading activities…</div>
       ) : (
+        <>
         <MobileActivityList
           items={mobileCards}
           loading={listLoading}
@@ -736,13 +951,71 @@ export default function ActivitiesList() {
           }
           showWorkspace
           highlightedId={highlightedActivityId}
-          pageLabel={`Showing ${startIndex} - ${endIndex} of ${total}`}
-          canPrev={offset > 0}
-          canNext={offset + limit < total}
-          onPrev={handlePrevPage}
-          onNext={handleNextPage}
-          onOpen={(activity) => navigate(`/workspaces/${workspaceId}/activities/${activity.key}`)}
+          selecting={selecting}
+          selectedIds={[...selectedActivities]}
+          revealedId={revealedId}
+          newActivityAvailable={newActivityAvailable}
+          canLoadMore={Boolean(mobileNextCursor)}
+          onLoadMore={() => {
+            if (!mobileNextCursor) return;
+            appendFeedRef.current = true;
+            setFeedCursor(mobileNextCursor);
+          }}
+          onRefreshLatest={() => {
+            setNewActivityAvailable(false);
+            appendFeedRef.current = false;
+            setFeedCursor(null);
+            void fetchActivities();
+          }}
+          onOpen={(activity) => {
+            if (selecting) {
+              setSelectedActivities((prev) => {
+                const next = new Set(prev);
+                if (next.has(activity.id)) next.delete(activity.id);
+                else next.add(activity.id);
+                return next;
+              });
+              return;
+            }
+            navigate(`/workspaces/${workspaceId}/activities/${activity.key}`);
+          }}
+          onToggleSelect={(activity) => {
+            setSelectedActivities((prev) => {
+              const next = new Set(prev);
+              if (next.has(activity.id)) next.delete(activity.id);
+              else next.add(activity.id);
+              return next;
+            });
+          }}
+          onLongPress={(activity) => {
+            setSelecting(true);
+            setSelectedActivities((prev) => new Set(prev).add(activity.id));
+          }}
+          onActions={(activity) => {
+            setRevealedId(activity.id);
+            setActionActivity(activity);
+          }}
+          onSelectAll={() => setSelectedActivities(new Set(mobileCards.map((item) => item.id)))}
+          onClearSelection={() => {
+            setSelectedActivities(new Set());
+            setSelecting(false);
+          }}
+          onArchiveSelected={() => {
+            if (selectedActivities.size === 0) return;
+            setBulkArchiveOpen(true);
+          }}
         />
+        <MobileActivityActionsSheet
+          activity={actionActivity}
+          users={filterUsers}
+          onClose={() => setActionActivity(null)}
+          onChanged={() => {
+            appendFeedRef.current = false;
+            setFeedCursor(null);
+            void fetchActivities();
+          }}
+        />
+        </>
       )}
       <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
       <MobileActivityFilterSheet
@@ -849,6 +1122,15 @@ export default function ActivitiesList() {
             onClick={handleExportSelected}
             title={selectedActivities.size ? 'Export selected activities to CSV' : 'Select activities to export'}
           />
+          <ActivityActionsDropdown
+            selectionCount={selectedActivities.size}
+            open={showActionsMenu}
+            onOpenChange={setShowActionsMenu}
+            onClone={handleToolbarClone}
+            onArchive={() => setBulkArchiveOpen(true)}
+            cloneDisabled={selectedActivities.size !== 1}
+            cloneDisabledTitle="Select exactly one activity to clone"
+          />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
         </div>
       </div>
@@ -928,15 +1210,8 @@ export default function ActivitiesList() {
             setExpandedActivityId(id);
             setSelectedActivityId(id);
           }}
-          onCloneClick={(id) => {
-            const a = mergedActivities.find((x) => x.id === id);
-            setCloneActivityId(id);
-            setCloneSummary(a ? `${a.summary} (clone)` : '');
-            setCloneDescription(a?.description || '');
-            setCloneWithChildren(false);
-            setCloneWithAttachments(false);
-          }}
-          onDeleteClick={(id) => setDeleteActivityId(id)}
+          onCloneClick={openCloneForActivity}
+          onArchiveClick={(id) => setArchiveActivityId(id)}
           onToggleTreeExpand={toggleTreeExpand}
           dropIndicator={dropIndicator}
           onSetDropIndicator={setDropIndicator}
@@ -990,155 +1265,60 @@ export default function ActivitiesList() {
         />
       )}
 
-      {/* Clone Modal (simple inline modal) */}
-      {cloneActivityId ? (
-        <div style={cloneOverlayStyle} onClick={() => !cloneLoading && setCloneActivityId(null)}>
-          <div style={cloneModalStyle} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#111827' }}>Clone activity</h3>
-              <button
-                type="button"
-                onClick={() => setCloneActivityId(null)}
-                disabled={cloneLoading}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#667085' }}
-              >
-                ×
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div>
-                <label style={cloneLabelStyle}>Summary</label>
-                <input
-                  value={cloneSummary}
-                  onChange={(e) => setCloneSummary(e.target.value)}
-                  style={cloneInputStyle}
-                  placeholder="Summary"
-                  disabled={cloneLoading}
-                />
-              </div>
-              <div>
-                <label style={cloneLabelStyle}>Description</label>
-                <textarea
-                  value={cloneDescription}
-                  onChange={(e) => setCloneDescription(e.target.value)}
-                  style={{ ...cloneInputStyle, minHeight: 90, resize: 'vertical' }}
-                  placeholder="Description"
-                  disabled={cloneLoading}
-                />
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' }}>
-                <input
-                  type="checkbox"
-                  checked={cloneWithChildren}
-                  onChange={(e) => setCloneWithChildren(e.target.checked)}
-                  disabled={cloneLoading}
-                />
-                With children (full subtree)
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' }}>
-                <input
-                  type="checkbox"
-                  checked={cloneWithAttachments}
-                  onChange={(e) => setCloneWithAttachments(e.target.checked)}
-                  disabled={cloneLoading}
-                />
-                With attachments (only this activity)
-              </label>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                <button type="button" onClick={() => setCloneActivityId(null)} style={cloneCancelBtnStyle} disabled={cloneLoading}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  style={cloneSubmitBtnStyle}
-                  disabled={cloneLoading || !cloneSummary.trim()}
-                  onClick={async () => {
-                    setCloneLoading(true);
-                    try {
-                      const token = localStorage.getItem('token');
-                      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-                      const res = await fetch(`${base}/api/activities/${cloneActivityId}/clone`, {
-                        method: 'POST',
-                        headers: {
-                          Authorization: `Bearer ${token}`,
-                          'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                          summary: cloneSummary,
-                          description: cloneDescription,
-                          withChildren: cloneWithChildren,
-                          withAttachments: cloneWithAttachments,
-                        }),
-                      });
-                      if (!res.ok) {
-                        const data = await res.json().catch(() => ({}));
-                        showToast({ variant: 'red', message: data?.error || 'Failed to clone activity' });
-                        return;
-                      }
-                      const data = await res.json();
-                      setCloneActivityId(null);
-                      await fetchActivities();
-                      if (data?.id) setHighlightedActivityId(data.id);
-                    } catch (e) {
-                      showToast({ variant: 'red', message: 'Failed to clone activity' });
-                    } finally {
-                      setCloneLoading(false);
-                    }
-                  }}
-                >
-                  {cloneLoading ? 'Cloning…' : 'Clone'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {/* Clone Modal */}
+      <ActivityCloneModal
+        activityId={cloneActivityId}
+        defaultSummary={cloneSummary}
+        defaultDescription={cloneDescription}
+        onClose={() => setCloneActivityId(null)}
+        onCloned={async (data) => {
+          await fetchActivities();
+          if (data?.id) setHighlightedActivityId(data.id);
+        }}
+      />
 
       <ConfirmDeleteModal
-        isOpen={Boolean(deleteActivityId)}
-        title="Delete activity"
-        message={
-          <p style={{ margin: '12px 0 0' }}>
-            Are you sure you want to delete <strong>"{mergedActivities.find((a) => a.id === deleteActivityId)?.summary}"</strong>?
-          </p>
+        isOpen={archiveModalOpen}
+        title={
+          bulkArchiveOpen
+            ? `Archive ${selectedActivities.size} items?`
+            : 'Archive activity?'
         }
-        itemLabel={mergedActivities.find((a) => a.id === deleteActivityId)?.summary || ''}
-        confirmLabel="Type the activity summary to confirm:"
-        confirmButtonLabel="Delete activity"
-        loading={deleteLoading}
-        warningBullets={
-          deleteActivityId
-            ? (() => {
-                const children = mergedActivities.filter((a) => (a.parentId ?? null) === deleteActivityId);
-                return children.length > 0 ? [`Has ${children.length} child activities (delete is blocked until moved/removed).`] : [];
-              })()
-            : []
+        requireTypedConfirm={false}
+        message="Archived activities move to the workspace Archive and are hidden from lists and boards."
+        warningBullets={archiveWarningBullets}
+        confirmExtraDisabled={archiveImpactLoading}
+        itemLabel={
+          bulkArchiveOpen
+            ? `${selectedActivities.size} activities`
+            : mergedActivities.find((a) => a.id === archiveActivityId)?.summary || ''
         }
-        onCancel={() => setDeleteActivityId(null)}
+        confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
+        loading={archiveLoading}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveActivityId(null);
+          setBulkArchiveOpen(false);
+        }}
         onConfirm={async () => {
-          if (!deleteActivityId) return;
-          setDeleteLoading(true);
+          const ids = bulkArchiveOpen
+            ? [...selectedActivities]
+            : archiveActivityId
+              ? [archiveActivityId]
+              : [];
+          if (!workspaceId || ids.length === 0) return;
+          setArchiveLoading(true);
           try {
-            const token = localStorage.getItem('token');
-            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-            const res = await fetch(`${base}/api/activities/${deleteActivityId}`, {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              showToast({ variant: 'red', message: data?.error || 'Failed to delete activity' });
-              return;
-            }
-            setDeleteActivityId(null);
+            await archiveActivities(ids, workspaceId);
+            showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
+            setArchiveActivityId(null);
+            setBulkArchiveOpen(false);
+            setSelectedActivities(new Set());
             await fetchActivities();
-          } catch {
-            showToast({ variant: 'red', message: 'Failed to delete activity' });
+          } catch (e) {
+            showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Archive failed' });
           } finally {
-            setDeleteLoading(false);
+            setArchiveLoading(false);
           }
         }}
       />
@@ -1184,65 +1364,3 @@ const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'cen
 const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
 const emptyStateStyle: React.CSSProperties = { textAlign: 'center', padding: 60, display: 'flex', flexDirection: 'column', alignItems: 'center' };
 const configureBtnStyle: React.CSSProperties = { padding: '10px 20px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-
-const cloneOverlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0, 0, 0, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-};
-
-const cloneModalStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: 12,
-  padding: 20,
-  width: '90%',
-  maxWidth: 560,
-  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-};
-
-const cloneLabelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 600,
-  marginBottom: 6,
-  color: '#344054',
-};
-
-const cloneInputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  fontFamily: 'inherit',
-};
-
-const cloneCancelBtnStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const cloneSubmitBtnStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  border: '1px solid #111827',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 700,
-  cursor: 'pointer',
-};

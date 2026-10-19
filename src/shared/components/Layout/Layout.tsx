@@ -1,10 +1,11 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, ListTodo, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
 import MobilePageChrome from './MobilePageChrome';
+import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
@@ -12,10 +13,15 @@ import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import WorkspaceSelector from '../WorkspaceSelector';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout } from '../../lib/auth';
-import { workspaceBoardPath } from '../../lib/kanbanBoardViewerQuery';
+import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout, refreshCurrentUserFromServer } from '../../lib/auth';
 import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
+import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
+import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
+import { showToast } from '../toast';
+import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
+import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
+import { usePreferences } from '../../lib/usePreferences';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -40,6 +46,14 @@ type WorkspaceCapabilities = {
   canAccessWorkspaceSettings: boolean;
   canConfigureWorkspace: boolean;
   canManageBoards: boolean;
+  canViewWiki?: boolean;
+  canEditWiki?: boolean;
+  canManageWiki?: boolean;
+  canViewWhiteboard?: boolean;
+  canEditWhiteboard?: boolean;
+  canManageWhiteboard?: boolean;
+  canViewArchive?: boolean;
+  archiveCounts?: { activities: number; wikiPages: number; whiteboards: number; total: number };
 };
 
 const MOBILE_CATEGORIES: Array<{
@@ -52,6 +66,23 @@ const MOBILE_CATEGORIES: Array<{
   { key: 'WAITING', icon: Clock3 },
   { key: 'DONE', icon: CircleCheckBig },
 ];
+
+const getWorkspaceIcon = (type: string, size = 16) => {
+  switch (type) {
+    case 'DEVELOPMENT':
+      return <FolderCode size={size} />;
+    case 'PROGRAM':
+      return <FolderGit2 size={size} />;
+    case 'PORTFOLIO':
+      return <FolderRoot size={size} />;
+    case 'CUSTOM':
+      return <FolderDot size={size} />;
+    case 'SERVICE_DESK':
+      return <FolderClock size={size} />;
+    default:
+      return <FolderCode size={size} />;
+  }
+};
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -66,6 +97,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ id?: string; workspaceId?: string }>();
+  const { preferences, setNamespace } = usePreferences();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -73,13 +105,17 @@ export default function Layout() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
+  const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
   const [onboardingFirstRunOpen, setOnboardingFirstRunOpen] = useState(false);
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
+  const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
+  const wizardOffBootstrapRef = useRef(false);
   /** `undefined` = not loaded yet for current workspace */
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const sidebarPrefTouchedRef = useRef(false);
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -93,18 +129,66 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
-    const sync = () => {
+    void refreshCurrentUserFromServer();
+  }, []);
+
+  useEffect(() => {
+    const syncFirstRunModal = () => {
       const u = getCurrentUser();
       if (!u) {
         setOnboardingFirstRunOpen(false);
         return;
       }
-      setOnboardingFirstRunOpen(u.onboardingFirstRunCompleted !== true);
+      const wizardEnabled = u.instance?.enableOnboardingWizard !== false;
+      setOnboardingFirstRunOpen(wizardEnabled && u.onboardingFirstRunCompleted !== true);
     };
-    sync();
-    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
-    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, sync);
+    syncFirstRunModal();
+    window.addEventListener(IDENTITY_USER_UPDATED_EVENT, syncFirstRunModal);
+    return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, syncFirstRunModal);
   }, []);
+
+  useEffect(() => {
+    if (onboardingPreviewOpen) return;
+
+    const u = getCurrentUser();
+    if (!u) return;
+    if (u.instance?.enableOnboardingWizard !== false) return;
+    if (u.onboardingFirstRunRedirected) return;
+    if (wizardOffBootstrapRef.current) return;
+
+    wizardOffBootstrapRef.current = true;
+    void (async () => {
+      try {
+        const result = await runWizardOffFirstLoginBootstrap(navigate);
+        if (result) {
+          await refreshCurrentUserFromServer();
+        }
+      } catch (e) {
+        console.error('Wizard-off onboarding bootstrap failed', e);
+      } finally {
+        const refreshed = getCurrentUser();
+        if (!refreshed?.onboardingFirstRunRedirected) {
+          wizardOffBootstrapRef.current = false;
+        }
+      }
+    })();
+  }, [navigate, onboardingPreviewOpen]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('onboardingPreview') !== '1') {
+      setOnboardingPreviewOpen(false);
+      return;
+    }
+    const env = (window as any)._env_?.REACT_APP_ENVIRONMENT as string | undefined;
+    const host = window.location.hostname;
+    const isLocal =
+      env === 'development' ||
+      env === 'self-hosted' ||
+      host === 'localhost' ||
+      host === '127.0.0.1';
+    setOnboardingPreviewOpen(isLocal);
+  }, [location.search]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -118,6 +202,11 @@ export default function Layout() {
         .catch(() => setBoards([]));
     }
   }, [selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (sidebarPrefTouchedRef.current) return;
+    setSidebarCollapsed(preferences.layout?.sidebarCollapsed ?? false);
+  }, [preferences.layout?.sidebarCollapsed]);
 
   useEffect(() => {
     if (!selectedWorkspaceId) {
@@ -284,15 +373,25 @@ export default function Layout() {
     setMobileDrawerOpen(false);
   };
 
+  const handleToggleSidebarCollapsed = () => {
+    sidebarPrefTouchedRef.current = true;
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      void setNamespace('layout', { version: 1, sidebarCollapsed: next }, { source: 'user' });
+      return next;
+    });
+  };
+
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: isMobileShell ? 'minmax(0, 1fr)' : sidebarCollapsed ? '64px minmax(0, 1fr)' : '256px minmax(0, 1fr)',
+        gridTemplateColumns: isMobileShell ? 'minmax(0, 1fr)' : sidebarCollapsed ? '64px 1fr' : 'var(--workspace-sidebar-width, 240px) 1fr',
         height: '100dvh',
         minWidth: 0,
         transition: isMobileShell ? undefined : 'grid-template-columns 0.2s',
         background: '#fff',
+        ['--workspace-sidebar-width' as string]: '240px',
       }}
     >
       {!isMobileShell ? (
@@ -308,7 +407,7 @@ export default function Layout() {
               <span>NoGira</span>
             </button>
           )}
-          <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} style={sidebarToggleStyle}>
+          <button onClick={handleToggleSidebarCollapsed} style={sidebarToggleStyle}>
             <Menu size={20} />
           </button>
         </div>
@@ -348,16 +447,28 @@ export default function Layout() {
                       <NavLink to={`/workspaces/${effectiveSelected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
                       <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
+                      <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
+                      {workspaceCaps?.canViewWhiteboard !== false ? (
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/whiteboards`} style={({ isActive }) => linkStyle(isActive)}><Presentation size={16} /> Whiteboards</NavLink>
+                      ) : null}
+                      {routeWorkspaceDetail?.type === 'PORTFOLIO' ? (
+                        <NavLink
+                          to={`/workspaces/${effectiveSelected.id}/child-workspaces`}
+                          style={({ isActive }) => linkStyle(isActive)}
+                        >
+                          <Briefcase size={16} /> Child Workspaces
+                        </NavLink>
+                      ) : null}
                       <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
                       {boards.map((board) => {
                         const IconComponent = getBoardIconComponent(board.type);
                         return (
                           <NavLink
                             key={board.id}
-                            to={workspaceBoardPath(
+                            to={workspaceBoardNavPath(
                               effectiveSelected.id,
-                              board.id,
-                              board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
+                              board,
+                              scrumActiveSprintMap.get(board.id),
                             )}
                             style={({ isActive }) => linkStyle(isActive)}
                           >
@@ -390,6 +501,14 @@ export default function Layout() {
                           <SettingsIcon size={16} /> Settings
                         </NavLink>
                       ) : null}
+                      {workspaceCaps?.canViewArchive ? (
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/archive`} style={({ isActive }) => linkStyle(isActive)}>
+                          <Archive size={16} /> Archive
+                          {typeof workspaceCaps.archiveCounts?.total === 'number' && workspaceCaps.archiveCounts.total > 0
+                            ? ` (${workspaceCaps.archiveCounts.total})`
+                            : ''}
+                        </NavLink>
+                      ) : null}
                     </div>
                   )}
                 </>
@@ -411,25 +530,15 @@ export default function Layout() {
             {effectiveSelected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
-                <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {boards.map((board) => {
-                    const IconComponent = getBoardIconComponent(board.type);
-                    return (
-                      <NavLink
-                        key={board.id}
-                        to={workspaceBoardPath(
-                          effectiveSelected.id,
-                          board.id,
-                          board.type === 'KANBAN' && board.defaultAssigneeFilterCurrentUser
-                        )}
-                        style={iconOnlyStyle}
-                        title={board.name}
-                      >
-                        <IconComponent size={20} />
-                      </NavLink>
-                    );
-                  })}
-                </div>
+                <WorkspaceCollapsedMenu
+                  workspaceId={effectiveSelected.id}
+                  workspaceIcon={getWorkspaceIcon(effectiveSelected.type, 20)}
+                  boards={boards}
+                  scrumActiveSprintMap={scrumActiveSprintMap}
+                  caps={workspaceCaps}
+                  isPortfolio={routeWorkspaceDetail?.type === 'PORTFOLIO'}
+                  onCreateBoard={() => setShowCreateBoardModal(true)}
+                />
               </>
             )}
           </div>
@@ -453,7 +562,18 @@ export default function Layout() {
             }
           />
         ) : (
-          <Topbar sidebarCollapsed={sidebarCollapsed} onOpenOnboardingTasks={() => setOnboardingRepeatOpen(true)} />
+          <Topbar
+            sidebarCollapsed={sidebarCollapsed}
+            onLaunchOnboarding={() => setOnboardingRepeatOpen(true)}
+            onOpenOnboardingTasks={() => {
+              void navigateToOnboardingMissionsBoard(navigate).catch((e) => {
+                showToast({
+                  variant: 'red',
+                  message: e instanceof Error ? e.message : 'Could not open onboarding tasks',
+                });
+              });
+            }}
+          />
         )}
         <MobilePageChrome
           mobile={isMobileShell}
@@ -468,6 +588,7 @@ export default function Layout() {
             ) : null
           }
         >
+          <ChallengePlayOverlay />
           <Outlet />
         </MobilePageChrome>
       </div>
@@ -541,8 +662,12 @@ export default function Layout() {
       </MobileNavigationDrawer>
       <FirstSessionOnboardingModal
         mode="firstRun"
-        open={onboardingFirstRunOpen}
-        onClose={() => setOnboardingFirstRunOpen(false)}
+        open={onboardingPreviewOpen || onboardingFirstRunOpen}
+        preview={onboardingPreviewOpen}
+        onClose={() => {
+          setOnboardingPreviewOpen(false);
+          setOnboardingFirstRunOpen(false);
+        }}
       />
       <FirstSessionOnboardingModal
         mode="repeat"
@@ -554,6 +679,7 @@ export default function Layout() {
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
           workspaceSlug={effectiveSelected.slug}
+          workspaceType={effectiveSelected.type}
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
@@ -567,7 +693,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(workspaceBoardPath(effectiveSelected.id, boardId, false));
+            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
           }}
         />
       )}

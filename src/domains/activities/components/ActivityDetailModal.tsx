@@ -2,7 +2,14 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
+import ArchivedActivityAccessDenied from './ArchivedActivityAccessDenied';
+import ActivityDetailHeaderActions from './ActivityDetailHeaderActions';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
+import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
+import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
+import { emitActivityUpdated } from '../lib/activity-updated-bridge';
+import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
+import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -10,6 +17,8 @@ interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  /** When set, activity GET includes sprint membership on this board (SPRINT field display). */
+  boardId?: string;
   /** `panel` = embedded right rail (no overlay); default full-screen modal */
   presentation?: ActivityDetailPresentation;
 }
@@ -17,6 +26,8 @@ interface ActivityDetailModalProps {
 interface ActivityDetails {
   id: string;
   key: string;
+  workspaceId?: string;
+  activityTypeLevel?: number | null;
   summary: string;
   description: string | null;
   activityType: {
@@ -63,12 +74,14 @@ export default function ActivityDetailModal({
   activityId,
   onClose,
   onExpand,
+  boardId,
   presentation = 'modal',
 }: ActivityDetailModalProps) {
   const isPanel = presentation === 'panel';
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
+  const [restrictedAccess, setRestrictedAccess] = useState<{ key: string; workspaceId: string } | null>(null);
   const [users, setUsers] = useState<Array<{ id: string; email: string; fullName?: string }>>([]);
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
@@ -78,31 +91,35 @@ export default function ActivityDetailModal({
   const [validStatuses, setValidStatuses] = useState<ActivityDetails['currentStatus'][]>([]);
   const [explicitTransitionCount, setExplicitTransitionCount] = useState<number | undefined>(undefined);
   const [movingStatus, setMovingStatus] = useState(false);
-  const [isEditingDescription, setIsEditingDescription] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activityRef = useRef<ActivityDetails | null>(null);
   activityRef.current = activity;
 
-  useEffect(() => {
-    fetchActivityDetails();
-  }, [activityId]);
-
-  const fetchActivityDetails = async () => {
+  const fetchActivityDetails = useCallback(async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${activityId}`, {
+      const boardQuery = boardId ? `?boardId=${encodeURIComponent(boardId)}` : '';
+      const response = await fetch(`${base}/api/activities/${activityId}${boardQuery}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (response.ok) {
         const data = await response.json();
+        if (data.restricted && data.archived) {
+          setRestrictedAccess({ key: data.key, workspaceId: data.workspaceId });
+          setActivity(null);
+          setUsers([]);
+          return;
+        }
+        setRestrictedAccess(null);
         setActivity(data);
         fetchValidTransitions();
         const pickerUsers = await fetchActivityPickerUsers(base, data.workspaceId);
         setUsers(pickerUsers);
       } else {
         console.error('Failed to fetch activity details');
+        setRestrictedAccess(null);
         setUsers([]);
       }
     } catch (error) {
@@ -110,7 +127,23 @@ export default function ActivityDetailModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [activityId, boardId, base]);
+
+  const notifyHostViews = useCallback(() => {
+    emitActivityUpdated({ activityId });
+  }, [activityId]);
+
+  const typeChange = useActivityTypeChange({
+    activityId,
+    onSuccess: async () => {
+      await fetchActivityDetails();
+      notifyHostViews();
+    },
+  });
+
+  useEffect(() => {
+    void fetchActivityDetails();
+  }, [fetchActivityDetails]);
 
   const fetchValidTransitions = async () => {
     try {
@@ -156,6 +189,7 @@ export default function ActivityDetailModal({
         });
         setSaveStatus('Saved');
         fetchValidTransitions();
+        notifyHostViews();
         setTimeout(() => setSaveStatus(''), 2000);
       } else {
         setSaveStatus('Error');
@@ -199,6 +233,29 @@ export default function ActivityDetailModal({
           return false;
         }
 
+        if (fieldKey === 'SPRINT' && value && typeof value === 'object' && 'addSprintIds' in value) {
+          const sprintResult = await patchActivitySprintField(base, activityId, value, token);
+          if (sprintResult.ok && sprintResult.value) {
+            setActivity((prev: any) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                fields: Array.isArray(prev.fields)
+                  ? prev.fields.map((f: any) =>
+                      f.fieldKey === 'SPRINT' ? { ...f, value: sprintResult.value } : f,
+                    )
+                  : prev.fields,
+              };
+            });
+            setSaveStatus('Saved');
+            setTimeout(() => setSaveStatus(''), 2000);
+            return true;
+          }
+          setSaveStatus(sprintResult.error || 'Error');
+          setTimeout(() => setSaveStatus(''), 3000);
+          return false;
+        }
+
         const payload =
           fieldId === 'assigneeId'
             ? { assigneeId: value || null }
@@ -208,13 +265,17 @@ export default function ActivityDetailModal({
                 ? { startDate: value || null }
                 : fieldId === 'dueDate'
                   ? { dueDate: value || null }
-                  : isParent
-                    ? parentPayload
-                    : {
-                        fieldUpdates: {
-                          [fieldId]: value,
-                        },
-                      };
+                  : fieldId === 'tags'
+                    ? { tags: Array.isArray(value) ? value : [] }
+                    : fieldKey === 'PRIORITY'
+                      ? { priorityOptionId: value || null }
+                      : isParent
+                        ? parentPayload
+                        : {
+                            fieldUpdates: {
+                              [fieldId]: value,
+                            },
+                          };
 
         const url = isParent
           ? `${base}/api/activities/${activityId}/parent`
@@ -250,20 +311,49 @@ export default function ActivityDetailModal({
             });
           } else {
             const updatedActivity = updated;
-            setActivity((prev: any) =>
-              prev && updatedActivity?.id
-                ? {
-                    ...prev,
-                    ...updatedActivity,
-                    fields: prev.fields,
-                    comments: prev.comments,
-                    flow: prev.flow,
-                    workspaceStatuses: prev.workspaceStatuses,
-                  }
-                : updatedActivity
-            );
+            const usedFieldUpdates =
+              fieldId !== 'assigneeId' &&
+              fieldId !== 'reporterId' &&
+              fieldId !== 'startDate' &&
+              fieldId !== 'dueDate' &&
+              fieldId !== 'tags' &&
+              fieldKey !== 'PRIORITY';
+            setActivity((prev: any) => {
+              if (!prev) return updatedActivity;
+              let next =
+                prev && updatedActivity?.id
+                  ? {
+                      ...prev,
+                      ...updatedActivity,
+                      fields: prev.fields,
+                      comments: prev.comments,
+                      flow: prev.flow,
+                      workspaceStatuses: prev.workspaceStatuses,
+                    }
+                  : prev;
+              if (fieldId === 'tags' && Array.isArray(value)) {
+                next = { ...next, tags: value };
+              }
+              if (fieldId === 'startDate' || fieldId === 'dueDate') {
+                next = mergeNativePlanningDate(next, fieldId, value ? String(value) : null);
+              } else if (fieldKey === 'PRIORITY') {
+                next = {
+                  ...next,
+                  priorityOptionId: value || null,
+                  fields: Array.isArray(next.fields)
+                    ? next.fields.map((f: any) =>
+                        f.fieldKey === 'PRIORITY' ? { ...f, value: value || null } : f,
+                      )
+                    : next.fields,
+                };
+              } else if (usedFieldUpdates) {
+                next = mergeActivityFieldValue(next, fieldId, value);
+              }
+              return next;
+            });
           }
           setSaveStatus('Saved');
+          notifyHostViews();
           setTimeout(() => setSaveStatus(''), 2000);
           return true;
         }
@@ -281,7 +371,7 @@ export default function ActivityDetailModal({
         setEditValue(null);
       }
     },
-    [activityId, base]
+    [activityId, base, notifyHostViews]
   );
 
   const debouncedSave = useCallback(
@@ -304,7 +394,7 @@ export default function ActivityDetailModal({
 
   /** Planning dates must PATCH immediately (no debounce) so DB and GET stay aligned with the rail UI. */
   const routeFieldSave = (fieldId: string, value: any): void | Promise<boolean> => {
-    if (fieldId === 'startDate' || fieldId === 'dueDate') {
+    if (fieldId === 'startDate' || fieldId === 'dueDate' || fieldId === 'tags') {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -314,44 +404,83 @@ export default function ActivityDetailModal({
     handleFieldChange(fieldId, value);
   };
 
-  const handleDescriptionChange = (value: string) => {
-    if (!activity) return;
-    
-    setActivity({
-      ...activity,
-      description: value
-    });
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = setTimeout(async () => {
+  const handleSummarySave = useCallback(
+    async (summary: string): Promise<boolean> => {
+      if (!activity) return false;
       try {
         setSaving(true);
         setSaveStatus('Saving...');
         const token = localStorage.getItem('token');
         const response = await fetch(`${base}/api/activities/${activityId}`, {
           method: 'PATCH',
-          headers: { 
+          headers: {
             Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ description: value })
+          body: JSON.stringify({ summary }),
         });
-
-        if (response.ok) {
-          setSaveStatus('Saved');
+        if (!response.ok) {
+          setSaveStatus('Error');
           setTimeout(() => setSaveStatus(''), 2000);
+          return false;
         }
+        const updated = await response.json().catch(() => null);
+        setActivity((prev: any) =>
+          prev && updated?.id
+            ? { ...prev, ...updated, summary: updated.summary ?? summary }
+            : prev
+              ? { ...prev, summary }
+              : null
+        );
+        setSaveStatus('Saved');
+        notifyHostViews();
+        setTimeout(() => setSaveStatus(''), 2000);
+        return true;
       } catch (error) {
-        console.error('Failed to save description:', error);
+        console.error('Failed to save summary:', error);
         setSaveStatus('Error');
         setTimeout(() => setSaveStatus(''), 2000);
+        return false;
       } finally {
         setSaving(false);
       }
-    }, 500);
+    },
+    [activity, activityId, base, notifyHostViews]
+  );
+
+  const handleSaveDescription = async (markdown: string) => {
+    if (!activity) return;
+    try {
+      setSaving(true);
+      setSaveStatus('Saving...');
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${base}/api/activities/${activityId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ description: markdown }),
+      });
+
+      if (response.ok) {
+        setActivity({ ...activity, description: markdown });
+        setSaveStatus('Saved');
+        notifyHostViews();
+        setTimeout(() => setSaveStatus(''), 2000);
+      } else {
+        setSaveStatus('Error');
+        setTimeout(() => setSaveStatus(''), 2000);
+        throw new Error('Failed to save description');
+      }
+    } catch (error) {
+      console.error('Failed to save description:', error);
+      setSaveStatus('Error');
+      setTimeout(() => setSaveStatus(''), 2000);
+      throw error;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExpand = () => {
@@ -368,7 +497,7 @@ export default function ActivityDetailModal({
     </div>
   );
 
-  if (loading || !activity) {
+  if (loading) {
     if (isPanel) {
       return (
         <div style={{ ...panelShellStyle, justifyContent: 'center', alignItems: 'center' }}>
@@ -385,6 +514,44 @@ export default function ActivityDetailModal({
     );
   }
 
+  if (restrictedAccess) {
+    const denied = (
+      <ArchivedActivityAccessDenied
+        activityKey={restrictedAccess.key}
+        workspaceId={restrictedAccess.workspaceId}
+        surface={isPanel ? 'panel' : 'modal'}
+        onClose={onClose}
+      />
+    );
+    if (isPanel) {
+      return <div style={panelShellStyle}>{denied}</div>;
+    }
+    return (
+      <div style={overlayStyle} onClick={onClose}>
+        <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+          {denied}
+        </div>
+      </div>
+    );
+  }
+
+  if (!activity) {
+    if (isPanel) {
+      return (
+        <div style={{ ...panelShellStyle, justifyContent: 'center', alignItems: 'center' }}>
+          <p style={{ color: '#667085' }}>Activity not found</p>
+        </div>
+      );
+    }
+    return (
+      <div style={overlayStyle} onClick={onClose}>
+        <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+          <p style={{ padding: 40, color: '#667085', textAlign: 'center' }}>Activity not found</p>
+        </div>
+      </div>
+    );
+  }
+
   const body = (
     <ActivityDetailExperience
       surface={isPanel ? 'panel' : 'modal'}
@@ -393,7 +560,6 @@ export default function ActivityDetailModal({
       editingField={editingField}
       editValue={editValue}
       saveStatus={saveStatus}
-      isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
       explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
@@ -404,14 +570,24 @@ export default function ActivityDetailModal({
               <ExternalLink size={20} />
             </button>
           )}
+          <ActivityDetailHeaderActions
+            activityId={activity.id}
+            workspaceId={
+              activity.workspaceId ||
+              (activity as { workspace?: { id?: string } }).workspace?.id ||
+              ''
+            }
+            summary={activity.summary}
+            description={activity.description}
+            isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+            onAfterArchive={onClose}
+          />
           <button onClick={onClose} style={iconButtonStyle} title="Close">
             <X size={20} />
           </button>
         </div>
       )}
-      onDescriptionChange={handleDescriptionChange}
-      onStartEditDescription={() => setIsEditingDescription(true)}
-      onStopEditDescription={() => setIsEditingDescription(false)}
+      onSaveDescription={handleSaveDescription}
       onStartEditField={(fieldId, currentValue) => {
         setEditingField(fieldId);
         setEditValue(currentValue);
@@ -424,6 +600,22 @@ export default function ActivityDetailModal({
       }}
       onMoveStatus={handleMoveStatus}
       onShowWorkflow={() => setShowWorkflow(true)}
+      onChangeActivityType={(typeId, typeName) => void typeChange.handleSelectType(typeId, typeName)}
+      typeChangeDisabled={typeChange.saving}
+      onSummarySave={handleSummarySave}
+    />
+  );
+
+  const statusModal = (
+    <ActivityChangeTypeStatusModal
+      open={typeChange.statusModalOpen}
+      activityKey={activity?.key}
+      targetTypeName={typeChange.pendingTypeName}
+      statuses={typeChange.targetStatuses}
+      initialStatusId={activity?.currentStatus?.id}
+      saving={typeChange.saving}
+      onConfirm={typeChange.confirmStatus}
+      onCancel={typeChange.cancelStatusModal}
     />
   );
 
@@ -431,6 +623,7 @@ export default function ActivityDetailModal({
     return (
       <>
         {body}
+        {statusModal}
         {showWorkflow && activity.flow && (
           <WorkflowModal
             flowId={activity.flow.id}
@@ -455,6 +648,7 @@ export default function ActivityDetailModal({
           {body}
         </div>
       </div>
+      {statusModal}
 
       {/* Workflow Modal */}
       {showWorkflow && activity.flow && (

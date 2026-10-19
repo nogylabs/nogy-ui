@@ -1,0 +1,339 @@
+/* NG-719-P7 — inline activity reference label (icon · key · summary · status) */
+a.nogira-inline-activity-ref,
+a[data-nogira-mention='activity'].nogira-inline-activity-ref,
+span.nogira-inline-activity-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 520px);
+  margin: 0 2px;
+  padding: 3px 10px 3px 8px;
+  border: none;
+  border-radius: 999px;
+  background: #f2f4f7;
+  box-sizing: border-box;
+  vertical-align: middle;
+  line-height: 1.35;
+  cursor: default;
+  text-decoration: none !important;
+  color: #344054;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+/* Toast editor: outer <a> is the pill; inner hydrated card is layout-only */
+a.nogira-inline-activity-ref > .nogira-inline-activity-ref,
+a[data-nogira-mention='activity'] > .nogira-inline-activity-ref {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  max-width: none;
+}
+
+.wiki-markdown-view a.nogira-inline-activity-ref,
+.wiki-editor-root a.nogira-inline-activity-ref,
+.wiki-editor-root a[data-nogira-mention='activity'] {
+  text-decoration: none !important;
+  color: #344054;
+}
+
+.nogira-inline-activity-ref[role='button'],
+a.nogira-inline-activity-ref[data-nogira-mention='activity'] {
+  cursor: pointer;
+}
+
+.nogira-inline-activity-ref[role='button']:hover,
+a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
+  background: #eaecf0;
+}
+
+.nogira-inline-activity-ref--block {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  margin: 8px 0;
+  white-space: normal;
+  border-radius: 10px;
+}
+
+.nogira-inline-activity-ref-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.nogira-inline-activity-ref-text {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0;
+  overflow: hidden;
+}
+
+.nogira-inline-activity-ref-key {
+  font-weight: 700;
+  font-size: 13px;
+  color: #101828;
+  flex-shrink: 0;
+}
+
+.nogira-inline-activity-ref-sep {
+  font-size: 13px;
+  color: #344054;
+  flex-shrink: 0;
+}
+
+.nogira-inline-activity-ref-title {
+  font-size: 13px;
+  font-weight: 400;
+  color: #475467;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Legacy block cards + wiki/whiteboard embeds */
+.nogira-mention-activity-card,
+.nogira-mention-wiki-card,
+.nogira-mention-whiteboard-card {
+  display: inline-block;
+  min-width: 280px;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+.nogira-mention-activity-card[role='button'],
+.nogira-mention-wiki-card[role='button'],
+.nogira-mention-whiteboard-card[role='button'] {
+  cursor: pointer;
+}
+
+.nogira-mention-activity-card[role='button']:hover,
+.nogira-mention-wiki-card[role='button']:hover,
+.nogira-mention-whiteboard-card[role='button']:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.nogira-mention-activity-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nogira-mention-activity-card-icon,
+.nogira-mention-wiki-card-icon,
+.nogira-mention-whiteboard-card-icon {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.nogira-mention-activity-card-key {
+  font-weight: 600;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.nogira-mention-activity-card-title,
+.nogira-mention-wiki-card-title,
+.nogira-mention-whiteboard-card-title {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.nogira-mention-activity-card-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.nogira-mention-wiki-card,
+.nogira-mention-whiteboard-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiki-format-toolbar-entity-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wiki-format-toolbar-entity-label {
+  font-size: 11px;
+  color: #667085;
+  padding: 0 4px;
+  user-select: none;
+}
+
+.wiki-entity-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 16px;
+}
+
+.wiki-entity-modal {
+  background: #fff;
+  border-radius: 12px;
+  width: min(480px, 100%);
+  max-height: min(80vh, 640px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+}
+
+.wiki-entity-modal-header {
+  padding: 16px 18px 8px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.wiki-entity-modal-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.wiki-entity-modal-body {
+  padding: 12px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.wiki-entity-modal-search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.wiki-entity-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wiki-entity-modal-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-entity-modal-item:hover {
+  background: #f9fafb;
+  border-color: #e5e7eb;
+}
+
+.wiki-entity-modal-item.selected {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.wiki-entity-modal-item-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.wiki-entity-modal-item-sub {
+  font-size: 12px;
+  color: #667085;
+}
+
+.wiki-entity-modal-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wiki-entity-modal-type-btn {
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-entity-modal-type-btn:hover {
+  background: #f9fafb;
+}
+
+.wiki-entity-modal-type-btn.selected {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+
+.wiki-entity-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.wb-mention-picker {
+  position: absolute;
+  z-index: 200;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  width: 280px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.wb-mention-picker-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wb-mention-picker-item:hover {
+  background: #f3f4f6;
+}
+
+.wb-sticky-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: 600;
+}

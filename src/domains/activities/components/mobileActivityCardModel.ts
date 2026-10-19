@@ -10,8 +10,11 @@ export type MobileActivityCardModel = {
   summary: string;
   description?: string | null;
   createdAt?: string | null;
+  lastActivityAt?: string | null;
+  lastActivityType?: string | null;
   workspace?: { id: string; name: string; slug?: string } | null;
   parent?: { id?: string; key?: string; summary?: string | null } | null;
+  activityType?: { key?: string; name?: string; icon?: string | null; color?: string | null } | null;
   currentStatus: {
     name: string;
     color?: string | null;
@@ -24,4 +27,5 @@ export type MobileActivityCardModel = {
     avatarFileId?: string | null;
   } | null;
   priority?: MobileActivityPriority | null;
+  priorityOption?: { id?: string; key?: string; name: string; color?: string | null } | null;
 };

@@ -4,11 +4,19 @@ import { useNavigate } from 'react-router-dom';
 import WorkspaceCreationProgress from './WorkspaceCreationProgress';
 import WorkspaceForm from './WorkspaceForm';
 import { type UserSelectorOption } from '../../../shared/components/UserSelector';
+import {
+  type WorkspaceCreationPolicy,
+  fetchWorkspaceCreationPolicy,
+} from '../../../shared/lib/workspaceCreationPolicy';
+import type { WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
+import type { PortfolioTemplateValue } from './PortfolioTemplateSelector';
 
 interface CreateWorkspaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated?: () => void;
+  /** When omitted, fetched on open from GET /api/workspaces/creation-policy */
+  creationPolicy?: WorkspaceCreationPolicy | null;
 }
 
 type Workspace = {
@@ -18,11 +26,17 @@ type Workspace = {
   type: string;
 };
 
-export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: CreateWorkspaceModalProps) {
+export default function CreateWorkspaceModal({
+  isOpen,
+  onClose,
+  onCreated,
+  creationPolicy: creationPolicyProp,
+}: CreateWorkspaceModalProps) {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [type, setType] = useState<string>('DEVELOPMENT');
+  const [portfolioTemplate, setPortfolioTemplate] = useState<PortfolioTemplateValue>('SAFE_BASIC');
   const [description, setDescription] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [parentId, setParentId] = useState('');
@@ -36,6 +50,31 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
   // Data fetching
   const [users, setUsers] = useState<UserSelectorOption[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(
+    creationPolicyProp ?? null
+  );
+
+  const allowedTypes = (creationPolicy?.allowedTypes ?? ['PORTFOLIO', 'DEVELOPMENT', 'CUSTOM']) as WorkspaceTypeSelectorValue[];
+  const showOwnerPicker = allowedTypes.length > 1;
+
+  useEffect(() => {
+    if (creationPolicyProp !== undefined) {
+      setCreationPolicy(creationPolicyProp);
+    }
+  }, [creationPolicyProp]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (creationPolicyProp !== undefined) return;
+    void fetchWorkspaceCreationPolicy().then(setCreationPolicy);
+  }, [isOpen, creationPolicyProp]);
+
+  useEffect(() => {
+    if (!isOpen || allowedTypes.length === 0) return;
+    if (!allowedTypes.includes(type as WorkspaceTypeSelectorValue)) {
+      setType(allowedTypes[0]);
+    }
+  }, [isOpen, allowedTypes, type]);
 
   // Fetch current user and set as default owner
   useEffect(() => {
@@ -68,37 +107,39 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
           console.error('Failed to fetch current user:', err);
         });
       
-      // Fetch all users
-      fetch(`${base}/api/system/users`, { 
-        credentials: 'include',
-        headers,
-      })
-        .then(r => {
-          if (!r.ok) throw new Error('Failed to fetch users');
-          return r.json();
+      if (showOwnerPicker) {
+        fetch(`${base}/api/system/users`, { 
+          credentials: 'include',
+          headers,
         })
-        .then(data => setUsers(Array.isArray(data) ? data : []))
-        .catch(err => {
-          console.error('Failed to fetch users:', err);
-          setUsers([]);
-        });
+          .then(r => {
+            if (!r.ok) throw new Error('Failed to fetch users');
+            return r.json();
+          })
+          .then(data => setUsers(Array.isArray(data) ? data : []))
+          .catch(err => {
+            console.error('Failed to fetch users:', err);
+            setUsers([]);
+          });
+      } else {
+        setUsers([]);
+      }
       
-      // Fetch workspaces for parent selector
-      fetch(`${base}/api/workspaces`, { 
+      fetch(`${base}/api/workspaces/parent-candidates?type=DEVELOPMENT`, {
         credentials: 'include',
         headers,
       })
-        .then(r => {
-          if (!r.ok) throw new Error('Failed to fetch workspaces');
+        .then((r) => {
+          if (!r.ok) throw new Error('Failed to fetch parent candidates');
           return r.json();
         })
-        .then(data => setWorkspaces(Array.isArray(data) ? data : []))
-        .catch(err => {
-          console.error('Failed to fetch workspaces:', err);
+        .then((data) => setWorkspaces(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          console.error('Failed to fetch parent candidates:', err);
           setWorkspaces([]);
         });
     }
-  }, [isOpen]);
+  }, [isOpen, showOwnerPicker]);
 
   // Auto-generate key from name (uppercase, no spaces, max 12 chars)
   useEffect(() => {
@@ -136,7 +177,7 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
       return;
     }
 
-    if (!ownerId) {
+    if (showOwnerPicker && !ownerId) {
       setError('Owner is required');
       return;
     }
@@ -159,19 +200,24 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         headers['Authorization'] = `Bearer ${token}`;
       }
       
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         name,
         key,
         type,
         description,
-        ownerId,
       };
+      if (showOwnerPicker && ownerId) {
+        payload.ownerId = ownerId;
+      }
       
       if (type === 'DEVELOPMENT' && parentId) {
         payload.parentId = parentId;
       }
       if (isPrivateWorkspace) {
         payload.visibility = 'PRIVATE';
+      }
+      if (type === 'PORTFOLIO') {
+        payload.portfolioTemplate = portfolioTemplate;
       }
       
       if (hasTemplate) {
@@ -229,6 +275,7 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
         setName('');
         setKey('');
         setType('DEVELOPMENT');
+        setPortfolioTemplate('SAFE_BASIC');
         setDescription('');
         setOwnerId('');
         setParentId('');
@@ -294,6 +341,10 @@ export default function CreateWorkspaceModal({ isOpen, onClose, onCreated }: Cre
           loading={loading}
           onSubmit={handleSubmit}
           onCancel={onClose}
+          allowedTypes={allowedTypes}
+          showOwnerPicker={showOwnerPicker}
+          portfolioTemplate={portfolioTemplate}
+          onPortfolioTemplateChange={setPortfolioTemplate}
         />
       </div>
     </div>

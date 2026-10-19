@@ -5,24 +5,30 @@ type ActionButtonColor = 'black' | 'gray' | 'green' | 'danger';
 type ActionButtonProps = {
   text: string;
   icon?: LucideIcon;
+  trailingIcon?: LucideIcon;
   color?: ActionButtonColor;
+  size?: 'sm' | 'md';
   enabled?: boolean;
   onClick?: () => void;
   type?: 'button' | 'submit' | 'reset';
   title?: string;
   /** Associate submit button with a `<form id="…">` outside the form tree (e.g. modal footer). */
   form?: string;
+  style?: React.CSSProperties;
 };
 
 export default function ActionButton({
   text,
   icon: Icon,
+  trailingIcon: TrailingIcon,
   color = 'gray',
+  size = 'sm',
   enabled = true,
   onClick,
   type = 'button',
   title,
   form,
+  style,
 }: ActionButtonProps) {
   const isDisabled = !enabled;
   const variant = colorStyles[color];
@@ -36,12 +42,15 @@ export default function ActionButton({
       title={title}
       style={{
         ...baseStyle,
+        ...sizeStyles[size],
         ...variant,
         ...(isDisabled ? disabledStyle : null),
+        ...style,
       }}
     >
-      {Icon ? <Icon size={16} /> : null}
+      {Icon ? <Icon size={size === 'md' ? 16 : 16} /> : null}
       <span>{text}</span>
+      {TrailingIcon ? <TrailingIcon size={size === 'md' ? 16 : 16} /> : null}
     </button>
   );
 }
@@ -51,13 +60,16 @@ const baseStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   gap: 6,
-  padding: '8px 12px',
   borderRadius: 8,
   border: '1px solid transparent',
-  fontSize: 13,
   fontWeight: 500,
   cursor: 'pointer',
   transition: 'all 0.15s ease',
+};
+
+const sizeStyles: Record<'sm' | 'md', React.CSSProperties> = {
+  sm: { padding: '8px 12px', fontSize: 13 },
+  md: { padding: '10px 20px', fontSize: 14, fontWeight: 600 },
 };
 
 const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {

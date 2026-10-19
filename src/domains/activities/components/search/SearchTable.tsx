@@ -1,13 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../../shared/components/StatusLabel';
+import ActivityOptionalColumnCell from '../ActivityOptionalColumnCell';
+import ActivityRowKebabMenu from '../ActivityRowKebabMenu';
+import type { ActivityOptionalColumnFields } from '../../lib/activityTableColumns';
+import { activityTableMinWidth } from '../../lib/activityTableLayout';
 
-type ActivityRow = {
+type ActivityRow = ActivityOptionalColumnFields & {
   id: string;
   key: string;
   summary: string;
   updatedAt: string;
+  lastActivityAt?: string | null;
   workspace?: { id: string; slug: string; name: string };
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
@@ -25,6 +30,8 @@ type Props = {
   selectedIds?: string[];
   onSelectionChange?: (ids: string[]) => void;
   onRowClick?: (activityId: string) => void;
+  onArchiveClick?: (activityId: string) => void;
+  onCloneClick?: (activityId: string) => void;
 };
 
 const renderIcon = (iconName: string | null | undefined, color?: string | null) => {
@@ -55,8 +62,25 @@ export default function SearchTable({
   selectedIds = [],
   onSelectionChange,
   onRowClick,
+  onArchiveClick,
+  onCloneClick,
 }: Props) {
   const [openMenuForId, setOpenMenuForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!openMenuForId) return;
+    const close = () => {
+      setOpenMenuForId(null);
+      setMenuPos(null);
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [openMenuForId]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const allOnPageSelected = useMemo(() => (items.length > 0 ? items.every((a) => selectedSet.has(a.id)) : false), [items, selectedSet]);
@@ -68,9 +92,31 @@ export default function SearchTable({
     return base;
   }, [columns]);
 
+  const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
+
   return (
     <div style={tableContainerStyle}>
-      <table style={tableStyle}>
+      <ActivityRowKebabMenu
+        open={!!openMenuForId}
+        position={menuPos}
+        onClose={() => {
+          setOpenMenuForId(null);
+          setMenuPos(null);
+        }}
+        onClone={
+          onCloneClick && openMenuForId
+            ? () => onCloneClick(openMenuForId)
+            : undefined
+        }
+        onArchive={
+          onArchiveClick && openMenuForId
+            ? () => onArchiveClick(openMenuForId)
+            : undefined
+        }
+        cloneDisabled={!onCloneClick}
+        cloneDisabledTitle={onCloneClick ? undefined : 'Clone is not available from search yet'}
+      />
+      <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
             <th style={{ ...tableHeaderStyle, width: 42, padding: '10px 10px' }}>
@@ -109,6 +155,8 @@ export default function SearchTable({
                     ...tableHeaderStyle,
                     cursor: isSortable ? 'pointer' : 'default',
                     userSelect: 'none',
+                    whiteSpace: 'nowrap',
+                    minWidth: 96,
                   }}
                   onClick={() => {
                     if (!isSortable) return;
@@ -212,21 +260,33 @@ export default function SearchTable({
                     case 'Updated':
                       cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.updatedAt)}</span>;
                       break;
-                    default:
-                      cell = <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    case 'Last activity':
+                      cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.lastActivityAt || a.updatedAt)}</span>;
+                      break;
+                    default: {
+                      const optional = <ActivityOptionalColumnCell column={col} activity={a} />;
+                      cell = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    }
                   }
 
                   return (
-                    <td key={col} style={tableCellStyle}>
+                    <td key={col} style={{ ...tableCellStyle, whiteSpace: 'nowrap' }}>
                       {cell}
                     </td>
                   );
                 })}
                 <td
-                  style={{ ...tableCellStyle, width: 44, padding: '10px 8px' }}
+                  style={{ ...tableCellStyle, width: 44, padding: '10px 8px', position: 'relative' }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setOpenMenuForId((prev) => (prev === a.id ? null : a.id));
+                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    const next = openMenuForId === a.id ? null : a.id;
+                    setOpenMenuForId(next);
+                    if (next) {
+                      setMenuPos({ top: rect.bottom + 4, left: Math.max(8, rect.right - 180) });
+                    } else {
+                      setMenuPos(null);
+                    }
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -234,7 +294,6 @@ export default function SearchTable({
                       <MoreHorizontal size={18} />
                     </button>
                   </div>
-                  {openMenuForId === a.id ? <div style={menuStubStyle}>Coming soon</div> : null}
                 </td>
               </tr>
             ))
@@ -254,15 +313,21 @@ const columnToSortKey: Record<string, string> = {
   Assignee: 'assignee',
   Reporter: 'reporter',
   Updated: 'updatedAt',
+  'Last activity': 'lastActivity',
+  'Due date': 'dueDate',
+  'Start Date': 'startDate',
+  Completed: 'completedAt',
 };
 
 const tableContainerStyle: React.CSSProperties = {
   width: '100%',
-  overflow: 'auto',
+  overflowX: 'auto',
+  overflowY: 'visible',
 };
 
 const tableStyle: React.CSSProperties = {
-  width: '100%',
+  width: 'max-content',
+  minWidth: '100%',
   borderCollapse: 'separate',
   borderSpacing: 0,
 };
@@ -307,14 +372,29 @@ const kebabStyle: React.CSSProperties = {
 
 const menuStubStyle: React.CSSProperties = {
   position: 'absolute',
-  right: 10,
+  right: 0,
+  top: '100%',
   marginTop: 6,
   background: '#fff',
   border: '1px solid #EAECF0',
   borderRadius: 10,
-  padding: 10,
-  fontSize: 12,
-  color: '#667085',
+  padding: 4,
+  fontSize: 13,
+  color: '#344054',
   boxShadow: '0 12px 24px rgba(16,24,40,0.12)',
+  zIndex: 5,
+  minWidth: 120,
+};
+
+const menuItemBtnStyle: React.CSSProperties = {
+  display: 'block',
+  width: '100%',
+  textAlign: 'left',
+  border: 'none',
+  background: 'transparent',
+  padding: '8px 10px',
+  borderRadius: 6,
+  cursor: 'pointer',
+  fontSize: 13,
 };
 

@@ -36,6 +36,8 @@ const mainStyle: CSSProperties = {
 
 const mobileMainStyle: CSSProperties = {
   width: '100%',
+  display: 'flex',
+  flexDirection: 'column',
   paddingBottom: 'env(safe-area-inset-bottom)',
   overscrollBehavior: 'contain',
 };

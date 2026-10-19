@@ -13,8 +13,10 @@ export type OnboardingProfileDto = {
   userId: string;
   intentKeys: string[];
   departmentKeys: string[];
+  priorPmTool?: string | null;
   catalogVersion: number;
   completedFirstRunAt: string | null;
+  onboardingFirstRunRedirectedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -22,6 +24,28 @@ export type OnboardingProfileDto = {
 export type OnboardingStatusResponse = {
   profile: OnboardingProfileDto | null;
   needsFirstRun: boolean;
+};
+
+export type OnboardingWizardDto = {
+  id: string;
+  userId: string;
+  wizardKey: string;
+  wizardVersion: number;
+  status: string;
+  currentStepKey: string | null;
+  contextJson: Record<string, unknown> | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OnboardingWizardResponse = {
+  registryId: string;
+  wizardKey: string;
+  wizardVersion: number;
+  wizard: OnboardingWizardDto | null;
 };
 
 export type ProvisionItemDto = {
@@ -35,7 +59,6 @@ export type ProvisionItemDto = {
 export type ProvisionResponse = {
   workspaceId: string;
   items: ProvisionItemDto[];
-  /** Preset space Kanban from `seedOnboardingDeskSpaceKanbanBoard` (`{slug} Kanban`). */
   defaultKanbanBoardId: string | null;
 };
 
@@ -58,9 +81,45 @@ export async function fetchOnboardingStatus(): Promise<OnboardingStatusResponse>
   return res.json();
 }
 
+export async function fetchOnboardingWizard(registryId: string): Promise<OnboardingWizardResponse> {
+  const res = await fetch(`${apiBase()}/api/onboarding/wizards/${encodeURIComponent(registryId)}`, {
+    headers: authHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error('Failed to load wizard progress');
+  return res.json();
+}
+
+export async function putOnboardingWizardProgress(
+  registryId: string,
+  body: { currentStepKey?: string | null; status?: string; contextJson?: Record<string, unknown> | null }
+): Promise<{ wizard: OnboardingWizardDto }> {
+  const res = await fetch(`${apiBase()}/api/onboarding/wizards/${encodeURIComponent(registryId)}`, {
+    method: 'PUT',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error || 'Failed to save wizard progress');
+  }
+  return res.json();
+}
+
+export async function postCompleteOnboardingWizard(registryId: string): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/onboarding/wizards/${encodeURIComponent(registryId)}/complete`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error('Failed to complete wizard');
+}
+
 export async function putOnboardingProfile(body: {
-  intentKeys: string[];
-  departmentKeys: string[];
+  intentKeys?: string[];
+  departmentKeys?: string[];
+  priorPmTool?: string | null;
 }): Promise<{ profile: OnboardingProfileDto }> {
   const res = await fetch(`${apiBase()}/api/onboarding/profile`, {
     method: 'PUT',
@@ -70,7 +129,7 @@ export async function putOnboardingProfile(body: {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).error || 'Failed to save profile');
+    throw new Error((err as { error?: string }).error || 'Failed to save profile');
   }
   return res.json();
 }
@@ -83,7 +142,7 @@ export async function postProvisionOnboardingTasks(): Promise<ProvisionResponse>
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).error || 'Provisioning failed');
+    throw new Error((err as { error?: string }).error || 'Provisioning failed');
   }
   return res.json();
 }
@@ -95,4 +154,50 @@ export async function postCompleteOnboardingFirstRun(): Promise<void> {
     credentials: 'include',
   });
   if (!res.ok) throw new Error('Failed to complete onboarding');
+}
+
+export type WizardOffBootstrapResponse = {
+  skipped: boolean;
+  reason?: string;
+  workspaceId?: string;
+  defaultKanbanBoardId?: string | null;
+  onboardingFirstRunRedirected?: boolean;
+};
+
+export async function postWizardOffBootstrap(): Promise<WizardOffBootstrapResponse> {
+  const res = await fetch(`${apiBase()}/api/onboarding/wizard-off-bootstrap`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as WizardOffBootstrapResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Wizard-off onboarding bootstrap failed');
+  }
+  return data;
+}
+
+export async function postMarkFirstRunRedirected(): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/onboarding/mark-first-run-redirected`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error || 'Failed to record onboarding redirect');
+  }
+}
+
+export async function patchCurrentUserProfile(body: { fullName?: string }): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/auth/me`, {
+    method: 'PATCH',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { message?: string; error?: string }).message || (err as { error?: string }).error || 'Failed to save profile');
+  }
 }

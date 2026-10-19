@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, MoreHorizontal, Trash2, GripVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, GripVertical } from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import LucideGlyph from '../../../shared/components/LucideGlyph';
 import UserBadge from '../../../shared/components/UserBadge';
-import { createPortal } from 'react-dom';
+import ActivityOptionalColumnCell from './ActivityOptionalColumnCell';
+import ActivityRowKebabMenu from './ActivityRowKebabMenu';
+import type { ActivityOptionalColumnFields } from '../lib/activityTableColumns';
+import { activityTableMinWidth } from '../lib/activityTableLayout';
 
-type Activity = {
+type Activity = ActivityOptionalColumnFields & {
   id: string;
   key: string;
   summary: string;
@@ -69,7 +72,7 @@ type ActivityTableProps = {
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
   onCloneClick?: (activityId: string) => void;
-  onDeleteClick?: (activityId: string) => void;
+  onArchiveClick?: (activityId: string) => void;
   onToggleTreeExpand?: (activityId: string) => void;
   dropIndicator?: { targetId: string; mode: 'before' | 'after' | 'inside' } | null;
   onSetDropIndicator?: (value: { targetId: string; mode: 'before' | 'after' | 'inside' } | null) => void;
@@ -105,7 +108,7 @@ export default function ActivityTable({
   onActivityClick,
   onExpandClick,
   onCloneClick,
-  onDeleteClick,
+  onArchiveClick,
   onToggleTreeExpand,
   dropIndicator,
   onSetDropIndicator,
@@ -148,40 +151,24 @@ export default function ActivityTable({
     el.indeterminate = derivedHeaderIndeterminate && !derivedHeaderChecked;
   }, [derivedHeaderChecked, derivedHeaderIndeterminate, activities.length, selectedActivities]);
 
-  const portalMenu = useMemo(() => {
-    if (!openMenuForId || !menuPos) return null;
-    return createPortal(
-      <div style={{ ...menuStyle, position: 'fixed', top: menuPos.top, left: menuPos.left }} onMouseDown={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenMenuForId(null);
-            onCloneClick?.(openMenuForId);
-          }}
-          style={menuItemStyle}
-        >
-          <Copy size={16} />
-          Clone
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenMenuForId(null);
-            onDeleteClick?.(openMenuForId);
-          }}
-          style={{ ...menuItemStyle, color: '#B42318' }}
-        >
-          <Trash2 size={16} />
-          Delete
-        </button>
-      </div>,
-      document.body
-    );
-  }, [openMenuForId, menuPos, onCloneClick, onDeleteClick]);
+  const portalMenu = (
+    <ActivityRowKebabMenu
+      open={!!openMenuForId}
+      position={menuPos}
+      onClose={() => {
+        setOpenMenuForId(null);
+        setMenuPos(null);
+      }}
+      onClone={onCloneClick && openMenuForId ? () => onCloneClick(openMenuForId) : undefined}
+      onArchive={onArchiveClick && openMenuForId ? () => onArchiveClick(openMenuForId) : undefined}
+    />
+  );
+
+  const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
 
   return (
     <div style={tableContainerStyle}>
-      <table style={tableStyle}>
+      <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
             {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
@@ -195,7 +182,7 @@ export default function ActivityTable({
               />
             </th>
             {displayColumns.map((col) => (
-              <th key={col} style={tableHeaderStyle}>{col}</th>
+              <th key={col} style={{ ...tableHeaderStyle, whiteSpace: 'nowrap', minWidth: 96 }}>{col}</th>
             ))}
             <th style={{ ...tableHeaderStyle, width: 44, padding: '10px 8px' }}></th>
           </tr>
@@ -396,14 +383,23 @@ export default function ActivityTable({
                         </span>
                       );
                       break;
-                    default:
-                      cellContent = <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    case 'Last activity':
+                      cellContent = (
+                        <span style={{ fontSize: 12, color: '#667085' }}>
+                          {formatDate((activity as { lastActivityAt?: string | null }).lastActivityAt || activity.updatedAt)}
+                        </span>
+                      );
+                      break;
+                    default: {
+                      const optional = <ActivityOptionalColumnCell column={col} activity={activity} />;
+                      cellContent = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+                    }
                   }
                   
                   return (
                     <td 
                       key={col} 
-                      style={tableCellStyle}
+                      style={{ ...tableCellStyle, whiteSpace: 'nowrap' }}
                       onClick={() => onActivityClick(activity.id)}
                     >
                       {cellContent}
@@ -450,8 +446,8 @@ export default function ActivityTable({
   );
 }
 
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible' };
-const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', minWidth: '100%' };
+const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible', width: '100%' };
+const tableStyle: React.CSSProperties = { width: 'max-content', minWidth: '100%', borderCollapse: 'collapse' };
 const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
 const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
 const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };

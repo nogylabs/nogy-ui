@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import FeedbackModal, { type FeedbackModalVariant } from '../../../shared/components/FeedbackModal';
 
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 
@@ -58,6 +59,7 @@ const FIELD_TYPE_UI_HINTS: Record<string, Array<{ value: string; label: string }
     { value: 'DROPDOWN', label: 'Dropdown' },
     { value: 'RADIO', label: 'Radio Buttons' },
     { value: 'BUTTON_GROUP', label: 'Button Group' },
+    { value: 'COLOR_DROPDOWN', label: 'Colored dropdown' },
   ],
   MULTI_SELECT: [
     { value: 'DROPDOWN', label: 'Multi Dropdown' },
@@ -93,6 +95,15 @@ export default function FieldFormModal({ field, onClose, onSave }: FieldFormModa
   const [maxLength, setMaxLength] = useState((field?.settings?.maxLength || 255).toString());
   const [allowDecimal, setAllowDecimal] = useState(field?.settings?.allowDecimal || false);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    variant: FeedbackModalVariant;
+    title: string;
+    message: string;
+  } | null>(null);
+
+  const showFeedback = (variant: FeedbackModalVariant, title: string, message: string) => {
+    setFeedback({ variant, title, message });
+  };
 
   useEffect(() => {
     if (!isEdit && name) {
@@ -110,9 +121,18 @@ export default function FieldFormModal({ field, onClose, onSave }: FieldFormModa
   }, [type]);
 
   const handleSave = async () => {
-    if (!name.trim()) { alert('Please enter a field name'); return; }
-    if (!key.trim()) { alert('Please enter a field key'); return; }
-    if (!key.startsWith('CF_')) { alert('Custom field keys must start with CF_'); return; }
+    if (!name.trim()) {
+      showFeedback('warning', 'Missing field name', 'Please enter a field name.');
+      return;
+    }
+    if (!key.trim()) {
+      showFeedback('warning', 'Missing field key', 'Please enter a field key.');
+      return;
+    }
+    if (!key.startsWith('CF_')) {
+      showFeedback('warning', 'Invalid field key', 'Custom field keys must start with CF_.');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -139,13 +159,21 @@ export default function FieldFormModal({ field, onClose, onSave }: FieldFormModa
       onSave();
     } catch (error: any) {
       console.error('Failed to save field:', error);
-      alert(error.message);
+      showFeedback('error', 'Could not save field', error?.message || 'Failed to save field');
     } finally {
       setSaving(false);
     }
   };
 
   return (
+    <>
+    <FeedbackModal
+      open={Boolean(feedback)}
+      variant={feedback?.variant}
+      title={feedback?.title ?? ''}
+      message={feedback?.message ?? ''}
+      onClose={() => setFeedback(null)}
+    />
     <div style={overlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={modalHeaderStyle}>
@@ -216,6 +244,7 @@ export default function FieldFormModal({ field, onClose, onSave }: FieldFormModa
         </div>
       </div>
     </div>
+    </>
   );
 }
 

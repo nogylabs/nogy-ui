@@ -20,8 +20,16 @@ export type SetupStatus = {
   phaseLabels?: Record<string, string>;
 };
 
+/** Setup wizard — bootstrap phases (NG-510). */
 export async function fetchSetupStatus(): Promise<SetupStatus> {
   const res = await fetch(`${base()}/api/setup/status`);
+  if (!res.ok) throw new Error('Failed to load setup status');
+  return res.json();
+}
+
+/** App shell gate — lite endpoint; poll only while setup incomplete (NG-510). */
+export async function fetchSetupStatusLite(): Promise<SetupStatus> {
+  const res = await fetch(`${base()}/api/setup/status-lite`);
   if (!res.ok) throw new Error('Failed to load setup status');
   return res.json();
 }

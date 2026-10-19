@@ -6,11 +6,12 @@ import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/Works
 import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPanel';
 import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
 import WorkspaceNotificationMatrix from '../components/notification-matrix/WorkspaceNotificationMatrix';
+import WorkspacePriorityDefaults from '../components/priority-defaults/WorkspacePriorityDefaults';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import ActionButton from '../../../shared/components/ActionButton';
 
-const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications']);
-type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications';
+const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications', 'defaults']);
+type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications' | 'defaults';
 
 type WorkspaceSchemes = {
   screenScheme: any;
@@ -223,6 +224,11 @@ export default function WorkspaceSettings() {
             text="Notifications"
             selected={activeTab === 'notifications'}
             onClick={() => setSearchParams({ tab: 'notifications' }, { replace: true })}
+          />
+          <ActionToggleButton
+            text="Defaults"
+            selected={activeTab === 'defaults'}
+            onClick={() => setSearchParams({ tab: 'defaults' }, { replace: true })}
           />
         </div>
       </div>
@@ -644,6 +650,19 @@ export default function WorkspaceSettings() {
             example assignee) are not removed when a role column is off.
           </p>
           {workspaceId ? <WorkspaceNotificationMatrix workspaceId={workspaceId} readOnly={settingsReadOnly} /> : null}
+        </div>
+      ) : null}
+
+      {activeTab === 'defaults' ? (
+        <div style={sectionStyle}>
+          <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Default fields</h3>
+          <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.55, maxWidth: 720 }}>
+            Customize <strong>Priority</strong> options for this workspace. New activities use the default priority when
+            none is selected.
+          </p>
+          {workspaceId ? (
+            <WorkspacePriorityDefaults workspaceId={workspaceId} readOnly={settingsReadOnly} />
+          ) : null}
         </div>
       ) : null}
       </div>

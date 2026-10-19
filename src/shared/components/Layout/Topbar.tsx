@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks } from 'lucide-react';
+import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket } from 'lucide-react';
+import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
@@ -9,20 +10,29 @@ import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
 import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
 import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import ActionButton from '../ActionButton';
+import GlobalSearchQuickFind from '../../../domains/search/components/GlobalSearchQuickFind';
 import { showToast } from '../toast';
+import {
+  fetchWorkspaceCreationPolicy,
+  type WorkspaceCreationPolicy,
+} from '../../lib/workspaceCreationPolicy';
 
 export default function Topbar({
   sidebarCollapsed,
+  onLaunchOnboarding,
   onOpenOnboardingTasks,
 }: {
   sidebarCollapsed: boolean;
+  onLaunchOnboarding?: () => void;
   onOpenOnboardingTasks?: () => void;
 }) {
   const [, setIdentityTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [createWorkspaceModalOpen, setCreateWorkspaceModalOpen] = useState(false);
+  const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
+  const [joinChallengeModalOpen, setJoinChallengeModalOpen] = useState(false);
   const navigate = useNavigate();
   const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
@@ -31,6 +41,10 @@ export default function Topbar({
     const bump = () => setIdentityTick((n) => n + 1);
     window.addEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
     return () => window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, bump);
+  }, []);
+
+  useEffect(() => {
+    void fetchWorkspaceCreationPolicy().then(setCreationPolicy);
   }, []);
 
   // Get current user to check admin status
@@ -46,13 +60,28 @@ export default function Topbar({
   const isAdmin = currentUser?.globalRole === 'ADMIN';
   const isAdminOrSystemAdmin = isSystemAdmin || isAdmin;
 
+  const userCanCreateWorkspace = Boolean(creationPolicy?.canCreate);
+  const manageWorkspacesPath = isAdminOrSystemAdmin ? '/settings/workspaces' : '/home/workspaces';
+
+  const toggleSettingsMenu = () => {
+    setProfileOpen(false);
+    setSettingsOpen((open) => !open);
+  };
+
+  const toggleProfileMenu = () => {
+    setSettingsOpen(false);
+    setProfileOpen((open) => !open);
+  };
+
   const handleMenuClick = (path: string) => {
     setSettingsOpen(false);
+    setProfileOpen(false);
     navigate(path);
   };
 
   const handleProfileClick = (path: string) => {
     setProfileOpen(false);
+    setSettingsOpen(false);
     navigate(path);
   };
 
@@ -72,28 +101,39 @@ export default function Topbar({
           onClick={() => setCreateActivityModalOpen(true)}
         />
 
-        <div style={searchWrapStyle}>
-          <Search size={16} style={{ color: '#667085' }} />
-          <input type="text" placeholder="Search..." style={searchInputStyle} />
-        </div>
+        <GlobalSearchQuickFind />
 
         <div style={{ position: 'relative' }}>
-          <button onClick={() => setSettingsOpen(!settingsOpen)} style={iconBtnStyle}>
+          <button type="button" onClick={toggleSettingsMenu} style={iconBtnStyle} aria-expanded={settingsOpen}>
             <SettingsIcon size={20} />
           </button>
           {settingsOpen && (
             <div style={dropdownStyle} onMouseLeave={() => setSettingsOpen(false)}>
-              <div style={menuItem} onClick={() => { setSettingsOpen(false); setCreateWorkspaceModalOpen(true); }}>
+              <div
+                style={userCanCreateWorkspace ? menuItem : menuItemDisabled}
+                onClick={() => {
+                  if (!userCanCreateWorkspace) return;
+                  setSettingsOpen(false);
+                  setProfileOpen(false);
+                  setCreateWorkspaceModalOpen(true);
+                }}
+                title={
+                  userCanCreateWorkspace
+                    ? undefined
+                    : 'Workspace creation is disabled for users in System Settings'
+                }
+              >
                 <FolderPlus size={16} /> Create workspace
               </div>
-              <div style={menuItem} onClick={() => handleMenuClick('/settings/workspaces')}>
+              <div style={menuItem} onClick={() => handleMenuClick(manageWorkspacesPath)}>
                 <Folders size={16} /> Manage workspaces
               </div>
-              <div style={menuItem} onClick={() => handleMenuClick('/settings/activity-types')}>
-                <FolderCog size={16} /> Workspace Settings
-              </div>
-              
-              {/* Admin-only items below separator */}
+              {isAdminOrSystemAdmin ? (
+                <div style={menuItem} onClick={() => handleMenuClick('/settings/activity-types')}>
+                  <FolderCog size={16} /> Workspace settings
+                </div>
+              ) : null}
+
               {isAdminOrSystemAdmin && (
                 <>
                   <div style={{ ...menuDivider }} />
@@ -120,17 +160,38 @@ export default function Topbar({
             width={32}
             height={32}
             style={{ borderRadius: '50%', cursor: 'pointer' }}
-            onClick={() => setProfileOpen(!profileOpen)}
+            onClick={toggleProfileMenu}
           />
           {profileOpen && (
-            <div style={dropdownStyle}>
+            <div style={dropdownStyle} onMouseLeave={() => setProfileOpen(false)}>
               <div style={menuItem} onClick={() => handleProfileClick('/home/my-work')}>
                 <Briefcase size={16} /> My Work
               </div>
               <div style={menuItem} onClick={() => handleProfileClick('/account')}>
                 <User size={16} /> Manage Account
               </div>
+              <div
+                style={menuItem}
+                onClick={() => {
+                  setProfileOpen(false);
+                  setSettingsOpen(false);
+                  setJoinChallengeModalOpen(true);
+                }}
+              >
+                <Gamepad2 size={16} /> Challenges
+              </div>
               <div style={menuDivider} />
+              {onLaunchOnboarding ? (
+                <div
+                  style={menuItem}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onLaunchOnboarding();
+                  }}
+                >
+                  <Rocket size={16} /> Launch Onboarding
+                </div>
+              ) : null}
               {onOpenOnboardingTasks ? (
                 <div
                   style={menuItem}
@@ -142,7 +203,7 @@ export default function Topbar({
                   <ListChecks size={16} /> Onboarding tasks
                 </div>
               ) : null}
-              {onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
+              {onLaunchOnboarding || onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out
               </div>
@@ -154,11 +215,15 @@ export default function Topbar({
       <CreateWorkspaceModal
         isOpen={createWorkspaceModalOpen}
         onClose={() => setCreateWorkspaceModalOpen(false)}
+        creationPolicy={creationPolicy}
         onCreated={() => {
           setCreateWorkspaceModalOpen(false);
-          // Optionally refresh workspace list
-          console.log('Workspace created successfully');
         }}
+      />
+
+      <JoinChallengeByCodeModal
+        isOpen={joinChallengeModalOpen}
+        onClose={() => setJoinChallengeModalOpen(false)}
       />
 
       <CreateActivityModal
@@ -167,15 +232,12 @@ export default function Topbar({
         onSuccess={(payload) => {
           setCreateActivityModalOpen(false);
           const ws = workspaceIdResolved || payload.workspaceId;
-          if (ws && payload.activityId) {
-            navigate(`/workspaces/${ws}/activities?highlight=${payload.activityId}`);
-          }
           showToast({
             variant: 'green',
-            rich: true,
+            durationMs: 120000,
             icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
-            title: `${payload.key} created`,
-            subtitle: payload.summary,
+            title: payload.key,
+            message: payload.summary,
             reporter: payload.reporter,
             navigateTo: `/workspaces/${ws}/activities/${payload.key}`,
           });
@@ -185,25 +247,6 @@ export default function Topbar({
     </header>
   );
 }
-
-const searchWrapStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  width: 280,
-};
-
-const searchInputStyle: React.CSSProperties = {
-  border: 'none',
-  outline: 'none',
-  fontSize: 14,
-  width: '100%',
-  background: 'transparent',
-};
 
 const iconBtnStyle: React.CSSProperties = {
   display: 'flex',
@@ -240,6 +283,13 @@ const menuItem: React.CSSProperties = {
   cursor: 'pointer',
   borderRadius: 6,
   transition: 'background 0.15s',
+};
+
+const menuItemDisabled: React.CSSProperties = {
+  ...menuItem,
+  color: '#98A2B3',
+  cursor: 'not-allowed',
+  opacity: 0.65,
 };
 
 const menuDivider: React.CSSProperties = {

@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, ArrowLeft } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
@@ -82,6 +82,10 @@ export default function SettingsLayout() {
               <Users size={18} />
               {!collapsed && <span>Manage Users</span>}
             </NavLink>
+            <NavLink to="/settings/challenges" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Challenges">
+              <Trophy size={18} />
+              {!collapsed && <span>Challenges</span>}
+            </NavLink>
             <NavLink to="/settings/access-requests" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Access Requests">
               <UserPlus size={18} />
               {!collapsed && <span>Access Requests</span>}
@@ -128,6 +132,10 @@ export default function SettingsLayout() {
             <NavLink to="/settings/activity-field-schemes" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Activity Field Schemes">
               <ListTree size={18} />
               {!collapsed && <span>Activity Field Schemes</span>}
+            </NavLink>
+            <NavLink to="/settings/activity-fields/default" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Default activity fields (Priority)">
+              <SlidersHorizontal size={18} />
+              {!collapsed && <span>Default field settings</span>}
             </NavLink>
             
             {!collapsed && <div style={separatorStyle} />}

@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
 import AuthPageLayout from '../components/auth/AuthPageLayout';
 import { authInput, authButton, authButtonDisabled } from '../components/auth/AuthStyles';
 import PasswordValidator from '../components/auth/PasswordValidator';
+import { showToast } from '../../../shared/components/toast';
+import {
+  CHALLENGE_ENROLL_LANDING_PATH,
+  joinChallengeByGameToken,
+  loginAndJoinChallenge,
+  normalizeGameToken,
+} from '../../challenge/lib/challenge-game-auth';
 
 function apiBase(): string {
   return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
@@ -22,7 +29,11 @@ function isPasswordValid(pwd: string): boolean {
 }
 
 export default function Register() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const gameToken = normalizeGameToken(searchParams.get('game'));
   const [mode, setMode] = useState<RegistrationMode>('loading');
+  const [gameJoining, setGameJoining] = useState(Boolean(gameToken));
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -57,6 +68,33 @@ export default function Register() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!gameToken) {
+      setGameJoining(false);
+      return;
+    }
+    const existing = localStorage.getItem('token');
+    if (!existing) {
+      setGameJoining(false);
+      return;
+    }
+    let cancelled = false;
+    setGameJoining(true);
+    joinChallengeByGameToken(gameToken).then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        showToast({ variant: 'green', message: 'You joined the event challenge' });
+        navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true });
+        return;
+      }
+      setGameJoining(false);
+      setError(result.error);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [gameToken, navigate]);
+
   const passwordsMatch = Boolean(password && confirmPassword && password === confirmPassword);
   const passwordMismatch = Boolean(confirmPassword && password && password !== confirmPassword);
 
@@ -89,6 +127,25 @@ export default function Register() {
         setError(data?.message || 'Registration failed');
         return;
       }
+
+      if (gameToken) {
+        const joinResult = await loginAndJoinChallenge(email.trim(), password, gameToken);
+        if (joinResult.ok) {
+          showToast({ variant: 'green', message: 'You joined the event challenge — waiting for start' });
+          navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true });
+          return;
+        }
+        if (joinResult.loginFailed) {
+          setError(joinResult.error);
+          return;
+        }
+        setError(
+          `${joinResult.error}. Your account was created — please sign in to join the challenge.`,
+        );
+        setSuccess(true);
+        return;
+      }
+
       setSuccess(true);
     } catch {
       setError('Network error. Please try again.');
@@ -132,10 +189,14 @@ export default function Register() {
     }
   };
 
-  if (mode === 'loading') {
+  const loginHref = gameToken ? `/login?game=${encodeURIComponent(gameToken)}` : '/login';
+
+  if (mode === 'loading' || gameJoining) {
     return (
       <AuthPageLayout title="Register">
-        <p style={{ color: '#667085', fontSize: 14, textAlign: 'center' }}>Loading…</p>
+        <p style={{ color: '#667085', fontSize: 14, textAlign: 'center' }}>
+          {gameJoining ? 'Joining challenge…' : 'Loading…'}
+        </p>
       </AuthPageLayout>
     );
   }
@@ -150,7 +211,7 @@ export default function Register() {
             <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
               Thanks for registering. Check your inbox for a confirmation link to activate your account.
             </p>
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
               Return to login
             </Link>
           </div>
@@ -170,7 +231,7 @@ export default function Register() {
               Thanks — we received your access request. An administrator will review it. You will get an email when it
               is approved or rejected.
             </p>
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
               Return to login
             </Link>
           </div>
@@ -183,19 +244,38 @@ export default function Register() {
     return (
       <AuthPageLayout
         title="Register"
-        description="Create your account with email and password."
+        description={
+          gameToken
+            ? 'Create your account to join the event challenge.'
+            : 'Create your account with email and password.'
+        }
         error={error}
         as="form"
         onSubmit={onSignupSubmit}
         footerLinks={
           <div style={{ textAlign: 'center' }}>
             Already have an account?{' '}
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
               Login
             </Link>
           </div>
         }
       >
+        {gameToken ? (
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '10px 12px',
+              borderRadius: 8,
+              background: '#F0FDF4',
+              border: '1px solid #ABEFC6',
+              fontSize: 13,
+              color: '#067647',
+            }}
+          >
+            Challenge code: <strong style={{ fontFamily: 'ui-monospace, monospace' }}>{gameToken}</strong>
+          </div>
+        ) : null}
         <input
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
@@ -274,7 +354,7 @@ export default function Register() {
           style={!signupValid || loading ? authButtonDisabled : authButton}
           disabled={!signupValid || loading}
         >
-          {loading ? 'Creating account…' : 'Create account'}
+          {loading ? (gameToken ? 'Creating account & joining…' : 'Creating account…') : gameToken ? 'Create account & join' : 'Create account'}
         </button>
       </AuthPageLayout>
     );
@@ -290,7 +370,7 @@ export default function Register() {
       footerLinks={
         <div style={{ textAlign: 'center' }}>
           Already have an account?{' '}
-          <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+          <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
             Login
           </Link>
           {' · '}

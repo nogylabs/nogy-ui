@@ -4,6 +4,7 @@ export type ActivityDetailShellSurface = 'panel' | 'page' | 'modal';
 
 type ActivityDetailShellProps = {
   surface: ActivityDetailShellSurface;
+  presentation?: 'desktop' | 'mobile';
   header: React.ReactNode;
   main: React.ReactNode;
   rail: React.ReactNode;
@@ -11,19 +12,20 @@ type ActivityDetailShellProps = {
 
 export default function ActivityDetailShell({
   surface,
+  presentation = 'desktop',
   header,
   main,
   rail,
 }: ActivityDetailShellProps) {
-  const isCompact = surface === 'modal';
+  const isCompact = surface === 'modal' || presentation === 'mobile';
 
   return (
-    <div style={surface === 'panel' ? panelShellStyle : pageShellStyle}>
-      <div style={headerStyle}>{header}</div>
-      <div style={contentStyle}>
+    <div style={presentation === 'mobile' ? mobileShellStyle : surface === 'panel' ? panelShellStyle : pageShellStyle}>
+      <div style={presentation === 'mobile' ? mobileHeaderStyle : headerStyle}>{header}</div>
+      <div style={presentation === 'mobile' ? mobileContentStyle : contentStyle}>
         <div style={isCompact ? compactGridStyle : gridStyle}>
           <div style={mainColumnStyle}>{main}</div>
-          <aside style={railColumnStyle}>{rail}</aside>
+          {rail ? <aside style={railColumnStyle}>{rail}</aside> : null}
         </div>
       </div>
     </div>
@@ -98,4 +100,31 @@ const mainColumnStyle: React.CSSProperties = {
 
 const railColumnStyle: React.CSSProperties = {
   minWidth: 0,
+};
+
+const mobileShellStyle: React.CSSProperties = {
+  flex: 1,
+  height: '100%',
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  background: '#fff',
+  overflow: 'hidden',
+};
+
+const mobileHeaderStyle: React.CSSProperties = {
+  flexShrink: 0,
+  zIndex: 6,
+  padding: 12,
+  paddingTop: 'max(12px, env(safe-area-inset-top))',
+  borderBottom: '1px solid #EAECF0',
+  background: '#fff',
+};
+
+const mobileContentStyle: React.CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  overflow: 'auto',
+  padding: 12,
 };

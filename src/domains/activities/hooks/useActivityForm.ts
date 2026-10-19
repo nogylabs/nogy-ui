@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
+import { pickDefaultActivityTypeId } from '../lib/pick-default-activity-type';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 
 export type ActivityType = {
@@ -9,6 +10,9 @@ export type ActivityType = {
   icon?: string;
   color?: string;
   description?: string;
+  level?: number;
+  usageCount?: number;
+  orderIndex?: number;
 };
 
 export type ScreenField = {
@@ -173,15 +177,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     return '';
   };
 
-  const determinePrefilledType = (workspaceId: string, types: ActivityType[]): string => {
-    const lastActivity = getLastActivity();
-    if (lastActivity?.activityTypeId && lastActivity?.workspaceId === workspaceId) {
-      return lastActivity.activityTypeId;
-    }
-
-    const lowestTypeKey = types.length > 0 ? types[0].id : '';
-    return lowestTypeKey;
-  };
+  const determinePrefilledType = (_workspaceId: string, types: ActivityType[]): string =>
+    pickDefaultActivityTypeId(types);
 
   const fetchInitialData = async () => {
     setLoading(true);

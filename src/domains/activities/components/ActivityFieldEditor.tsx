@@ -1,5 +1,15 @@
 import ActivityFieldRenderer from './ActivityFieldRenderer';
 
+/** NG-402: rendered in the top Properties rail (Additional Properties), not this list. */
+const RAIL_MANAGED_FIELD_KEYS = new Set(['ASSIGNEE', 'REPORTER', 'PARENT', 'LABELS']);
+
+function isRailManagedField(field: { fieldKey: string; fieldName: string }): boolean {
+  const key = field.fieldKey?.toUpperCase();
+  if (key && RAIL_MANAGED_FIELD_KEYS.has(key)) return true;
+  const name = field.fieldName?.trim().toLowerCase();
+  return name === 'assignee' || name === 'reporter' || name === 'parent' || name === 'labels';
+}
+
 interface ActivityField {
   fieldId: string;
   fieldName: string;
@@ -46,15 +56,17 @@ export default function ActivityFieldEditor({
     (field) =>
       field.fieldName !== 'Summary' &&
       field.fieldName !== 'Description' &&
+      !isRailManagedField(field) &&
       !hiddenFieldIds.includes(field.fieldId)
   );
-  const systemFields = filteredFields.filter((field) => field.isSystem);
   const customFields = filteredFields.filter((field) => !field.isSystem);
+
+  if (customFields.length === 0) return null;
 
   return (
     <div style={sectionStyle}>
       <label style={labelStyle}>
-        Properties
+        Additional Properties
         {saveStatus && (
           <span
             style={{
@@ -68,38 +80,27 @@ export default function ActivityFieldEditor({
         )}
       </label>
       <div style={isPage ? pageContainerStyle : modalContainerStyle}>
-        <ActivityFieldGroup
-          title="System Fields"
-          fields={systemFields}
-          isPage={isPage}
-          editingField={editingField}
-          editValue={editValue}
-          users={users}
-          onStartEdit={onStartEdit}
-          onChangeValue={onChangeValue}
-          onFieldSave={onFieldSave}
-          onCancelEdit={onCancelEdit}
-        />
-        <ActivityFieldGroup
-          title="Custom Fields"
-          fields={customFields}
-          isPage={isPage}
-          editingField={editingField}
-          editValue={editValue}
-          users={users}
-          onStartEdit={onStartEdit}
-          onChangeValue={onChangeValue}
-          onFieldSave={onFieldSave}
-          onCancelEdit={onCancelEdit}
-        />
+        {customFields.map((field) => (
+          <ActivityFieldFacade
+            key={field.fieldId}
+            field={field}
+            isPage={isPage}
+            editingField={editingField}
+            editValue={editValue}
+            users={users}
+            onStartEdit={onStartEdit}
+            onChangeValue={onChangeValue}
+            onFieldSave={onFieldSave}
+            onCancelEdit={onCancelEdit}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-type ActivityFieldGroupProps = {
-  title: string;
-  fields: ActivityField[];
+type ActivityFieldFacadeProps = {
+  field: ActivityField;
   isPage: boolean;
   editingField: string | null;
   editValue: any;
@@ -108,45 +109,6 @@ type ActivityFieldGroupProps = {
   onChangeValue: (value: any) => void;
   onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEdit: () => void;
-};
-
-function ActivityFieldGroup({
-  title,
-  fields,
-  isPage,
-  editingField,
-  editValue,
-  users,
-  onStartEdit,
-  onChangeValue,
-  onFieldSave,
-  onCancelEdit,
-}: ActivityFieldGroupProps) {
-  if (fields.length === 0) return null;
-
-  return (
-    <div style={isPage ? pageGroupStyle : modalGroupStyle}>
-      <div style={groupTitleStyle}>{title}</div>
-      {fields.map((field) => (
-        <ActivityFieldFacade
-          key={field.fieldId}
-          field={field}
-          isPage={isPage}
-          editingField={editingField}
-          editValue={editValue}
-          users={users}
-          onStartEdit={onStartEdit}
-          onChangeValue={onChangeValue}
-          onFieldSave={onFieldSave}
-          onCancelEdit={onCancelEdit}
-        />
-      ))}
-    </div>
-  );
-}
-
-type ActivityFieldFacadeProps = Omit<ActivityFieldGroupProps, 'title' | 'fields'> & {
-  field: ActivityField;
 };
 
 function ActivityFieldFacade({
@@ -208,26 +170,6 @@ const pageContainerStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 16,
-};
-
-const pageGroupStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-};
-
-const modalGroupStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const groupTitleStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#667085',
-  textTransform: 'uppercase',
-  letterSpacing: 0.3,
-  marginBottom: 2,
 };
 
 const pageItemStyle: React.CSSProperties = {

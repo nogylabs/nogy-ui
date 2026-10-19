@@ -1,5 +1,6 @@
 import { DragStartEvent, DragEndEvent, DragOverEvent } from '@dnd-kit/core';
 import { getToken } from '../../../../shared/lib/auth';
+import { showToast } from '../../../../shared/components/toast';
 
 type ActivityStatus = {
   id: string;
@@ -43,6 +44,11 @@ type Board = {
 };
 
 export type SortOption = 'rank' | 'priority' | 'updated' | 'created' | 'assignee';
+
+export type RankDropIndicator = {
+  activityId: string;
+  position: 'before' | 'after';
+} | null;
 
 export const SORT_LABELS: Record<SortOption, string> = {
   rank: 'Rank',
@@ -120,6 +126,7 @@ export interface DndHandlers {
   onDragStart: (event: DragStartEvent) => void;
   onDragOver: (event: DragOverEvent) => void;
   onDragEnd: (event: DragEndEvent) => void;
+  onDragCancel: () => void;
 }
 
 export function createDndHandlers(deps: {
@@ -130,29 +137,75 @@ export function createDndHandlers(deps: {
   sortBy: SortOption;
   setDraggedActivity: (a: Activity | null) => void;
   setActivities: React.Dispatch<React.SetStateAction<Activity[]>>;
+  setRankDropIndicator?: (indicator: RankDropIndicator) => void;
   getValidTransitions: (activityId: string) => Promise<ActivityStatus[]>;
-  fetchActivities: () => void;
+  fetchActivities: (opts?: { silent?: boolean }) => void | Promise<void>;
 }): DndHandlers {
   const {
     activities, board, workspaceStatuses, validStatuses, sortBy,
-    setDraggedActivity, setActivities, getValidTransitions, fetchActivities,
+    setDraggedActivity, setActivities, setRankDropIndicator, getValidTransitions, fetchActivities,
   } = deps;
 
+  const clearRankIndicator = () => setRankDropIndicator?.(null);
+
   const onDragStart = async (event: DragStartEvent) => {
+    clearRankIndicator();
     const { active } = event;
     const activity = activities.find((a) => a.id === active.id);
     if (activity) {
-      try { console.clear(); } catch {}
-      console.log('[KANBAN][DRAG] start', { activityId: activity.id, currentStatus: activity.currentStatus });
       setDraggedActivity(activity);
       await getValidTransitions(activity.id);
     }
   };
 
-  const onDragOver = (_event: DragOverEvent) => {};
+  const onDragOver = (event: DragOverEvent) => {
+    const { active, over } = event;
+    if (!over || !board || sortBy !== 'rank') {
+      clearRankIndicator();
+      return;
+    }
+
+    const activity = activities.find((a) => a.id === active.id);
+    if (!activity) {
+      clearRankIndicator();
+      return;
+    }
+
+    const sourceColumn = board.columns.find((c) => c.statusMapping.includes(activity.currentStatus.id));
+    if (!sourceColumn) {
+      clearRankIndicator();
+      return;
+    }
+
+    const overId = String(over.id);
+    const overActivity = activities.find((a) => a.id === overId);
+    if (!overActivity || overId === activity.id) {
+      clearRankIndicator();
+      return;
+    }
+
+    const targetColumn = board.columns.find((c) => c.statusMapping.includes(overActivity.currentStatus.id));
+    if (!targetColumn || targetColumn.id !== sourceColumn.id) {
+      clearRankIndicator();
+      return;
+    }
+
+    const activeRect = active.rect.current.translated ?? active.rect.current.initial;
+    const overRect = over.rect;
+    if (!activeRect || !overRect) {
+      setRankDropIndicator?.({ activityId: overId, position: 'after' });
+      return;
+    }
+
+    const activeCenterY = activeRect.top + activeRect.height / 2;
+    const overMiddleY = overRect.top + overRect.height / 2;
+    const position = activeCenterY < overMiddleY ? 'before' : 'after';
+    setRankDropIndicator?.({ activityId: overId, position });
+  };
 
   const onDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
+    clearRankIndicator();
     setDraggedActivity(null);
 
     if (!over || !board) return;
@@ -201,37 +254,69 @@ export function createDndHandlers(deps: {
       sourceColumn.id === targetColumn.id &&
       (!targetStatusId || targetStatusId === activity.currentStatus.id)
     ) {
-      if (sortBy === 'rank') {
-        const columnActivities = getActivitiesForColumn(targetColumn, activities, workspaceStatuses);
-        const oldIndex = columnActivities.findIndex((a) => a.id === activity.id);
-        let newIndex = oldIndex;
-        if (
-          typeof over.id === 'string' &&
-          over.id !== activity.id &&
-          columnActivities.some(a => a.id === over.id)
-        ) {
-          newIndex = columnActivities.findIndex(a => a.id === over.id);
-          if (oldIndex < newIndex) newIndex++;
-        }
-        if (newIndex !== oldIndex && newIndex >= 0) {
-          const updated = [...columnActivities];
-          const [moved] = updated.splice(oldIndex, 1);
-          updated.splice(newIndex, 0, moved);
+      const columnActivities = getActivitiesForColumn(targetColumn, activities, workspaceStatuses);
+      const droppedOnCard =
+        typeof over.id === 'string' &&
+        over.id !== activity.id &&
+        columnActivities.some((a) => a.id === over.id);
 
-          setActivities(prev => {
-            const updatedIds = new Set(updated.map(a => a.id));
-            const reordered: Record<string, Activity> = {};
-            updated.forEach((a, i) => { reordered[a.id] = updated[i]; });
-            return prev.map(a => (updatedIds.has(a.id) ? reordered[a.id] : a));
+      if (sortBy !== 'rank') {
+        if (droppedOnCard) {
+          showToast({
+            variant: 'yellow',
+            message: 'Manual ranking is only available when sorted by Rank.',
           });
+        }
+        return;
+      }
 
-          const token = getToken();
-          const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-          fetch(`${base}/api/activities/reorder-bulk`, {
+      const oldIndex = columnActivities.findIndex((a) => a.id === activity.id);
+      let newIndex = oldIndex;
+      if (droppedOnCard) {
+        newIndex = columnActivities.findIndex((a) => a.id === over.id);
+        if (oldIndex < newIndex) newIndex++;
+      }
+      if (newIndex !== oldIndex && newIndex >= 0) {
+        const updated = [...columnActivities];
+        const [moved] = updated.splice(oldIndex, 1);
+        updated.splice(newIndex, 0, moved);
+
+        setActivities((prev) => {
+          const updatedIds = new Set(updated.map((a) => a.id));
+          const reordered: Record<string, Activity> = {};
+          updated.forEach((a, i) => {
+            reordered[a.id] = updated[i];
+          });
+          return prev.map((a) => (updatedIds.has(a.id) ? reordered[a.id] : a));
+        });
+
+        const token = getToken();
+        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+        try {
+          const response = await fetch(`${base}/api/activities/reorder-bulk`, {
             method: 'PATCH',
+            credentials: 'include',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ activityIds: updated.map(a => a.id) }),
-          }).finally(() => setTimeout(fetchActivities, 100));
+            body: JSON.stringify({
+              activityIds: updated.map((a) => a.id),
+              workspaceId: board.workspaceId,
+            }),
+          });
+          if (!response.ok) {
+            let message = 'Failed to reorder cards';
+            try {
+              const body = (await response.json()) as { error?: string };
+              if (body?.error) message = body.error;
+            } catch {
+              /* ignore */
+            }
+            showToast({ variant: 'red', message });
+          }
+        } catch (error) {
+          console.error('[KANBAN][DRAG] rank reorder error', error);
+          showToast({ variant: 'red', message: 'Failed to reorder cards' });
+        } finally {
+          setTimeout(() => fetchActivities({ silent: true }), 100);
         }
       }
       return;
@@ -269,7 +354,7 @@ export function createDndHandlers(deps: {
             a.id === activity.id ? { ...a, currentStatus: canonicalStatus as any } : a
           )
         );
-        setTimeout(() => fetchActivities(), 100);
+        setTimeout(() => fetchActivities({ silent: true }), 100);
       } else {
         let error: any = null;
         try { error = await response.json(); } catch {}
@@ -281,5 +366,10 @@ export function createDndHandlers(deps: {
     }
   };
 
-  return { onDragStart, onDragOver, onDragEnd };
+  const onDragCancel = () => {
+    clearRankIndicator();
+    setDraggedActivity(null);
+  };
+
+  return { onDragStart, onDragOver, onDragEnd, onDragCancel };
 }

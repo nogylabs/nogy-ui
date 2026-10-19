@@ -59,10 +59,7 @@ interface ActivityDetailViewProps {
   editingField: string | null;
   editValue: any;
   saveStatus: string;
-  isEditingDescription: boolean;
-  onDescriptionChange: (value: string) => void;
-  onStartEditDescription: () => void;
-  onStopEditDescription: () => void;
+  onSaveDescription: (markdown: string) => Promise<void>;
   onStartEditField: (fieldId: string, currentValue: any) => void;
   onChangeFieldValue: (value: any) => void;
   onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
@@ -73,6 +70,11 @@ interface ActivityDetailViewProps {
   headerActions?: ReactNode;
   onMoveStatus?: (statusId: string) => void;
   onShowWorkflow: () => void;
+  onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
+  typeChangeDisabled?: boolean;
+  onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
+  presentation?: 'desktop' | 'mobile';
+  onDescriptionDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function ActivityDetailView({
@@ -81,10 +83,7 @@ export default function ActivityDetailView({
   editingField,
   editValue,
   saveStatus,
-  isEditingDescription,
-  onDescriptionChange,
-  onStartEditDescription,
-  onStopEditDescription,
+  onSaveDescription,
   onStartEditField,
   onChangeFieldValue,
   onFieldSave,
@@ -95,29 +94,36 @@ export default function ActivityDetailView({
   headerActions,
   onMoveStatus,
   onShowWorkflow,
+  onChangeActivityType,
+  typeChangeDisabled,
+  onSummarySave,
+  presentation = 'desktop',
+  onDescriptionDirtyChange,
 }: ActivityDetailViewProps) {
   return (
     <ActivityDetailExperience
       surface="page"
+      presentation={presentation}
+      onDescriptionDirtyChange={onDescriptionDirtyChange}
       activity={activity}
       users={users}
       editingField={editingField}
       editValue={editValue}
       saveStatus={saveStatus}
-      isEditingDescription={isEditingDescription}
       validStatuses={validStatuses}
       explicitTransitionCount={explicitTransitionCount}
       movingStatus={movingStatus}
       headerActions={headerActions}
-      onDescriptionChange={onDescriptionChange}
-      onStartEditDescription={onStartEditDescription}
-      onStopEditDescription={onStopEditDescription}
+      onSaveDescription={onSaveDescription}
       onStartEditField={onStartEditField}
       onChangeFieldValue={onChangeFieldValue}
       onFieldSave={onFieldSave}
       onCancelEditField={onCancelEditField}
       onMoveStatus={onMoveStatus}
       onShowWorkflow={onShowWorkflow}
+      onChangeActivityType={onChangeActivityType}
+      typeChangeDisabled={typeChangeDisabled}
+      onSummarySave={onSummarySave}
     />
   );
 }

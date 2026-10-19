@@ -1,27 +1,39 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { BOARD_TYPE_CATALOG, type BoardTypeCatalogEntry } from '../boardTypeCatalog';
+import {
+  BOARD_TYPE_CATALOG,
+  allowedBoardTypesForWorkspace,
+  isBoardTypeAllowedForWorkspace,
+  type BoardTypeCatalogEntry,
+} from '../boardTypeCatalog';
 
 export default function CreateBoardModal({
   workspaceId,
   workspaceSlug,
+  workspaceType,
   onClose,
   onSuccess,
 }: {
   workspaceId: string;
   /** Workspace key/slug used in board display names (e.g. `PROJ My board`). */
   workspaceSlug: string;
+  workspaceType?: string;
   onClose: () => void;
   onSuccess: (boardId: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
   const [boardType, setBoardType] = useState<BoardTypeCatalogEntry | null>(null);
+  const allowedKeys = allowedBoardTypesForWorkspace(workspaceType);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
   const keyPart = (workspaceSlug || '').trim() || workspaceId.slice(0, 8);
   const keyDisplay = keyPart.toUpperCase();
-  const previewFullName = [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
+  /** Stored name is always `boardName` only (no workspace key prefix). Preview matches persisted value for SCRUM; Kanban shows display convention. */
+  const previewFullName =
+    boardType?.key === 'SCRUM'
+      ? boardName.trim()
+      : [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
 
   const handleCreate = async () => {
     if (!boardName.trim()) {
@@ -158,16 +170,23 @@ export default function CreateBoardModal({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
             {BOARD_TYPE_CATALOG.map((type) => {
               const IconComponent = type.icon;
+              const allowed = isBoardTypeAllowedForWorkspace(workspaceType, type.key);
               return (
                 <button
                   key={type.key}
-                  onClick={() => setBoardType(type)}
+                  type="button"
+                  disabled={!allowed}
+                  onClick={() => {
+                    if (allowed) setBoardType(type);
+                  }}
+                  title={allowed ? undefined : 'Not available for this workspace type'}
                   style={{
                     padding: 12,
                     border: '1px solid #D0D5DD',
                     borderRadius: 6,
                     background: boardType?.key === type.key ? '#F2F4F7' : '#fff',
-                    cursor: 'pointer',
+                    cursor: allowed ? 'pointer' : 'not-allowed',
+                    opacity: allowed ? 1 : 0.45,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -177,11 +196,13 @@ export default function CreateBoardModal({
                     transition: 'all 0.2s',
                   }}
                   onMouseEnter={(e) => {
+                    if (!allowed) return;
                     if (boardType?.key !== type.key) {
                       e.currentTarget.style.background = '#FAFAFA';
                     }
                   }}
                   onMouseLeave={(e) => {
+                    if (!allowed) return;
                     if (boardType?.key !== type.key) {
                       e.currentTarget.style.background = '#fff';
                     }

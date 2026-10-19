@@ -19,15 +19,27 @@ export default function WorkspaceTypeSelector({
   value,
   onChange,
   disabled = false,
+  allowedTypes,
 }: {
   value: WorkspaceTypeSelectorValue;
   onChange: (next: WorkspaceTypeSelectorValue) => void;
   disabled?: boolean;
+  /** When set, only these types are rendered (NGB-046). */
+  allowedTypes?: WorkspaceTypeSelectorValue[];
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const selected = useMemo(() => OPTIONS.find((o) => o.value === value) || OPTIONS[0], [value]);
+  const visibleOptions = useMemo(() => {
+    if (!allowedTypes?.length) return OPTIONS;
+    const allowed = new Set(allowedTypes);
+    return OPTIONS.filter((o) => allowed.has(o.value));
+  }, [allowedTypes]);
+
+  const selected = useMemo(
+    () => visibleOptions.find((o) => o.value === value) || visibleOptions[0] || OPTIONS[0],
+    [value, visibleOptions]
+  );
   const SelectedIcon = selected.icon || FolderClock;
 
   useEffect(() => {
@@ -102,7 +114,7 @@ export default function WorkspaceTypeSelector({
             zIndex: 50,
           }}
         >
-          {OPTIONS.map((opt) => {
+          {visibleOptions.map((opt) => {
             const Icon = opt.icon;
             const isSelected = opt.value === value;
             return (

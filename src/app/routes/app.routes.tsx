@@ -5,11 +5,11 @@ import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
 import Home from '../../domains/workspaces/pages/Home';
 import MyWork from '../../domains/activities/pages/MyWork';
 import Workspaces from '../../domains/workspaces/pages/Workspaces';
+import ChildWorkspaces from '../../domains/workspaces/pages/ChildWorkspaces';
 import Dashboards from '../../domains/activities/pages/Dashboards';
 import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
 import Search from '../../domains/activities/pages/Search';
-import WorkspacePicker from '../../domains/workspaces/pages/WorkspacePicker';
 import ActivitiesList from '../../domains/activities/pages/ActivitiesList';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
@@ -17,9 +17,13 @@ import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivit
 import Settings from '../../domains/workspaces/pages/Settings';
 import WorkspaceInsightsShell from '../../domains/workspaces/pages/WorkspaceInsightsShell';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
+import WorkspaceWikiPage from '../../domains/wiki/pages/WorkspaceWikiPage';
+import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
+import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
+import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
 import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
@@ -35,6 +39,7 @@ import ActivityFlowSchemes from '../../domains/activity-flows/pages/ActivityFlow
 import FlowSchemeBuilder from '../../domains/activity-flows/pages/FlowSchemeBuilder';
 import ActivityStatuses from '../../domains/activity-flows/pages/ActivityStatuses';
 import ActivityFields from '../../domains/activity-fields/pages/ActivityFields';
+import SystemActivityFieldDefaults from '../../domains/priorities/pages/SystemActivityFieldDefaults';
 import ActivityFieldSchemes from '../../domains/activity-fields/pages/ActivityFieldSchemes';
 import FieldSchemeBuilder from '../../domains/activity-fields/pages/FieldSchemeBuilder';
 import ActivityScreens from '../../domains/activity-screens/pages/ActivityScreens';
@@ -58,6 +63,11 @@ import AdminRoute from '../../domains/identity/components/AdminRoute';
 import RootRedirect from '../../domains/identity/components/RootRedirect';
 import SetupGate from '../../domains/setup/components/SetupGate';
 import Setup from '../../domains/setup/pages/Setup';
+import ChallengeAdminListPage from '../../domains/challenge/pages/ChallengeAdminListPage';
+import ChallengeAdminEditPage from '../../domains/challenge/pages/ChallengeAdminEditPage';
+import ChallengePresenterPage from '../../domains/challenge/pages/ChallengePresenterPage';
+import ChallengeJoinPage from '../../domains/challenge/pages/ChallengeJoinPage';
+import ChallengeWaitingPage from '../../domains/challenge/pages/ChallengeWaitingPage';
 
 function RedirectReportToInsights() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -78,6 +88,7 @@ export default function AppRoutes() {
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/activate/:token" element={<Activate />} />
       <Route path="/forbidden" element={<Forbidden />} />
+      <Route path="/challenges/join/:joinToken" element={<ChallengeJoinPage />} />
 
       {/* Protected routes (any authenticated user) */}
       <Route element={<PrivateRoute />}>
@@ -93,15 +104,23 @@ export default function AppRoutes() {
           <Route path="/home/search" element={<Search />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
-          <Route path="/workspaces" element={<WorkspacePicker />} />
+          <Route path="/workspaces" element={<Navigate to="/home" replace />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
           <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />
           <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
+          <Route path="/workspaces/:workspaceId/wiki" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
+          <Route path="/workspaces/:workspaceId/wiki/:pageId" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/wiki/:pageId/:slug" element={<WorkspaceWikiPage />} />
+          <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
+          <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
+          <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account" element={<ManageAccount />} />
+          <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
         </Route>
       </Route>
 
@@ -127,6 +146,7 @@ export default function AppRoutes() {
           <Route path="/settings/activity-flows" element={<ActivityFlows />} />
           <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
           <Route path="/settings/activity-fields" element={<ActivityFields />} />
+          <Route path="/settings/activity-fields/default" element={<SystemActivityFieldDefaults />} />
           <Route path="/settings/activity-field-schemes" element={<ActivityFieldSchemes />} />
           <Route path="/settings/activity-field-schemes/:id" element={<FieldSchemeBuilder />} />
           <Route path="/settings/activity-screens" element={<ActivityScreens />} />
@@ -140,6 +160,9 @@ export default function AppRoutes() {
           <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
           <Route path="/settings/activity-flow-schemes/:id" element={<FlowSchemeBuilder />} />
           <Route path="/settings/permission-schemes" element={<PermissionSchemes />} />
+          <Route path="/settings/challenges" element={<ChallengeAdminListPage />} />
+          <Route path="/settings/challenges/:id/present" element={<ChallengePresenterPage />} />
+          <Route path="/settings/challenges/:id" element={<ChallengeAdminEditPage />} />
         </Route>
       </Route>
       </Route>

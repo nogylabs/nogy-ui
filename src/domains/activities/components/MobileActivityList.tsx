@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import MobileActivityCard from './MobileActivityCard';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
 
-type MobileActivityListProps = {
+type Props = {
   items: MobileActivityCardModel[];
   loading: boolean;
   error?: string | null;
@@ -11,12 +10,20 @@ type MobileActivityListProps = {
   emptyMessage: string;
   showWorkspace: boolean;
   highlightedId?: string | null;
-  pageLabel: string;
-  canPrev: boolean;
-  canNext: boolean;
-  onPrev: () => void;
-  onNext: () => void;
+  selecting?: boolean;
+  selectedIds?: string[];
+  revealedId?: string | null;
+  newActivityAvailable?: boolean;
+  canLoadMore?: boolean;
+  onLoadMore?: () => void;
+  onRefreshLatest?: () => void;
   onOpen: (activity: MobileActivityCardModel) => void;
+  onToggleSelect?: (activity: MobileActivityCardModel) => void;
+  onLongPress?: (activity: MobileActivityCardModel) => void;
+  onActions: (activity: MobileActivityCardModel) => void;
+  onSelectAll?: () => void;
+  onClearSelection?: () => void;
+  onArchiveSelected?: () => void;
 };
 
 export default function MobileActivityList({
@@ -27,15 +34,34 @@ export default function MobileActivityList({
   emptyMessage,
   showWorkspace,
   highlightedId,
-  pageLabel,
-  canPrev,
-  canNext,
-  onPrev,
-  onNext,
+  selecting = false,
+  selectedIds = [],
+  revealedId,
+  newActivityAvailable = false,
+  canLoadMore = false,
+  onLoadMore,
+  onRefreshLatest,
   onOpen,
-}: MobileActivityListProps) {
+  onToggleSelect,
+  onLongPress,
+  onActions,
+  onSelectAll,
+  onClearSelection,
+  onArchiveSelected,
+}: Props) {
   return (
     <div style={listStyle}>
+      {newActivityAvailable ? (
+        <button type="button" style={bannerStyle} onClick={onRefreshLatest}>New activity available</button>
+      ) : null}
+      {selecting ? (
+        <div style={selectionStyle}>
+          <span>{selectedIds.length} selected</span>
+          <button type="button" style={textButtonStyle} onClick={onSelectAll}>Select page</button>
+          <button type="button" style={textButtonStyle} onClick={onClearSelection}>Clear</button>
+          <button type="button" style={textButtonStyle} disabled={selectedIds.length === 0} onClick={onArchiveSelected}>Archive</button>
+        </div>
+      ) : null}
       {error ? <div style={errorStyle}>{error}</div> : null}
       {loading && items.length === 0 ? <div style={messageStyle}>Loading activities…</div> : null}
       {!loading && !error && items.length === 0 ? (
@@ -50,18 +76,20 @@ export default function MobileActivityList({
           activity={activity}
           showWorkspace={showWorkspace}
           highlighted={activity.id === highlightedId}
+          selecting={selecting}
+          selected={selectedIds.includes(activity.id)}
+          revealed={activity.id === revealedId}
           onOpen={onOpen}
+          onToggleSelect={onToggleSelect}
+          onLongPress={onLongPress}
+          onActions={onActions}
         />
       ))}
-      <div style={pagerStyle}>
-        <button type="button" aria-label="Previous page" disabled={!canPrev} onClick={onPrev} style={pagerButtonStyle(!canPrev)}>
-          <ChevronLeft size={16} />
+      {canLoadMore ? (
+        <button type="button" style={loadMoreStyle} disabled={loading} onClick={onLoadMore}>
+          {loading ? 'Loading…' : 'Load more'}
         </button>
-        <span style={pageLabelStyle}>{loading ? 'Loading…' : pageLabel}</span>
-        <button type="button" aria-label="Next page" disabled={!canNext} onClick={onNext} style={pagerButtonStyle(!canNext)}>
-          <ChevronRight size={16} />
-        </button>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -74,54 +102,21 @@ const listStyle: CSSProperties = {
   padding: '12px 12px 88px',
   boxSizing: 'border-box',
 };
-
-const messageStyle: CSSProperties = {
-  padding: '32px 12px',
-  textAlign: 'center',
-  color: '#667085',
-  fontSize: 14,
+const messageStyle: CSSProperties = { padding: '32px 12px', textAlign: 'center', color: '#667085', fontSize: 14 };
+const emptyTitleStyle: CSSProperties = { marginBottom: 6, color: '#101828', fontSize: 16, fontWeight: 700 };
+const errorStyle: CSSProperties = { padding: 12, color: '#B42318', fontSize: 13 };
+const bannerStyle: CSSProperties = {
+  minHeight: 44,
+  border: 0,
+  borderRadius: 10,
+  background: '#111827',
+  color: '#fff',
 };
-
-const emptyTitleStyle: CSSProperties = {
-  marginBottom: 6,
-  color: '#101828',
-  fontSize: 16,
-  fontWeight: 700,
+const selectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 };
+const textButtonStyle: CSSProperties = { border: 0, background: 'transparent', color: '#175CD3', minHeight: 44 };
+const loadMoreStyle: CSSProperties = {
+  minHeight: 44,
+  border: '1px solid #EAECF0',
+  borderRadius: 10,
+  background: '#fff',
 };
-
-const errorStyle: CSSProperties = {
-  padding: 12,
-  color: '#B42318',
-  fontSize: 13,
-};
-
-const pagerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-  marginTop: 4,
-};
-
-const pageLabelStyle: CSSProperties = {
-  minWidth: 0,
-  color: '#667085',
-  fontSize: 13,
-  textAlign: 'center',
-};
-
-function pagerButtonStyle(disabled: boolean): CSSProperties {
-  return {
-    width: 40,
-    height: 40,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid #EAECF0',
-    borderRadius: 8,
-    background: '#FFFFFF',
-    color: '#344054',
-    opacity: disabled ? 0.45 : 1,
-    cursor: disabled ? 'not-allowed' : 'pointer',
-  };
-}

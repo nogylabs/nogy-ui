@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { archiveActivities } from '../../workspaces/api/archive-api';
+import { showToast } from '../../../shared/components/toast';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
+import ActivityCloneModal from '../components/ActivityCloneModal';
+import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import type { StatusTagOption } from '../../../shared/components/StatusTagSelector';
@@ -18,13 +24,15 @@ import MobileActivityCreateFab from '../components/MobileActivityCreateFab';
 import MobileActivityList from '../components/MobileActivityList';
 import MobileActivityToolbar from '../components/MobileActivityToolbar';
 import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
+import MobileActivityActionsSheet from '../components/MobileActivityActionsSheet';
 import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
-import { showToast } from '../../../shared/components/toast';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
+import { ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS } from '../lib/activityTableLayout';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 
 export default function Search() {
   const navigate = useNavigate();
@@ -60,12 +68,29 @@ export default function Search() {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [cursorBackStack, setCursorBackStack] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [archiveRowId, setArchiveRowId] = useState<string | null>(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
+  const [cloneSummary, setCloneSummary] = useState('');
+  const [cloneDescription, setCloneDescription] = useState('');
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Updated']);
+  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => [
+    'Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated',
+  ]);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [feedCursor, setFeedCursor] = useState<string | null>(null);
+  const [feedItems, setFeedItems] = useState<Activity[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [revealedId, setRevealedId] = useState<string | null>(null);
+  const [actionActivity, setActionActivity] = useState<MobileActivityCardModel | null>(null);
+  const [newActivityAvailable, setNewActivityAvailable] = useState(false);
+  const appendFeedRef = useRef(false);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
@@ -77,23 +102,31 @@ export default function Search() {
   const debounceRef = useRef<number | null>(null);
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
-  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories } = url;
+  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   const queryUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search`);
     if (q) url.searchParams.set('q', q);
-    if (sort) url.searchParams.set('sort', sort);
-    if (pageSize) url.searchParams.set('pageSize', pageSize);
-    if (cursor) url.searchParams.set('cursor', cursor);
+    if (isMobileShell) {
+      url.searchParams.set('sort', 'lastActivity:desc');
+      url.searchParams.set('pageSize', '20');
+      if (feedCursor) url.searchParams.set('cursor', feedCursor);
+    } else {
+      if (sort) url.searchParams.set('sort', sort);
+      if (pageSize) url.searchParams.set('pageSize', pageSize);
+      if (cursor) url.searchParams.set('cursor', cursor);
+    }
     if (workspaceIds) url.searchParams.set('workspaceIds', workspaceIds);
     if (assigneeIds) url.searchParams.set('assigneeIds', assigneeIds);
     if (reporterIds) url.searchParams.set('reporterIds', reporterIds);
     if (typeKeys) url.searchParams.set('typeKeys', typeKeys);
     if (statusKeys) url.searchParams.set('statusKeys', statusKeys);
     if (statusCategories) url.searchParams.set('statusCategories', statusCategories);
+    if (duePreset) url.searchParams.set('duePreset', duePreset);
+    if (openOnly) url.searchParams.set('openOnly', openOnly);
     return url.toString();
-  }, [baseApi, q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
+  }, [baseApi, q, sort, pageSize, cursor, feedCursor, isMobileShell, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
   const optionsUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search/options`);
@@ -136,24 +169,30 @@ export default function Search() {
   // Reset paging history when the query (excluding cursor) changes.
   useEffect(() => {
     setCursorBackStack([]);
+    setFeedCursor(null);
+    appendFeedRef.current = false;
+    setSelecting(false);
+    setRevealedId(null);
     nextPageCacheRef.current = {};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
+  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
   // NG-095 Critical 4: clear selection when filters change — not on cursor-only paging; not on sort-only change.
   useEffect(() => {
     setSelectedIds([]);
-  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
+  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
 
-  const fetchItems = (immediate: boolean) => {
+  const fetchItems = (immediate: boolean, opts?: { silent?: boolean }) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const run = async () => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
-      setLoading(true);
-      setError(null);
+      if (!opts?.silent) {
+        setLoading(true);
+        setError(null);
+      }
       try {
         const token = localStorage.getItem('token');
         if (cursor && nextPageCacheRef.current[cursor]) {
@@ -170,20 +209,39 @@ export default function Search() {
         });
         if (!res.ok) throw new Error(`Failed to load search results (${res.status})`);
         const data = (await res.json()) as { items: Activity[]; nextCursor: string | null; totalCount?: number };
-        setItems(data.items || []);
+        const incoming = data.items || [];
+        if (isMobileShell) {
+          setFeedItems((prev) => {
+            if (!appendFeedRef.current) return incoming;
+            const seen = new Set(prev.map((item) => item.id));
+            return [...prev, ...incoming.filter((item) => !seen.has(item.id))];
+          });
+          appendFeedRef.current = false;
+        }
+        setItems(incoming);
         setNextCursor(data.nextCursor ?? null);
         setTotalCount(typeof data.totalCount === 'number' ? data.totalCount : null);
       } catch (e: any) {
         if (e?.name === 'AbortError') return;
         setError(e?.message || 'Failed to load search results');
       } finally {
-        setLoading(false);
+        if (!opts?.silent) setLoading(false);
       }
     };
 
     if (immediate) void run();
     else debounceRef.current = window.setTimeout(run, 300);
   };
+
+  const refreshFromDetailPanel = useCallback(() => {
+    if (isMobileShell) {
+      setNewActivityAvailable(true);
+      return;
+    }
+    fetchItems(true, { silent: true });
+  }, [queryUrl, cursor, isMobileShell]);
+
+  useActivityUpdatedSync(refreshFromDetailPanel);
 
   useEffect(() => {
     // Debounced (300ms) + cancellation to avoid flicker/races/stale results.
@@ -203,22 +261,84 @@ export default function Search() {
     }
   };
 
+  const handleArchiveSelected = async () => {
+    const idsToArchive = archiveRowId ? [archiveRowId] : selectedIds;
+    if (idsToArchive.length === 0) return;
+    setArchiveLoading(true);
+    try {
+      const result = await archiveActivities(idsToArchive);
+      showToast({
+        variant: 'yellow',
+        icon: { name: 'Archive' },
+        message: `Archived ${result.archived} item${result.archived === 1 ? '' : 's'}${result.skipped ? ` (${result.skipped} skipped)` : ''}`,
+      });
+      setArchiveModalOpen(false);
+      setArchiveRowId(null);
+      setSelectedIds([]);
+      fetchItems(true);
+    } catch (e) {
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Archive failed' });
+    } finally {
+      setArchiveLoading(false);
+    }
+  };
+
+  const archiveTargetCount = archiveRowId ? 1 : selectedIds.length;
+  const archiveTargetIds = useMemo(
+    () => (archiveRowId ? [archiveRowId] : selectedIds),
+    [archiveRowId, selectedIds],
+  );
+  const archiveWorkspaceId = useMemo(() => {
+    if (archiveTargetIds.length === 0) return undefined;
+    const wsIds = new Set(
+      archiveTargetIds
+        .map((id) => items.find((a) => a.id === id)?.workspace?.id)
+        .filter(Boolean) as string[],
+    );
+    return wsIds.size === 1 ? [...wsIds][0] : undefined;
+  }, [archiveTargetIds, items]);
+  const { warningBullets: archiveWarningBullets, loading: archiveImpactLoading } =
+    useActivityArchiveImpact(archiveTargetIds, {
+      workspaceId: archiveWorkspaceId,
+      enabled: archiveModalOpen && archiveTargetIds.length > 0,
+    });
+  const archiveTargetLabel =
+    archiveRowId != null
+      ? items.find((a) => a.id === archiveRowId)?.summary ?? ''
+      : `${selectedIds.length} items`;
+
+  const openCloneForActivity = (id: string) => {
+    const a = items.find((x) => x.id === id);
+    setCloneActivityId(id);
+    setCloneSummary(a ? `${a.summary} (clone)` : '');
+    setCloneDescription('');
+  };
+
+  const handleToolbarClone = () => {
+    if (selectedIds.length !== 1) return;
+    openCloneForActivity(selectedIds[0]);
+  };
+
   const sortState = useMemo(() => parseSortValue(sort), [sort]);
 
   const saveViewQueryJson: SavedFilterQueryV1 = useMemo(() => {
+    const parsedDuePreset = duePreset === 'today' || duePreset === 'overdue' ? duePreset : undefined;
     return {
       version: 1,
       q: q || '',
       workspaceIds: parseCsv(workspaceIds),
       typeKeys: parseCsv(typeKeys),
       statusKeys: parseCsv(statusKeys),
+      statusCategories: parseCsv(statusCategories),
       assigneeIds: parseCsv(assigneeIds),
       reporterIds: parseCsv(reporterIds),
+      duePreset: parsedDuePreset,
+      openOnly: openOnly === 'true' ? true : undefined,
       sort: { field: sortState.by, direction: sortState.order },
       pageSize: pageSize ? Number(pageSize) : 50,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, workspaceIds, typeKeys, statusKeys, assigneeIds, reporterIds, sortState.by, sortState.order, pageSize]);
+  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, sortState.by, sortState.order, pageSize]);
 
   const handleNextPage = () => {
     if (!nextCursor) return;
@@ -270,7 +390,6 @@ export default function Search() {
   }, [nextCursor, loading, queryUrl]);
 
   const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
-  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   const showRightPanel = useSplitPanel && Boolean(selectedActivityId);
 
   const pageIndex = cursorBackStack.length + 1;
@@ -289,21 +408,28 @@ export default function Search() {
       typeKeys: null,
       statusKeys: null,
       statusCategories: null,
+      duePreset: null,
+      openOnly: null,
       cursor: null,
     });
 
   const activeFilterCount = [workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories].filter(Boolean).length;
-  const mobileCards: MobileActivityCardModel[] = items.map((activity) => ({
+  const mobileSource = feedItems.length > 0 ? feedItems : items;
+  const mobileCards: MobileActivityCardModel[] = mobileSource.map((activity) => ({
     id: activity.id,
     key: activity.key,
     summary: activity.summary,
     description: activity.description,
     createdAt: activity.createdAt,
+    lastActivityAt: activity.lastActivityAt,
+    lastActivityType: activity.lastActivityType,
     workspace: activity.workspace,
     parent: activity.parent,
+    activityType: activity.activityType,
     currentStatus: activity.currentStatus,
     assignee: activity.assignee,
     priority: activity.priority,
+    priorityOption: activity.priorityOption,
   }));
   const hasMobileFilters = Boolean(q || activeFilterCount);
 
@@ -324,18 +450,60 @@ export default function Search() {
           emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
           emptyMessage={hasMobileFilters ? 'Try adjusting filters or clear the search query.' : 'Create an activity to get started.'}
           showWorkspace
-          pageLabel={
-            typeof totalCount === 'number'
-              ? `${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} of ${totalCount.toLocaleString()}`
-              : 'Activities'
-          }
-          canPrev={cursorBackStack.length > 0}
-          canNext={Boolean(nextCursor)}
-          onPrev={handlePrevPage}
-          onNext={handleNextPage}
+          selecting={selecting}
+          selectedIds={selectedIds}
+          revealedId={revealedId}
+          newActivityAvailable={newActivityAvailable}
+          canLoadMore={Boolean(nextCursor)}
+          onLoadMore={() => {
+            if (!nextCursor) return;
+            appendFeedRef.current = true;
+            setFeedCursor(nextCursor);
+          }}
+          onRefreshLatest={() => {
+            setNewActivityAvailable(false);
+            appendFeedRef.current = false;
+            setFeedCursor(null);
+            fetchItems(true);
+          }}
           onOpen={(activity) => {
+            if (selecting) {
+              setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
+              return;
+            }
             if (!activity.workspace?.id) return;
             navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
+          }}
+          onToggleSelect={(activity) => {
+            setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
+          }}
+          onLongPress={(activity) => {
+            setSelecting(true);
+            setSelectedIds((prev) => prev.includes(activity.id) ? prev : [...prev, activity.id]);
+          }}
+          onActions={(activity) => {
+            setRevealedId(activity.id);
+            setActionActivity(activity);
+          }}
+          onSelectAll={() => setSelectedIds(mobileCards.map((item) => item.id))}
+          onClearSelection={() => {
+            setSelectedIds([]);
+            setSelecting(false);
+          }}
+          onArchiveSelected={() => {
+            if (selectedIds.length === 0) return;
+            setArchiveRowId(null);
+            setArchiveModalOpen(true);
+          }}
+        />
+        <MobileActivityActionsSheet
+          activity={actionActivity}
+          users={users}
+          onClose={() => setActionActivity(null)}
+          onChanged={() => {
+            appendFeedRef.current = false;
+            setFeedCursor(null);
+            fetchItems(true);
           }}
         />
         <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
@@ -449,6 +617,15 @@ export default function Search() {
             onClick={handleExport}
             title={selectedIds.length ? 'Export selected activities to CSV' : 'Select activities to export'}
           />
+          <ActivityActionsDropdown
+            selectionCount={selectedIds.length}
+            open={showActionsMenu}
+            onOpenChange={setShowActionsMenu}
+            onClone={handleToolbarClone}
+            onArchive={() => setArchiveModalOpen(true)}
+            cloneDisabled={selectedIds.length !== 1}
+            cloneDisabledTitle="Select exactly one activity to clone"
+          />
           <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
@@ -486,7 +663,7 @@ export default function Search() {
       ) : null}
 
       {useSplitPanel ? (
-        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? '1fr 520px' : '1fr' }}>
+        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS : '1fr' }}>
           <div style={splitLeftStyle}>
             <div style={tableWrapStyle}>
               <SearchTable
@@ -499,6 +676,11 @@ export default function Search() {
                 selectedIds={selectedIds}
                 onSelectionChange={setSelectedIds}
                 onRowClick={(id) => setSelectedActivityId(id)}
+                onArchiveClick={(id) => {
+                  setArchiveRowId(id);
+                  setArchiveModalOpen(true);
+                }}
+                onCloneClick={openCloneForActivity}
               />
             </div>
 
@@ -531,6 +713,11 @@ export default function Search() {
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
               onRowClick={(id) => setSelectedActivityId(id)}
+              onArchiveClick={(id) => {
+                setArchiveRowId(id);
+                setArchiveModalOpen(true);
+              }}
+              onCloneClick={openCloneForActivity}
             />
           </div>
 
@@ -549,11 +736,38 @@ export default function Search() {
       {showSettingsModal ? (
         <FieldCustomizationModal
           availableFields={[]}
+          leadingColumns={['Workspace']}
           selectedFields={selectedColumns}
           onSave={(cols) => setSelectedColumns(cols)}
           onClose={() => setShowSettingsModal(false)}
         />
       ) : null}
+
+      <ActivityCloneModal
+        activityId={cloneActivityId}
+        defaultSummary={cloneSummary}
+        defaultDescription={cloneDescription}
+        onClose={() => setCloneActivityId(null)}
+        onCloned={() => fetchItems(true)}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={archiveModalOpen}
+        title={archiveTargetCount === 1 ? 'Archive activity?' : `Archive ${archiveTargetCount} items?`}
+        requireTypedConfirm={false}
+        message="Archived activities move to the workspace Archive and are hidden from search and boards."
+        warningBullets={archiveWarningBullets}
+        confirmExtraDisabled={archiveImpactLoading}
+        itemLabel={archiveTargetLabel}
+        confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
+        loading={archiveLoading}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveModalOpen(false);
+          setArchiveRowId(null);
+        }}
+        onConfirm={() => void handleArchiveSelected()}
+      />
     </div>
   );
 }
@@ -565,6 +779,11 @@ type Activity = {
   description?: string | null;
   createdAt?: string;
   updatedAt: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  tags?: unknown;
+  priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
   workspace?: { id: string; slug: string; name: string };
   parent?: { id?: string; key?: string; summary?: string | null } | null;
   activityType: { key: string; name: string; icon?: string; color?: string };
@@ -572,6 +791,8 @@ type Activity = {
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
   assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
   priority?: { key: string; label: string; color: string | null } | null;
+  lastActivityAt?: string | null;
+  lastActivityType?: string | null;
 };
 
 const mobilePageStyle: React.CSSProperties = {
@@ -624,14 +845,16 @@ const searchPagerBtnStyle: React.CSSProperties = {
 const tableWrapStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
-  overflow: 'hidden',
+  minWidth: 0,
+  overflowX: 'auto',
+  overflowY: 'hidden',
 };
 
 const splitRowStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   display: 'grid',
-  gridTemplateColumns: '1fr 520px',
+  gridTemplateColumns: ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS,
 };
 
 const splitLeftStyle: React.CSSProperties = {

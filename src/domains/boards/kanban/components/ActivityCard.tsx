@@ -1,4 +1,4 @@
-import { useDraggable } from '@dnd-kit/core';
+import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import * as LucideIcons from 'lucide-react';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
@@ -88,25 +88,36 @@ export default function ActivityCard({
   isSelected,
   /** When every status mapped to this Kanban column is DONE (workspace metadata), tint even if activity payload omits/wrong category. */
   doneColumnTint,
+  showCheckbox,
+  checked,
+  onCheckboxChange,
+  rankDropPosition,
 }: {
   activity: Activity;
   onClick?: () => void;
   /** Detail panel open for this card (split view) */
   isSelected?: boolean;
   doneColumnTint?: boolean;
+  showCheckbox?: boolean;
+  checked?: boolean;
+  onCheckboxChange?: (next: boolean) => void;
+  /** Same-column rank drop line (matches /activities table indicator). */
+  rankDropPosition?: 'before' | 'after' | null;
 }) {
   const {
     attributes,
     listeners,
     setNodeRef,
     transform,
+    transition,
     isDragging,
-  } = useDraggable({
+  } = useSortable({
     id: activity.id,
   });
 
   const style = {
-    transform: CSS.Translate.toString(transform),
+    transform: CSS.Transform.toString(transform),
+    transition,
     opacity: isDragging ? 0.5 : 1,
     cursor: onClick ? 'pointer' : 'grab',
   };
@@ -119,6 +130,8 @@ export default function ActivityCard({
     ...style,
     background: baseBg,
     border: isSelected ? '2px solid #111827' : '1px solid #EAECF0',
+    ...(rankDropPosition === 'before' ? { borderTop: '2px solid #111827' } : {}),
+    ...(rankDropPosition === 'after' ? { borderBottom: '2px solid #111827' } : {}),
     borderRadius: '6px',
     padding: '12px',
     height: '120px',
@@ -168,8 +181,22 @@ export default function ActivityCard({
             flex: 1,
           }}
         >
+          {showCheckbox ? (
+            <input
+              type="checkbox"
+              checked={Boolean(checked)}
+              onChange={(e) => {
+                e.stopPropagation();
+                onCheckboxChange?.(e.target.checked);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Select ${activity.key}`}
+              style={{ flexShrink: 0, cursor: 'pointer' }}
+            />
+          ) : null}
           {renderIcon(activity.activityType.icon, 14, activity.activityType.color)}
-          <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {activity.key}
           </span>
         </div>

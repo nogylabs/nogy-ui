@@ -487,13 +487,12 @@ export default function Home() {
         onClose={() => setCreateOpen(false)}
         onSuccess={(payload) => {
           setCreateOpen(false);
-          navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
           showToast({
             variant: 'green',
-            rich: true,
+            durationMs: 120000,
             icon: payload.activityTypeIcon ? { name: payload.activityTypeIcon } : { name: 'CircleCheck' },
-            title: `${payload.key} created`,
-            subtitle: payload.summary,
+            title: payload.key,
+            message: payload.summary,
             reporter: payload.reporter,
             navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
           });

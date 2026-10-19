@@ -1,4 +1,5 @@
 import { ArrowLeft, Save, Upload, Pen } from 'lucide-react';
+import { isValidFlowDisplayNameInput } from '../lib/flow-display-name';
 
 export interface FlowToolbarProps {
   flow: { name: string; latestPublishedVersionNumber: number };
@@ -50,7 +51,7 @@ export default function FlowToolbar({
               value={tempName}
               onChange={(e) => {
                 const value = e.target.value;
-                if (/^[a-zA-Z0-9\s\-_:]*$/.test(value) && value.length <= 100) {
+                if (isValidFlowDisplayNameInput(value)) {
                   onTempNameChange(value);
                 }
               }}

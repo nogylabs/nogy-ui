@@ -1,4 +1,5 @@
 import type { ActivityType } from '../hooks/useActivityForm';
+import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
 
 type ActivityTypeSelectorProps = {
   workspaces: any[];
@@ -44,18 +45,26 @@ export default function ActivityTypeSelector({
           <label style={labelStyle}>
             Activity Type <span style={{ color: '#B42318' }}>*</span>
           </label>
-          <select
-            value={selectedTypeId}
-            onChange={(e) => onTypeChange(e.target.value)}
-            style={selectStyle}
-          >
-            <option value="">Select Type</option>
-            {activityTypes.map(type => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
+          <ActivityTypeTagSelector
+            types={activityTypes.map((t) => ({
+              key: t.key,
+              name: t.name,
+              icon: t.icon,
+              color: t.color,
+            }))}
+            value={activityTypes.find((t) => t.id === selectedTypeId)?.key ?? null}
+            onChange={(key) => {
+              if (!key) {
+                onTypeChange('');
+                return;
+              }
+              const match = activityTypes.find((t) => t.key === key);
+              onTypeChange(match?.id ?? '');
+            }}
+            placeholder="Select Type"
+            allowClear={false}
+            multiple={false}
+          />
         </div>
       )}
     </>

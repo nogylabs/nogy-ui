@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus, Edit, Trash2, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -70,6 +70,33 @@ export default function ActivityTypeSchemes() {
 
   const handleEdit = (scheme: ActivityTypeScheme) => {
     navigate(`/settings/activity-schemes/${scheme.id}`);
+  };
+
+  const handleClone = async (scheme: ActivityTypeScheme) => {
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const response = await fetch(`${base}/api/workspace-settings/activity-schemes/${scheme.id}/clone`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(data?.message || 'Failed to clone scheme');
+        return;
+      }
+
+      const cloned = await response.json();
+      navigate(`/settings/activity-schemes/${cloned.id}`);
+    } catch (error) {
+      console.error('Clone scheme error:', error);
+      alert('Failed to clone scheme');
+    }
   };
 
   const handleDelete = async () => {
@@ -194,6 +221,7 @@ export default function ActivityTypeSchemes() {
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                       <ActionIconButton icon={Edit} onClick={() => handleEdit(scheme)} title="Edit scheme" />
+                      <ActionIconButton icon={Copy} onClick={() => handleClone(scheme)} title="Clone scheme" />
                       <ActionIconButton
                         icon={Trash2}
                         onClick={() => {

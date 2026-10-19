@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { fetchSetupStatus, type SetupStatus } from '../api/setup.api';
+import { fetchSetupStatusLite, type SetupStatus } from '../api/setup.api';
+
+const SETUP_POLL_MS = 5000;
 
 export default function SetupGate({ children }: { children?: React.ReactNode }) {
   const location = useLocation();
@@ -9,21 +11,38 @@ export default function SetupGate({ children }: { children?: React.ReactNode }) 
 
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
+    let intervalId: number | undefined;
+
+    const load = async (): Promise<SetupStatus | null> => {
       try {
-        const s = await fetchSetupStatus();
-        if (!cancelled) setStatus(s);
+        const s = await fetchSetupStatusLite();
+        if (cancelled) return null;
+        setStatus(s);
+        if (s.loginEnabled && intervalId !== undefined) {
+          window.clearInterval(intervalId);
+          intervalId = undefined;
+        }
+        return s;
       } catch {
         if (!cancelled) setStatus(null);
+        return null;
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-    load();
-    const id = window.setInterval(load, 5000);
+
+    void load().then((s) => {
+      if (cancelled || s?.loginEnabled) return;
+      intervalId = window.setInterval(() => {
+        void load();
+      }, SETUP_POLL_MS);
+    });
+
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+      }
     };
   }, [location.pathname]);
 

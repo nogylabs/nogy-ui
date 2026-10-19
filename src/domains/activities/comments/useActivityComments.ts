@@ -69,8 +69,9 @@ export function useActivityComments(activityId?: string) {
       try {
         setMutating(true);
         setError(null);
-        await createActivityComment({ activityId, body });
+        const created = await createActivityComment({ activityId, body });
         await loadFirstPage();
+        return created;
       } catch (err: any) {
         setError(err?.message || 'Failed to create comment');
         throw err;

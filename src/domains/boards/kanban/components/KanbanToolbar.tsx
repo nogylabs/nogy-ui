@@ -1,6 +1,8 @@
 import { ArrowLeft, Settings, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
+import ActionToggleButton from '../../../../shared/components/ActionToggleButton';
+import type { ScrumViewMode } from '../../scrum/lib/scrum-types';
 import UserSelector, { type UserSelectorOption } from '../../../../shared/components/UserSelector';
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import StatusTagSelector, { type StatusTagOption } from '../../../../shared/components/StatusTagSelector';
@@ -33,7 +35,7 @@ export interface KanbanToolbarProps {
   onShare: () => void;
   boardActivityFilter: string;
   onBoardActivityFilterChange: (value: string) => void;
-  /** Same catalog as `/home/search` (`GET /api/search/options`). */
+  /** Same catalog as `/home/search` for users; types/statuses workspace-scoped (NG-604 Ph7). */
   filterUsers: UserSelectorOption[];
   filterTypes: ActivityTypeTagOption[];
   filterStatuses: StatusTagOption[];
@@ -49,6 +51,14 @@ export interface KanbanToolbarProps {
   /** NG-099 Ph2b: pinned “Myself” on assignee/reporter filters only. */
   showMyselfFilterOption?: boolean;
   onOpenInSearch: () => void;
+  /** NG-500: Scrum board view toggles (same row as Sort). */
+  scrumViewMode?: ScrumViewMode;
+  onScrumViewModeChange?: (mode: ScrumViewMode) => void;
+  /** Hide Sort when Active Sprint uses Kanban canvas only — still show for backlog/metrics filtering context. */
+  hideSortControl?: boolean;
+  toolbarExtra?: ReactNode;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
 }
 
 export default function KanbanToolbar({
@@ -77,7 +87,18 @@ export default function KanbanToolbar({
   onFilterStatusKeysChange,
   showMyselfFilterOption = false,
   onOpenInSearch,
+  scrumViewMode,
+  onScrumViewModeChange,
+  hideSortControl = false,
+  toolbarExtra,
+  hasActiveFilters = false,
+  onClearFilters,
 }: KanbanToolbarProps) {
+  const scrumModes: { key: ScrumViewMode; label: string }[] = [
+    { key: 'backlog', label: 'Backlog' },
+    { key: 'activeSprint', label: 'Active Sprint' },
+    { key: 'metrics', label: 'Metrics' },
+  ];
   const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
 
   return (
@@ -102,6 +123,20 @@ export default function KanbanToolbar({
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {scrumViewMode != null && onScrumViewModeChange && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {scrumModes.map(({ key, label }) => (
+                <ActionToggleButton
+                  key={key}
+                  text={label}
+                  selected={scrumViewMode === key}
+                  onClick={() => onScrumViewModeChange(key)}
+                />
+              ))}
+            </div>
+          )}
+          {toolbarExtra}
+          {!hideSortControl && (
           <div style={{ position: 'relative' }}>
             <button
               onClick={onToggleSortMenu}
@@ -164,6 +199,7 @@ export default function KanbanToolbar({
               </>
             )}
           </div>
+          )}
           <button
             onClick={onSettings}
             style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
@@ -261,7 +297,10 @@ export default function KanbanToolbar({
           />
         </div>
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {hasActiveFilters && onClearFilters ? (
+            <ActionButton text="Clear filters" color="gray" onClick={onClearFilters} />
+          ) : null}
           <ActionButton
             text="Open in Search"
             icon={ExternalLink}

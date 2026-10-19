@@ -16,14 +16,27 @@ const PERMISSION_ORDER = [
   'VIEW_ACTIVITIES',
   'CREATE_ACTIVITIES',
   'EDIT_ACTIVITIES',
-  'DELETE_ACTIVITIES',
+  'ARCHIVE_ACTIVITIES',
   'TRANSITION_ACTIVITIES',
   'ASSIGN_ACTIVITIES',
+  'ASSIGNABLE_USER',
   'COMMENT',
   'ADD_ATTACHMENTS',
+  'VIEW_ARCHIVE',
+  'RESTORE_ARCHIVED_ITEMS',
+  'DELETE_ARCHIVED_ITEMS',
   'MANAGE_MEMBERS',
   'MANAGE_BOARDS',
   'CONFIGURE_WORKSPACE',
+] as const;
+
+/** Wiki matrix row order (NG-721 P5 — COMMENT_WIKI after EDIT_WIKI). */
+const WIKI_PERMISSION_ORDER = [
+  'VIEW_WIKI',
+  'EDIT_WIKI',
+  'COMMENT_WIKI',
+  'ARCHIVE_WIKI_PAGES',
+  'MANAGE_WIKI',
 ] as const;
 
 const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
@@ -55,6 +68,16 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
   );
   const activityRows = useMemo(
     () => sortByCatalog(draft.filter((r) => r.category === 'activity')),
+    [draft]
+  );
+  const wikiRows = useMemo(() => {
+    const order = new Map<string, number>(WIKI_PERMISSION_ORDER.map((c, i) => [c, i]));
+    return [...draft.filter((r) => r.category === 'wiki')].sort(
+      (a, b) => (order.get(a.permissionCode) ?? 99) - (order.get(b.permissionCode) ?? 99),
+    );
+  }, [draft]);
+  const whiteboardRows = useMemo(
+    () => draft.filter((r) => r.category === 'whiteboard'),
     [draft]
   );
 
@@ -227,6 +250,20 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
         renderTable(activityRows)
       ) : (
         <p style={{ fontSize: 13, color: '#667085' }}>No activity-level permissions.</p>
+      )}
+
+      <h4 style={sectionTitleStyle}>Wiki</h4>
+      {wikiRows.length > 0 ? (
+        renderTable(wikiRows)
+      ) : (
+        <p style={{ fontSize: 13, color: '#667085' }}>No wiki permissions.</p>
+      )}
+
+      <h4 style={sectionTitleStyle}>Whiteboards</h4>
+      {whiteboardRows.length > 0 ? (
+        renderTable(whiteboardRows)
+      ) : (
+        <p style={{ fontSize: 13, color: '#667085' }}>No whiteboard permissions.</p>
       )}
 
       <p style={{ fontSize: 12, color: '#667085', marginTop: 16, marginBottom: 0 }}>

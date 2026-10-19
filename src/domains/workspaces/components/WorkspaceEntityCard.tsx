@@ -17,6 +17,7 @@ type Workspace = {
   name: string;
   slug: string;
   type: string;
+  parent?: { id: string; name: string };
   description?: string | null;
   updatedAt?: string;
   visibility?: 'OPEN' | 'PRIVATE';
@@ -78,6 +79,9 @@ function workspaceTitleBlock(workspace: Workspace) {
       >
         {workspace.name}
       </div>
+      {workspace.parent?.name ? (
+        <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>Parent: {workspace.parent.name}</div>
+      ) : null}
       {pills.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
           {pills.map((p) => (

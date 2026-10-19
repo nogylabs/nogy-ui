@@ -30,7 +30,7 @@ export default function ChatWidget() {
 const fabStyle: React.CSSProperties = {
   position: 'fixed',
   right: 16,
-  bottom: 16,
+  bottom: 'calc(16px + env(safe-area-inset-bottom))',
   width: 44,
   height: 44,
   borderRadius: '50%',
