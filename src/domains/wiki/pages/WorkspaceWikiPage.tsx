@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import MobileWikiPage from '../components/MobileWikiPage';
 import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import { showToast } from '../../../shared/components/toast';
@@ -42,6 +45,17 @@ type Caps = {
 };
 
 export default function WorkspaceWikiPage() {
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
+  if (isMobileShell && !pageId) {
+    const target = workspaceId ? `/home/wiki?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/wiki';
+    return <Navigate to={target} replace />;
+  }
+  if (isMobileShell) return <MobileWikiPage />;
+  return <DesktopWorkspaceWikiPage />;
+}
+
+function DesktopWorkspaceWikiPage() {
   const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();

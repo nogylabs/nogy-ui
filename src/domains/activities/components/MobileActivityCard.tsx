@@ -27,7 +27,6 @@ export default function MobileActivityCard({
   highlighted = false,
   selecting = false,
   selected = false,
-  revealed = false,
   onOpen,
   onToggleSelect,
   onLongPress,
@@ -58,11 +57,6 @@ export default function MobileActivityCard({
       }}
       {...gesture.handlers}
     >
-      {revealed ? (
-        <button type="button" style={revealStyle} onClick={(event) => { event.stopPropagation(); onActions(activity); }}>
-          Actions
-        </button>
-      ) : null}
       <div style={rowStyle}>
         {selecting ? (
           <button
@@ -193,15 +187,4 @@ const checkStyle: CSSProperties = {
   borderRadius: 6,
   border: '1px solid #D0D5DD',
   background: '#fff',
-};
-const revealStyle: CSSProperties = {
-  position: 'absolute',
-  right: 8,
-  top: 8,
-  minHeight: 44,
-  padding: '0 12px',
-  borderRadius: 8,
-  border: '1px solid #D0D5DD',
-  background: '#111827',
-  color: '#fff',
 };

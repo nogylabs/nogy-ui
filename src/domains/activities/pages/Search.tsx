@@ -482,7 +482,7 @@ export default function Search() {
             setSelectedIds((prev) => prev.includes(activity.id) ? prev : [...prev, activity.id]);
           }}
           onActions={(activity) => {
-            setRevealedId(activity.id);
+            setRevealedId(null);
             setActionActivity(activity);
           }}
           onSelectAll={() => setSelectedIds(mobileCards.map((item) => item.id))}

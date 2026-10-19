@@ -10,6 +10,8 @@ import Dashboards from '../../domains/activities/pages/Dashboards';
 import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
 import Search from '../../domains/activities/pages/Search';
+import MobileWikiFeedPage from '../../domains/wiki/pages/MobileWikiFeedPage';
+import MobileWhiteboardFeedPage from '../../domains/whiteboards/pages/MobileWhiteboardFeedPage';
 import ActivitiesList from '../../domains/activities/pages/ActivitiesList';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
@@ -102,6 +104,8 @@ export default function AppRoutes() {
           <Route path="/home/dashboards" element={<Dashboards />} />
           <Route path="/home/favorites" element={<Favorites />} />
           <Route path="/home/search" element={<Search />} />
+          <Route path="/home/wiki" element={<MobileWikiFeedPage />} />
+          <Route path="/home/whiteboards" element={<MobileWhiteboardFeedPage />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
           <Route path="/workspaces" element={<Navigate to="/home" replace />} />

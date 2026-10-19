@@ -992,7 +992,7 @@ export default function ActivitiesList() {
             setSelectedActivities((prev) => new Set(prev).add(activity.id));
           }}
           onActions={(activity) => {
-            setRevealedId(activity.id);
+            setRevealedId(null);
             setActionActivity(activity);
           }}
           onSelectAll={() => setSelectedActivities(new Set(mobileCards.map((item) => item.id)))}

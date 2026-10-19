@@ -61,6 +61,10 @@ type Props = {
   onChangeParent?: () => void;
   onDuplicate?: (pageId: string) => void;
   onRelationshipCreated?: () => void;
+  /** Mobile opened-page edit. Desktop omits this and keeps the current view/edit header. */
+  presentation?: 'desktop' | 'mobile';
+  initialMode?: 'view' | 'edit';
+  onExitEdit?: () => void;
 };
 
 function buildSnapshot(page: WikiPage): Snapshot {
@@ -203,8 +207,11 @@ export default function WikiPageEditor({
   onChangeParent,
   onDuplicate,
   onRelationshipCreated,
+  presentation = 'desktop',
+  initialMode = 'view',
+  onExitEdit,
 }: Props) {
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
+  const [mode, setMode] = useState<'view' | 'edit'>(presentation === 'mobile' ? initialMode : 'view');
   const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
   const [snapshot, setSnapshot] = useState<Snapshot>(() => buildSnapshot(page));
   const [title, setTitle] = useState(page.title);
@@ -327,7 +334,7 @@ export default function WikiPageEditor({
     setEditMarkdown(page.contentMarkdown);
     setError(null);
     setVersionConflict(false);
-    setMode('view');
+    if (presentation !== 'mobile') setMode('view');
     setEditTab('editor');
     setActiveTableCell(null);
     setActiveImage(null);
@@ -335,7 +342,7 @@ export default function WikiPageEditor({
     setCropModalSrc(null);
     setLightboxSrc(null);
     setRenamingTitle(false);
-  }, [page.id, page.title, page.contentMarkdown, page.versionNumber]);
+  }, [page.id, page.title, page.contentMarkdown, page.versionNumber, presentation]);
 
   useEffect(() => {
     void loadAttachments();
@@ -387,6 +394,7 @@ export default function WikiPageEditor({
     setActiveImage(null);
     setError(null);
     setVersionConflict(false);
+    onExitEdit?.();
   };
 
   const handleEditorChange = useCallback((md: string) => {
@@ -430,6 +438,7 @@ export default function WikiPageEditor({
       setEditTab('editor');
       setActiveTableCell(null);
       setActiveImage(null);
+      onExitEdit?.();
     } catch (e: unknown) {
       const err = e as { message?: string; code?: string };
       const msg = err?.message || 'Save failed';
@@ -511,7 +520,7 @@ export default function WikiPageEditor({
     }
   }, [canView, exportingPdf, page.id, page.title]);
 
-  return (
+  const editor = (
     <>
       {versionConflict && (
         <div className="wiki-conflict-banner">
@@ -663,7 +672,7 @@ export default function WikiPageEditor({
             )}
           </div>
         </div>
-        {!(mode === 'edit' && editTab === 'editor') && (
+        {presentation !== 'mobile' && !(mode === 'edit' && editTab === 'editor') && (
           <PageContextSidebar pageId={page.id} markdown={sidebarMarkdown} canEdit={canEdit} />
         )}
         {showMacroConfig && macroConfigInfo && macroConfigBlock && (
@@ -853,4 +862,9 @@ export default function WikiPageEditor({
       )}
     </>
   );
+
+  if (presentation === 'mobile') {
+    return <div className="mobile-wiki-editor">{editor}</div>;
+  }
+  return editor;
 }

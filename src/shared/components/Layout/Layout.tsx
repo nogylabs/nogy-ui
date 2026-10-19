@@ -16,6 +16,7 @@ import useMediaQuery from '../../hooks/useMediaQuery';
 import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout, refreshCurrentUserFromServer } from '../../lib/auth';
 import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
+import { knowledgeFeedFromPath, knowledgeFeedHref } from '../../lib/knowledgeFeedPaths';
 import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
 import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
 import { showToast } from '../toast';
@@ -257,12 +258,19 @@ export default function Layout() {
     }
   }, [params.workspaceId, params.id, selectedWorkspaceId]);
 
-  /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0). */
+  /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0).
+   * Wiki and whiteboard feeds keep the selected workspace as their filter. */
   useEffect(() => {
+    if (knowledgeFeedFromPath(location.pathname)) {
+      const id = new URLSearchParams(location.search).get('workspaceIds');
+      const next = id?.trim() || null;
+      setSelectedWorkspaceId(next);
+      return;
+    }
     if (location.pathname.startsWith('/home') && selectedWorkspaceId !== null) {
       setSelectedWorkspaceId(null);
     }
-  }, [location.pathname, selectedWorkspaceId]);
+  }, [location.pathname, location.search, selectedWorkspaceId]);
 
   const routeWorkspaceId = params.workspaceId || params.id || null;
   useEffect(() => {
@@ -316,8 +324,21 @@ export default function Layout() {
   }, [isMobileShell]);
 
   const handleSelectWorkspace = (workspaceId: string | null) => {
+    const feed = knowledgeFeedFromPath(location.pathname);
     setSelectedWorkspaceId(workspaceId);
     setMobileDrawerOpen(false);
+    if (feed) {
+      if (!workspaceId) {
+        try {
+          sessionStorage.removeItem(SELECTED_WS_KEY);
+          window.dispatchEvent(new Event('nogira-workspace-changed'));
+        } catch {
+          /* ignore */
+        }
+      }
+      navigate(knowledgeFeedHref(feed, workspaceId));
+      return;
+    }
     if (workspaceId) {
       navigate(`/workspaces/${workspaceId}/activities`);
       return;
@@ -355,6 +376,11 @@ export default function Layout() {
       .filter(Boolean);
     return tokens.length === 1 && MOBILE_CATEGORIES.some((category) => category.key === tokens[0]) ? tokens[0] : 'ALL';
   })();
+
+  const openKnowledgeModule = (module: 'wiki' | 'whiteboards') => {
+    setMobileDrawerOpen(false);
+    navigate(knowledgeFeedHref(module, effectiveSelected?.id ?? null));
+  };
 
   const navigateToActivityCategory = (category: OperationalStatusCategory | 'ALL') => {
     const path = effectiveSelected
@@ -642,12 +668,20 @@ export default function Layout() {
 
         <div role="separator" style={mobileDrawerDividerStyle} />
         <div style={mobileDrawerSectionStyle}>
-          <button type="button" disabled aria-disabled="true" title="Deferred to NG-726-P4" style={mobileDrawerDisabledItemStyle}>
-            <Briefcase size={18} />
+          <button
+            type="button"
+            onClick={() => openKnowledgeModule('wiki')}
+            style={mobileDrawerItemStyle(location.pathname === '/home/wiki' || location.pathname.includes('/wiki'))}
+          >
+            <BookOpen size={18} />
             <span>Wiki</span>
           </button>
-          <button type="button" disabled aria-disabled="true" title="Deferred to NG-726-P4" style={mobileDrawerDisabledItemStyle}>
-            <PanelsTopLeft size={18} />
+          <button
+            type="button"
+            onClick={() => openKnowledgeModule('whiteboards')}
+            style={mobileDrawerItemStyle(location.pathname === '/home/whiteboards' || location.pathname.includes('/whiteboards'))}
+          >
+            <Presentation size={18} />
             <span>Whiteboards</span>
           </button>
         </div>
@@ -845,11 +879,5 @@ function mobileDrawerItemStyle(active: boolean): React.CSSProperties {
     cursor: 'pointer',
   };
 }
-
-const mobileDrawerDisabledItemStyle: React.CSSProperties = {
-  ...mobileDrawerItemStyle(false),
-  color: '#98A2B3',
-  cursor: 'not-allowed',
-};
 
 

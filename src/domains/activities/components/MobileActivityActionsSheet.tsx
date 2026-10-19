@@ -1,14 +1,18 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Archive, Copy, PenLine, UserRound } from 'lucide-react';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
-import UserSelector, { type UserSelectorOption } from '../../../shared/components/UserSelector';
+import StatusLabel from '../../../shared/components/StatusLabel';
+import { UserSelectorMenu, type UserSelectorOption } from '../../../shared/components/UserSelector';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { showToast } from '../../../shared/components/toast';
+import ActivityCloneModal from './ActivityCloneModal';
+import { ARCHIVE_ITEM_COLOR, activityActionsMenuItemStyle } from './activity-actions-menu.constants';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
 
-type ValidStatus = { id: string; name: string; color?: string };
+type ValidStatus = { id: string; name: string; color?: string | null; category?: string | null };
 
 type Props = {
   activity: MobileActivityCardModel | null;
@@ -18,15 +22,18 @@ type Props = {
 };
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 }
 
 export default function MobileActivityActionsSheet({ activity, users, onClose, onChanged }: Props) {
   const navigate = useNavigate();
   const [layer, setLayer] = useState<'actions' | 'reassign'>('actions');
   const [statuses, setStatuses] = useState<ValidStatus[]>([]);
+  const [explicitCount, setExplicitCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const ignorePopRef = useRef(false);
   const open = Boolean(activity);
   const { warningBullets, loading: impactLoading } = useActivityArchiveImpact(activity ? [activity.id] : [], {
     workspaceId: activity?.workspace?.id,
@@ -39,6 +46,10 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
     if (layer === 'actions') window.history.pushState(marker, '');
     else window.history.replaceState(marker, '');
     const onPop = () => {
+      if (ignorePopRef.current) {
+        ignorePopRef.current = false;
+        return;
+      }
       if (layer === 'reassign') setLayer('actions');
       else onClose();
     };
@@ -50,6 +61,8 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
     if (!activity) {
       setLayer('actions');
       setStatuses([]);
+      setExplicitCount(0);
+      setCloneOpen(false);
       return;
     }
     const token = localStorage.getItem('token');
@@ -57,13 +70,20 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setStatuses(Array.isArray(data?.validStatuses) ? data.validStatuses : []))
-      .catch(() => setStatuses([]));
+      .then((data) => {
+        setStatuses(Array.isArray(data?.validStatuses) ? data.validStatuses : []);
+        setExplicitCount(typeof data?.explicitTransitionCount === 'number' ? data.explicitTransitionCount : 0);
+      })
+      .catch(() => {
+        setStatuses([]);
+        setExplicitCount(0);
+      });
   }, [activity]);
 
   const closeSheet = () => {
+    ignorePopRef.current = true;
+    onClose();
     if (window.history.state?.nogiraMobileSheet) window.history.back();
-    else onClose();
   };
 
   const patch = async (path: string, body: unknown) => {
@@ -83,30 +103,26 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
   };
 
   const moveTo = async (statusId: string) => {
-    if (!activity) return;
-    setBusy(true);
+    if (!activity || busy) return;
+    const activityId = activity.id;
+    closeSheet();
     try {
-      await patch(`/api/activities/${activity.id}/move-to-status`, { statusId });
+      await patch(`/api/activities/${activityId}/move-to-status`, { statusId });
       onChanged();
-      closeSheet();
     } catch (error) {
       showToast({ variant: 'red', message: error instanceof Error ? error.message : 'Status change failed' });
-    } finally {
-      setBusy(false);
     }
   };
 
   const reassign = async (assigneeId: string | null) => {
-    if (!activity) return;
-    setBusy(true);
+    if (!activity || busy) return;
+    const activityId = activity.id;
+    closeSheet();
     try {
-      await patch(`/api/activities/${activity.id}`, { assigneeId });
+      await patch(`/api/activities/${activityId}`, { assigneeId });
       onChanged();
-      closeSheet();
     } catch (error) {
       showToast({ variant: 'red', message: error instanceof Error ? error.message : 'Reassign failed' });
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -131,37 +147,86 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
 
   if (!activity) return null;
 
+  const showSeparator = explicitCount > 0 && explicitCount < statuses.length;
+
   return (
     <>
       <ResponsiveSheet
-        open={open && !archiveOpen}
+        open={open && !archiveOpen && !cloneOpen}
         placement="bottom"
         title={layer === 'reassign' ? 'Reassign' : activity.key}
         onClose={() => (layer === 'reassign' ? setLayer('actions') : closeSheet())}
         zIndex={layer === 'reassign' ? 1100 : 1000}
       >
         {layer === 'actions' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button type="button" style={actionStyle} onClick={() => activity.workspace?.id && navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`)}>
+          <div style={panelStyle}>
+            <button
+              type="button"
+              style={activityActionsMenuItemStyle}
+              onClick={() => {
+                if (!activity.workspace?.id) return;
+                closeSheet();
+                navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
+              }}
+            >
+              <PenLine size={16} color="#667085" />
               Edit
             </button>
-            <button type="button" style={actionStyle} onClick={() => setLayer('reassign')}>Reassign</button>
-            {statuses.map((status) => (
-              <button key={status.id} type="button" style={actionStyle} disabled={busy} onClick={() => void moveTo(status.id)}>
-                Move to {status.name}
-              </button>
+            <button type="button" style={activityActionsMenuItemStyle} onClick={() => setLayer('reassign')}>
+              <UserRound size={16} color="#667085" />
+              Reassign
+            </button>
+            {statuses.length > 0 ? <div role="separator" aria-hidden style={separatorStyle} /> : null}
+            {statuses.map((status, index) => (
+              <Fragment key={status.id}>
+                {showSeparator && index === explicitCount ? <div role="separator" aria-hidden style={separatorStyle} /> : null}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void moveTo(status.id)}
+                  style={statusRowStyle}
+                >
+                  <StatusLabel
+                    statusName={status.name}
+                    statusCategory={status.category || undefined}
+                    color={status.color}
+                  />
+                  <span style={availableStyle}>available</span>
+                </button>
+              </Fragment>
             ))}
-            <button type="button" style={{ ...actionStyle, color: '#B42318' }} onClick={() => setArchiveOpen(true)}>Archive</button>
+            <div role="separator" aria-hidden style={separatorStyle} />
+            <button type="button" title="Clone activity" style={activityActionsMenuItemStyle} onClick={() => setCloneOpen(true)}>
+              <Copy size={16} color="#667085" />
+              Clone
+            </button>
+            <button type="button" style={activityActionsMenuItemStyle} onClick={() => setArchiveOpen(true)}>
+              <Archive size={16} color={ARCHIVE_ITEM_COLOR} />
+              <span style={{ color: ARCHIVE_ITEM_COLOR }}>Archive</span>
+            </button>
           </div>
         ) : (
-          <UserSelector
+          <UserSelectorMenu
             users={users}
             value={activity.assignee?.id ?? null}
             allowClear
+            disabled={busy}
             onChange={(value) => void reassign(typeof value === 'string' ? value : null)}
+            style={assigneeMenuStyle}
           />
         )}
       </ResponsiveSheet>
+      <ActivityCloneModal
+        activityId={cloneOpen ? activity.id : null}
+        defaultSummary={activity.summary}
+        defaultDescription={activity.description ?? ''}
+        onClose={() => setCloneOpen(false)}
+        onCloned={() => {
+          setCloneOpen(false);
+          onChanged();
+          closeSheet();
+        }}
+      />
       <ConfirmDeleteModal
         isOpen={archiveOpen}
         title="Archive activity"
@@ -179,12 +244,38 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
   );
 }
 
-const actionStyle: CSSProperties = {
-  minHeight: 44,
-  textAlign: 'left',
+const panelStyle: CSSProperties = {
+  background: '#FFFFFF',
   border: '1px solid #EAECF0',
   borderRadius: 10,
-  background: '#fff',
+  overflow: 'hidden',
+};
+
+const separatorStyle: CSSProperties = {
+  height: 1,
+  background: '#E8ECF0',
+  margin: '4px 12px',
+  flexShrink: 0,
+};
+
+const statusRowStyle: CSSProperties = {
+  width: '100%',
+  border: 'none',
+  background: '#FFFFFF',
   padding: '10px 12px',
-  fontSize: 15,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  cursor: 'pointer',
+};
+
+const availableStyle: CSSProperties = { fontSize: 12, color: '#667085' };
+
+const assigneeMenuStyle: CSSProperties = {
+  position: 'relative',
+  top: 'auto',
+  left: 'auto',
+  right: 'auto',
+  width: '100%',
+  boxShadow: 'none',
 };
