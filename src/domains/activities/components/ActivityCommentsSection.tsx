@@ -1,14 +1,61 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 import { useActivityComments } from '../comments/useActivityComments';
 import ActionButton from '../../../shared/components/ActionButton';
 
-export default function ActivityCommentsSection({ activityId }: { activityId?: string }) {
+export type ActivityCommentsController = ReturnType<typeof useActivityComments>;
+
+type CommentsProps = {
+  activityId?: string;
+  submitLabel?: string;
+  controller?: ActivityCommentsController;
+  highlightId?: string | null;
+};
+
+export default function ActivityCommentsSection({
+  activityId,
+  submitLabel = 'Add Comment',
+  controller,
+  highlightId,
+}: CommentsProps) {
+  if (controller) {
+    return (
+      <CommentsBody
+        activityId={activityId}
+        submitLabel={submitLabel}
+        state={controller}
+        highlightId={highlightId}
+      />
+    );
+  }
+  return <CommentsWithState activityId={activityId} submitLabel={submitLabel} highlightId={highlightId} />;
+}
+
+function CommentsWithState({
+  activityId,
+  submitLabel,
+  highlightId,
+}: Omit<CommentsProps, 'controller'>) {
+  const state = useActivityComments(activityId);
+  return <CommentsBody activityId={activityId} submitLabel={submitLabel} state={state} highlightId={highlightId} />;
+}
+
+function CommentsBody({
+  activityId,
+  submitLabel = 'Add Comment',
+  state,
+  highlightId,
+}: Omit<CommentsProps, 'controller'> & { state: ActivityCommentsController }) {
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || null;
-  const { comments, loading, mutating, error, hasMore, loadMore, createComment, updateComment, deleteComment } = useActivityComments(activityId);
+  const { comments, loading, mutating, error, hasMore, loadMore, createComment, updateComment, deleteComment } = state;
+
+  useEffect(() => {
+    if (!highlightId) return;
+    document.getElementById(`activity-comment-${highlightId}`)?.scrollIntoView({ block: 'nearest' });
+  }, [highlightId, comments]);
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -62,7 +109,7 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
           />
           <div style={composerActionsStyle}>
             <ActionButton
-              text="Add Comment"
+              text={submitLabel}
               icon={Send}
               color="gray"
               enabled={!disabled && Boolean(draft.trim())}
@@ -77,7 +124,7 @@ export default function ActivityCommentsSection({ activityId }: { activityId?: s
         const isEditing = editingId === comment.id;
 
         return (
-          <div key={comment.id} style={commentRowStyle}>
+          <div key={comment.id} id={`activity-comment-${comment.id}`} style={commentRowStyle}>
             <div style={avatarStyle}><User size={15} /></div>
             <div style={{ flex: 1 }}>
               <div style={commentBubbleStyle}>

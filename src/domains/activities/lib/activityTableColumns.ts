@@ -10,6 +10,7 @@ export const STANDARD_ACTIVITY_TABLE_COLUMNS = [
   'Status',
   'Priority',
   'Updated',
+  'Last activity',
 ] as const;
 
 /** NG-602 Ph4 — optional native activity columns. */

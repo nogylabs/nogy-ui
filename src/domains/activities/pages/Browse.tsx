@@ -1,4 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import MobileActivityDetailHost from '../components/MobileActivityDetailHost';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import WorkflowModal from '../../activity-flows/components/WorkflowModal';
@@ -68,6 +71,8 @@ interface ActivityDetails {
 export default function Browse() {
   const { key } = useParams<{ workspaceId: string; key: string }>();
   const navigate = useNavigate();
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const [descriptionDirty, setDescriptionDirty] = useState(false);
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
@@ -86,6 +91,16 @@ export default function Browse() {
   const activityIdRef = useRef<string | null>(null);
   activityRef.current = activity;
   activityIdRef.current = activityId;
+
+  useEffect(() => {
+    if (!descriptionDirty) return;
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [descriptionDirty]);
 
   const reloadActivity = useCallback(async () => {
     if (key) await fetchActivityByKey();
@@ -452,11 +467,20 @@ export default function Browse() {
     );
   }
 
-  return (
-    <>
-      <div style={containerStyle}>
+  const leaveDetail = () => {
+    if (descriptionDirty && !window.confirm('Discard unsaved description changes?')) return;
+    if (window.history.length <= 1) {
+      navigate(activity.workspaceId ? `/workspaces/${activity.workspaceId}/activities` : '/home/search');
+      return;
+    }
+    navigate(-1);
+  };
+
+  const detail = (
         <ActivityDetailView
           activity={activity}
+          presentation={isMobileShell ? 'mobile' : 'desktop'}
+          onDescriptionDirtyChange={setDescriptionDirty}
           users={users}
           editingField={editingField}
           editValue={editValue}
@@ -485,9 +509,11 @@ export default function Browse() {
           typeChangeDisabled={typeChange.saving}
           headerActions={(
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Back">
-                <ChevronLeft size={20} />
-              </button>
+              {isMobileShell ? null : (
+                <button onClick={leaveDetail} style={iconButtonStyle} title="Back">
+                  <ChevronLeft size={20} />
+                </button>
+              )}
               {activityId && activity.workspaceId ? (
                 <ActivityDetailHeaderActions
                   activityId={activityId}
@@ -503,14 +529,24 @@ export default function Browse() {
                   }}
                 />
               ) : null}
-              <button onClick={() => navigate(-1)} style={iconButtonStyle} title="Close">
+              <button onClick={leaveDetail} style={iconButtonStyle} title="Close">
                 <X size={20} />
               </button>
             </div>
           )}
           onShowWorkflow={() => setShowWorkflow(true)}
         />
-      </div>
+  );
+
+  return (
+    <>
+      {isMobileShell ? (
+        <MobileActivityDetailHost>
+          {detail}
+        </MobileActivityDetailHost>
+      ) : (
+        <div style={containerStyle}>{detail}</div>
+      )}
 
       <ActivityChangeTypeStatusModal
         open={typeChange.statusModalOpen}

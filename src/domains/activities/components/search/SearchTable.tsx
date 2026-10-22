@@ -12,6 +12,7 @@ type ActivityRow = ActivityOptionalColumnFields & {
   key: string;
   summary: string;
   updatedAt: string;
+  lastActivityAt?: string | null;
   workspace?: { id: string; slug: string; name: string };
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
@@ -259,6 +260,9 @@ export default function SearchTable({
                     case 'Updated':
                       cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.updatedAt)}</span>;
                       break;
+                    case 'Last activity':
+                      cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.lastActivityAt || a.updatedAt)}</span>;
+                      break;
                     default: {
                       const optional = <ActivityOptionalColumnCell column={col} activity={a} />;
                       cell = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
@@ -309,6 +313,7 @@ const columnToSortKey: Record<string, string> = {
   Assignee: 'assignee',
   Reporter: 'reporter',
   Updated: 'updatedAt',
+  'Last activity': 'lastActivity',
   'Due date': 'dueDate',
   'Start Date': 'startDate',
   Completed: 'completedAt',

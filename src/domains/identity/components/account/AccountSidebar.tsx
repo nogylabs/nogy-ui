@@ -4,6 +4,7 @@ import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvata
 import { useMeAvatarObjectUrl } from '../../../../shared/avatar/useMeAvatarObjectUrl';
 
 const AVATAR_DISPLAY_PX = 168;
+const MOBILE_AVATAR_PX = 80;
 
 export default function AccountSidebar({
   fullName,
@@ -15,6 +16,8 @@ export default function AccountSidebar({
   avatarSeedUserId,
   avatarFileId,
   onChangePhotoClick,
+  presentation = 'desktop',
+  onEditName,
 }: {
   fullName: string;
   email: string;
@@ -26,16 +29,20 @@ export default function AccountSidebar({
   avatarSeedUserId: string;
   avatarFileId?: string | null;
   onChangePhotoClick: () => void;
+  presentation?: 'desktop' | 'mobile';
+  onEditName?: () => void;
 }) {
   const uploaded = useMeAvatarObjectUrl(avatarFileId);
   const avatarSrc = resolveUserAvatarSrc(
     { userId: avatarSeedUserId, avatarFileId: avatarFileId ?? null },
     uploaded,
   );
+  const mobile = presentation === 'mobile';
+  const avatarPx = mobile ? MOBILE_AVATAR_PX : AVATAR_DISPLAY_PX;
 
   return (
     <aside
-      style={{
+      style={mobile ? { background: 'transparent', padding: '8px 16px 4px' } : {
         background: '#fff',
         border: '1px solid #EAECF0',
         borderRadius: 10,
@@ -44,15 +51,15 @@ export default function AccountSidebar({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-        <div style={{ position: 'relative', width: AVATAR_DISPLAY_PX, height: AVATAR_DISPLAY_PX, marginBottom: 18 }}>
+        <div style={{ position: 'relative', width: avatarPx, height: avatarPx, marginBottom: mobile ? 12 : 18 }}>
           <img
             src={avatarSrc}
             alt=""
-            width={AVATAR_DISPLAY_PX}
-            height={AVATAR_DISPLAY_PX}
+            width={avatarPx}
+            height={avatarPx}
             style={{
-              width: AVATAR_DISPLAY_PX,
-              height: AVATAR_DISPLAY_PX,
+              width: avatarPx,
+              height: avatarPx,
               borderRadius: 999,
               border: '1px solid #EAECF0',
               background: '#F9FAFB',
@@ -65,10 +72,10 @@ export default function AccountSidebar({
             onClick={onChangePhotoClick}
             style={{
               position: 'absolute',
-              right: 4,
-              bottom: 10,
-              width: 40,
-              height: 40,
+              right: mobile ? -2 : 4,
+              bottom: mobile ? -2 : 10,
+              width: mobile ? 32 : 40,
+              height: mobile ? 32 : 40,
               borderRadius: 999,
               border: '1px solid #EAECF0',
               background: '#fff',
@@ -79,16 +86,24 @@ export default function AccountSidebar({
               justifyContent: 'center',
             }}
           >
-            <Camera size={18} color="#344054" />
+            <Camera size={mobile ? 16 : 18} color="#344054" />
           </button>
         </div>
-        <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 6, color: '#101828' }}>{fullName || '—'}</div>
+        {mobile && onEditName ? (
+          <button type="button" onClick={onEditName} style={nameButtonStyle}>
+            {fullName || '—'}
+          </button>
+        ) : (
+          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 6, color: '#101828' }}>{fullName || '—'}</div>
+        )}
         <div style={{ fontSize: 14, color: '#667085', marginBottom: 14 }}>{email}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
           <span style={badgeStyle}>{roleLabel}</span>
           <span style={badgeStyle}>{directoryLabel}</span>
         </div>
       </div>
+      {mobile ? null : (
+        <>
       <hr style={{ border: 0, borderTop: '1px solid #EAECF0', margin: '28px 0' }} />
       <div style={{ display: 'grid', gap: 18, fontSize: 14 }}>
         <div>
@@ -100,9 +115,22 @@ export default function AccountSidebar({
           <div style={{ fontWeight: 600, color: '#101828' }}>{lastLoginLabel}</div>
         </div>
       </div>
+        </>
+      )}
     </aside>
   );
 }
+
+const nameButtonStyle: CSSProperties = {
+  border: 0,
+  background: 'transparent',
+  padding: 0,
+  marginBottom: 6,
+  fontSize: 20,
+  fontWeight: 600,
+  color: '#101828',
+  cursor: 'pointer',
+};
 
 const badgeStyle: CSSProperties = {
   border: '1px solid #D0D5DD',

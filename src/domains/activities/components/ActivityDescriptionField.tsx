@@ -21,6 +21,7 @@ type Props = {
   canEdit?: boolean;
   saveStatus?: string;
   onSave: (markdown: string) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export default function ActivityDescriptionField({
@@ -29,6 +30,7 @@ export default function ActivityDescriptionField({
   canEdit = true,
   saveStatus,
   onSave,
+  onDirtyChange,
 }: Props) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [editTab, setEditTab] = useState<RichDocumentEditorTab>('editor');
@@ -63,6 +65,11 @@ export default function ActivityDescriptionField({
     () => normalizeRichMarkdown(savedMarkdown),
     [savedMarkdown],
   );
+
+  useEffect(() => {
+    const dirty = mode === 'edit' && normalizeRichMarkdown(editMarkdown) !== normalizeRichMarkdown(savedMarkdown);
+    onDirtyChange?.(dirty);
+  }, [mode, editMarkdown, savedMarkdown, onDirtyChange]);
 
   const startEdit = () => {
     if (!canEdit) return;

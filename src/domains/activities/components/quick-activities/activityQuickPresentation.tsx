@@ -56,23 +56,23 @@ const ASSIGNEE_AVATAR_PLACEHOLDER_STYLE: CSSProperties = {
   flexShrink: 0,
 };
 
-export function AssigneeAvatar({ assignee }: { assignee: ActivityQuickAssignee }) {
+export function AssigneeAvatar({ assignee, size = 22 }: { assignee: ActivityQuickAssignee; size?: number }) {
   if (!assignee) {
     return (
-      <span style={ASSIGNEE_AVATAR_PLACEHOLDER_STYLE} aria-hidden>
-        <User size={12} />
+      <span style={{ ...ASSIGNEE_AVATAR_PLACEHOLDER_STYLE, width: size, height: size }} aria-hidden>
+        <User size={Math.max(12, Math.round(size * 0.55))} />
       </span>
     );
   }
 
-  return <AssigneeAvatarInner assignee={assignee} />;
+  return <AssigneeAvatarInner assignee={assignee} size={size} />;
 }
 
-function AssigneeAvatarInner({ assignee }: { assignee: NonNullable<ActivityQuickAssignee> }) {
+function AssigneeAvatarInner({ assignee, size }: { assignee: NonNullable<ActivityQuickAssignee>; size: number }) {
   const blob = useUserAvatarObjectUrl(assignee.id, assignee.avatarFileId ?? undefined);
   const src = resolveUserAvatarSrc(
     { userId: assignee.id, avatarFileId: assignee.avatarFileId ?? undefined },
     blob,
   );
-  return <img src={src} alt="" width={22} height={22} style={ASSIGNEE_AVATAR_IMG_STYLE} />;
+  return <img src={src} alt="" width={size} height={size} style={ASSIGNEE_AVATAR_IMG_STYLE} />;
 }

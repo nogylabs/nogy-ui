@@ -383,6 +383,13 @@ export default function ActivityTable({
                         </span>
                       );
                       break;
+                    case 'Last activity':
+                      cellContent = (
+                        <span style={{ fontSize: 12, color: '#667085' }}>
+                          {formatDate((activity as { lastActivityAt?: string | null }).lastActivityAt || activity.updatedAt)}
+                        </span>
+                      );
+                      break;
                     default: {
                       const optional = <ActivityOptionalColumnCell column={col} activity={activity} />;
                       cellContent = optional ?? <span style={{ fontSize: 12, color: '#667085' }}>-</span>;

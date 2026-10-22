@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
@@ -12,6 +12,9 @@ import {
   toDateInputValue,
 } from '../lib/activity-rail-fields';
 import ActivityCommentsSection from './ActivityCommentsSection';
+import MobileActivityQuickCommentFab from './MobileActivityQuickCommentFab';
+import MobileActivityQuickCommentSheet from './MobileActivityQuickCommentSheet';
+import { useActivityComments } from '../comments/useActivityComments';
 import ActivityAttachmentsSection from './ActivityAttachmentsSection';
 import ActivityDescriptionField from './ActivityDescriptionField';
 import ActivityRelationshipsSection from '../../relationships/components/ActivityRelationshipsSection';
@@ -70,6 +73,8 @@ type ActivityHistoryItem = {
 
 type ActivityDetailExperienceProps = {
   surface: ActivityDetailShellSurface;
+  presentation?: 'desktop' | 'mobile';
+  onDescriptionDirtyChange?: (dirty: boolean) => void;
   activity: any;
   users: UserOption[];
   editingField: string | null;
@@ -116,6 +121,8 @@ const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: str
 
 export default function ActivityDetailExperience({
   surface,
+  presentation = 'desktop',
+  onDescriptionDirtyChange,
   activity,
   users,
   editingField,
@@ -138,6 +145,10 @@ export default function ActivityDetailExperience({
   onSummarySave,
 }: ActivityDetailExperienceProps) {
   const isArchived = Boolean((activity as { archivedAt?: string | null }).archivedAt);
+  const sharedComments = useActivityComments(activity?.id);
+  const [quickCommentOpen, setQuickCommentOpen] = useState(false);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
+  const [quickCommentError, setQuickCommentError] = useState<string | null>(null);
   const workspaceIdForArchive =
     (activity as { workspaceId?: string }).workspaceId ||
     (activity as { workspace?: { id?: string } }).workspace?.id ||
@@ -431,6 +442,73 @@ export default function ActivityDetailExperience({
     }
   };
 
+  const summaryNode = (
+    <div style={titleRowStyle}>
+      {editingSummary && onSummarySave ? (
+        <input
+          type="text"
+          value={tempSummary}
+          onChange={(e) => setTempSummary(e.target.value)}
+          onBlur={() => void commitSummaryEdit()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void commitSummaryEdit();
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelSummaryEdit();
+            }
+          }}
+          autoFocus
+          style={titleInputStyle}
+          aria-label="Activity summary"
+        />
+      ) : (
+        <>
+          <h2 style={titleStyle}>{activity.summary}</h2>
+          {onSummarySave ? (
+            <button
+              type="button"
+              onClick={startSummaryEdit}
+              style={titlePenButtonStyle}
+              title="Edit summary"
+              aria-label="Edit summary"
+            >
+              <Pen size={14} />
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+
+  const mobileHeader = (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <div style={{ ...breadcrumbStyle, flex: 1, marginBottom: 0 }}>
+          <span style={{ ...breadcrumbButtonStyle, color: '#111827', fontWeight: 600 }}>{activity.key}</span>
+          <ChevronRight size={13} />
+          {onChangeActivityType && activity.workspaceId ? (
+            <ActivityTypeIdPicker
+              variant="badge"
+              workspaceId={activity.workspaceId}
+              level={activity.activityTypeLevel ?? null}
+              value={activity.activityType?.id || ''}
+              onChange={(typeId, typeName) => {
+                if (typeId === activity.activityType?.id) return;
+                onChangeActivityType(typeId, typeName);
+              }}
+              disabled={typeChangeDisabled}
+              placeholder={activity.activityType?.name || 'Activity'}
+            />
+          ) : (
+            <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
+          )}
+        </div>
+        {headerActions}
+      </div>
+  );
+
   const header = (
     <div style={headerInnerStyle}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -549,8 +627,15 @@ export default function ActivityDetailExperience({
   const childrenSectionLabel =
     !canCreateInWorkspaceChild && hasChildRows ? 'Linked activities' : 'Child Activities';
 
+  const mobileSectionStyle: CSSProperties = {
+    marginBottom: 24,
+    paddingBottom: 24,
+    borderBottom: '1px solid #EAECF0',
+  };
+  const sectionStyle = presentation === 'mobile' ? mobileSectionStyle : detailSectionStyle;
+
   const childrenSection = !showChildrenSection ? null : (
-    <section style={detailSectionStyle}>
+    <section style={sectionStyle}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <label style={{ ...detailLabelStyle, marginBottom: 0 }}>{childrenSectionLabel}</label>
         {canCreateInWorkspaceChild ? (
@@ -694,6 +779,29 @@ export default function ActivityDetailExperience({
     </section>
   );
 
+  const activityHistorySection = (
+    <section style={sectionStyle}>
+      <label style={detailLabelStyle}>Activity History</label>
+      <div style={historyListStyle}>
+        {visibleHistory.map((event) => (
+          <div key={event.id} style={historyItemStyle}>
+            <div style={historyIconStyle}>{event.kind === 'completed' ? <CheckCircle2 size={16} /> : <User size={16} />}</div>
+            <div style={{ flex: 1 }}>
+              <p style={historyTextStyle}>{event.user ? <><strong>{event.user}</strong> {event.text}</> : event.text}</p>
+              <p style={mutedSmallStyle}>{event.timestamp}</p>
+            </div>
+          </div>
+        ))}
+        {(visibleHistoryCount < activityHistory.length || activityHistoryCursor) && (
+          <button style={loadMoreButtonStyle} onClick={handleLoadMoreHistory}>
+            <ChevronDown size={16} />
+            Load More
+          </button>
+        )}
+      </div>
+    </section>
+  );
+
   const main = (
     <>
       {isArchived && workspaceIdForArchive ? (
@@ -714,45 +822,28 @@ export default function ActivityDetailExperience({
           canEdit={effectiveCanEditDescription}
           saveStatus={saveStatus}
           onSave={onSaveDescription}
+          onDirtyChange={onDescriptionDirtyChange}
         />
       </section>
 
       {childrenSection}
-      <StatusHistorySection items={statusHistory} />
+      <StatusHistorySection items={statusHistory} style={sectionStyle} />
       <ActivityAttachmentsSection activityId={activity.id} />
-
-      <section style={detailSectionStyle}>
-        <label style={detailLabelStyle}>Activity History</label>
-        <div style={historyListStyle}>
-          {visibleHistory.map((event) => (
-            <div key={event.id} style={historyItemStyle}>
-              <div style={historyIconStyle}>{event.kind === 'completed' ? <CheckCircle2 size={16} /> : <User size={16} />}</div>
-              <div style={{ flex: 1 }}>
-                <p style={historyTextStyle}>{event.user ? <><strong>{event.user}</strong> {event.text}</> : event.text}</p>
-                <p style={mutedSmallStyle}>{event.timestamp}</p>
-              </div>
-            </div>
-          ))}
-          {(visibleHistoryCount < activityHistory.length || activityHistoryCursor) && (
-            <button style={loadMoreButtonStyle} onClick={handleLoadMoreHistory}>
-              <ChevronDown size={16} />
-              Load More
-            </button>
-          )}
-        </div>
-      </section>
+      {activityHistorySection}
 
       <section style={detailSectionStyle}>
         <label style={detailLabelStyle}>Comments</label>
-        <ActivityCommentsSection activityId={activity.id} />
+        <ActivityCommentsSection
+          activityId={activity.id}
+          submitLabel="Add Comment"
+          controller={sharedComments}
+          highlightId={highlightedCommentId}
+        />
       </section>
     </>
   );
 
-  const rail = (
-    <div style={railStackStyle}>
-      <section>
-        <label style={detailLabelStyle}>Properties</label>
+  const propertyFields = (
         <div style={railSectionStyle}>
           <PropertyLabel label="Status" />
           <StatusSelector
@@ -836,27 +927,31 @@ export default function ActivityDetailExperience({
             allowClear={false}
           />
         </div>
-      </section>
+  );
 
-      {(activity.workspaceId || activity.workspace?.id) ? (
-        <>
-          <Divider />
+  const propertiesSection = (
+    <section>
+      <label style={detailLabelStyle}>Properties</label>
+      {propertyFields}
+    </section>
+  );
+
+  const relationshipsSection = (activity.workspaceId || activity.workspace?.id) ? (
           <ActivityRelationshipsSection
             activityId={activity.id}
             activityKey={activity.key}
             workspaceId={activity.workspaceId || activity.workspace?.id}
           />
-        </>
-      ) : null}
+      ) : null;
 
-      <Divider />
+  const datesSection = (
+    <>
       <RailGroup title="System Dates">
         <DateValue label="Created" value={activity.createdAt} />
         <DateValue label="Updated" value={activity.updatedAt} />
         <DateValue label="Completed" value={activity.completedAt || activity.completedAtSystem || null} />
       </RailGroup>
-
-      <Divider />
+      {presentation === 'desktop' ? <Divider /> : null}
       <RailGroup title="Planning Dates">
         <LocalDateInput
           label="Start Date"
@@ -882,10 +977,10 @@ export default function ActivityDetailExperience({
           />
         ))}
       </RailGroup>
+    </>
+  );
 
-      {specialFields.labels ? (
-        <>
-          <Divider />
+  const labelsSection = specialFields.labels ? (
           <RailGroup title="Labels">
             <LabelsSelector
               value={labels}
@@ -901,12 +996,9 @@ export default function ActivityDetailExperience({
               }}
             />
           </RailGroup>
-        </>
-      ) : null}
+      ) : null;
 
-      {additionalPropertyFields.length > 0 ? (
-        <>
-          <Divider />
+  const additionalSection = additionalPropertyFields.length > 0 ? (
           <RailGroup title="Additional Properties">
             {additionalPropertyFields.map((field) => (
               <RailScreenField
@@ -922,18 +1014,126 @@ export default function ActivityDetailExperience({
               />
             ))}
           </RailGroup>
-        </>
-      ) : null}
+      ) : null;
 
+  const rail = (
+    <div style={railStackStyle}>
+      {propertiesSection}
+      {relationshipsSection ? <><Divider />{relationshipsSection}</> : null}
+      <Divider />
+      {datesSection}
+      {labelsSection ? <><Divider />{labelsSection}</> : null}
+      {additionalSection ? <><Divider />{additionalSection}</> : null}
     </div>
   );
 
-  return <ActivityDetailShell surface={surface} header={header} main={main} rail={rail} />;
+  const descriptionSection = (
+    <section style={sectionStyle}>
+      <label style={detailLabelStyle}>
+        Description
+        {saveStatus && (
+          <span style={{ ...saveStatusStyle, color: saveStatus === 'Saved' ? '#10B981' : saveStatus === 'Saving...' ? '#667085' : '#EF4444' }}>
+            {saveStatus}
+          </span>
+        )}
+      </label>
+      <ActivityDescriptionField
+        activityId={activity.id}
+        description={description}
+        canEdit={effectiveCanEditDescription}
+        saveStatus={saveStatus}
+        onSave={onSaveDescription}
+        onDirtyChange={onDescriptionDirtyChange}
+      />
+    </section>
+  );
+
+  const commentsSection = (
+    <section id="activity-comments" style={sectionStyle}>
+      <label style={detailLabelStyle}>Comments</label>
+      <ActivityCommentsSection
+        activityId={activity.id}
+        submitLabel={presentation === 'mobile' ? 'Send' : 'Add Comment'}
+        controller={sharedComments}
+        highlightId={highlightedCommentId}
+      />
+    </section>
+  );
+
+  const attachmentsSection = (
+    <section style={sectionStyle}>
+      <ActivityAttachmentsSection activityId={activity.id} />
+    </section>
+  );
+
+  const mobileBody = (
+    <>
+      <div style={{ marginBottom: 24 }}>{summaryNode}</div>
+      {descriptionSection}
+      <section style={sectionStyle}>
+        <label style={detailLabelStyle}>Properties</label>
+        <div style={{ ...detailCardStyle, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {propertyFields}
+          {labelsSection}
+          {additionalSection}
+          {datesSection}
+        </div>
+      </section>
+      {commentsSection}
+      {attachmentsSection}
+      {childrenSection}
+      {relationshipsSection ? <section style={sectionStyle}>{relationshipsSection}</section> : null}
+      <StatusHistorySection items={statusHistory} style={sectionStyle} />
+      {activityHistorySection}
+    </>
+  );
+
+  const sendQuickComment = async (body: string) => {
+    try {
+      setQuickCommentError(null);
+      const created = await sharedComments.createComment(body);
+      setQuickCommentOpen(false);
+      setHighlightedCommentId(created?.id ?? sharedComments.comments[0]?.id ?? null);
+    } catch (error) {
+      setQuickCommentError(error instanceof Error ? error.message : 'Failed to create comment');
+      throw error;
+    }
+  };
+
+  return (
+    <>
+      <ActivityDetailShell
+        surface={surface}
+        presentation={presentation}
+        header={presentation === 'mobile' ? mobileHeader : header}
+        main={presentation === 'mobile' ? mobileBody : main}
+        rail={presentation === 'mobile' ? null : rail}
+      />
+      {presentation === 'mobile' && !isArchived ? (
+        <>
+          <MobileActivityQuickCommentFab onClick={() => setQuickCommentOpen(true)} />
+          <MobileActivityQuickCommentSheet
+            open={quickCommentOpen}
+            sending={sharedComments.mutating}
+            error={quickCommentError}
+            onClose={() => setQuickCommentOpen(false)}
+            onSend={sendQuickComment}
+          />
+        </>
+      ) : null}
+    </>
+  );
 }
 
-function StatusHistorySection({ items }: { items: Array<{ status: string; date: string; by: string; color?: string }> }) {
+function StatusHistorySection({
+  items,
+  style = detailSectionStyle,
+}: {
+  items: Array<{ status: string; date: string; by: string; color?: string }>;
+  style?: CSSProperties;
+}) {
   return (
-    <section style={detailSectionStyle}>
+    <section style={style}>
       <label style={detailLabelStyle}>Status History</label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {items.map((item, index) => (

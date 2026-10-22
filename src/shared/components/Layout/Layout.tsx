@@ -1,15 +1,27 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, User, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
 import Topbar from './Topbar';
+import MobileAppBar from './MobileAppBar';
+import MobileNavigationDrawer from './MobileNavigationDrawer';
+import MobilePageChrome from './MobilePageChrome';
 import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import NogiraBrandMark from '../NogiraBrandMark';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
+import WorkspaceSelector from '../WorkspaceSelector';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout, refreshCurrentUserFromServer } from '../../lib/auth';
+import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
+import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
+import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
+import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
+import { knowledgeFeedFromPath, knowledgeFeedHref } from '../../lib/knowledgeFeedPaths';
 import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
-import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, refreshCurrentUserFromServer } from '../../lib/auth';
+import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
 import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
@@ -49,7 +61,17 @@ type WorkspaceCapabilities = {
   archiveCounts?: { activities: number; wikiPages: number; whiteboards: number; total: number };
 };
 
-// Helper function to get workspace type icon
+const MOBILE_CATEGORIES: Array<{
+  key: OperationalStatusCategory;
+  icon: typeof Circle;
+}> = [
+  { key: 'TODO', icon: Circle },
+  { key: 'IN_PROGRESS', icon: LoaderCircle },
+  { key: 'BLOCKED', icon: OctagonAlert },
+  { key: 'WAITING', icon: Clock3 },
+  { key: 'DONE', icon: CircleCheckBig },
+];
+
 const getWorkspaceIcon = (type: string, size = 16) => {
   switch (type) {
     case 'DEVELOPMENT':
@@ -85,8 +107,8 @@ export default function Layout() {
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
-  const [workspaceDropdownOpen, setWorkspaceDropdownOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [joinChallengeOpen, setJoinChallengeOpen] = useState(false);
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
   const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
@@ -98,7 +120,17 @@ export default function Layout() {
   const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const [, setAccountAvatarTick] = useState(0);
   const sidebarPrefTouchedRef = useRef(false);
+  const accountUser = getCurrentUser();
+  const accountAvatarBlob = useMeAvatarObjectUrl(accountUser?.avatarFileId);
+  const accountAvatarSrc = accountUser?.id
+    ? resolveUserAvatarSrc(
+        { userId: accountUser.id, avatarFileId: accountUser.avatarFileId ?? null },
+        accountAvatarBlob,
+      )
+    : dicebearIdenticonUrl('anonymous');
 
   useEffect(() => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
@@ -117,6 +149,7 @@ export default function Layout() {
 
   useEffect(() => {
     const syncFirstRunModal = () => {
+      setAccountAvatarTick((n) => n + 1);
       const u = getCurrentUser();
       if (!u) {
         setOnboardingFirstRunOpen(false);
@@ -240,12 +273,19 @@ export default function Layout() {
     }
   }, [params.workspaceId, params.id, selectedWorkspaceId]);
 
-  /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0). */
+  /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0).
+   * Wiki and whiteboard feeds keep the selected workspace as their filter. */
   useEffect(() => {
+    if (knowledgeFeedFromPath(location.pathname)) {
+      const id = new URLSearchParams(location.search).get('workspaceIds');
+      const next = id?.trim() || null;
+      setSelectedWorkspaceId(next);
+      return;
+    }
     if (location.pathname.startsWith('/home') && selectedWorkspaceId !== null) {
       setSelectedWorkspaceId(null);
     }
-  }, [location.pathname, selectedWorkspaceId]);
+  }, [location.pathname, location.search, selectedWorkspaceId]);
 
   const routeWorkspaceId = params.workspaceId || params.id || null;
   useEffect(() => {
@@ -290,21 +330,88 @@ export default function Layout() {
     return null;
   }, [selectedFromList, routeWorkspaceDetail, selectedWorkspaceId]);
 
-  const filteredWorkspaces = useMemo(() => {
-    if (!searchQuery) return workspaces;
-    const query = searchQuery.toLowerCase();
-    return workspaces.filter(w => 
-      w.name.toLowerCase().includes(query) || 
-      w.slug.toLowerCase().includes(query)
-    );
-  }, [workspaces, searchQuery]);
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [location.pathname, location.search]);
 
-  const handleSelectWorkspace = (workspaceId: string) => {
+  useEffect(() => {
+    if (!isMobileShell) setMobileDrawerOpen(false);
+  }, [isMobileShell]);
+
+  const handleSelectWorkspace = (workspaceId: string | null) => {
+    const feed = knowledgeFeedFromPath(location.pathname);
     setSelectedWorkspaceId(workspaceId);
-    setWorkspaceDropdownOpen(false);
-    setSearchQuery('');
-    // Navigate to activities by default
-    navigate(`/workspaces/${workspaceId}/activities`);
+    setMobileDrawerOpen(false);
+    if (feed) {
+      if (!workspaceId) {
+        try {
+          sessionStorage.removeItem(SELECTED_WS_KEY);
+          window.dispatchEvent(new Event('nogira-workspace-changed'));
+        } catch {
+          /* ignore */
+        }
+      }
+      navigate(knowledgeFeedHref(feed, workspaceId));
+      return;
+    }
+    if (workspaceId) {
+      navigate(`/workspaces/${workspaceId}/activities`);
+      return;
+    }
+    try {
+      sessionStorage.removeItem(SELECTED_WS_KEY);
+      window.dispatchEvent(new Event('nogira-workspace-changed'));
+    } catch {
+      /* ignore */
+    }
+    navigate('/home/search');
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const legacy = params.get('statusCategory');
+    if (legacy == null) return;
+    params.delete('statusCategory');
+    const normalized = legacy.trim().toUpperCase();
+    if (
+      MOBILE_CATEGORIES.some((category) => category.key === normalized) &&
+      !params.get('statusCategories')
+    ) {
+      params.set('statusCategories', normalized);
+      params.delete('statusKeys');
+    }
+    const query = params.toString();
+    navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true });
+  }, [location.pathname, location.search, navigate]);
+
+  const activeCategory = (() => {
+    const tokens = (new URLSearchParams(location.search).get('statusCategories') || '')
+      .split(',')
+      .map((value) => value.trim().toUpperCase())
+      .filter(Boolean);
+    return tokens.length === 1 && MOBILE_CATEGORIES.some((category) => category.key === tokens[0]) ? tokens[0] : 'ALL';
+  })();
+
+  const openKnowledgeModule = (module: 'wiki' | 'whiteboards') => {
+    setMobileDrawerOpen(false);
+    navigate(knowledgeFeedHref(module, effectiveSelected?.id ?? null));
+  };
+
+  const navigateToActivityCategory = (category: OperationalStatusCategory | 'ALL') => {
+    const path = effectiveSelected
+      ? `/workspaces/${effectiveSelected.id}/activities`
+      : '/home/search';
+    const nextParams = location.pathname === path
+      ? new URLSearchParams(location.search)
+      : new URLSearchParams();
+    nextParams.delete('cursor');
+    nextParams.delete('statusKeys');
+    nextParams.delete('statusCategory');
+    if (category === 'ALL') nextParams.delete('statusCategories');
+    else nextParams.set('statusCategories', category);
+    const query = nextParams.toString();
+    navigate(query ? `${path}?${query}` : path);
+    setMobileDrawerOpen(false);
   };
 
   const handleToggleSidebarCollapsed = () => {
@@ -320,13 +427,15 @@ export default function Layout() {
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: sidebarCollapsed ? '64px 1fr' : 'var(--workspace-sidebar-width, 240px) 1fr',
-        height: '100vh',
-        transition: 'grid-template-columns 0.2s',
+        gridTemplateColumns: isMobileShell ? 'minmax(0, 1fr)' : sidebarCollapsed ? '64px 1fr' : 'var(--workspace-sidebar-width, 240px) 1fr',
+        height: '100dvh',
+        minWidth: 0,
+        transition: isMobileShell ? undefined : 'grid-template-columns 0.2s',
         background: '#fff',
         ['--workspace-sidebar-width' as string]: '240px',
       }}
     >
+      {!isMobileShell ? (
       <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto', background: '#fff' }}>
         <div style={sidebarHeaderStyle}>
           {!sidebarCollapsed && (
@@ -358,55 +467,15 @@ export default function Layout() {
             </Section>
 
             <Section title="Workspaces">
-              <div style={{ padding: '0 8px 8px 8px', position: 'relative' }}>
-                <button onClick={() => setWorkspaceDropdownOpen(!workspaceDropdownOpen)} style={selectBtnStyle}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    {effectiveSelected ? getWorkspaceIcon(effectiveSelected.type, 14) : <Folders size={14} />}
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {effectiveSelected?.name || 'Select workspace'}
-                    </span>
-                  </span>
-                  <ChevronDown size={14} style={{ transform: workspaceDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
-                </button>
-                
-                {workspaceDropdownOpen && (
-                  <div style={workspaceDropdownStyle}>
-                    <input
-                      type="text"
-                      placeholder="Search workspaces..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      style={searchInputStyle}
-                      autoFocus
-                    />
-                    <div style={{ maxHeight: 200, overflowY: 'auto' }}>
-                      {filteredWorkspaces.length === 0 ? (
-                        <div style={{ padding: 12, fontSize: 13, color: '#667085', textAlign: 'center' }}>
-                          No workspaces found
-                        </div>
-                      ) : (
-                        filteredWorkspaces.map((ws) => (
-                          <div
-                            key={ws.id}
-                            onClick={() => handleSelectWorkspace(ws.id)}
-                            style={{
-                              ...workspaceItemStyle,
-                              background: ws.id === effectiveSelected?.id ? '#F2F4F7' : 'transparent',
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              {getWorkspaceIcon(ws.type, 14)}
-                              <div>
-                                <div style={{ fontWeight: 500 }}>{ws.name}</div>
-                                <div style={{ fontSize: 11, color: '#667085', fontFamily: 'monospace' }}>{ws.slug}</div>
-                              </div>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
+              <div style={{ padding: '0 8px 8px' }}>
+                <WorkspaceSelector
+                  workspaces={workspaces}
+                  value={effectiveSelected?.id || null}
+                  onChange={handleSelectWorkspace}
+                  placeholder="Select workspace"
+                  allowClear={false}
+                  maxResults={50}
+                />
               </div>
               {effectiveSelected && (
                 <>
@@ -516,41 +585,145 @@ export default function Layout() {
           </div>
         )}
       </aside>
-      <div style={{ display: 'grid', gridTemplateRows: '56px 1fr' }}>
-        <Topbar
-          sidebarCollapsed={sidebarCollapsed}
-          onLaunchOnboarding={() => setOnboardingRepeatOpen(true)}
-          onOpenOnboardingTasks={() => {
-            void navigateToOnboardingMissionsBoard(navigate).catch((e) => {
-              showToast({
-                variant: 'red',
-                message: e instanceof Error ? e.message : 'Could not open onboarding tasks',
+      ) : null}
+      <div key="route-content" style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', minWidth: 0, minHeight: 0 }}>
+        {isMobileShell ? (
+          <MobileAppBar
+            title={effectiveSelected?.name || 'All Workspaces'}
+            onMenu={() => setMobileDrawerOpen(true)}
+            action={
+              <button
+                type="button"
+                aria-label="Manage account"
+                onClick={() => navigate('/account')}
+                style={mobileAccountButtonStyle}
+              >
+                <img src={accountAvatarSrc} alt="" style={mobileAccountAvatarStyle} />
+              </button>
+            }
+          />
+        ) : (
+          <Topbar
+            sidebarCollapsed={sidebarCollapsed}
+            onLaunchOnboarding={() => setOnboardingRepeatOpen(true)}
+            onOpenOnboardingTasks={() => {
+              void navigateToOnboardingMissionsBoard(navigate).catch((e) => {
+                showToast({
+                  variant: 'red',
+                  message: e instanceof Error ? e.message : 'Could not open onboarding tasks',
+                });
               });
-            });
-          }}
-        />
-        <main style={{ overflow: 'auto', background: '#fff' }}>
-          {effectiveSelected?.lifecycleStatus === 'ARCHIVED' &&
-          location.pathname.startsWith('/workspaces/') ? (
-            <div
-              style={{
-                padding: '12px 20px',
-                background: '#FFFAEB',
-                borderBottom: '1px solid #FEC84B',
-                color: '#7A2E0E',
-                fontSize: 13,
-                lineHeight: 1.5,
-              }}
-            >
-              <strong>Archived workspace.</strong> This workspace is inactive and hidden from discovery. You can still
-              browse via this direct link; editing and most actions are blocked until an owner or administrator restores
-              it.
-            </div>
-          ) : null}
+            }}
+          />
+        )}
+        <MobilePageChrome
+          mobile={isMobileShell}
+          banner={
+            effectiveSelected?.lifecycleStatus === 'ARCHIVED' &&
+            location.pathname.startsWith('/workspaces/') ? (
+              <div style={archivedBannerStyle}>
+                <strong>Archived workspace.</strong> This workspace is inactive and hidden from discovery. You can still
+                browse via this direct link; editing and most actions are blocked until an owner or administrator restores
+                it.
+              </div>
+            ) : null
+          }
+        >
           <ChallengePlayOverlay />
           <Outlet />
-        </main>
+        </MobilePageChrome>
       </div>
+      <MobileNavigationDrawer open={isMobileShell && mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)}>
+        <div style={mobileDrawerSectionStyle}>
+          <button
+            type="button"
+            onClick={() => handleSelectWorkspace(null)}
+            style={mobileDrawerItemStyle(!effectiveSelected)}
+          >
+            <Home size={18} />
+            <span>All Workspaces</span>
+          </button>
+          <div style={{ padding: '8px 16px 4px' }}>
+            <WorkspaceSelector
+              workspaces={workspaces}
+              value={effectiveSelected?.id || null}
+              onChange={handleSelectWorkspace}
+              placeholder="Selected Workspace"
+              allowClear
+              maxResults={50}
+              presentation="sheet"
+              sheetTitle="Select workspace"
+            />
+          </div>
+        </div>
+
+        <div role="separator" style={mobileDrawerDividerStyle} />
+        <div style={mobileDrawerSectionStyle}>
+          <div style={mobileDrawerLabelStyle}>Activities (Category)</div>
+          <button
+            type="button"
+            onClick={() => navigateToActivityCategory('ALL')}
+            style={mobileDrawerItemStyle(activeCategory === 'ALL')}
+          >
+            <ListTodo size={18} />
+            <span>ALL</span>
+          </button>
+          {MOBILE_CATEGORIES.map(({ key, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => navigateToActivityCategory(key)}
+              style={mobileDrawerItemStyle(activeCategory === key)}
+            >
+              <Icon size={18} color={STATUS_CATEGORY_BAR_FILL[key]} />
+              <span>{STATUS_CATEGORY_META[key].label.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+
+        <div role="separator" style={mobileDrawerDividerStyle} />
+        <div style={mobileDrawerSectionStyle}>
+          <button
+            type="button"
+            onClick={() => openKnowledgeModule('wiki')}
+            style={mobileDrawerItemStyle(location.pathname === '/home/wiki' || location.pathname.includes('/wiki'))}
+          >
+            <BookOpen size={18} />
+            <span>Wiki</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openKnowledgeModule('whiteboards')}
+            style={mobileDrawerItemStyle(location.pathname === '/home/whiteboards' || location.pathname.includes('/whiteboards'))}
+          >
+            <Presentation size={18} />
+            <span>Whiteboards</span>
+          </button>
+        </div>
+
+        <div role="separator" style={mobileDrawerDividerStyle} />
+        <div style={mobileDrawerSectionStyle}>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              setJoinChallengeOpen(true);
+            }}
+            style={mobileDrawerItemStyle(false)}
+          >
+            <Gamepad2 size={18} />
+            <span>Challenges</span>
+          </button>
+        </div>
+
+        <div role="separator" style={mobileDrawerDividerStyle} />
+        <div style={mobileDrawerSectionStyle}>
+          <button type="button" onClick={logout} style={mobileDrawerItemStyle(false)}>
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
+        </div>
+      </MobileNavigationDrawer>
       <FirstSessionOnboardingModal
         mode="firstRun"
         open={onboardingPreviewOpen || onboardingFirstRunOpen}
@@ -565,7 +738,8 @@ export default function Layout() {
         open={onboardingRepeatOpen}
         onClose={() => setOnboardingRepeatOpen(false)}
       />
-      <ChatWidget />
+      {isMobileShell ? null : <ChatWidget />}
+      <JoinChallengeByCodeModal isOpen={joinChallengeOpen} onClose={() => setJoinChallengeOpen(false)} />
       {showCreateBoardModal && effectiveSelected && (
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
@@ -662,21 +836,6 @@ const iconOnlyStyle: React.CSSProperties = {
   textDecoration: 'none',
 };
 
-const selectBtnStyle: React.CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-  padding: '8px 10px',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 13,
-  cursor: 'pointer',
-};
-
 const workspaceHeaderStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -692,34 +851,71 @@ const workspaceHeaderStyle: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-const workspaceDropdownStyle: React.CSSProperties = {
-  position: 'absolute',
-  top: 'calc(100% + 4px)',
-  left: 0,
-  right: 0,
-  background: '#fff',
-  border: '1px solid #EAECF0',
+const archivedBannerStyle: React.CSSProperties = {
+  padding: '12px 20px',
+  background: '#FFFAEB',
+  borderBottom: '1px solid #FEC84B',
+  color: '#7A2E0E',
+  fontSize: 13,
+  lineHeight: 1.5,
+};
+
+const mobileAccountAvatarStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: '50%',
+  objectFit: 'cover',
+};
+
+const mobileAccountButtonStyle: React.CSSProperties = {
+  width: 40,
+  height: 40,
+  border: 0,
   borderRadius: 8,
-  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-  zIndex: 100,
-  padding: 8,
-};
-
-const searchInputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '8px 10px',
-  border: '1px solid #EAECF0',
-  borderRadius: 6,
-  fontSize: 13,
-  outline: 'none',
-  marginBottom: 8,
-};
-
-const workspaceItemStyle: React.CSSProperties = {
-  padding: '8px 10px',
-  borderRadius: 6,
+  background: 'transparent',
+  color: '#344054',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
   cursor: 'pointer',
-  fontSize: 13,
 };
+
+const mobileDrawerSectionStyle: React.CSSProperties = {
+  padding: '4px 8px',
+};
+
+const mobileDrawerDividerStyle: React.CSSProperties = {
+  height: 1,
+  background: '#EAECF0',
+  margin: '10px 16px',
+};
+
+const mobileDrawerLabelStyle: React.CSSProperties = {
+  padding: '8px 12px',
+  color: '#667085',
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: 0.6,
+  textTransform: 'uppercase',
+};
+
+function mobileDrawerItemStyle(active: boolean): React.CSSProperties {
+  return {
+    width: '100%',
+    minHeight: 44,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    border: 0,
+    borderRadius: 8,
+    padding: '10px 12px',
+    background: active ? '#F2F4F7' : 'transparent',
+    color: '#344054',
+    fontSize: 14,
+    fontWeight: active ? 700 : 500,
+    textAlign: 'left',
+    cursor: 'pointer',
+  };
+}
 
 

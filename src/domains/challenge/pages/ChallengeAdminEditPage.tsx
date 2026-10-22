@@ -18,10 +18,13 @@ import {
 import { showToast } from '../../../shared/components/toast';
 import { ChallengeStatusBadge } from '../lib/challenge-status-badge';
 import ChallengeJoinQrCode from '../components/shared/ChallengeJoinQrCode';
+import ChallengeScoringGuide from '../components/admin/ChallengeScoringGuide';
 import { buildChallengeJoinUrl } from '../lib/challenge-join-url';
-import { authHeaders, getApiBase } from '../api/challenges.api';
+import { authHeaders, fetchAdminLive, getApiBase, type ChallengeLiveDto } from '../api/challenges.api';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 
-const PAGE_STYLE = { padding: '24px 32px', height: '100%', overflow: 'auto' as const };
+const PAGE_STYLE = { height: '100%', overflow: 'auto' as const };
 
 export default function ChallengeAdminEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +40,9 @@ export default function ChallengeAdminEditPage() {
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState('');
+  const [live, setLive] = useState<ChallengeLiveDto | null>(null);
+  const [stepImages, setStepImages] = useState<{ stepKey: string; hasFile: boolean }[]>([]);
+  const mobile = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   const joinUrl = useMemo(() => (joinToken ? buildChallengeJoinUrl(joinToken) : ''), [joinToken]);
   const workspaceName = workspaces.find((w) => w.id === workspaceId)?.name;
@@ -70,9 +76,17 @@ export default function ChallengeAdminEditPage() {
         setJoinToken(c.joinToken);
         setStatus(c.status);
         setCurrentPhase(c.currentPhase ?? null);
+        setStepImages(
+          (c.steps ?? []).map((step: { stepKey: string; hasImage?: boolean }) => ({
+            stepKey: step.stepKey,
+            hasFile: Boolean(step.hasImage),
+          })),
+        );
       })
       .catch(() => setError('Failed to load challenge'))
       .finally(() => setPageLoading(false));
+
+    fetchAdminLive(id).then(setLive).catch(() => setLive(null));
   }, [id]);
 
   const copyJoinUrl = async () => {
@@ -134,7 +148,7 @@ export default function ChallengeAdminEditPage() {
   }
 
   return (
-    <div style={PAGE_STYLE}>
+    <div style={{ ...PAGE_STYLE, padding: mobile ? 0 : '24px 32px' }}>
       <div style={{ maxWidth: 1180, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
           <div>
@@ -252,6 +266,18 @@ export default function ChallengeAdminEditPage() {
                   Attendees register or sign in, then auto-join this challenge workspace.
                 </p>
               </div>
+            </div>
+          </SettingsCardShell>
+
+          <SettingsCardShell>
+            <div style={settingsSectionHeaderStyle}>Missions and scoring</div>
+            <div style={{ padding: 16 }}>
+              <ChallengeScoringGuide
+                challengeId={id ?? ''}
+                currentPhase={currentPhase}
+                live={live}
+                stepImages={live?.stepImages ?? stepImages}
+              />
             </div>
           </SettingsCardShell>
 

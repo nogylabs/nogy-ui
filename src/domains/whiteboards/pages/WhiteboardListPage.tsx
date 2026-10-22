@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Search, MoreHorizontal, Star, Trash2, Clock, Layers, PenLine, Presentation, Pencil, Copy,
 } from 'lucide-react';
@@ -18,6 +20,16 @@ const tabs: { id: WhiteboardFilterTab; label: string }[] = [
 type NameModalMode = 'create' | 'edit';
 
 export default function WhiteboardListPage() {
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  if (isMobileShell) {
+    const target = workspaceId ? `/home/whiteboards?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/whiteboards';
+    return <Navigate to={target} replace />;
+  }
+  return <DesktopWhiteboardListPage />;
+}
+
+function DesktopWhiteboardListPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
   const {

@@ -3,6 +3,7 @@ import { Zap, Trophy } from 'lucide-react';
 import type { ChallengeLiveDto } from '../../api/challenges.api';
 import ChallengePresenterHeaderActions from '../shared/ChallengePresenterHeaderActions';
 import { MISSION_STEPS } from '../../lib/challenge-step-copy';
+import ChallengeStepImage from '../ChallengeStepImage';
 
 type Props = {
   live: ChallengeLiveDto;
@@ -75,7 +76,13 @@ export default function ChallengeMissionScreen({ live, onClose, presentationMode
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <div style={{ flex: 1, padding: 24, display: 'flex', flexDirection: 'column', gap: 16, borderRight: '1px solid var(--challenge-border)' }}>
           <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', flex: 1, minHeight: 200, background: 'var(--challenge-surface-deep)' }}>
-            <img src={mission.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+            <ChallengeStepImage
+              challengeId={live.challenge.id}
+              stepKey={mission.key}
+              hasFile={Boolean(live.stepImages?.find((step) => step.stepKey === mission.key)?.hasFile)}
+              fallbackSrc={mission.imageUrl}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
             <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, background: 'linear-gradient(transparent, rgba(0,0,0,0.85))' }}>
               <div style={{ fontSize: 14 }}>{mission.caption}</div>
             </div>

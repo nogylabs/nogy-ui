@@ -8,7 +8,7 @@ import SettingsModalFrame, {
   settingsModalSubmitBtnStyle,
 } from '../../../../shared/components/settings/SettingsModalFrame';
 import { showToast } from '../../../../shared/components/toast';
-import { joinChallengeByGameToken, normalizeGameToken } from '../../lib/challenge-game-auth';
+import { challengeEnrollLandingPath, joinChallengeByGameToken, normalizeGameToken } from '../../lib/challenge-game-auth';
 
 type Props = {
   isOpen: boolean;
@@ -45,7 +45,7 @@ export default function JoinChallengeByCodeModal({ isOpen, onClose }: Props) {
     }
     showToast({ variant: 'green', message: 'You joined the event challenge — waiting for start' });
     handleClose();
-    navigate('/home', { replace: true });
+    navigate(challengeEnrollLandingPath(), { replace: true });
   };
 
   return (

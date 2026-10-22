@@ -73,6 +73,8 @@ interface ActivityDetailViewProps {
   onChangeActivityType?: (targetTypeId: string, targetTypeName?: string) => void;
   typeChangeDisabled?: boolean;
   onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
+  presentation?: 'desktop' | 'mobile';
+  onDescriptionDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function ActivityDetailView({
@@ -95,10 +97,14 @@ export default function ActivityDetailView({
   onChangeActivityType,
   typeChangeDisabled,
   onSummarySave,
+  presentation = 'desktop',
+  onDescriptionDirtyChange,
 }: ActivityDetailViewProps) {
   return (
     <ActivityDetailExperience
       surface="page"
+      presentation={presentation}
+      onDescriptionDirtyChange={onDescriptionDirtyChange}
       activity={activity}
       users={users}
       editingField={editingField}

@@ -1183,6 +1183,12 @@
   box-shadow: 0 12px 24px rgba(16, 24, 40, 0.18);
 }
 
+@media (max-width: 767px) {
+  .wiki-modal {
+    max-width: calc(100% - 32px);
+  }
+}
+
 .wiki-modal h3 {
   margin: 0 0 12px;
   font-size: 16px;

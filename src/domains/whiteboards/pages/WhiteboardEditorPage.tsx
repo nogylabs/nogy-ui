@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import MobileWhiteboardViewer from '../components/MobileWhiteboardViewer';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   MousePointer2, Hand, StickyNote, Type, Square, Circle, Image, ZoomIn, ZoomOut,
@@ -24,12 +27,9 @@ import {
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WhiteboardReferencedBy from '../../relationships/components/WhiteboardReferencedBy';
-import {
-  renderStickyContentWithMentions,
-  useWhiteboardStickySlash,
-} from '../components/WhiteboardSlashCommand';
+import { useWhiteboardStickySlash } from '../components/WhiteboardSlashCommand';
+import WhiteboardDocumentCanvas from '../components/WhiteboardDocumentCanvas';
 import '../../wiki/styles/wiki-mentions.css';
-import WhiteboardAuthImage from '../components/editor/WhiteboardAuthImage';
 import WhiteboardSaveStatus from '../components/editor/WhiteboardSaveStatus';
 import WhiteboardSelectionOverlay from '../components/editor/WhiteboardSelectionOverlay';
 import {
@@ -42,7 +42,6 @@ import {
   type AnchorSide,
   getAnchorPoint,
   pickTargetAnchor,
-  resolveConnectorPoints,
 } from '../lib/whiteboard-connector-math';
 import { anchorAtPoint, hitElementAt, type ResizeCorner } from '../lib/whiteboard-hit-test';
 import { SHAPE_BORDERS, SHAPE_FILLS, STICKY_PRESETS, TEXT_COLORS } from '../lib/whiteboard-palettes';
@@ -125,6 +124,12 @@ function applyResize(
 }
 
 export default function WhiteboardEditorPage() {
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  if (isMobileShell) return <MobileWhiteboardViewer />;
+  return <DesktopWhiteboardEditorPage />;
+}
+
+function DesktopWhiteboardEditorPage() {
   const navigate = useNavigate();
   const { workspaceId, whiteboardId } = useParams<{ workspaceId: string; whiteboardId: string }>();
 
@@ -328,9 +333,6 @@ export default function WhiteboardEditorPage() {
   }, [elements, addElement]);
 
   const selectedEl = elements.find((e) => e.id === selectedId) ?? null;
-  const nonConnectors = elements.filter((e) => e.type !== 'connector');
-  const connectors = elements.filter((e) => e.type === 'connector');
-
   const toCanvas = useCallback((mx: number, my: number) => {
     const rect = containerRef.current!.getBoundingClientRect();
     return screenToCanvas(mx, my, rect, viewport);
@@ -673,123 +675,6 @@ export default function WhiteboardEditorPage() {
     : ['rect', 'circle', 'sticky', 'text', 'image'].includes(tool) ? 'crosshair'
     : 'default';
 
-  const renderConnectors = () => connectors.map((conn) => {
-    const from = elements.find((e) => e.id === conn.fromId);
-    const to = elements.find((e) => e.id === conn.toId);
-    if (!from || !to) return null;
-    const { p1, p2 } = resolveConnectorPoints(from, to, conn.fromAnchor, conn.toAnchor);
-    const color = conn.borderColor ?? '#6B7280';
-    const isSelected = selectedId === conn.id;
-    const mx = (p1.x + p2.x) / 2;
-    const my = (p1.y + p2.y) / 2;
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const cx = mx - dy * 0.1;
-    const cy = my + dx * 0.1;
-    const d = `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
-    const markerId = `arrow-${conn.id}`;
-    return (
-      <g key={conn.id}>
-        <defs>
-          <marker id={markerId} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-            <polygon points="0 0, 10 3.5, 0 7" fill={color} />
-          </marker>
-        </defs>
-        <path d={d} fill="none" stroke="transparent" strokeWidth="12" style={{ cursor: 'pointer' }} data-el-id={conn.id} onClick={() => setSelectedId(conn.id)} />
-        <path d={d} fill="none" stroke={color} strokeWidth={isSelected ? 2.5 : 1.5} markerEnd={`url(#${markerId})`} style={{ pointerEvents: 'none' }} />
-      </g>
-    );
-  });
-
-  const renderElement = (el: WBElement) => {
-    const isSelected = selectedId === el.id;
-    const isEditing = editingTextId === el.id;
-    const isConnSource = connectorFrom === el.id;
-    const base: React.CSSProperties = {
-      position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height,
-      userSelect: 'none', boxSizing: 'border-box', zIndex: el.zIndex ?? (isSelected ? 50 : 1),
-      cursor: tool === 'select' ? 'grab' : cursor,
-    };
-    const commonProps = {
-      'data-el-id': el.id,
-      onDoubleClick: () => { if (tool === 'select' && canEdit) setEditingTextId(el.id); },
-    };
-
-    if (el.type === 'sticky') {
-      return (
-        <div key={el.id} {...commonProps} style={{
-          ...base, background: el.color ?? '#FEF08A', border: `1.5px solid ${el.borderColor ?? '#EAB308'}`,
-          borderRadius: 6, boxShadow: isSelected ? '0 0 0 2.5px #22C55E, 0 8px 24px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.12)',
-          padding: '14px 14px 20px', display: 'flex', flexDirection: 'column',
-          outline: isConnSource ? '2px dashed #22C55E' : undefined,
-        }}>
-          {isEditing ? (
-            <textarea
-              autoFocus
-              data-wb-sticky-id={el.id}
-              value={el.content ?? ''}
-              onChange={(ev) => {
-                updateEl(el.id, { content: ev.target.value }, false);
-                detectSlashInSticky(el.id, ev.target.value, ev.target);
-              }}
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', fontFamily: 'inherit', lineHeight: 1.5 }}
-              onBlur={() => setEditingTextId(null)}
-              onMouseDown={(e) => e.stopPropagation()}
-            />
-          ) : (
-            <p style={{ margin: 0, fontSize: el.fontSize ?? 13, color: el.textColor ?? '#713F12', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, overflow: 'hidden' }}>
-              {renderStickyContentWithMentions(el.content ?? '')}
-            </p>
-          )}
-        </div>
-      );
-    }
-
-    if (el.type === 'text') {
-      return (
-        <div key={el.id} {...commonProps} style={{ ...base, outline: isSelected ? '2px solid #22C55E' : isConnSource ? '2px dashed #22C55E' : 'none', outlineOffset: 2, minHeight: 30 }}>
-          {isEditing ? (
-            <textarea autoFocus value={el.content ?? ''} onChange={(ev) => updateEl(el.id, { content: ev.target.value }, false)} style={{ width: '100%', height: '100%', background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: el.fontSize ?? 16, color: el.textColor ?? '#111827', fontFamily: 'inherit', lineHeight: 1.4, textAlign: el.textAlign ?? 'left', fontWeight: (el.fontSize ?? 16) >= 20 ? 700 : 400 }}
-              onBlur={() => setEditingTextId(null)}
-              onMouseDown={(e) => e.stopPropagation()} />
-          ) : (
-            <p style={{ margin: 0, fontSize: el.fontSize ?? 16, color: el.textColor ?? '#111827', textAlign: el.textAlign ?? 'left', lineHeight: 1.4, whiteSpace: 'pre-wrap', fontWeight: (el.fontSize ?? 16) >= 20 ? 700 : 400 }}>{el.content}</p>
-          )}
-        </div>
-      );
-    }
-
-    if (el.type === 'rect' || el.type === 'circle') {
-      return (
-        <div key={el.id} {...commonProps} style={{
-          ...base, background: el.color ?? '#DBEAFE', border: `${el.borderWidth ?? 1.5}px solid ${el.borderColor ?? '#3B82F6'}`,
-          borderRadius: el.type === 'circle' ? '50%' : 8,
-          boxShadow: isSelected ? '0 0 0 2.5px #22C55E, 0 4px 16px rgba(0,0,0,0.1)' : '0 2px 8px rgba(0,0,0,0.08)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          outline: isConnSource ? '2px dashed #22C55E' : undefined,
-        }}>
-          {!isEditing ? (
-            <p style={{ margin: 0, fontSize: el.fontSize ?? 13, color: el.textColor ?? '#1E3A8A', textAlign: 'center', whiteSpace: 'pre-wrap', lineHeight: 1.4, fontWeight: 500, pointerEvents: 'none' }}>{el.content}</p>
-          ) : (
-            <textarea autoFocus value={el.content ?? ''} onChange={(ev) => updateEl(el.id, { content: ev.target.value }, false)} style={{ position: 'absolute', inset: 0, background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: el.fontSize ?? 13, color: el.textColor ?? '#1E3A8A', fontFamily: 'inherit', lineHeight: 1.4, textAlign: 'center', padding: 8 }}
-              onBlur={() => setEditingTextId(null)}
-              onMouseDown={(e) => e.stopPropagation()} />
-          )}
-        </div>
-      );
-    }
-
-    if (el.type === 'image' && el.fileId && workspaceId && whiteboardId) {
-      return (
-        <div key={el.id} {...commonProps} style={{ ...base, outline: isSelected ? '2.5px solid #22C55E' : 'none', outlineOffset: 2, borderRadius: 6, overflow: 'hidden' }}>
-          <WhiteboardAuthImage workspaceId={workspaceId} whiteboardId={whiteboardId} fileId={el.fileId} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
-        </div>
-      );
-    }
-
-    return null;
-  };
-
   const renderProperties = () => {
     if (!selectedEl || selectedEl.type === 'connector') {
       if (selectedEl?.type === 'connector') {
@@ -1026,10 +911,24 @@ export default function WhiteboardEditorPage() {
             transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
             width: 4000, height: 4000,
           }}>
-            <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' }}>
-              <g style={{ pointerEvents: 'all' }}>{renderConnectors()}</g>
-            </svg>
-            {nonConnectors.map(renderElement)}
+            <WhiteboardDocumentCanvas
+              elements={elements}
+              workspaceId={workspaceId}
+              whiteboardId={whiteboardId}
+              selectedId={selectedId}
+              editingTextId={editingTextId}
+              connectorFrom={connectorFrom}
+              tool={tool}
+              cursor={cursor}
+              onConnectorClick={setSelectedId}
+              onStartEditText={(id) => { if (canEdit) setEditingTextId(id); }}
+              onStopEditText={() => setEditingTextId(null)}
+              onContentChange={(id, content) => updateEl(id, { content }, false)}
+              onStickyInput={(id, content, target) => {
+                updateEl(id, { content }, false);
+                detectSlashInSticky(id, content, target);
+              }}
+            />
             {selectedEl && selectedEl.type !== 'connector' && tool === 'select' ? (
               <WhiteboardSelectionOverlay
                 element={selectedEl}

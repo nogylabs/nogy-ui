@@ -3,6 +3,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthPageLayout from '../components/auth/AuthPageLayout';
 import { authInput, authButton } from '../components/auth/AuthStyles';
+import { authenticatedHomePath } from '../../../shared/lib/viewportBreakpoints';
 
 const passwordWrapper: React.CSSProperties = {
   position: 'relative',
@@ -71,7 +72,7 @@ export default function Login() {
       navigate(`/challenges/join/${gameToken}`, { replace: true });
       return;
     }
-    navigate('/home', { replace: true });
+    navigate(authenticatedHomePath(), { replace: true });
   };
 
   return (
