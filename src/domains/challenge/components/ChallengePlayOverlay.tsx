@@ -29,6 +29,7 @@ export default function ChallengePlayOverlay() {
   } | null>(null);
   const [challengeName, setChallengeName] = useState('');
   const [participantCount, setParticipantCount] = useState(0);
+  const [challengeWorkspaceId, setChallengeWorkspaceId] = useState<string | null>(null);
   const seenIds = useRef<Set<string>>(new Set());
   const [toasts, setToasts] = useState<{ id: string; label: string; points: number }[]>([]);
 
@@ -41,7 +42,7 @@ export default function ChallengePlayOverlay() {
     myState.currentPhase !== 'QUEUE' &&
     myState.currentPhase !== 'RESULTS';
 
-  useWorkspaceNavigationTelemetry(running);
+  useWorkspaceNavigationTelemetry(running, challengeWorkspaceId);
 
   useEffect(() => {
     if (!challengeId) return;
@@ -54,6 +55,7 @@ export default function ChallengePlayOverlay() {
           return;
         }
         setChallengeName(live.challenge.name);
+        setChallengeWorkspaceId(live.challenge.workspaceId);
         setParticipantCount(live.participantCount);
         const res = await fetch(`${getApiBase()}/api/challenges/${challengeId}/my-state`, {
           headers: authHeaders(),

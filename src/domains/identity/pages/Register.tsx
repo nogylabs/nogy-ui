@@ -6,7 +6,7 @@ import { authInput, authButton, authButtonDisabled } from '../components/auth/Au
 import PasswordValidator from '../components/auth/PasswordValidator';
 import { showToast } from '../../../shared/components/toast';
 import {
-  CHALLENGE_ENROLL_LANDING_PATH,
+  challengeEnrollLandingPath,
   joinChallengeByGameToken,
   loginAndJoinChallenge,
   normalizeGameToken,
@@ -84,7 +84,7 @@ export default function Register() {
       if (cancelled) return;
       if (result.ok) {
         showToast({ variant: 'green', message: 'You joined the event challenge' });
-        navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true });
+        navigate(challengeEnrollLandingPath(), { replace: true });
         return;
       }
       setGameJoining(false);
@@ -132,7 +132,7 @@ export default function Register() {
         const joinResult = await loginAndJoinChallenge(email.trim(), password, gameToken);
         if (joinResult.ok) {
           showToast({ variant: 'green', message: 'You joined the event challenge — waiting for start' });
-          navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true });
+          navigate(challengeEnrollLandingPath(), { replace: true });
           return;
         }
         if (joinResult.loginFailed) {

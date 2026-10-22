@@ -10,7 +10,7 @@ export function isMobileShellViewport(): boolean {
     : false;
 }
 
-/** Authenticated landing: mobile opens Search; desktop opens Home. */
+/** Authenticated landing: mobile opens Search assigned to the signed-in user; desktop opens Home. */
 export function authenticatedHomePath(): string {
-  return isMobileShellViewport() ? '/home/search' : '/home';
+  return isMobileShellViewport() ? '/home/search?assigneeIds=currentUser' : '/home';
 }

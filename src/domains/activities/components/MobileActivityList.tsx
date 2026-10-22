@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import MobileActivityCard from './MobileActivityCard';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
 
@@ -49,6 +49,26 @@ export default function MobileActivityList({
   onClearSelection,
   onArchiveSelected,
 }: Props) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const requestedRef = useRef(false);
+
+  useEffect(() => {
+    if (!loading) requestedRef.current = false;
+  }, [loading]);
+
+  useEffect(() => {
+    const target = sentinelRef.current;
+    if (!target || !canLoadMore || !onLoadMore || loading) return;
+    const root = scrollParent(target);
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || requestedRef.current) return;
+      requestedRef.current = true;
+      onLoadMore();
+    }, { root: root ?? undefined, rootMargin: '240px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [canLoadMore, items.length, loading, onLoadMore]);
+
   return (
     <div style={listStyle}>
       {newActivityAvailable ? (
@@ -85,11 +105,8 @@ export default function MobileActivityList({
           onActions={onActions}
         />
       ))}
-      {canLoadMore ? (
-        <button type="button" style={loadMoreStyle} disabled={loading} onClick={onLoadMore}>
-          {loading ? 'Loading…' : 'Load more'}
-        </button>
-      ) : null}
+      {canLoadMore ? <div ref={sentinelRef} style={sentinelStyle} /> : null}
+      {loading && items.length > 0 ? <div style={{ ...messageStyle, padding: '8px 12px' }}>Loading…</div> : null}
     </div>
   );
 }
@@ -114,9 +131,14 @@ const bannerStyle: CSSProperties = {
 };
 const selectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 };
 const textButtonStyle: CSSProperties = { border: 0, background: 'transparent', color: '#175CD3', minHeight: 44 };
-const loadMoreStyle: CSSProperties = {
-  minHeight: 44,
-  border: '1px solid #EAECF0',
-  borderRadius: 10,
-  background: '#fff',
-};
+const sentinelStyle: CSSProperties = { height: 1 };
+
+function scrollParent(node: HTMLElement | null): HTMLElement | null {
+  let el = node?.parentElement ?? null;
+  while (el) {
+    const overflow = getComputedStyle(el).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll') return el;
+    el = el.parentElement;
+  }
+  return null;
+}

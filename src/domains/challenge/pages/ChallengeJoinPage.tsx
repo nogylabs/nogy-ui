@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { showToast } from '../../../shared/components/toast';
-import { CHALLENGE_ENROLL_LANDING_PATH, joinChallengeByGameToken } from '../lib/challenge-game-auth';
+import { challengeEnrollLandingPath, joinChallengeByGameToken } from '../lib/challenge-game-auth';
 
 export default function ChallengeJoinPage() {
   const { joinToken } = useParams<{ joinToken: string }>();
@@ -11,7 +11,7 @@ export default function ChallengeJoinPage() {
   useEffect(() => {
     const token = joinToken?.trim();
     if (!token) {
-      navigate('/home', { replace: true });
+      navigate(challengeEnrollLandingPath(), { replace: true });
       return;
     }
     const auth = localStorage.getItem('token');
@@ -22,11 +22,11 @@ export default function ChallengeJoinPage() {
     joinChallengeByGameToken(token).then((result) => {
       if (result.ok) {
         showToast({ variant: 'green', message: 'You joined the event challenge' });
-        navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true });
+        navigate(challengeEnrollLandingPath(), { replace: true });
         return;
       }
       setMessage(result.error);
-      window.setTimeout(() => navigate(CHALLENGE_ENROLL_LANDING_PATH, { replace: true }), 2500);
+      window.setTimeout(() => navigate(challengeEnrollLandingPath(), { replace: true }), 2500);
     });
   }, [joinToken, navigate]);
 

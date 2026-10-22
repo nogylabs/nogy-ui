@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MISSION_STEPS } from '../../lib/challenge-step-copy';
+import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
 
 type Props = {
   missionIndex: number;
@@ -30,6 +33,43 @@ function useCountdownLabel(endsAt: string | null) {
 export default function ChallengeAttendeeHud({ missionIndex, endsAt, score, challengeName }: Props) {
   const mission = MISSION_STEPS[Math.min(2, Math.max(0, missionIndex))] ?? MISSION_STEPS[0];
   const label = useCountdownLabel(endsAt);
+  const mobile = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+
+  if (mobile) {
+    const hud = (
+      <div
+        style={{
+          position: 'fixed',
+          top: 'calc(env(safe-area-inset-top) + 5.5px)',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 180,
+          height: 45,
+          boxSizing: 'border-box',
+          zIndex: 40,
+          background: 'rgba(15, 20, 32, 0.95)',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: 10,
+          padding: '0 8px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 4,
+          overflow: 'hidden',
+          color: '#f0f4ff',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+        }}
+      >
+        <span style={{ fontSize: 10, fontWeight: 700, color: '#a5b4fc', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
+          Mission {missionIndex + 1}/{MISSION_STEPS.length}
+        </span>
+        <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 13, fontWeight: 700, color: '#22c55e' }}>{label}</span>
+        <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{score} pts</span>
+      </div>
+    );
+    return createPortal(hud, document.body);
+  }
 
   return (
     <div

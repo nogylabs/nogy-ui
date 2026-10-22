@@ -1,8 +1,11 @@
 import { authHeaders, getApiBase } from '../api/challenges.api';
 import { setActiveChallengeSession } from '../components/ChallengePlayOverlay';
+import { isMobileShellViewport } from '../../../shared/lib/viewportBreakpoints';
 
-/** Attendee lands on product home after enroll (HUD attaches when challenge runs). */
-export const CHALLENGE_ENROLL_LANDING_PATH = '/home';
+/** After enroll, desktop stays on Home and a phone opens Search. */
+export function challengeEnrollLandingPath(): string {
+  return isMobileShellViewport() ? '/home/search' : '/home';
+}
 
 function apiBase(): string {
   return getApiBase();

@@ -185,6 +185,8 @@ export default function Search() {
   const fetchItems = (immediate: boolean, opts?: { silent?: boolean }) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const run = async () => {
+      const append = isMobileShell && appendFeedRef.current;
+      appendFeedRef.current = false;
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -212,11 +214,10 @@ export default function Search() {
         const incoming = data.items || [];
         if (isMobileShell) {
           setFeedItems((prev) => {
-            if (!appendFeedRef.current) return incoming;
+            if (!append) return incoming;
             const seen = new Set(prev.map((item) => item.id));
             return [...prev, ...incoming.filter((item) => !seen.has(item.id))];
           });
-          appendFeedRef.current = false;
         }
         setItems(incoming);
         setNextCursor(data.nextCursor ?? null);

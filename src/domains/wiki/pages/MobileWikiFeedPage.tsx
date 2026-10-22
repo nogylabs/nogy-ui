@@ -8,6 +8,7 @@ import MobileActivityCreateFab from '../../activities/components/MobileActivityC
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import { createWikiPage, fetchWikiTree } from '../api/wiki-api';
 import { findWikiHomePage } from '../utils/wiki-tree';
+import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import '../styles/wiki-shell.css';
 import { fetchWikiSearchFeed, knowledgeSearchParams, type WikiSearchFeedItem } from '../../search/api/knowledge-search-api';
 
@@ -43,30 +44,54 @@ export default function MobileWikiFeedPage() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const singleWorkspaceId = workspaceId && !workspaceId.includes(',') ? workspaceId : null;
-
-  const openCreate = () => {
-    if (!singleWorkspaceId) {
-      showToast({ variant: 'yellow', message: 'Select a workspace to create a wiki page.' });
-      return;
+  const selectedWorkspaceId = (() => {
+    if (singleWorkspaceId) return singleWorkspaceId;
+    try {
+      return sessionStorage.getItem('nogira.selectedWorkspaceId');
+    } catch {
+      return null;
     }
-    setCreateOpen(true);
-  };
+  })();
 
-  const handleCreate = async (title: string) => {
-    if (!singleWorkspaceId || creating) return;
+  useEffect(() => {
+    const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || '';
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspaces`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        setWorkspaces(list.map((workspace: WorkspaceSelectorOption) => ({
+          id: workspace.id,
+          name: workspace.name,
+          slug: workspace.slug,
+          type: workspace.type,
+        })));
+      })
+      .catch(() => setWorkspaces([]));
+  }, []);
+
+  const openCreate = () => setCreateOpen(true);
+
+  const handleCreate = async (title: string, chosenWorkspaceId?: string) => {
+    const targetWorkspaceId = chosenWorkspaceId || selectedWorkspaceId;
+    if (!targetWorkspaceId || creating) return;
     setCreating(true);
     try {
-      const tree = await fetchWikiTree(singleWorkspaceId);
+      const tree = await fetchWikiTree(targetWorkspaceId);
       const home = findWikiHomePage(tree);
       const created = await createWikiPage({
-        workspaceId: singleWorkspaceId,
+        workspaceId: targetWorkspaceId,
         parentPageId: home?.id ?? null,
         title,
         contentMarkdown: '',
       });
       setCreateOpen(false);
-      navigate(`/workspaces/${singleWorkspaceId}/wiki/${created.id}`, {
+      navigate(`/workspaces/${targetWorkspaceId}/wiki/${created.id}`, {
         state: { wikiNav: true, startEditing: true },
       });
     } catch (e: unknown) {
@@ -120,7 +145,13 @@ export default function MobileWikiFeedPage() {
       ))}
     </MobileCursorFeed>
     <MobileActivityCreateFab label="Create wiki page" onClick={openCreate} />
-    <WikiCreatePageModal open={createOpen} onClose={() => setCreateOpen(false)} onCreate={(title) => void handleCreate(title)} />
+    <WikiCreatePageModal
+      open={createOpen}
+      onClose={() => setCreateOpen(false)}
+      workspaces={workspaces}
+      initialWorkspaceId={selectedWorkspaceId}
+      onCreate={(title, workspace) => void handleCreate(title, workspace)}
+    />
     </>
   );
 }

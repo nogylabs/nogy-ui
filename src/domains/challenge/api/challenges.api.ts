@@ -29,6 +29,7 @@ export type ChallengeLiveDto = {
   participants: { id: string; userId: string; name: string; score: number; joinedAt: string }[];
   leaderboard: { rank: number; userId: string; name: string; score: number }[];
   recentScoreEvents: { id: string; name: string; action: string; points: number }[];
+  stepImages?: { stepKey: string; hasFile: boolean }[];
   joinUrl: string;
 };
 

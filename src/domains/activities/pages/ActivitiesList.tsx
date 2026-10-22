@@ -413,11 +413,13 @@ export default function ActivitiesList() {
       if (workspaceType === 'PORTFOLIO' && !q?.trim() && !isMobileShell) {
         qs.set('scope', 'portfolioRollup');
       }
+      const append = isMobileShell && appendFeedRef.current && Boolean(feedCursor);
+      if (append) appendFeedRef.current = false;
       if (isMobileShell) {
         qs.set('sort', 'lastActivity:desc');
         qs.set('limit', '20');
         qs.set('offset', '0');
-        if (appendFeedRef.current && feedCursor) qs.set('cursor', feedCursor);
+        if (append && feedCursor) qs.set('cursor', feedCursor);
       }
 
       const response = await fetch(`${baseApi}/api/workspaces/${workspaceId}/activities?${qs.toString()}`, {
@@ -436,12 +438,11 @@ export default function ActivitiesList() {
       };
       const items = data.items ?? data.activities ?? [];
       const incoming = Array.isArray(items) ? items : [];
-      if (isMobileShell && appendFeedRef.current) {
+      if (append) {
         setRootRows((prev) => {
           const seen = new Set(prev.map((row) => row.id));
           return [...prev, ...incoming.filter((row) => !seen.has(row.id))];
         });
-        appendFeedRef.current = false;
       } else {
         setRootRows(incoming);
       }

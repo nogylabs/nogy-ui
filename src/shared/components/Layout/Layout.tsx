@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -21,6 +21,7 @@ import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusC
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 import { knowledgeFeedFromPath, knowledgeFeedHref } from '../../lib/knowledgeFeedPaths';
 import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
+import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
 import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
@@ -107,6 +108,7 @@ export default function Layout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [joinChallengeOpen, setJoinChallengeOpen] = useState(false);
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
   const scrumActiveSprintMap = useScrumBoardActiveSprintMap(boards);
@@ -657,7 +659,7 @@ export default function Layout() {
 
         <div role="separator" style={mobileDrawerDividerStyle} />
         <div style={mobileDrawerSectionStyle}>
-          <div style={mobileDrawerLabelStyle}>Categories</div>
+          <div style={mobileDrawerLabelStyle}>Activities (Category)</div>
           <button
             type="button"
             onClick={() => navigateToActivityCategory('ALL')}
@@ -701,6 +703,21 @@ export default function Layout() {
 
         <div role="separator" style={mobileDrawerDividerStyle} />
         <div style={mobileDrawerSectionStyle}>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              setJoinChallengeOpen(true);
+            }}
+            style={mobileDrawerItemStyle(false)}
+          >
+            <Gamepad2 size={18} />
+            <span>Challenges</span>
+          </button>
+        </div>
+
+        <div role="separator" style={mobileDrawerDividerStyle} />
+        <div style={mobileDrawerSectionStyle}>
           <button type="button" onClick={logout} style={mobileDrawerItemStyle(false)}>
             <LogOut size={18} />
             <span>Logout</span>
@@ -722,6 +739,7 @@ export default function Layout() {
         onClose={() => setOnboardingRepeatOpen(false)}
       />
       {isMobileShell ? null : <ChatWidget />}
+      <JoinChallengeByCodeModal isOpen={joinChallengeOpen} onClose={() => setJoinChallengeOpen(false)} />
       {showCreateBoardModal && effectiveSelected && (
         <CreateBoardModal
           workspaceId={effectiveSelected.id}
