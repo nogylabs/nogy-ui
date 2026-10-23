@@ -41,7 +41,7 @@ export default function ScreenEditor() {
   useEffect(() => {
     if (screenType === 'STANDARD' && allFields.length > 0 && screenFields.length === 0 && !isEditMode) {
       const systemFieldKeys = [
-        'SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 
+        'SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 'PARENT',
         'PRIORITY', 'LABELS', 'DUE_DATE', 'START_DATE', 'RESOLUTION'
       ];
       
@@ -119,7 +119,7 @@ export default function ScreenEditor() {
     
     if (newType === 'STANDARD') {
       const systemFieldKeys = [
-        'SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 
+        'SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 'PARENT',
         'PRIORITY', 'LABELS', 'DUE_DATE', 'START_DATE', 'RESOLUTION'
       ];
       
@@ -144,7 +144,7 @@ export default function ScreenEditor() {
       }
     } else if (newType === 'TRANSITION') {
       setScreenFields(prev => prev.filter(sf => 
-        !['SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 
+        !['SUMMARY', 'DESCRIPTION', 'REPORTER', 'ASSIGNEE', 'PARENT',
           'PRIORITY', 'LABELS', 'DUE_DATE', 'START_DATE', 'RESOLUTION'].includes(sf.field.key)
       ));
     }
@@ -236,28 +236,16 @@ export default function ScreenEditor() {
         required: f.required,
       }));
 
-      if (screenType === 'STANDARD') {
-        const systemFieldIds = [
-          'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5',
-          '6178d366-5383-43b3-92d4-712719cfb4b4',
-          'cd9ee0fe-036e-4195-a382-bff896c40698',
-          '5de793ef-6dba-4d94-9394-8c1ac34e213c',
-          '77cd3aac-5f3c-4230-ab3a-9ad1bd364310',
-          '6cf7273b-cfa2-4379-842d-198c1880e27f',
-          '54d10b68-f15f-4317-a26c-3e0b5553146b',
-          '345ae279-25ac-4c6e-8880-d015123cbb0d',
-          'fece8d5a-d28c-4689-ab44-b8d34ddbc8e4'
-        ];
-
-        systemFieldIds.forEach((fieldId, index) => {
-          if (!fieldsPayload.find(f => f.fieldId === fieldId)) {
-            fieldsPayload.push({
-              fieldId: fieldId,
-              orderIndex: index,
-              required: fieldId === 'd2e2c063-a6cf-41b7-9d53-cd8ab10632c5'
-            });
-          }
-        });
+      if (screenType === 'STANDARD' && Array.isArray(screenData.fields)) {
+        for (const locked of screenData.fields) {
+          if (!locked?.isLocked || !locked.fieldId) continue;
+          if (fieldsPayload.some(f => f.fieldId === locked.fieldId)) continue;
+          fieldsPayload.push({
+            fieldId: locked.fieldId,
+            orderIndex: fieldsPayload.length,
+            required: Boolean(locked.required),
+          });
+        }
       }
 
       console.log('Sending fields payload:', { fields: fieldsPayload });
