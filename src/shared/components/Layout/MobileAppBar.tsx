@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Menu } from 'lucide-react';
-import NogiraBrandMark from '../NogiraBrandMark';
+import { InstanceBrand } from '../LogoDisplay';
 
 type MobileAppBarProps = {
   title: string;
@@ -23,8 +23,8 @@ export default function MobileAppBar({
         {leadingIcon}
       </button>
       <div style={titleWrapStyle}>
-        <NogiraBrandMark size={24} borderRadius={6} />
-        <span style={titleStyle}>{title}</span>
+        <InstanceBrand size={24} />
+        {title ? <span style={titleStyle}>{title}</span> : null}
       </div>
       <div style={actionStyle}>{action}</div>
     </header>

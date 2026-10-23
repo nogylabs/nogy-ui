@@ -1,0 +1,595 @@
+.ng-public-form {
+  min-height: 100vh;
+  background: #f6f7f9;
+  display: flex;
+  flex-direction: column;
+  color: #030213;
+}
+
+.ng-public-form__band {
+  width: 100%;
+  background: var(--ng-form-banner, #111827);
+  color: #fff;
+}
+
+.ng-public-form__band-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.ng-public-form__logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.ng-public-form__divider {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ng-public-form__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ng-public-form__description {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ng-public-form__body {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.ng-public-form__card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  max-width: 720px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.ng-public-form__fields {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.ng-public-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ng-public-form__label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #030213;
+}
+
+.ng-public-form__help {
+  margin: 0;
+  font-size: 12px;
+  color: #717182;
+}
+
+.ng-public-form__req {
+  color: #ef4444;
+}
+
+.ng-public-form__control {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #fff;
+  color: #030213;
+  font-size: 14px;
+  outline: none;
+}
+
+textarea.ng-public-form__control {
+  height: auto;
+  min-height: 120px;
+  padding: 10px 12px;
+  resize: none;
+}
+
+.ng-public-form__control:hover {
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.ng-public-form__control:focus {
+  border-color: rgba(3, 2, 19, 0.4);
+  box-shadow: 0 0 0 2px rgba(3, 2, 19, 0.1);
+}
+
+.ng-public-form__control--invalid {
+  border-color: #f87171;
+}
+
+.ng-public-form__control--invalid:focus {
+  border-color: #f87171;
+  box-shadow: 0 0 0 2px #fee2e2;
+}
+
+.ng-public-form__control:read-only {
+  background: #fafafa;
+}
+
+.ng-public-form__select-wrap {
+  position: relative;
+}
+
+.ng-public-form__select {
+  appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+.ng-public-form__chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #717182;
+  pointer-events: none;
+}
+
+.ng-public-form__choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #3d3d4e;
+}
+
+.ng-public-form__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #ef4444;
+}
+
+.ng-public-form__box {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #fafafa;
+  padding: 16px;
+}
+
+.ng-public-form__box--invalid {
+  border-color: #fca5a5;
+  background: rgba(254, 242, 242, 0.5);
+}
+
+.ng-public-form__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #3d3d4e;
+}
+
+.ng-public-form__check {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ng-public-form__check--on {
+  background: #030213;
+  border-color: #030213;
+  color: #fff;
+}
+
+.ng-public-form__check--invalid {
+  border-color: #f87171;
+}
+
+.ng-public-form__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.ng-public-form__policy-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: #030213;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ng-public-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 32px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: #fafafa;
+}
+
+.ng-public-form__footer-note {
+  margin: 0;
+  font-size: 12px;
+  color: #717182;
+}
+
+.ng-public-form__submit {
+  height: 40px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 8px;
+  background: var(--ng-form-banner, #111827);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ng-public-form__submit:hover {
+  opacity: 0.8;
+}
+
+.ng-public-form__submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ng-public-form__server-error {
+  margin: 0;
+  font-size: 13px;
+  color: #b42318;
+}
+
+.ng-public-form__powered {
+  text-align: center;
+  padding: 0 16px 32px;
+  margin: 0;
+  font-size: 12px;
+  color: #b0b0bc;
+}
+
+.ng-public-form__powered strong {
+  color: #717182;
+  font-weight: 500;
+}
+
+.ng-public-form__center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 16px;
+}
+
+.ng-public-form__status-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  max-width: 640px;
+  width: 100%;
+  padding: 48px;
+  text-align: center;
+}
+
+.ng-public-form__strip {
+  height: 8px;
+  width: 100%;
+  background: var(--ng-form-banner, #111827);
+}
+
+.ng-public-form__success-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 24px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ng-public-form__success-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ng-public-form__success-text {
+  margin: 0 auto;
+  max-width: 24rem;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #717182;
+}
+
+.ng-public-form__success-email {
+  font-weight: 500;
+  color: #030213;
+}
+
+.ng-public-form__again {
+  margin-top: 32px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #030213;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.ng-public-form__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ng-public-form__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.ng-public-form__dialog {
+  position: relative;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+  max-width: 680px;
+  width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ng-public-form__dialog-head,
+.ng-public-form__dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 28px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.ng-public-form__dialog-foot {
+  border-bottom: none;
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+  background: #fafafa;
+  justify-content: flex-end;
+}
+
+.ng-public-form__dialog-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ng-public-form__shield {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #030213;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ng-public-form__dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ng-public-form__dialog-meta {
+  margin: 0;
+  font-size: 12px;
+  color: #717182;
+}
+
+.ng-public-form__dialog-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #717182;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ng-public-form__dialog-body {
+  overflow-y: auto;
+  padding: 24px 28px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #3d3d4e;
+}
+
+.ng-public-form__dialog-body h3 {
+  margin: 20px 0 6px;
+  font-size: 14px;
+  color: #030213;
+}
+
+.ng-public-form__dialog-body h3:first-child {
+  margin-top: 0;
+}
+
+.ng-public-form__dialog-body p,
+.ng-public-form__dialog-body ul {
+  margin: 0;
+}
+
+.ng-public-form__dialog-body ul {
+  margin-top: 8px;
+  padding-left: 18px;
+  color: #555566;
+}
+
+.ng-public-form__dialog-body li + li {
+  margin-top: 4px;
+}
+
+.ng-public-form__dialog-action {
+  height: 36px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 8px;
+  background: var(--ng-form-banner, #030213);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ng-public-form__sheet-handle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .ng-public-form__band-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 28px 20px;
+  }
+
+  .ng-public-form__divider {
+    display: none;
+  }
+
+  .ng-public-form__logo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .ng-public-form__title {
+    font-size: 20px;
+  }
+
+  .ng-public-form__body,
+  .ng-public-form__center {
+    padding: 0;
+  }
+
+  .ng-public-form__center {
+    align-items: stretch;
+  }
+
+  .ng-public-form__card,
+  .ng-public-form__status-card {
+    max-width: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .ng-public-form__fields {
+    padding: 24px 20px;
+  }
+
+  .ng-public-form__footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px 20px;
+  }
+
+  .ng-public-form__footer-note {
+    text-align: center;
+  }
+
+  .ng-public-form__submit {
+    width: 100%;
+    height: 44px;
+  }
+
+  .ng-public-form__modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .ng-public-form__dialog {
+    max-width: none;
+    max-height: 90vh;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .ng-public-form__sheet-handle {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 4px;
+  }
+
+  .ng-public-form__sheet-handle span {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.15);
+  }
+
+  .ng-public-form__dialog-action {
+    width: 100%;
+    height: 40px;
+  }
+}

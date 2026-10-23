@@ -1,0 +1,8 @@
+.ng-confirmation-editor .toastui-editor-defaultUI {
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+}
+
+.ng-confirmation-editor .toastui-editor-toolbar {
+  border-radius: 8px 8px 0 0;
+}

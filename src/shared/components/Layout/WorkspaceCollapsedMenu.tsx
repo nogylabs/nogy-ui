@@ -7,6 +7,7 @@ import {
   ChartGantt,
   CopyPlus,
   LineChart,
+  ClipboardList,
   ListTodo,
   Presentation,
   Settings as SettingsIcon,
@@ -210,6 +211,15 @@ export default function WorkspaceCollapsedMenu({
           ) : null}
           {(caps?.canManageBoards || caps?.canAccessWorkspaceSettings) ? (
             <div style={{ height: 1, background: '#EAECF0', margin: '6px 8px' }} />
+          ) : null}
+          {caps?.canAccessWorkspaceSettings ? (
+            <NavLink
+              to={`/workspaces/${workspaceId}/forms`}
+              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
+              onClick={() => setOpen(false)}
+            >
+              <ClipboardList size={16} /> Forms
+            </NavLink>
           ) : null}
           {caps?.canAccessWorkspaceSettings ? (
             <NavLink

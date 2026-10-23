@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Settings } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/WorkspaceSettingsWizard';
@@ -9,7 +9,6 @@ import WorkspaceNotificationMatrix from '../components/notification-matrix/Works
 import WorkspacePriorityDefaults from '../components/priority-defaults/WorkspacePriorityDefaults';
 import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import ActionButton from '../../../shared/components/ActionButton';
-
 const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications', 'defaults']);
 type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications' | 'defaults';
 
@@ -30,6 +29,7 @@ type WorkspaceCaps = {
 export default function WorkspaceSettings() {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const { workspaceId } = useParams<{ workspaceId: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab: SettingsTab =
@@ -45,10 +45,14 @@ export default function WorkspaceSettings() {
   const [caps, setCaps] = useState<WorkspaceCaps | null>(null);
 
   useEffect(() => {
+    if (rawTab === 'forms' && workspaceId) {
+      navigate(`/workspaces/${workspaceId}/forms`, { replace: true });
+      return;
+    }
     if (rawTab && !VALID_SETTINGS_TABS.has(rawTab)) {
       setSearchParams({ tab: 'access' }, { replace: true });
     }
-  }, [rawTab, setSearchParams]);
+  }, [rawTab, setSearchParams, workspaceId, navigate]);
 
   useEffect(() => {
     if (workspaceId) {

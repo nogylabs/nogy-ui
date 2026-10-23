@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Forward } from 'lucide-react';
+import { Mail, Trash2 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
@@ -14,6 +14,7 @@ export type NotificationJobRow = {
   createdAt: string;
   completedAt: string | null;
   lastError: string | null;
+  smtpMessageId: string | null;
   recipientPreview: string;
   subjectPreview: string;
 };
@@ -87,6 +88,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [clearModal, setClearModal] = useState<null | { scope: 'failed' | 'all' }>(null);
+  const [deleteJob, setDeleteJob] = useState<NotificationJobRow | null>(null);
 
   const fetchJobs = useCallback(async (pageNum: number) => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
@@ -159,6 +161,33 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
     }
   };
 
+  const deleteOne = async (job: NotificationJobRow) => {
+    if (isReadOnly) return;
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+    if (!base) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(`${base}/api/system/notifications/jobs/${job.id}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.error === 'string' ? data.error : 'Delete failed');
+        return;
+      }
+      setDeleteJob(null);
+      await fetchJobs(page);
+    } catch (e) {
+      console.error(e);
+      setError('Network error while deleting jobs');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const executeClearJobs = async (scope: 'failed' | 'all') => {
     if (isReadOnly) return;
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
@@ -202,6 +231,24 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
 
   return (
     <div style={{ marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' }}>
+      <ConfirmActionModal
+        open={deleteJob !== null}
+        title="Delete this delivery?"
+        message={
+          deleteJob ? (
+            <p style={{ margin: '12px 0 0' }}>
+              This removes the <strong>{deleteJob.domainEventType || 'delivery'}</strong> job
+              {deleteJob.recipientPreview ? <> to <strong>{deleteJob.recipientPreview}</strong></> : null}.
+            </p>
+          ) : null
+        }
+        warningBullets={['This cannot be undone.']}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        loading={busy}
+        onCancel={() => !busy && setDeleteJob(null)}
+        onConfirm={() => deleteJob && void deleteOne(deleteJob)}
+      />
       <ConfirmActionModal
         open={clearModal !== null}
         title={
@@ -277,7 +324,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
                   <tr key={j.id} style={rowStyle}>
                     <td style={cellStyle}>{new Date(j.createdAt).toLocaleString()}</td>
                     <td style={cellStyle}>
-                      <span style={statusBadge(j.status)}>{j.status}</span>
+                      <span style={statusBadge(j.status)} title={j.smtpMessageId || j.lastError || undefined}>{j.status}</span>
                     </td>
                     <td style={cellStyle}>
                       <span style={{ fontSize: 12, color: '#667085' }}>{j.domainEventType || '—'}</span>
@@ -290,10 +337,19 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                         {!isReadOnly && j.status === 'FAILED' ? (
                           <ActionIconButton
-                            icon={Forward}
+                            icon={Mail}
                             onClick={() => void retry(j.id)}
-                            title="Retry delivery"
+                            title="Send again"
                             color="#175CD3"
+                            disabled={busy}
+                          />
+                        ) : null}
+                        {!isReadOnly ? (
+                          <ActionIconButton
+                            icon={Trash2}
+                            onClick={() => setDeleteJob(j)}
+                            title="Delete delivery"
+                            color="#B42318"
                             disabled={busy}
                           />
                         ) : null}

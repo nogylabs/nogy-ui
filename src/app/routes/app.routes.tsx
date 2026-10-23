@@ -30,6 +30,8 @@ import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
 import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
 import ManageUsers from '../../domains/identity/pages/ManageUsers';
+import SystemFormsPage from '../../domains/forms/pages/SystemFormsPage';
+import WorkspaceFormsPage from '../../domains/forms/pages/WorkspaceFormsPage';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
 import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
@@ -69,7 +71,13 @@ import ChallengeAdminListPage from '../../domains/challenge/pages/ChallengeAdmin
 import ChallengeAdminEditPage from '../../domains/challenge/pages/ChallengeAdminEditPage';
 import ChallengePresenterPage from '../../domains/challenge/pages/ChallengePresenterPage';
 import ChallengeJoinPage from '../../domains/challenge/pages/ChallengeJoinPage';
+import PublicFormPage from '../../domains/forms/pages/PublicFormPage';
 import ChallengeWaitingPage from '../../domains/challenge/pages/ChallengeWaitingPage';
+
+function WorkspaceFormsRedirect() {
+  const { workspaceId } = useParams();
+  return <Navigate to={`/workspaces/${workspaceId}/forms`} replace />;
+}
 
 function RedirectReportToInsights() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -91,6 +99,7 @@ export default function AppRoutes() {
       <Route path="/activate/:token" element={<Activate />} />
       <Route path="/forbidden" element={<Forbidden />} />
       <Route path="/challenges/join/:joinToken" element={<ChallengeJoinPage />} />
+      <Route path="/form/:code" element={<PublicFormPage />} />
 
       {/* Protected routes (any authenticated user) */}
       <Route element={<PrivateRoute />}>
@@ -121,7 +130,9 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
           <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
+          <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
+          <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
           <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account" element={<ManageAccount />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
@@ -141,6 +152,7 @@ export default function AppRoutes() {
           <Route path="/settings/notification-schemes" element={<Navigate to="/settings/notifications/schemes" replace />} />
           <Route path="/settings/workspaces" element={<ManageWorkspaces />} />
           <Route path="/settings/users" element={<ManageUsers />} />
+          <Route path="/settings/forms" element={<SystemFormsPage />} />
           <Route path="/settings/access-requests" element={<AccessRequests />} />
           <Route path="/settings/apps" element={<ManageApps />} />
           <Route path="/settings/activity-types" element={<ActivityTypes />} />
