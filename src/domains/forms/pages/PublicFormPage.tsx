@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { fetchFormLogoObjectUrl, formsApiBase } from '../api/forms.api';
 import FormFieldInputs, { type PublicField } from '../components/FormFieldInputs';
 import PrivacyPolicyModal from '../components/PrivacyPolicyModal';
+import PoweredByNoGira from '../../../shared/components/PoweredByNoGira';
 import '../content/public-form.css';
 
 type FormPayload = {
@@ -312,7 +313,7 @@ export default function PublicFormPage() {
           </form>
         </div>
       </div>
-      <p className="ng-public-form__powered">Powered by <strong>NoGira</strong></p>
+      <PoweredByNoGira />
     </main>
   );
 }
