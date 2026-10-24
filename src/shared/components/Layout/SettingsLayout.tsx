@@ -1,7 +1,8 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
+import { InstanceBrand } from '../LogoDisplay';
 import MobileAppBar from './MobileAppBar';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
@@ -63,7 +64,7 @@ export default function SettingsLayout() {
               to="/home/workspaces"
               style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0, fontSize: 14, textDecoration: 'none', color: '#111827' }}
             >
-              NoGira
+              <InstanceBrand size={24} />
             </NavLink>
           )}
         </div>
@@ -81,6 +82,10 @@ export default function SettingsLayout() {
             <NavLink to="/settings/users" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Manage Users">
               <Users size={18} />
               {!collapsed && <span>Manage Users</span>}
+            </NavLink>
+            <NavLink to="/settings/forms" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Forms">
+              <ClipboardList size={18} />
+              {!collapsed && <span>Forms</span>}
             </NavLink>
             <NavLink to="/settings/challenges" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Challenges">
               <Trophy size={18} />

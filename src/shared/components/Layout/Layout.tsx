@@ -9,7 +9,7 @@ import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
-import NogiraBrandMark from '../NogiraBrandMark';
+import { InstanceBrand } from '../LogoDisplay';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import WorkspaceSelector from '../WorkspaceSelector';
 import useMediaQuery from '../../hooks/useMediaQuery';
@@ -444,8 +444,7 @@ export default function Layout() {
               onClick={() => navigate('/home')}
               style={brandButtonStyle}
             >
-              <NogiraBrandMark size={24} borderRadius={6} />
-              <span>NoGira</span>
+              <InstanceBrand size={24} />
             </button>
           )}
           <button onClick={handleToggleSidebarCollapsed} style={sidebarToggleStyle}>
@@ -536,6 +535,11 @@ export default function Layout() {
                       ) : null}
                       {(workspaceCaps?.canManageBoards || workspaceCaps?.canAccessWorkspaceSettings) ? (
                         <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
+                      ) : null}
+                      {workspaceCaps?.canAccessWorkspaceSettings ? (
+                        <NavLink to={`/workspaces/${effectiveSelected.id}/forms`} style={({ isActive }) => linkStyle(isActive)}>
+                          <ClipboardList size={16} /> Forms
+                        </NavLink>
                       ) : null}
                       {workspaceCaps?.canAccessWorkspaceSettings ? (
                         <NavLink to={`/workspaces/${effectiveSelected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>

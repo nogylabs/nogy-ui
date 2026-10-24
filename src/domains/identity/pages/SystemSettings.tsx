@@ -74,8 +74,29 @@ export default function SystemSettings() {
   };
 
   const handleSaveAppName = async () => {
-    console.log('Save application name:', applicationName);
-    setEditingName(false);
+    const name = applicationName.trim();
+    if (!name) {
+      alert('Application name is required');
+      return;
+    }
+    try {
+      const response = await fetch(`${apiBase()}/api/system/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ applicationName: name }),
+      });
+      if (!response.ok) {
+        alert('Failed to update application name');
+        return;
+      }
+      setApplicationName(name);
+      setEditingName(false);
+      await fetchSettings();
+    } catch (error) {
+      console.error('Failed to update application name:', error);
+      alert('Network error. Please try again.');
+    }
   };
 
   const handleSaveTokenTTL = async () => {

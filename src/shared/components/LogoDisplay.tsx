@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import NogiraBrandMark from './NogiraBrandMark';
 
 interface LogoDisplayProps {
   className?: string;
@@ -14,44 +15,78 @@ interface Logo {
   fileName?: string;
 }
 
-export default function LogoDisplay({ 
-  className, 
-  style, 
-  fallbackText = 'NoGira',
-  maxWidth = 200,
-  maxHeight = 80
-}: LogoDisplayProps) {
-  const [logo, setLogo] = useState<Logo | null>(null);
+type PublicBrand = {
+  logo: Logo | null;
+  applicationName: string;
+};
+
+function loadPublicBrand(): Promise<PublicBrand> {
+  const fallback: PublicBrand = { logo: null, applicationName: 'NoGira' };
+  const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL;
+  return fetch(`${base}/api/system/settings/logo/public`, { credentials: 'include' })
+    .then(async (response) => {
+      const data = await response.json();
+      return {
+        logo: data.success && data.logo?.data ? data.logo : null,
+        applicationName: typeof data.applicationName === 'string' && data.applicationName.trim()
+          ? data.applicationName.trim()
+          : 'NoGira',
+      } satisfies PublicBrand;
+    })
+    .catch((error) => {
+      console.error('Failed to fetch logo:', error);
+      return fallback;
+    });
+}
+
+function usePublicBrand() {
+  const [brand, setBrand] = useState<PublicBrand>({ logo: null, applicationName: 'NoGira' });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchLogo();
+    let active = true;
+    void loadPublicBrand().then((next) => {
+      if (!active) return;
+      setBrand(next);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchLogo = async () => {
-    try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const response = await fetch(`${base}/api/system/settings/logo/public`, {
-        credentials: 'include',
-      });
-      const data = await response.json();
-      
-      if (data.success && data.logo) {
-        setLogo(data.logo);
-      }
-    } catch (error) {
-      console.error('Failed to fetch logo:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  return { ...brand, loading };
+}
+
+export function InstanceBrand({ size = 24 }: { size?: number }) {
+  const { logo, applicationName, loading } = usePublicBrand();
+  const name = loading ? '' : applicationName;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0, color: '#111827' }}>
+      {logo?.data ? (
+        <img src={logo.data} alt="" style={{ width: size, height: size, objectFit: 'contain', borderRadius: 6, flexShrink: 0 }} />
+      ) : (
+        <NogiraBrandMark size={size} borderRadius={6} />
+      )}
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>{name || 'NoGira'}</span>
+    </span>
+  );
+}
+
+export default function LogoDisplay({
+  className,
+  style,
+  fallbackText,
+  maxWidth = 200,
+  maxHeight = 80,
+}: LogoDisplayProps) {
+  const { logo, applicationName, loading } = usePublicBrand();
 
   if (loading) {
-    return null; // Don't show anything while loading
+    return null;
   }
 
-  if (!logo || !logo.data) {
-    // Show default text branding (Option A: Q1.2)
+  if (!logo?.data) {
     return (
       <div
         className={className}
@@ -63,16 +98,15 @@ export default function LogoDisplay({
           textAlign: 'center',
         }}
       >
-        {fallbackText}
+        {fallbackText || applicationName}
       </div>
     );
   }
 
-  // Show logo image
   return (
     <img
       src={logo.data}
-      alt={logo.fileName || 'Logo'}
+      alt={applicationName}
       className={className}
       style={{
         ...style,
@@ -85,4 +119,3 @@ export default function LogoDisplay({
     />
   );
 }
-

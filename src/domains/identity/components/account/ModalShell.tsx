@@ -6,11 +6,13 @@ export default function ModalShell({
   children,
   footer,
   onClose,
+  zIndex = 1000,
 }: {
   title: string;
   children: ReactNode;
   footer: ReactNode;
   onClose: () => void;
+  zIndex?: number;
 }) {
   return (
     <div
@@ -21,7 +23,7 @@ export default function ModalShell({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1000,
+        zIndex,
       }}
       onClick={onClose}
       role="presentation"
