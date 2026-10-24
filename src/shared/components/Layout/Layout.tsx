@@ -10,6 +10,7 @@ import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import { InstanceBrand } from '../LogoDisplay';
+import PoweredByNoGira, { appVersionLabel } from '../PoweredByNoGira';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import WorkspaceSelector from '../WorkspaceSelector';
 import useMediaQuery from '../../hooks/useMediaQuery';
@@ -559,6 +560,7 @@ export default function Layout() {
                 </>
               )}
             </Section>
+            <PoweredByNoGira />
           </>
         )}
         
@@ -726,6 +728,9 @@ export default function Layout() {
             <LogOut size={18} />
             <span>Logout</span>
           </button>
+          {appVersionLabel() ? (
+            <p style={{ margin: '4px 16px 12px', textAlign: 'center', fontSize: 12, color: '#b0b0bc' }}>{appVersionLabel()}</p>
+          ) : null}
         </div>
       </MobileNavigationDrawer>
       <FirstSessionOnboardingModal

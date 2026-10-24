@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import LogoDisplay from '../../../../shared/components/LogoDisplay';
+import PoweredByNoGira from '../../../../shared/components/PoweredByNoGira';
 import { authWrap, authCard, authError, logoContainer } from './AuthStyles';
 
 interface AuthPageLayoutProps {
@@ -27,11 +28,14 @@ export default function AuthPageLayout({
   if (successContent) {
     return (
       <div style={authWrap}>
-        <div style={authCard}>
-          <div style={logoContainer}>
-            <LogoDisplay />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={authCard}>
+            <div style={logoContainer}>
+              <LogoDisplay />
+            </div>
+            {successContent}
           </div>
-          {successContent}
+          <PoweredByNoGira padding="16px 16px 32px" />
         </div>
       </div>
     );
@@ -41,6 +45,7 @@ export default function AuthPageLayout({
 
   return (
     <div style={authWrap}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <Container style={authCard} onSubmit={as === 'form' ? onSubmit : undefined}>
         {/* Logo Display */}
         <div style={logoContainer}>
@@ -66,6 +71,8 @@ export default function AuthPageLayout({
           </div>
         )}
       </Container>
+      <PoweredByNoGira padding="16px 16px 32px" />
+      </div>
     </div>
   );
 }
