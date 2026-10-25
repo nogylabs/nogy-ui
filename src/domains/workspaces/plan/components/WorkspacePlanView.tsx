@@ -799,6 +799,7 @@ export default function WorkspacePlanView({
           targetId,
           targetType: 'ACTIVITY',
           relationshipType: 'BLOCKS',
+          metadata: { required_status: ['DONE'] },
         });
         setLocalBlockEdges((prev) => [
           ...prev,
@@ -1180,7 +1181,10 @@ export default function WorkspacePlanView({
                   data-plan-bar-id={activity.id}
                   onPointerDown={(ev) => onBarPointerDown(ev, activity)}
                   onMouseEnter={() => setHoveredBarId(activity.id)}
-                  onMouseLeave={() => setHoveredBarId((current) => (current === activity.id ? null : current))}
+                  onMouseLeave={() => {
+                    if (interactionModeRef.current === 'creating-dependency') return;
+                    setHoveredBarId((current) => (current === activity.id ? null : current));
+                  }}
                   style={{
                     position: 'absolute',
                     top: 4,
