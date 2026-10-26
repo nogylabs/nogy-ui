@@ -28,6 +28,7 @@ import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings'
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
+import SystemWorkerHealth from '../../domains/identity/pages/SystemWorkerHealth';
 import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
 import ManageUsers from '../../domains/identity/pages/ManageUsers';
 import SystemFormsPage from '../../domains/forms/pages/SystemFormsPage';
@@ -144,6 +145,7 @@ export default function AppRoutes() {
         <Route element={<SettingsLayout />}>
           <Route path="/settings/system" element={<SystemSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />
+          <Route path="/settings/worker-health" element={<SystemWorkerHealth />} />
           <Route path="/settings/notifications/default" element={<SystemNotificationDefaults />} />
           <Route path="/settings/notifications/defaults" element={<Navigate to="/settings/notifications/default" replace />} />
           <Route path="/settings/notifications/templates" element={<NotificationTemplates />} />

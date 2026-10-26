@@ -93,6 +93,7 @@ export type CreateRelationshipInput = {
   targetId: string;
   targetType: RelationshipEndpointType;
   relationshipType: RelationshipType;
+  metadata?: Record<string, unknown>;
 };
 
 export type CreateRelationshipResult = {
@@ -175,6 +176,7 @@ export async function createRelationship(input: CreateRelationshipInput): Promis
       targetType: input.targetType,
       targetId: input.targetId,
       relationshipType: input.relationshipType,
+      ...(input.metadata ? { metadata: input.metadata } : {}),
     }),
   });
   if (!res.ok) {

@@ -142,7 +142,15 @@ export default function FormBuilderModal({
     if (!current.id) {
       const created = await createForm({ workspaceId, activityTypeId: current.activityTypeId, name: current.name.trim() });
       const createdDraft = toDraft(created.form);
-      current = { ...current, ...createdDraft, fields: current.fields.length ? current.fields : createdDraft.fields };
+      current = {
+        ...createdDraft,
+        ...current,
+        id: createdDraft.id,
+        code: createdDraft.code,
+        configVersion: createdDraft.configVersion,
+        status: createdDraft.status,
+        fields: current.fields.length ? current.fields : createdDraft.fields,
+      };
       setDraft(current);
     }
     const saved = await saveForm(current.id, { ...current, name: current.name.trim() });

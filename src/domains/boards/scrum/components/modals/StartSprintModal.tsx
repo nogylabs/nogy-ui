@@ -178,6 +178,7 @@ export default function StartSprintModal({
 
         <label style={{ ...labelStyle, marginTop: 14 }} htmlFor="sprint-goal">
           Sprint goal
+          {isNew ? null : <span style={{ color: '#B42318' }}> (required)</span>}
         </label>
         <textarea
           id="sprint-goal"
@@ -185,7 +186,7 @@ export default function StartSprintModal({
           onChange={(e) => setGoal(e.target.value)}
           rows={3}
           style={{ ...inputStyle, resize: 'vertical' }}
-          placeholder={isNew ? 'Optional sprint goal' : 'What is the main objective of this sprint?'}
+          placeholder={isNew ? 'Optional sprint goal' : 'Required to start this sprint'}
           required={!isNew}
         />
 
