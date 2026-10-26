@@ -810,6 +810,7 @@ type Activity = {
   priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
   workspace?: { id: string; slug: string; name: string };
   parent?: { id?: string; key?: string; summary?: string | null } | null;
+  columnValues?: Record<string, string>;
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };

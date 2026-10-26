@@ -63,7 +63,15 @@ export default function ActivityOptionalColumnCell({ column, activity }: Props) 
           size={16}
         />
       );
-    default:
-      return null;
+    default: {
+      const text = (activity.columnValues?.[column] ?? '').replace(/\s+/g, ' ').trim();
+      if (!text) return <span style={{ fontSize: 12, color: '#667085' }}>-</span>;
+      const shown = /^\d{4}-\d{2}-\d{2}$/.test(text) ? formatPlanningDateDisplay(text) : text;
+      return (
+        <span style={{ fontSize: 12, color: '#344054' }} title={text}>
+          {shown.length > 80 ? `${shown.slice(0, 80)}…` : shown}
+        </span>
+      );
+    }
   }
 }

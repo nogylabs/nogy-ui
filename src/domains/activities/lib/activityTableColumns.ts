@@ -34,6 +34,8 @@ export type ActivityOptionalColumnFields = {
   description?: string | null;
   parent?: { key?: string; summary?: string | null } | null;
   priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
+  /** Display text for catalogue fields, keyed by column name (NGB-065). */
+  columnValues?: Record<string, string>;
 };
 
 /** Field catalogue names that already have a table column label. */
