@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { DragEndEvent } from '@dnd-kit/core';
 import AvailableFieldsPanel from '../components/AvailableFieldsPanel';
 import SelectedFieldsPanel from '../components/SelectedFieldsPanel';
+import FeedbackModal, { type FeedbackModalVariant } from '../../../shared/components/FeedbackModal';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 type FieldDefinition = {
   id: string;
@@ -32,7 +34,20 @@ export default function FieldSchemeBuilder() {
   const [availableFields, setAvailableFields] = useState<FieldDefinition[]>([]);
   const [selectedFields, setSelectedFields] = useState<SelectedField[]>([]);
   const [loading, setLoading] = useState(isEditMode);
+  const [schemeReady, setSchemeReady] = useState(!isEditMode);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    variant: FeedbackModalVariant;
+    title: string;
+    message: string;
+  } | null>(null);
+
+  const closeFeedback = useCallback(() => setFeedback(null), []);
+  useCancelOnEscape(feedback !== null, closeFeedback);
+
+  const showFeedback = (variant: FeedbackModalVariant, title: string, message: string) => {
+    setFeedback({ variant, title, message });
+  };
 
   useEffect(() => {
     fetchFields();
@@ -89,16 +104,37 @@ export default function FieldSchemeBuilder() {
         orderIndex: f.orderIndex,
       }));
       setSelectedFields(selected);
+      setSchemeReady(true);
     } catch (error) {
       console.error('Failed to fetch scheme:', error);
+      showFeedback('error', 'Could not load scheme', 'The field scheme could not be loaded.');
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (!isEditMode || !schemeReady || availableFields.length === 0) return;
+    setSelectedFields((current) => {
+      const selectedIds = new Set(current.map((field) => field.fieldId));
+      const missing = availableFields.filter((field) => field.isSystem && !selectedIds.has(field.id));
+      if (missing.length === 0) return current;
+      return [
+        ...current,
+        ...missing.map((field, index) => ({
+          fieldId: field.id,
+          field,
+          required: field.key === 'SUMMARY',
+          hidden: false,
+          orderIndex: current.length + index,
+        })),
+      ];
+    });
+  }, [availableFields, isEditMode, schemeReady]);
+
   const handleSave = async () => {
     if (!name.trim()) {
-      alert('Please enter a scheme name');
+      showFeedback('warning', 'Missing scheme name', 'Please enter a scheme name.');
       return;
     }
 
@@ -154,7 +190,7 @@ export default function FieldSchemeBuilder() {
       navigate('/settings/activity-field-schemes');
     } catch (error: any) {
       console.error('Failed to save scheme:', error);
-      alert(error.message);
+      showFeedback('error', 'Could not save scheme', error?.message || 'The field scheme could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -177,7 +213,7 @@ export default function FieldSchemeBuilder() {
   const removeField = (fieldId: string) => {
     const field = selectedFields.find(f => f.fieldId === fieldId);
     if (field?.field.isSystem) {
-      alert('System fields cannot be removed');
+      showFeedback('warning', 'System field', 'System fields stay on the scheme.');
       return;
     }
 
@@ -270,6 +306,14 @@ export default function FieldSchemeBuilder() {
           onToggleRequired={toggleRequired}
         />
       </div>
+
+      <FeedbackModal
+        open={feedback !== null}
+        variant={feedback?.variant}
+        title={feedback?.title || ''}
+        message={feedback?.message || ''}
+        onClose={closeFeedback}
+      />
 
       <div style={actionsStyle}>
         <button onClick={() => navigate('/settings/activity-field-schemes')} style={cancelBtnStyle}>

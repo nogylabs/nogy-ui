@@ -31,8 +31,19 @@ export type ActivityOptionalColumnFields = {
   dueDate?: string | null;
   completedAt?: string | null;
   tags?: unknown;
+  description?: string | null;
+  parent?: { key?: string; summary?: string | null } | null;
   priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
 };
+
+/** Field catalogue names that already have a table column label. */
+const COLUMN_NAME_ALIASES: Record<string, string> = {
+  'due date': 'Due date',
+};
+
+function canonicalColumnName(name: string): string {
+  return COLUMN_NAME_ALIASES[name.trim().toLowerCase()] ?? name.trim();
+}
 
 export function normalizeActivityLabels(tags: unknown): string[] {
   if (Array.isArray(tags)) return tags.map(String).filter(Boolean);
@@ -67,7 +78,16 @@ export function buildConfigureColumnsFieldList(args: {
   const leading = args.leadingColumns ?? [];
   const fromScheme = args.availableFieldNames ?? [];
   const core = [...leading, ...STANDARD_ACTIVITY_TABLE_COLUMNS, ...OPTIONAL_ACTIVITY_TABLE_COLUMNS];
-  const coreSet = new Set(core);
-  const extras = fromScheme.filter((name) => !coreSet.has(name));
-  return [...core, ...extras];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (name: string) => {
+    const canonical = canonicalColumnName(name);
+    const key = canonical.toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(canonical);
+  };
+  for (const name of core) push(name);
+  for (const name of fromScheme) push(name);
+  return out;
 }
