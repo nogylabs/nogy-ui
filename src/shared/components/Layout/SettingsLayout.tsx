@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft, ClipboardList } from 'lucide-react';
+import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, HeartPulse, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
 import { InstanceBrand } from '../LogoDisplay';
@@ -78,6 +78,10 @@ export default function SettingsLayout() {
             <NavLink end to="/settings/notifications" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Notifications & email">
               <Bell size={18} />
               {!collapsed && <span>Notifications &amp; email</span>}
+            </NavLink>
+            <NavLink to="/settings/worker-health" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Worker health">
+              <HeartPulse size={18} />
+              {!collapsed && <span>Worker health</span>}
             </NavLink>
             <NavLink to="/settings/users" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Manage Users">
               <Users size={18} />
