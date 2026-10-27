@@ -88,6 +88,7 @@ type Activity = {
   completedAt?: string | null;
   tags?: unknown;
   priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
+  columnValues?: Record<string, string>;
   /** NG-606 portfolio rollup — workspace that owns this row (for lazy children API). */
   rollupSourceWorkspaceId?: string;
 };

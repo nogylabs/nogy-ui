@@ -77,6 +77,7 @@ export default function Search() {
   const [cloneDescription, setCloneDescription] = useState('');
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [catalogueFields, setCatalogueFields] = useState<Array<{ id: string; name: string; key: string; type: string; isSystem: boolean }>>([]);
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => [
     'Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated',
   ]);
@@ -104,6 +105,28 @@ export default function Search() {
 
   const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    let cancelled = false;
+    void fetch(`${baseApi}/api/workspace-settings/fields`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then(async (response) => {
+        if (!response.ok) return [];
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled || !Array.isArray(data)) return;
+        setCatalogueFields(data);
+      })
+      .catch(() => {
+        if (!cancelled) setCatalogueFields([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseApi]);
 
   const queryUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search`);
@@ -736,7 +759,7 @@ export default function Search() {
 
       {showSettingsModal ? (
         <FieldCustomizationModal
-          availableFields={[]}
+          availableFields={catalogueFields}
           leadingColumns={['Workspace']}
           selectedFields={selectedColumns}
           onSave={(cols) => setSelectedColumns(cols)}
@@ -787,6 +810,7 @@ type Activity = {
   priorityOption?: { id: string; name: string; color?: string | null; key?: string } | null;
   workspace?: { id: string; slug: string; name: string };
   parent?: { id?: string; key?: string; summary?: string | null } | null;
+  columnValues?: Record<string, string>;
   activityType: { key: string; name: string; icon?: string; color?: string };
   currentStatus: { key: string; name: string; color?: string; category: string };
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
