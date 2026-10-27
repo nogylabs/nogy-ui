@@ -14,6 +14,8 @@ export type MobileActivityCardModel = {
   lastActivityType?: string | null;
   workspace?: { id: string; name: string; slug?: string } | null;
   parent?: { id?: string; key?: string; summary?: string | null } | null;
+  /** When known (workspace tree), used for move hierarchy warning. */
+  treeHasChildren?: boolean;
   activityType?: { key?: string; name?: string; icon?: string | null; color?: string | null } | null;
   currentStatus: {
     name: string;

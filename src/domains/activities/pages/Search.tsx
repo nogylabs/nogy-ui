@@ -12,6 +12,7 @@ import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
 import ActivityCloneModal from '../components/ActivityCloneModal';
+import ActivityMoveModal from '../components/ActivityMoveModal';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
@@ -75,6 +76,9 @@ export default function Search() {
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
   const [cloneSummary, setCloneSummary] = useState('');
   const [cloneDescription, setCloneDescription] = useState('');
+  const [moveActivityIds, setMoveActivityIds] = useState<string[]>([]);
+  const [moveExcludeWorkspaceIds, setMoveExcludeWorkspaceIds] = useState<string[]>([]);
+  const [moveHierarchy, setMoveHierarchy] = useState<{ hasParent: boolean; childCount: number } | null>(null);
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [catalogueFields, setCatalogueFields] = useState<Array<{ id: string; name: string; key: string; type: string; isSystem: boolean }>>([]);
@@ -331,6 +335,26 @@ export default function Search() {
       ? items.find((a) => a.id === archiveRowId)?.summary ?? ''
       : `${selectedIds.length} items`;
 
+  const openMoveForActivities = (ids: string[]) => {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return;
+    const pool = [...items, ...feedItems];
+    const source = pool.filter((a) => unique.includes(a.id));
+    setMoveActivityIds(unique);
+    setMoveExcludeWorkspaceIds([
+      ...new Set(source.map((a) => a.workspace?.id).filter((id): id is string => Boolean(id))),
+    ]);
+    setMoveHierarchy({
+      hasParent: source.some((a) => Boolean(a.parent?.key || a.parent?.id)),
+      childCount: 0,
+    });
+  };
+
+  const handleToolbarMove = () => {
+    if (selectedIds.length === 0) return;
+    openMoveForActivities(selectedIds);
+  };
+
   const openCloneForActivity = (id: string) => {
     const a = items.find((x) => x.id === id);
     setCloneActivityId(id);
@@ -464,6 +488,7 @@ export default function Search() {
           q={q}
           statusCategories={statusCategories}
           activeFilterCount={activeFilterCount}
+          resultTotal={totalCount}
           onUpdate={updateUrl}
           onOpenFilters={() => setFiltersOpen(true)}
         />
@@ -645,6 +670,7 @@ export default function Search() {
             selectionCount={selectedIds.length}
             open={showActionsMenu}
             onOpenChange={setShowActionsMenu}
+            onMove={handleToolbarMove}
             onClone={handleToolbarClone}
             onArchive={() => setArchiveModalOpen(true)}
             cloneDisabled={selectedIds.length !== 1}
@@ -704,6 +730,7 @@ export default function Search() {
                   setArchiveRowId(id);
                   setArchiveModalOpen(true);
                 }}
+                onMoveClick={(id) => openMoveForActivities([id])}
                 onCloneClick={openCloneForActivity}
               />
             </div>
@@ -741,6 +768,7 @@ export default function Search() {
                 setArchiveRowId(id);
                 setArchiveModalOpen(true);
               }}
+              onMoveClick={(id) => openMoveForActivities([id])}
               onCloneClick={openCloneForActivity}
             />
           </div>
@@ -773,6 +801,24 @@ export default function Search() {
         defaultDescription={cloneDescription}
         onClose={() => setCloneActivityId(null)}
         onCloned={() => fetchItems(true)}
+      />
+
+      <ActivityMoveModal
+        open={moveActivityIds.length > 0}
+        activityIds={moveActivityIds}
+        hierarchy={moveHierarchy}
+        excludeWorkspaceIds={moveExcludeWorkspaceIds}
+        onClose={() => {
+          setMoveActivityIds([]);
+          setMoveHierarchy(null);
+          setMoveExcludeWorkspaceIds([]);
+        }}
+        onMoved={() => {
+          setSelectedIds([]);
+          appendFeedRef.current = false;
+          setFeedCursor(null);
+          fetchItems(true);
+        }}
       />
 
       <ConfirmDeleteModal

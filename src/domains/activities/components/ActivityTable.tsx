@@ -71,6 +71,7 @@ type ActivityTableProps = {
   onDrop: (e: React.DragEvent, targetActivityId: string) => void;
   onActivityClick: (activityId: string) => void;
   onExpandClick: (activityId: string) => void;
+  onMoveClick?: (activityId: string) => void;
   onCloneClick?: (activityId: string) => void;
   onArchiveClick?: (activityId: string) => void;
   onToggleTreeExpand?: (activityId: string) => void;
@@ -107,6 +108,7 @@ export default function ActivityTable({
   onDrop,
   onActivityClick,
   onExpandClick,
+  onMoveClick,
   onCloneClick,
   onArchiveClick,
   onToggleTreeExpand,
@@ -159,6 +161,7 @@ export default function ActivityTable({
         setOpenMenuForId(null);
         setMenuPos(null);
       }}
+      onMove={onMoveClick && openMenuForId ? () => onMoveClick(openMenuForId) : undefined}
       onClone={onCloneClick && openMenuForId ? () => onCloneClick(openMenuForId) : undefined}
       onArchive={onArchiveClick && openMenuForId ? () => onArchiveClick(openMenuForId) : undefined}
     />

@@ -31,6 +31,7 @@ type Props = {
   onSelectionChange?: (ids: string[]) => void;
   onRowClick?: (activityId: string) => void;
   onArchiveClick?: (activityId: string) => void;
+  onMoveClick?: (activityId: string) => void;
   onCloneClick?: (activityId: string) => void;
 };
 
@@ -63,6 +64,7 @@ export default function SearchTable({
   onSelectionChange,
   onRowClick,
   onArchiveClick,
+  onMoveClick,
   onCloneClick,
 }: Props) {
   const [openMenuForId, setOpenMenuForId] = useState<string | null>(null);
@@ -103,6 +105,11 @@ export default function SearchTable({
           setOpenMenuForId(null);
           setMenuPos(null);
         }}
+        onMove={
+          onMoveClick && openMenuForId
+            ? () => onMoveClick(openMenuForId)
+            : undefined
+        }
         onClone={
           onCloneClick && openMenuForId
             ? () => onCloneClick(openMenuForId)

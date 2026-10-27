@@ -10,6 +10,8 @@ type MobileActivityToolbarProps = {
   q: string;
   statusCategories: string;
   activeFilterCount: number;
+  /** Total matching activities for the current filters (NGB-065). */
+  resultTotal?: number | null;
   onUpdate: (updates: Partial<Record<keyof SearchUrlState, string | null>>) => void;
   onOpenFilters: () => void;
 };
@@ -25,6 +27,7 @@ export default function MobileActivityToolbar({
   q,
   statusCategories,
   activeFilterCount,
+  resultTotal = null,
   onUpdate,
   onOpenFilters,
 }: MobileActivityToolbarProps) {
@@ -69,6 +72,11 @@ export default function MobileActivityToolbar({
             </button>
           );
         })}
+        {typeof resultTotal === 'number' ? (
+          <span style={totalStyle} aria-label={`${resultTotal} results`}>
+            {resultTotal.toLocaleString()}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -134,7 +142,17 @@ const countStyle: CSSProperties = {
 
 const chipRowStyle: CSSProperties = {
   display: 'flex',
+  alignItems: 'center',
   gap: 8,
   overflowX: 'auto',
   paddingBottom: 2,
+};
+
+const totalStyle: CSSProperties = {
+  flexShrink: 0,
+  marginLeft: 4,
+  fontSize: 12,
+  fontWeight: 600,
+  color: '#98A2B3',
+  whiteSpace: 'nowrap',
 };

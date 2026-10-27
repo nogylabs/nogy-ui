@@ -8,17 +8,19 @@ type Props = {
   open: boolean;
   position: { top: number; left: number } | null;
   onClose: () => void;
+  onMove?: () => void;
   onClone?: () => void;
   onArchive?: () => void;
   cloneDisabled?: boolean;
   cloneDisabledTitle?: string;
 };
 
-/** Row ⋮ portal menu — shares items with toolbar Actions (NG-715-P9). */
+/** Row ⋮ portal menu — shares items with toolbar Actions (NG-715-P9 / NGB-065). */
 export default function ActivityRowKebabMenu({
   open,
   position,
   onClose,
+  onMove,
   onClone,
   onArchive,
   cloneDisabled = false,
@@ -32,6 +34,14 @@ export default function ActivityRowKebabMenu({
       onMouseDown={(e) => e.stopPropagation()}
     >
       <ActivityActionsMenuItems
+        onMove={
+          onMove
+            ? () => {
+                onClose();
+                onMove();
+              }
+            : undefined
+        }
         onClone={
           onClone
             ? () => {
