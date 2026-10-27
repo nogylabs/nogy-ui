@@ -33,7 +33,9 @@ import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
 import ActivityCloneModal from '../components/ActivityCloneModal';
+import ActivityMoveModal from '../components/ActivityMoveModal';
 import { showToast } from '../../../shared/components/toast';
+import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
@@ -126,7 +128,10 @@ export default function ActivitiesList() {
   const [filterUsers, setFilterUsers] = useState<UserSelectorOption[]>([]);
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<StatusTagOption[]>([]);
+  const [filterWorkspaces, setFilterWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const [workspaceName, setWorkspaceName] = useState('');
+  const [moveActivityIds, setMoveActivityIds] = useState<string[]>([]);
+  const [moveHierarchy, setMoveHierarchy] = useState<{ hasParent: boolean; childCount: number } | null>(null);
 
   const { q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, workspaceIds: filterWorkspaceIds } = filterUrl;
 
@@ -151,15 +156,26 @@ export default function ActivitiesList() {
       setOptionsLoading(true);
       try {
         const token = localStorage.getItem('token');
-        const { users, types, statuses } = await fetchBoardToolbarFilterOptions(baseApi, workspaceId, token);
+        const headers: HeadersInit | undefined = token ? { Authorization: `Bearer ${token}` } : undefined;
+        const [{ users, types, statuses }, optionsRes] = await Promise.all([
+          fetchBoardToolbarFilterOptions(baseApi, workspaceId, token),
+          fetch(`${baseApi}/api/search/options`, { credentials: 'include', headers }),
+        ]);
         setFilterUsers(users);
         setFilterTypes(types);
         setFilterStatuses(statuses);
+        if (optionsRes.ok) {
+          const data = (await optionsRes.json()) as { workspaces?: WorkspaceSelectorOption[] };
+          setFilterWorkspaces(Array.isArray(data.workspaces) ? data.workspaces : []);
+        } else {
+          setFilterWorkspaces([]);
+        }
       } catch (e) {
         console.error(e);
         setFilterUsers([]);
         setFilterTypes([]);
         setFilterStatuses([]);
+        setFilterWorkspaces([]);
         setWorkspaceName('');
       } finally {
         setOptionsLoading(false);
@@ -907,9 +923,25 @@ export default function ActivitiesList() {
     setCloneDescription(a?.description || '');
   };
 
+  const openMoveForActivities = (ids: string[]) => {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return;
+    const source = mergedActivities.filter((a) => unique.includes(a.id));
+    setMoveActivityIds(unique);
+    setMoveHierarchy({
+      hasParent: source.some((a) => Boolean(a.parent?.key || a.parent?.id || a.parentId)),
+      childCount: source.filter((a) => a.treeHasChildren).length,
+    });
+  };
+
   const handleToolbarClone = () => {
     if (selectedActivities.size !== 1) return;
     openCloneForActivity([...selectedActivities][0]);
+  };
+
+  const handleToolbarMove = () => {
+    if (selectedActivities.size === 0) return;
+    openMoveForActivities([...selectedActivities]);
   };
 
   const activeFilterCount = [assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories].filter(Boolean).length;
@@ -924,6 +956,7 @@ export default function ActivitiesList() {
     activityType: activity.activityType,
     priorityOption: activity.priorityOption,
     parent: activity.parent,
+    treeHasChildren: activity.treeHasChildren,
     workspace: workspaceId && workspaceName ? { id: workspaceId, name: workspaceName } : undefined,
     currentStatus: activity.currentStatus,
     assignee: activity.assignee,
@@ -937,6 +970,7 @@ export default function ActivitiesList() {
         q={q}
         statusCategories={statusCategories}
         activeFilterCount={activeFilterCount}
+        resultTotal={total}
         onUpdate={updateFilterUrl}
         onOpenFilters={() => setFiltersOpen(true)}
       />
@@ -1027,14 +1061,20 @@ export default function ActivitiesList() {
         workspaceId={workspaceId}
         values={{
           q,
-          workspaceIds: filterWorkspaceIds,
+          workspaceIds: filterWorkspaceIds || workspaceId || '',
           assigneeIds,
           reporterIds,
           typeKeys,
           statusKeys,
           statusCategories,
         }}
-        onApply={(draft) =>
+        onApply={(draft) => {
+          const nextWorkspaceId = (draft.workspaceIds || '').split(',')[0]?.trim() || '';
+          if (nextWorkspaceId && workspaceId && nextWorkspaceId !== workspaceId) {
+            setFiltersOpen(false);
+            navigate(`/workspaces/${nextWorkspaceId}/activities`);
+            return;
+          }
           updateFilterUrl({
             q: draft.q || null,
             workspaceIds: draft.workspaceIds || null,
@@ -1044,9 +1084,9 @@ export default function ActivitiesList() {
             statusKeys: draft.statusKeys || null,
             statusCategories: draft.statusCategories || null,
             cursor: null,
-          })
-        }
-        workspaces={[]}
+          });
+        }}
+        workspaces={filterWorkspaces}
         users={filterUsers}
         types={filterTypes}
         statuses={filterStatuses}
@@ -1128,6 +1168,7 @@ export default function ActivitiesList() {
             selectionCount={selectedActivities.size}
             open={showActionsMenu}
             onOpenChange={setShowActionsMenu}
+            onMove={handleToolbarMove}
             onClone={handleToolbarClone}
             onArchive={() => setBulkArchiveOpen(true)}
             cloneDisabled={selectedActivities.size !== 1}
@@ -1212,6 +1253,7 @@ export default function ActivitiesList() {
             setExpandedActivityId(id);
             setSelectedActivityId(id);
           }}
+          onMoveClick={(id) => openMoveForActivities([id])}
           onCloneClick={openCloneForActivity}
           onArchiveClick={(id) => setArchiveActivityId(id)}
           onToggleTreeExpand={toggleTreeExpand}
@@ -1276,6 +1318,21 @@ export default function ActivitiesList() {
         onCloned={async (data) => {
           await fetchActivities();
           if (data?.id) setHighlightedActivityId(data.id);
+        }}
+      />
+
+      <ActivityMoveModal
+        open={moveActivityIds.length > 0}
+        activityIds={moveActivityIds}
+        hierarchy={moveHierarchy}
+        excludeWorkspaceIds={workspaceId ? [workspaceId] : []}
+        onClose={() => {
+          setMoveActivityIds([]);
+          setMoveHierarchy(null);
+        }}
+        onMoved={async () => {
+          setSelectedActivities(new Set());
+          await fetchActivities();
         }}
       />
 

@@ -32,6 +32,7 @@ export type ActivityFiltersBarProps = {
 
 export default function ActivityFiltersBar({
   mode,
+  workspaceId,
   q,
   workspaceIds,
   assigneeIds,
@@ -78,20 +79,37 @@ export default function ActivityFiltersBar({
           />
         </div>
 
-        {mode === 'global' ? (
+        {mode === 'global' || presentation === 'sheet' ? (
           <div>
             <div style={filterLabelStyle}>Workspaces</div>
-            <WorkspaceSelector
-              workspaces={workspaces}
-              value={parseCsv(workspaceIds)}
-              onChange={(val) =>
-                onUpdate({ workspaceIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })
-              }
-              placeholder={optionsLoading ? 'Loading…' : 'All workspaces'}
-              multiple
-              allowClear
-              disabled={optionsLoading}
-            />
+            {mode === 'workspace' ? (
+              <WorkspaceSelector
+                workspaces={workspaces}
+                value={parseCsv(workspaceIds)[0] || workspaceId || null}
+                onChange={(val) =>
+                  onUpdate({ workspaceIds: typeof val === 'string' && val ? val : null, cursor: null })
+                }
+                placeholder={optionsLoading ? 'Loading…' : 'Change workspace'}
+                allowClear={false}
+                disabled={optionsLoading}
+                presentation={presentation === 'sheet' ? 'sheet' : 'dropdown'}
+                sheetTitle="Workspace"
+              />
+            ) : (
+              <WorkspaceSelector
+                workspaces={workspaces}
+                value={parseCsv(workspaceIds)}
+                onChange={(val) =>
+                  onUpdate({ workspaceIds: csv(Array.isArray(val) ? val : val ? [val] : []), cursor: null })
+                }
+                placeholder={optionsLoading ? 'Loading…' : 'All workspaces'}
+                multiple
+                allowClear
+                disabled={optionsLoading}
+                presentation={presentation === 'sheet' ? 'sheet' : 'dropdown'}
+                sheetTitle="Workspaces"
+              />
+            )}
           </div>
         ) : null}
 

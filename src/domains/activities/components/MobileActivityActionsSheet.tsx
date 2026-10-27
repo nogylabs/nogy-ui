@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, Copy, PenLine, UserRound } from 'lucide-react';
+import { Archive, Copy, FolderInput, PenLine, UserRound } from 'lucide-react';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import StatusLabel from '../../../shared/components/StatusLabel';
@@ -9,6 +9,7 @@ import { archiveActivities } from '../../workspaces/api/archive-api';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { showToast } from '../../../shared/components/toast';
 import ActivityCloneModal from './ActivityCloneModal';
+import ActivityMovePanel from './ActivityMovePanel';
 import { ARCHIVE_ITEM_COLOR, activityActionsMenuItemStyle } from './activity-actions-menu.constants';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
 
@@ -27,10 +28,11 @@ function apiBase(): string {
 
 export default function MobileActivityActionsSheet({ activity, users, onClose, onChanged }: Props) {
   const navigate = useNavigate();
-  const [layer, setLayer] = useState<'actions' | 'reassign'>('actions');
+  const [layer, setLayer] = useState<'actions' | 'reassign' | 'move'>('actions');
   const [statuses, setStatuses] = useState<ValidStatus[]>([]);
   const [explicitCount, setExplicitCount] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [moveStatusMenuOpen, setMoveStatusMenuOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const ignorePopRef = useRef(false);
@@ -50,7 +52,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
         ignorePopRef.current = false;
         return;
       }
-      if (layer === 'reassign') setLayer('actions');
+      if (layer === 'reassign' || layer === 'move') setLayer('actions');
       else onClose();
     };
     window.addEventListener('popstate', onPop);
@@ -154,9 +156,19 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
       <ResponsiveSheet
         open={open && !archiveOpen && !cloneOpen}
         placement="bottom"
-        title={layer === 'reassign' ? 'Reassign' : activity.key}
-        onClose={() => (layer === 'reassign' ? setLayer('actions') : closeSheet())}
-        zIndex={layer === 'reassign' ? 1100 : 1000}
+        title={layer === 'reassign' ? 'Reassign' : layer === 'move' ? 'Move' : activity.key}
+        onClose={() => {
+          if (layer === 'reassign' || layer === 'move') {
+            setMoveStatusMenuOpen(false);
+            setLayer('actions');
+            return;
+          }
+          closeSheet();
+        }}
+        zIndex={layer === 'reassign' || layer === 'move' ? 1100 : 1000}
+        maxHeight={
+          layer === 'move' ? (moveStatusMenuOpen ? '98vh' : '94vh') : undefined
+        }
       >
         {layer === 'actions' ? (
           <div style={panelStyle}>
@@ -196,6 +208,10 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
               </Fragment>
             ))}
             <div role="separator" aria-hidden style={separatorStyle} />
+            <button type="button" title="Move to another workspace" style={activityActionsMenuItemStyle} onClick={() => setLayer('move')}>
+              <FolderInput size={16} color="#667085" />
+              Move
+            </button>
             <button type="button" title="Clone activity" style={activityActionsMenuItemStyle} onClick={() => setCloneOpen(true)}>
               <Copy size={16} color="#667085" />
               Clone
@@ -205,7 +221,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
               <span style={{ color: ARCHIVE_ITEM_COLOR }}>Archive</span>
             </button>
           </div>
-        ) : (
+        ) : layer === 'reassign' ? (
           <UserSelectorMenu
             users={users}
             value={activity.assignee?.id ?? null}
@@ -213,6 +229,27 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
             disabled={busy}
             onChange={(value) => void reassign(typeof value === 'string' ? value : null)}
             style={assigneeMenuStyle}
+          />
+        ) : (
+          <ActivityMovePanel
+            activityIds={[activity.id]}
+            excludeWorkspaceIds={activity.workspace?.id ? [activity.workspace.id] : []}
+            hierarchy={{
+              hasParent: Boolean(activity.parent?.key || activity.parent?.id),
+              childCount: activity.treeHasChildren ? 1 : 0,
+            }}
+            presentation="sheet"
+            cancelLabel="Back"
+            onCancel={() => {
+              setMoveStatusMenuOpen(false);
+              setLayer('actions');
+            }}
+            onStatusMenuOpenChange={setMoveStatusMenuOpen}
+            onMoved={() => {
+              setMoveStatusMenuOpen(false);
+              onChanged();
+              closeSheet();
+            }}
           />
         )}
       </ResponsiveSheet>

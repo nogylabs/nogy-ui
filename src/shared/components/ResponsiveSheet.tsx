@@ -10,6 +10,8 @@ type ResponsiveSheetProps = {
   placement?: 'drawer' | 'full-height' | 'bottom';
   footer?: ReactNode;
   zIndex?: number;
+  /** Bottom sheet only — overrides default `85vh` (NGB-065 move step). */
+  maxHeight?: string | number;
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -32,6 +34,7 @@ export default function ResponsiveSheet({
   placement = 'full-height',
   footer,
   zIndex = 1000,
+  maxHeight,
 }: ResponsiveSheetProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -76,7 +79,7 @@ export default function ResponsiveSheet({
             right: 0,
             bottom: 0,
             width: '100%',
-            maxHeight: '85vh',
+            maxHeight: maxHeight ?? '85vh',
             paddingTop: 0,
             borderRadius: '16px 16px 0 0',
           }

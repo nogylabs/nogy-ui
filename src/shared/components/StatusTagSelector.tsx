@@ -18,6 +18,11 @@ type PropsSingle = {
   allowClear?: boolean;
   multiple?: false;
   maxResults?: number;
+  /** `inline` grows in-document (mobile Move sheet); `overlay` is absolute. */
+  menuLayout?: 'overlay' | 'inline';
+  /** Visible status rows when the menu is open (inline Move sheet targets 4). */
+  visibleMenuRows?: number;
+  onOpenChange?: (open: boolean) => void;
 };
 
 type PropsMulti = {
@@ -29,9 +34,14 @@ type PropsMulti = {
   allowClear?: boolean;
   multiple: true;
   maxResults?: number;
+  menuLayout?: 'overlay' | 'inline';
+  visibleMenuRows?: number;
+  onOpenChange?: (open: boolean) => void;
 };
 
 type Props = PropsSingle | PropsMulti;
+
+const STATUS_MENU_ROW_PX = 44;
 
 export default function StatusTagSelector({
   statuses,
@@ -42,10 +52,18 @@ export default function StatusTagSelector({
   allowClear = true,
   multiple = false,
   maxResults = 20,
+  menuLayout = 'overlay',
+  visibleMenuRows = 6,
+  onOpenChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  const setMenuOpen = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
 
   const selectedKeys = useMemo(() => (multiple ? (Array.isArray(value) ? value : []) : []), [multiple, value]);
   const selectedSingleKey = !multiple && typeof value === 'string' ? value : '';
@@ -64,7 +82,7 @@ export default function StatusTagSelector({
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
       if (!wrapperRef.current) return;
-      if (!wrapperRef.current.contains(event.target as Node)) setOpen(false);
+      if (!wrapperRef.current.contains(event.target as Node)) setMenuOpen(false);
     };
     document.addEventListener('mousedown', onOutsideClick);
     return () => document.removeEventListener('mousedown', onOutsideClick);
@@ -72,7 +90,7 @@ export default function StatusTagSelector({
 
   const setSingle = (statusKey: string | null) => {
     (onChange as PropsSingle['onChange'])(statusKey);
-    setOpen(false);
+    setMenuOpen(false);
     setQuery('');
   };
 
@@ -117,7 +135,7 @@ export default function StatusTagSelector({
         }}
         onClick={() => {
           if (disabled) return;
-          setOpen((v) => !v);
+          setMenuOpen(!open);
         }}
       >
         {!multiple ? (
@@ -152,7 +170,7 @@ export default function StatusTagSelector({
       </div>
 
       {open && !disabled && (
-        <div style={dropdownStyle}>
+        <div style={menuLayout === 'inline' ? inlineDropdownStyle : dropdownStyle}>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -160,7 +178,15 @@ export default function StatusTagSelector({
             style={searchStyle}
             autoFocus
           />
-          <div style={listStyle}>
+          <div
+            style={{
+              ...listStyle,
+              maxHeight:
+                menuLayout === 'inline'
+                  ? Math.max(STATUS_MENU_ROW_PX, visibleMenuRows * STATUS_MENU_ROW_PX)
+                  : listStyle.maxHeight,
+            }}
+          >
             {filtered.map((s) => {
               const selectedNow = multiple ? selectedKeys.includes(s.key) : s.key === selectedSingleKey;
               return (
@@ -248,6 +274,18 @@ const dropdownStyle: React.CSSProperties = {
   background: '#FFFFFF',
   boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
   zIndex: 50,
+};
+
+/** In-flow menu for constrained sheets (e.g. mobile Move) so ~4 rows stay on-screen. */
+const inlineDropdownStyle: React.CSSProperties = {
+  position: 'relative',
+  marginTop: 4,
+  width: '100%',
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  background: '#FFFFFF',
+  boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
+  zIndex: 1,
 };
 
 const searchStyle: React.CSSProperties = {
