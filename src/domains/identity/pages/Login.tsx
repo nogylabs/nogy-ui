@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
-import AuthPageLayout from '../components/auth/AuthPageLayout';
-import { authInput, authButton } from '../components/auth/AuthStyles';
+import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
+import { authFieldInput, authButton, authLink, authMutedLink } from '../components/auth/AuthStyles';
 import { authenticatedHomePath } from '../../../shared/lib/viewportBreakpoints';
 
 const passwordWrapper: React.CSSProperties = {
@@ -11,8 +11,8 @@ const passwordWrapper: React.CSSProperties = {
 };
 
 const passwordInp: React.CSSProperties = {
-  ...authInput,
-  paddingRight: 40, // Make room for eye icon
+  ...authFieldInput,
+  paddingRight: 44, // Make room for eye icon
 };
 
 const eyeButton: React.CSSProperties = {
@@ -77,7 +77,9 @@ export default function Login() {
 
   return (
     <AuthPageLayout
-      title="Login"
+      eyebrow="Welcome back"
+      title={(app) => `Sign in to ${app}`}
+      description="Enter your email and password to continue to your workspaces."
       error={error}
       as="form"
       onSubmit={onSubmit}
@@ -87,41 +89,44 @@ export default function Login() {
           justifyContent: 'space-between', 
           alignItems: 'center',
         }}>
-          <Link to="/forgot-password" style={{ color: '#667085', textDecoration: 'none' }}>
+          <Link to="/forgot-password" style={authMutedLink}>
             Forgot Password?
           </Link>
           <span>
-            No account? <Link to={registerHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Register</Link>
+            No account? <Link to={registerHref} style={authLink}>Register</Link>
           </span>
         </div>
       }
     >
-      <input 
-        value={email} 
-        onChange={e => setEmail(e.target.value)} 
-        placeholder="Email" 
-        type="email" 
-        style={authInput} 
-      />
-      
-      {/* Password input with visibility toggle - WordPress style */}
-      <div style={passwordWrapper}>
+      <AuthField label="Email" icon={Mail}>
         <input
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          placeholder="Password"
-          type={showPassword ? 'text' : 'password'}
-          style={passwordInp}
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          placeholder="Email"
+          type="email"
+          style={authFieldInput}
         />
-        <button
-          type="button"
-          onClick={() => setShowPassword(!showPassword)}
-          style={eyeButton}
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-        >
-          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
+      </AuthField>
+
+      <AuthField label="Password" icon={LockKeyhole}>
+        <div style={passwordWrapper}>
+          <input
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="Password"
+            type={showPassword ? 'text' : 'password'}
+            style={passwordInp}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            style={eyeButton}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+      </AuthField>
 
       <button type="submit" style={authButton}>Login</button>
     </AuthPageLayout>

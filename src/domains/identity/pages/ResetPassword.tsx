@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
-import AuthPageLayout from '../components/auth/AuthPageLayout';
-import { authInput, authButton, authButtonDisabled } from '../components/auth/AuthStyles';
+import { Eye, EyeOff, CheckCircle2, XCircle, LockKeyhole } from 'lucide-react';
+import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
+import {
+  authFieldInput,
+  authButton,
+  authButtonDisabled,
+  authLink,
+  authSuccessText,
+} from '../components/auth/AuthStyles';
 import PasswordValidator from '../components/auth/PasswordValidator';
 import { isPasswordValid } from '../lib/passwordRules';
 
@@ -120,7 +126,8 @@ export default function ResetPassword() {
   if (loading) {
     return (
       <AuthPageLayout
-        title="Validating Reset Link"
+        eyebrow="Account recovery"
+        title="Validating reset link"
         description="Please wait..."
       />
     );
@@ -129,15 +136,16 @@ export default function ResetPassword() {
   if (error && !token) {
     return (
       <AuthPageLayout
-        title="Invalid Reset Link"
+        eyebrow="Account recovery"
+        title="Invalid reset link"
         error={error}
         footerLinks={
           <div style={{ textAlign: 'center' }}>
-            <Link to="/forgot-password" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to="/forgot-password" style={authLink}>
               Request New Reset Link
             </Link>
             {' · '}
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Return to Login</Link>
+            <Link to="/login" style={authLink}>Return to Login</Link>
           </div>
         }
       />
@@ -147,14 +155,14 @@ export default function ResetPassword() {
   if (success) {
     return (
       <AuthPageLayout
-        title="Password Reset Successful"
+        eyebrow="All set"
+        title="Password updated"
         successContent={
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
+            <p style={authSuccessText}>
               Your password has been reset successfully. You will be redirected to the home page shortly.
             </p>
-            <Link to="/home" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Go to Home</Link>
+            <Link to="/home" style={authLink}>Go to Home</Link>
           </div>
         }
       />
@@ -167,8 +175,8 @@ export default function ResetPassword() {
   };
 
   const passwordInputStyle: React.CSSProperties = {
-    ...authInput,
-    paddingRight: 40,
+    ...authFieldInput,
+    paddingRight: 44,
     width: '100%',
   };
 
@@ -195,60 +203,65 @@ export default function ResetPassword() {
 
   return (
     <AuthPageLayout
-      title="Reset Password"
-      description={`Enter a new password for ${email}`}
+      eyebrow="Account recovery"
+      title="Choose a new password"
+      description={`Enter a new password for ${email}.`}
       error={error}
       as="form"
       onSubmit={onSubmit}
       footerLinks={
         <div style={{ textAlign: 'center' }}>
-          Remember your password? <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Login</Link>
+          Remember your password? <Link to="/login" style={authLink}>Login</Link>
         </div>
       }
     >
-      <div style={passwordWrapperStyle}>
-        <input
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          placeholder="New Password *"
-          type={showPassword ? 'text' : 'password'}
-          style={passwordInputStyle}
-          required
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword(!showPassword)}
-          style={eyeButtonStyle}
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-        >
-          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
-
-      <PasswordValidator password={password} />
-
-      <div>
+      <AuthField label="New Password" icon={LockKeyhole} required>
         <div style={passwordWrapperStyle}>
           <input
-            value={confirmPassword}
-            onChange={e => setConfirmPassword(e.target.value)}
-            placeholder="Confirm Password *"
-            type={showConfirmPassword ? 'text' : 'password'}
-            style={{
-              ...passwordInputStyle,
-              borderColor: passwordMismatch ? '#EF4444' : passwordsMatch ? '#10B981' : undefined,
-            }}
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="New Password *"
+            type={showPassword ? 'text' : 'password'}
+            style={passwordInputStyle}
             required
           />
           <button
             type="button"
-            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+            onClick={() => setShowPassword(!showPassword)}
             style={eyeButtonStyle}
-            aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
+      </AuthField>
+
+      <PasswordValidator password={password} />
+
+      <div>
+        <AuthField label="Confirm Password" icon={LockKeyhole} required>
+          <div style={passwordWrapperStyle}>
+            <input
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              placeholder="Confirm Password *"
+              type={showConfirmPassword ? 'text' : 'password'}
+              style={{
+                ...passwordInputStyle,
+                borderColor: passwordMismatch ? '#EF4444' : passwordsMatch ? '#10B981' : passwordInputStyle.borderColor,
+              }}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              style={eyeButtonStyle}
+              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+            >
+              {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </AuthField>
         {confirmPassword && (
           <div style={matchIndicatorContainerStyle}>
             {passwordsMatch ? (

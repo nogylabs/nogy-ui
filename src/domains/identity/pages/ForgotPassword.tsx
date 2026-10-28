@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import AuthPageLayout from '../components/auth/AuthPageLayout';
-import { authInput, authButton } from '../components/auth/AuthStyles';
+import { Mail } from 'lucide-react';
+import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
+import { authFieldInput, authButton, authLink, authSuccessText } from '../components/auth/AuthStyles';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -42,14 +43,14 @@ export default function ForgotPassword() {
   if (success) {
     return (
       <AuthPageLayout
-        title="Check Your Email"
+        eyebrow="Check your inbox"
+        title="Check your email"
         successContent={
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
+            <p style={authSuccessText}>
               We've sent password reset instructions to {email}. Please check your inbox and follow the link to reset your password.
             </p>
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Return to Login</Link>
+            <Link to="/login" style={authLink}>Return to Login</Link>
           </div>
         }
       />
@@ -58,25 +59,28 @@ export default function ForgotPassword() {
 
   return (
     <AuthPageLayout
-      title="Forgot Password"
-      description="Enter your email address and we'll send you instructions to reset your password."
+      eyebrow="Account recovery"
+      title="Reset your password"
+      description="Enter your email and we'll send you instructions to reset your password."
       error={error}
       as="form"
       onSubmit={onSubmit}
       footerLinks={
         <div style={{ textAlign: 'center' }}>
-          Remember your password? <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>Login</Link>
+          Remember your password? <Link to="/login" style={authLink}>Login</Link>
         </div>
       }
     >
-      <input 
-        value={email} 
-        onChange={e => setEmail(e.target.value)} 
-        placeholder="Email *" 
-        type="email" 
-        style={authInput} 
-        required
-      />
+      <AuthField label="Email" icon={Mail} required>
+        <input
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          placeholder="Email *"
+          type="email"
+          style={authFieldInput}
+          required
+        />
+      </AuthField>
 
       <button type="submit" style={authButton}>
         Send Reset Instructions

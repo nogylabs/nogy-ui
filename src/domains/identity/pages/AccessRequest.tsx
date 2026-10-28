@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import AuthPageLayout from '../components/auth/AuthPageLayout';
-import { authInput, authButton, authButtonDisabled } from '../components/auth/AuthStyles';
+import { Mail, MessageSquareText, UserRound } from 'lucide-react';
+import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
+import {
+  authFieldInput,
+  authButton,
+  authButtonDisabled,
+  authLink,
+  authSuccessText,
+} from '../components/auth/AuthStyles';
 
 function apiBase(): string {
   return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
@@ -70,7 +77,7 @@ export default function AccessRequest() {
 
   if (checking) {
     return (
-      <AuthPageLayout title="Request access">
+      <AuthPageLayout eyebrow="Join your team" title={(app) => `Request access to ${app}`}>
         <p style={{ color: '#667085', fontSize: 14, textAlign: 'center' }}>Loading…</p>
       </AuthPageLayout>
     );
@@ -79,14 +86,14 @@ export default function AccessRequest() {
   if (success) {
     return (
       <AuthPageLayout
+        eyebrow="Request sent"
         title="Request submitted"
         successContent={
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
+            <p style={authSuccessText}>
               Your access request has been submitted. We will notify you by email once it has been processed.
             </p>
-            <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to="/login" style={authLink}>
               Return to login
             </Link>
           </div>
@@ -97,47 +104,54 @@ export default function AccessRequest() {
 
   return (
     <AuthPageLayout
-      title="Request access"
-      description="Submit a request for access. An administrator must approve before you can sign in."
+      eyebrow="Join your team"
+      title={(app) => `Request access to ${app}`}
+      description="An administrator must approve your request before you can sign in."
       error={error}
       as="form"
       onSubmit={onSubmit}
       footerLinks={
         <div style={{ textAlign: 'center' }}>
           Have an account?{' '}
-          <Link to="/login" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+          <Link to="/login" style={authLink}>
             Login
           </Link>
           {' · '}
-          <Link to="/register" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+          <Link to="/register" style={authLink}>
             Register
           </Link>
         </div>
       }
     >
-      <input
-        value={fullName}
-        onChange={(e) => setFullName(e.target.value)}
-        placeholder="Full name (optional)"
-        type="text"
-        style={authInput}
-      />
-      <input
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email *"
-        type="email"
-        style={authInput}
-        required
-      />
-      <textarea
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="Reason for access *"
-        style={{ ...authInput, minHeight: 100, resize: 'vertical' }}
-        required
-        minLength={10}
-      />
+      <AuthField label="Full name (optional)" icon={UserRound}>
+        <input
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Full name (optional)"
+          type="text"
+          style={authFieldInput}
+        />
+      </AuthField>
+      <AuthField label="Email" icon={Mail} required>
+        <input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email *"
+          type="email"
+          style={authFieldInput}
+          required
+        />
+      </AuthField>
+      <AuthField label="Reason for access" icon={MessageSquareText} required multiline>
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Reason for access *"
+          style={{ ...authFieldInput, minHeight: 100, resize: 'vertical' }}
+          required
+          minLength={10}
+        />
+      </AuthField>
 
       <button type="submit" style={loading ? authButtonDisabled : authButton} disabled={loading}>
         {loading ? 'Submitting…' : 'Submit request'}
