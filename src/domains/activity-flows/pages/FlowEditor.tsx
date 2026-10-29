@@ -507,7 +507,7 @@ function FlowEditorInner() {
   if (!flow) return <div style={{ padding: 20 }}>Flow not found</div>;
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 56px)', background: '#fff' }}>
+    <div style={{ display: 'flex', height: '100%', minHeight: 0, background: '#fff' }}>
       {showPalette && (
         <FlowPalette
           statuses={statuses}

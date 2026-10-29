@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { Filter, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import {
   createFavorite,
@@ -113,12 +113,10 @@ export default function HomeBoards() {
     };
   }, [loadHubBoardsAndFavorites]);
 
-  const filtered = useMemo(() => {
+  const searchedBoards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    let list = boards;
-    if (tab !== 'ALL') list = list.filter((b) => b.type === tab);
-    if (!q) return list;
-    return list.filter((b) => {
+    if (!q) return boards;
+    return boards.filter((b) => {
       const inName = b.name.toLowerCase().includes(q);
       const ws = b.workspace;
       const inWs =
@@ -126,7 +124,24 @@ export default function HomeBoards() {
         (`${ws.name} ${ws.slug}`.toLowerCase().includes(q) || ws.slug.toLowerCase().includes(q));
       return inName || inWs;
     });
-  }, [boards, searchQuery, tab]);
+  }, [boards, searchQuery]);
+
+  const tabCounts = useMemo(() => {
+    const byType: Partial<Record<BoardTypeKey, number>> = {};
+    for (const b of searchedBoards) {
+      const key = b.type as BoardTypeKey;
+      byType[key] = (byType[key] ?? 0) + 1;
+    }
+    return {
+      ALL: searchedBoards.length,
+      byType,
+    };
+  }, [searchedBoards]);
+
+  const filtered = useMemo(() => {
+    if (tab === 'ALL') return searchedBoards;
+    return searchedBoards.filter((b) => b.type === tab);
+  }, [searchedBoards, tab]);
 
   const tabLabel =
     tab === 'ALL' ? 'boards' : `${BOARD_TYPE_CATALOG.find((e) => e.key === tab)?.name ?? tab} boards`;
@@ -244,17 +259,21 @@ export default function HomeBoards() {
               />
             </div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <ActionToggleButton text="All" icon={Filter} selected={tab === 'ALL'} onClick={() => setTab('ALL')} />
-            {BOARD_TYPE_CATALOG.map((entry) => (
-              <ActionToggleButton
-                key={entry.key}
-                text={entry.name}
-                icon={entry.icon}
-                selected={tab === entry.key}
-                onClick={() => setTab(entry.key)}
-              />
-            ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}>
+            <SegmentedTabs<BoardTypeKey | 'ALL'>
+              aria-label="Board types"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
+                ...BOARD_TYPE_CATALOG.map((entry) => ({
+                  value: entry.key as BoardTypeKey | 'ALL',
+                  label: entry.name,
+                  icon: entry.icon,
+                  count: tabCounts.byType[entry.key] ?? 0,
+                })),
+              ]}
+            />
           </div>
         </div>
       </div>

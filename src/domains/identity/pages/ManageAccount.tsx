@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
@@ -94,6 +94,9 @@ function directoryBadgeLabel(directoryType: string): string {
 
 export default function ManageAccount() {
   const navigate = useNavigate();
+  const { userId: routeUserId } = useParams<{ userId?: string }>();
+  /** NG-736 — `/account/:userId` is readonly public view (even when id is self). */
+  const readonlyView = Boolean(routeUserId);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [workspaceRows, setWorkspaceRows] = useState<AccountWorkspaceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,10 +112,38 @@ export default function ManageAccount() {
   const isMobile = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
 
   const fetchAccount = useCallback(async () => {
+    setLoading(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
       const headers: HeadersInit = { Authorization: `Bearer ${token}` };
+
+      if (routeUserId) {
+        const res = await fetch(`${base}/api/system/users/${encodeURIComponent(routeUserId)}/account`, {
+          headers,
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error('Failed to fetch user account');
+        const data = await res.json();
+        setProfile({
+          id: data.id,
+          email: data.email,
+          fullName: data.fullName,
+          timezone: data.timezone,
+          globalRole: data.globalRole,
+          emailVerified: data.emailVerified,
+          directoryType: data.directoryType,
+          isAccountEnabled: data.isAccountEnabled,
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt,
+          avatarFileId: data.avatarFileId,
+          avatarUrl: data.avatarUrl,
+          canDeleteAccount: false,
+        });
+        setWorkspaceRows(Array.isArray(data.workspaces) ? data.workspaces : []);
+        return;
+      }
+
       const [meRes, wsRes] = await Promise.all([
         fetch(`${base}/api/auth/me`, { headers, credentials: 'include' }),
         fetch(`${base}/api/auth/me/workspaces`, { headers, credentials: 'include' }),
@@ -135,7 +166,7 @@ export default function ManageAccount() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [routeUserId]);
 
   useEffect(() => {
     void fetchAccount();
@@ -431,20 +462,21 @@ export default function ManageAccount() {
           userId={profile.id}
           avatarFileId={profile.avatarFileId}
           timezone={profile.timezone || 'UTC'}
-          canDeleteAccount={Boolean(profile.canDeleteAccount)}
+          canDeleteAccount={!readonlyView && Boolean(profile.canDeleteAccount)}
           workspaceRows={workspaceRows}
+          readonlyView={readonlyView}
           onBack={() => {
             if (window.history.length > 1) navigate(-1);
-            else navigate('/home/search');
+            else navigate(readonlyView ? '/settings/users' : '/home/search');
           }}
-          onClose={() => navigate('/home/search')}
-          onEditName={() => openModal('name')}
-          onChangePhoto={() => openModal('avatar')}
-          onChangePassword={() => openModal('password')}
-          onEditTimezone={() => openModal('timezone')}
-          onDeleteAccount={() => setModal('delete-account')}
+          onClose={() => navigate(readonlyView ? '/settings/users' : '/home/search')}
+          onEditName={readonlyView ? undefined : () => openModal('name')}
+          onChangePhoto={readonlyView ? undefined : () => openModal('avatar')}
+          onChangePassword={readonlyView ? undefined : () => openModal('password')}
+          onEditTimezone={readonlyView ? undefined : () => openModal('timezone')}
+          onDeleteAccount={readonlyView ? undefined : () => setModal('delete-account')}
         />
-        {editors}
+        {readonlyView ? null : editors}
       </div>
     );
   }
@@ -453,8 +485,14 @@ export default function ManageAccount() {
     <div style={pageStyle}>
       <div style={{ padding: 0, maxWidth: 1180, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', marginBottom: 2 }}>Manage Account</div>
-          <div style={{ fontSize: 13, color: '#667085' }}>Identity, security, preferences, and workspace context.</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', marginBottom: 2 }}>
+            {readonlyView ? 'User account' : 'Manage Account'}
+          </div>
+          <div style={{ fontSize: 13, color: '#667085' }}>
+            {readonlyView
+              ? 'Public profile and workspace membership (read-only).'
+              : 'Identity, security, preferences, and workspace context.'}
+          </div>
         </div>
 
         <div
@@ -474,7 +512,7 @@ export default function ManageAccount() {
             lastLoginLabel={lastLogin}
             avatarSeedUserId={profile.id}
             avatarFileId={profile.avatarFileId}
-            onChangePhotoClick={() => openModal('avatar')}
+            onChangePhotoClick={readonlyView ? undefined : () => openModal('avatar')}
           />
 
           <main style={{ display: 'grid', gap: 18 }}>
@@ -482,11 +520,17 @@ export default function ManageAccount() {
               <div style={sectionHeaderStyle}>Account settings</div>
               <div style={{ padding: 16 }}>
                 <div style={sectionTitleStyle}>Identity</div>
-                <div style={sectionSubtitleStyle}>Sign-in name, email, and password</div>
+                <div style={sectionSubtitleStyle}>
+                  {readonlyView ? 'Display name and email' : 'Sign-in name, email, and password'}
+                </div>
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                    gridTemplateColumns: narrow
+                      ? '1fr'
+                      : readonlyView
+                        ? 'repeat(2, minmax(0, 1fr))'
+                        : 'repeat(3, minmax(0, 1fr))',
                     gap: 14,
                     marginTop: 4,
                   }}
@@ -495,25 +539,27 @@ export default function ManageAccount() {
                     title="Full name"
                     hint="Legal and display name"
                     value={profile.fullName?.trim() || '—'}
-                    onEdit={() => openModal('name')}
+                    onEdit={readonlyView ? undefined : () => openModal('name')}
                   />
                   <IdentityCard
                     title="Email address"
                     hint="Used to sign in and receive notifications"
                     value={profile.email}
                   />
-                  <IdentityCard
-                    title="Password"
-                    hint="Keep your account secure"
-                    value="••••••••••••"
-                    valueIsMasked
-                    action={
-                      <ActionButton text="Change password" color="black" onClick={() => openModal('password')} />
-                    }
-                  />
+                  {readonlyView ? null : (
+                    <IdentityCard
+                      title="Password"
+                      hint="Keep your account secure"
+                      value="••••••••••••"
+                      valueIsMasked
+                      action={
+                        <ActionButton text="Change password" color="black" onClick={() => openModal('password')} />
+                      }
+                    />
+                  )}
                 </div>
 
-                {profile.canDeleteAccount ? (
+                {!readonlyView && profile.canDeleteAccount ? (
                   <div
                     style={{
                       marginTop: 20,
@@ -537,7 +583,7 @@ export default function ManageAccount() {
               </div>
             </CardShell>
 
-            <PersonalAccessTokensSection />
+            {readonlyView ? null : <PersonalAccessTokensSection />}
 
             <CardShell style={{ padding: 16 }}>
               <div style={sectionTitleStyle}>Preferences</div>
@@ -554,7 +600,7 @@ export default function ManageAccount() {
                   title="Timezone"
                   hint="Used for displaying dates and times"
                   value={profile.timezone || 'UTC'}
-                  onEdit={() => openModal('timezone')}
+                  onEdit={readonlyView ? undefined : () => openModal('timezone')}
                 />
                 <PreferenceCard title="Language" hint="Coming soon" value="English (US)" disabled />
                 <PreferenceCard title="Theme" hint="Coming soon" value="System" disabled />
@@ -591,7 +637,7 @@ export default function ManageAccount() {
           </main>
         </div>
       </div>
-      {editors}
+      {readonlyView ? null : editors}
     </div>
   );
 }

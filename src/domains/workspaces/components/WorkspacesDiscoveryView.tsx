@@ -7,7 +7,7 @@ import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from './WorkspaceEntityCard';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import {
   fetchWorkspaceCreationPolicy,
   type WorkspaceCreationPolicy,
@@ -28,7 +28,13 @@ export type DiscoveryWorkspace = {
   updatedAt: string;
   visibility?: 'OPEN' | 'PRIVATE';
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
-  _count?: { activities: number; memberships: number; boards?: number };
+  _count?: {
+    activities: number;
+    memberships: number;
+    boards?: number;
+    wikiPages?: number;
+    whiteboards?: number;
+  };
 };
 
 export type WorkspacesDiscoveryViewProps = {
@@ -121,22 +127,30 @@ export default function WorkspacesDiscoveryView({
     })();
   }, []);
 
-  const filtered = useMemo(() => {
-    const typeFiltered = showTypeTabs
-      ? typeFilter === 'ALL'
-        ? workspaces
-        : workspaces.filter((w) => w.type === typeFilter)
-      : workspaces;
-    if (!searchQuery.trim()) return typeFiltered;
+  const searchedWorkspaces = useMemo(() => {
+    if (!searchQuery.trim()) return workspaces;
     const q = searchQuery.trim().toLowerCase();
-    return typeFiltered.filter((w) => {
-      return (
+    return workspaces.filter(
+      (w) =>
         w.name.toLowerCase().includes(q) ||
         w.slug.toLowerCase().includes(q) ||
-        (w.description || '').toLowerCase().includes(q)
-      );
-    });
-  }, [searchQuery, typeFilter, workspaces, showTypeTabs]);
+        (w.description || '').toLowerCase().includes(q),
+    );
+  }, [searchQuery, workspaces]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: searchedWorkspaces.length,
+      PORTFOLIO: searchedWorkspaces.filter((w) => w.type === 'PORTFOLIO').length,
+      DEVELOPMENT: searchedWorkspaces.filter((w) => w.type === 'DEVELOPMENT').length,
+    }),
+    [searchedWorkspaces],
+  );
+
+  const filtered = useMemo(() => {
+    if (!showTypeTabs || typeFilter === 'ALL') return searchedWorkspaces;
+    return searchedWorkspaces.filter((w) => w.type === typeFilter);
+  }, [searchedWorkspaces, showTypeTabs, typeFilter]);
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading workspaces...</div>;
@@ -240,19 +254,16 @@ export default function WorkspacesDiscoveryView({
           </div>
 
           {showTypeTabs ? (
-            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ActionToggleButton text="All" selected={typeFilter === 'ALL'} onClick={() => setTypeFilter('ALL')} />
-              <ActionToggleButton
-                text="Portfolio"
-                icon={FolderRoot}
-                selected={typeFilter === 'PORTFOLIO'}
-                onClick={() => setTypeFilter('PORTFOLIO')}
-              />
-              <ActionToggleButton
-                text="Development"
-                icon={FolderCode}
-                selected={typeFilter === 'DEVELOPMENT'}
-                onClick={() => setTypeFilter('DEVELOPMENT')}
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <SegmentedTabs<'ALL' | 'PORTFOLIO' | 'DEVELOPMENT'>
+                aria-label="Workspace types"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                items={[
+                  { value: 'ALL', label: 'All', count: tabCounts.ALL },
+                  { value: 'PORTFOLIO', label: 'Portfolio', icon: FolderRoot, count: tabCounts.PORTFOLIO },
+                  { value: 'DEVELOPMENT', label: 'Development', icon: FolderCode, count: tabCounts.DEVELOPMENT },
+                ]}
               />
             </div>
           ) : null}

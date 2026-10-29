@@ -4,9 +4,32 @@ import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
 import { deleteFavorite, listFavorites, type FavoriteListItem } from '../../../shared/lib/favoritesApi';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import BoardEntityCard from '../../boards/shared/components/BoardEntityCard';
 import WhiteboardEntityCard from '../../whiteboards/components/WhiteboardEntityCard';
+
+type FavoriteTypeFilter = 'ALL' | 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD' | 'WHITEBOARD';
+
+function favoriteMatchesSearch(i: FavoriteListItem, q: string): boolean {
+  if (!q) return true;
+  if (i.cardType === 'WORKSPACE') {
+    const w = i.card;
+    return `${w.name} ${w.slug || ''} ${w.description || ''}`.toLowerCase().includes(q);
+  }
+  if (i.cardType === 'SAVED_FILTER') {
+    const sf = i.card;
+    return `${sf.name} ${sf.description || ''}`.toLowerCase().includes(q);
+  }
+  if (i.cardType === 'BOARD') {
+    const b = i.card;
+    return `${b.name} ${b.type} ${b.workspace?.name || ''} ${b.workspace?.slug || ''}`.toLowerCase().includes(q);
+  }
+  if (i.cardType === 'WHITEBOARD') {
+    const wb = i.card;
+    return `${wb.title} ${wb.description || ''} ${wb.workspace?.name || ''} ${wb.workspace?.slug || ''}`.toLowerCase().includes(q);
+  }
+  return true;
+}
 
 export default function Favorites() {
   const navigate = useNavigate();
@@ -14,7 +37,7 @@ export default function Favorites() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<FavoriteListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD' | 'WHITEBOARD'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<FavoriteTypeFilter>('ALL');
 
   const refresh = async () => {
     const res = await listFavorites();
@@ -36,34 +59,26 @@ export default function Favorites() {
     })();
   }, []);
 
-  const filteredItems = useMemo(() => {
+  const searchedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return items.filter((i) => {
-      if (typeFilter !== 'ALL' && i.cardType !== typeFilter) return false;
-      if (!q) return true;
-      if (i.cardType === 'WORKSPACE') {
-        const w = i.card;
-        const hay = `${w.name} ${w.slug || ''} ${w.description || ''}`.toLowerCase();
-        return hay.includes(q);
-      }
-      if (i.cardType === 'SAVED_FILTER') {
-        const sf = i.card;
-        const hay = `${sf.name} ${sf.description || ''}`.toLowerCase();
-        return hay.includes(q);
-      }
-      if (i.cardType === 'BOARD') {
-        const b = i.card;
-        const hay = `${b.name} ${b.type} ${b.workspace?.name || ''} ${b.workspace?.slug || ''}`.toLowerCase();
-        return hay.includes(q);
-      }
-      if (i.cardType === 'WHITEBOARD') {
-        const wb = i.card;
-        const hay = `${wb.title} ${wb.description || ''} ${wb.workspace?.name || ''} ${wb.workspace?.slug || ''}`.toLowerCase();
-        return hay.includes(q);
-      }
-      return true;
-    });
-  }, [items, searchQuery, typeFilter]);
+    return items.filter((i) => favoriteMatchesSearch(i, q));
+  }, [items, searchQuery]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: searchedItems.length,
+      WORKSPACE: searchedItems.filter((i) => i.cardType === 'WORKSPACE').length,
+      SAVED_FILTER: searchedItems.filter((i) => i.cardType === 'SAVED_FILTER').length,
+      BOARD: searchedItems.filter((i) => i.cardType === 'BOARD').length,
+      WHITEBOARD: searchedItems.filter((i) => i.cardType === 'WHITEBOARD').length,
+    }),
+    [searchedItems],
+  );
+
+  const filteredItems = useMemo(() => {
+    if (typeFilter === 'ALL') return searchedItems;
+    return searchedItems.filter((i) => i.cardType === typeFilter);
+  }, [searchedItems, typeFilter]);
 
   const workspaces = useMemo(
     () => filteredItems.filter((i) => i.cardType === 'WORKSPACE'),
@@ -146,31 +161,18 @@ export default function Favorites() {
             />
           </div>
 
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ActionToggleButton text="All" icon={Filter} selected={typeFilter === 'ALL'} onClick={() => setTypeFilter('ALL')} />
-            <ActionToggleButton
-              text="Workspaces"
-              icon={FolderCode}
-              selected={typeFilter === 'WORKSPACE'}
-              onClick={() => setTypeFilter('WORKSPACE')}
-            />
-            <ActionToggleButton
-              text="Saved views"
-              icon={FolderRoot}
-              selected={typeFilter === 'SAVED_FILTER'}
-              onClick={() => setTypeFilter('SAVED_FILTER')}
-            />
-            <ActionToggleButton
-              text="Boards"
-              icon={PanelsTopLeft}
-              selected={typeFilter === 'BOARD'}
-              onClick={() => setTypeFilter('BOARD')}
-            />
-            <ActionToggleButton
-              text="Whiteboards"
-              icon={Presentation}
-              selected={typeFilter === 'WHITEBOARD'}
-              onClick={() => setTypeFilter('WHITEBOARD')}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <SegmentedTabs<FavoriteTypeFilter>
+              aria-label="Favorite types"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
+                { value: 'WORKSPACE', label: 'Workspaces', icon: FolderCode, count: tabCounts.WORKSPACE },
+                { value: 'SAVED_FILTER', label: 'Saved views', icon: FolderRoot, count: tabCounts.SAVED_FILTER },
+                { value: 'BOARD', label: 'Boards', icon: PanelsTopLeft, count: tabCounts.BOARD },
+                { value: 'WHITEBOARD', label: 'Whiteboards', icon: Presentation, count: tabCounts.WHITEBOARD },
+              ]}
             />
           </div>
         </div>

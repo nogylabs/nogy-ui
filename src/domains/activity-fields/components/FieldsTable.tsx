@@ -1,9 +1,27 @@
 import { Pencil, Settings, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import type { FieldDefinition } from './FieldFormModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import {
+  settingsCellStyle as cellStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
+
+export interface FieldsTableSelection {
+  headerCheckboxRef: React.RefObject<HTMLInputElement | null>;
+  allSelectableSelected: boolean;
+  toggleSelectAll: (checked: boolean) => void;
+  selectedIds: Set<string>;
+  toggleSelect: (id: string) => void;
+  isSelectable: (field: FieldDefinition) => boolean;
+}
 
 export interface FieldsTableProps {
   fields: FieldDefinition[];
+  selection: FieldsTableSelection;
   onEdit: (field: FieldDefinition) => void;
   onDelete: (field: FieldDefinition) => void;
   onDeactivate: (field: FieldDefinition) => void;
@@ -13,6 +31,7 @@ export interface FieldsTableProps {
 
 export default function FieldsTable({
   fields,
+  selection,
   onEdit,
   onDelete,
   onDeactivate,
@@ -25,54 +44,98 @@ export default function FieldsTable({
     <div style={tableContainerStyle}>
       <table style={tableStyle}>
         <thead>
-          <tr style={theadRowStyle}>
-            <th style={thStyle}>Name</th>
-            <th style={thStyle}>Key</th>
-            <th style={thStyle}>Type</th>
-            <th style={thStyle}>UI Hint</th>
-            <th style={{ ...thStyle, width: 100, textAlign: 'center' }}>System?</th>
-            <th style={{ ...thStyle, width: 120 }}>Updated</th>
-            <th style={{ ...thStyle, width: 180, textAlign: 'right' }}>Actions</th>
+          <tr style={headerRowStyle}>
+            <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+              <input
+                ref={selection.headerCheckboxRef}
+                type="checkbox"
+                checked={selection.allSelectableSelected}
+                onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                style={{ cursor: 'pointer' }}
+                aria-label="Select all fields"
+              />
+            </th>
+            <th style={headerCellStyle}>Name</th>
+            <th style={headerCellStyle}>Key</th>
+            <th style={headerCellStyle}>Type</th>
+            <th style={headerCellStyle}>UI Hint</th>
+            <th style={{ ...headerCellStyle, width: 100, textAlign: 'center' }}>System?</th>
+            <th style={{ ...headerCellStyle, width: 120 }}>Updated</th>
+            <th style={{ ...headerCellStyle, width: 180, textAlign: 'right' }}>Actions</th>
           </tr>
         </thead>
         <tbody>
           {fields.map((field) => {
             const isActive = isFieldActive(field);
             const hasOptions = ['SINGLE_SELECT', 'MULTI_SELECT'].includes(field.type);
+            const isSelected = selection.selectedIds.has(field.id);
+            const canSelect = selection.isSelectable(field);
+            const canDelete = !field.isSystem && !(field._count && field._count.values > 0);
 
             return (
-              <tr key={field.id} style={tbodyRowStyle}>
-                <td style={tdStyle}>
+              <tr key={field.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
+                <td
+                  style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    disabled={!canSelect}
+                    onChange={() => selection.toggleSelect(field.id)}
+                    style={{ cursor: canSelect ? 'pointer' : 'not-allowed' }}
+                    aria-label={`Select ${field.name}`}
+                  />
+                </td>
+                <td style={cellStyle}>
                   <div style={{ fontWeight: 500, color: '#111827', opacity: isActive ? 1 : 0.5 }}>
                     {field.name}
-                    {!isActive && <span style={{ fontSize: 12, color: '#F59E0B', marginLeft: 8 }}>(Inactive)</span>}
+                    {!isActive && (
+                      <span style={{ fontSize: 12, color: '#F59E0B', marginLeft: 8 }}>(Inactive)</span>
+                    )}
                   </div>
                 </td>
-                <td style={tdStyle}>
-                  <code style={{ fontSize: 12, color: '#667085', background: '#F9FAFB', padding: '2px 6px', borderRadius: 4 }}>{field.key}</code>
+                <td style={cellStyle}>
+                  <code
+                    style={{
+                      fontSize: 12,
+                      color: '#667085',
+                      background: '#F9FAFB',
+                      padding: '2px 6px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    {field.key}
+                  </code>
                 </td>
-                <td style={tdStyle}>
+                <td style={cellStyle}>
                   <span style={{ fontSize: 13, color: '#344054' }}>
                     {field.key === 'PARENT' ? 'PARENT_SINGLE' : field.type}
                   </span>
                 </td>
-                <td style={tdStyle}>
+                <td style={cellStyle}>
                   <span style={{ fontSize: 13, color: '#667085' }}>{field.uiHint}</span>
                 </td>
-                <td style={{ ...tdStyle, textAlign: 'center' }}>
+                <td style={{ ...cellStyle, textAlign: 'center' }}>
                   {field.isSystem ? (
                     <span style={{ fontSize: 12, color: '#10B981', fontWeight: 500 }}>✓ System</span>
                   ) : (
                     <span style={{ fontSize: 12, color: '#667085' }}>Custom</span>
                   )}
                 </td>
-                <td style={tdStyle}>
-                  <div style={{ fontSize: 13, color: '#667085' }}>{new Date(field.updatedAt).toLocaleDateString()}</div>
+                <td style={cellStyle}>
+                  <div style={{ fontSize: 13, color: '#667085' }}>
+                    {new Date(field.updatedAt).toLocaleDateString()}
+                  </div>
                 </td>
-                <td style={{ ...tdStyle, textAlign: 'right' }}>
+                <td style={{ ...cellStyle, textAlign: 'right' }}>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                     {hasOptions && (
-                      <ActionIconButton icon={Settings} onClick={() => onManageOptions(field)} title="Manage Options" />
+                      <ActionIconButton
+                        icon={Settings}
+                        onClick={() => onManageOptions(field)}
+                        title="Manage Options"
+                      />
                     )}
                     {!field.isSystem && (
                       <ActionIconButton icon={Pencil} onClick={() => onEdit(field)} title="Edit" />
@@ -80,11 +143,26 @@ export default function FieldsTable({
                     {!field.isSystem && (
                       <>
                         {isActive ? (
-                          <ActionIconButton icon={ToggleRight} onClick={() => onDeactivate(field)} title="Deactivate" color="#10B981" />
+                          <ActionIconButton
+                            icon={ToggleRight}
+                            onClick={() => onDeactivate(field)}
+                            title="Deactivate"
+                            color="#10B981"
+                          />
                         ) : (
-                          <ActionIconButton icon={ToggleLeft} onClick={() => onActivate(field.id)} title="Activate" />
+                          <ActionIconButton
+                            icon={ToggleLeft}
+                            onClick={() => onActivate(field.id)}
+                            title="Activate"
+                          />
                         )}
-                        <ActionIconButton icon={Trash2} onClick={() => onDelete(field)} title="Delete" color="#B42318" disabled={!!(field._count && field._count.values > 0)} />
+                        <ActionIconButton
+                          icon={Trash2}
+                          onClick={() => onDelete(field)}
+                          title="Delete"
+                          color="#B42318"
+                          disabled={!canDelete}
+                        />
                       </>
                     )}
                   </div>
@@ -97,10 +175,3 @@ export default function FieldsTable({
     </div>
   );
 }
-
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflow: 'hidden' };
-const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse' };
-const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
-const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
-const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };

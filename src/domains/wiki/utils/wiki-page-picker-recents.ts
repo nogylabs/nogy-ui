@@ -1,20 +1,11 @@
 import { readGlobalSearchRecentItems } from '../../search/hooks/useGlobalSearchRecent';
-import { fetchWikiTree, type WikiTreeNode } from '../api/wiki-api';
+import {
+  fetchWikiSearchFeed,
+  knowledgeSearchParams,
+} from '../../search/api/knowledge-search-api';
 import type { WikiPagePickerItem } from '../components/WikiPagePickerModal';
 
 const RECENT_LIMIT = 5;
-
-export function flattenWikiTree(nodes: WikiTreeNode[]): WikiTreeNode[] {
-  const out: WikiTreeNode[] = [];
-  const walk = (list: WikiTreeNode[]) => {
-    for (const node of list) {
-      out.push(node);
-      if (node.children.length > 0) walk(node.children);
-    }
-  };
-  walk(nodes);
-  return out;
-}
 
 function mergeUniqueItems(
   primary: WikiPagePickerItem[],
@@ -31,7 +22,7 @@ function mergeUniqueItems(
   return out;
 }
 
-/** Top 5 wiki pages in the current workspace: personal recents first, then recently updated in-tree. */
+/** Top 5 wiki pages: personal recents first, then workspace search feed (no full tree). */
 export async function loadWikiPagePickerRecents(
   workspaceId: string,
   validPageIds: Set<string>,
@@ -53,27 +44,30 @@ export async function loadWikiPagePickerRecents(
       subtitle: 'Recently viewed',
     }));
 
-  const tree = await fetchWikiTree(workspaceId);
-  if (signal?.aborted) return personal.slice(0, RECENT_LIMIT);
+  const abort = signal ?? new AbortController().signal;
+  let system: WikiPagePickerItem[] = [];
+  try {
+    const feed = await fetchWikiSearchFeed(
+      knowledgeSearchParams({
+        q: '',
+        workspaceId,
+        sort: 'updatedAt:desc',
+        cursor: null,
+      }),
+      abort,
+    );
+    system = feed.items
+      .filter((item) => isInWorkspace(item.pageId))
+      .slice(0, RECENT_LIMIT)
+      .map((item) => ({
+        pageId: item.pageId,
+        title: item.title,
+        workspaceName: item.workspace.name || 'Current workspace',
+        subtitle: 'Recently updated',
+      }));
+  } catch {
+    system = [];
+  }
 
-  const inTreeIds = new Set(flattenWikiTree(tree).map((page) => page.id));
-  const allowedIds =
-    validPageIds.size > 0
-      ? new Set([...validPageIds].filter((id) => inTreeIds.has(id)))
-      : inTreeIds;
-
-  const system = flattenWikiTree(tree)
-    .filter((page) => allowedIds.has(page.id))
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    .map((page) => ({
-      pageId: page.id,
-      title: page.title,
-      workspaceName: 'Current workspace',
-      subtitle: page.slug,
-    }));
-
-  return mergeUniqueItems(
-    personal.filter((item) => allowedIds.has(item.pageId)),
-    system,
-  );
+  return mergeUniqueItems(personal, system);
 }

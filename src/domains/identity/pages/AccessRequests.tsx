@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { CheckCircle, Filter, XCircle, Clock, Timer } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle, Clock, Filter, Search, Timer, XCircle } from 'lucide-react';
 import AccessRequestDetailModal from '../components/AccessRequestDetailModal';
 import AccessRequestsTable from '../components/AccessRequestsTable';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
 
 type AccessRequest = {
   id: string;
@@ -23,10 +25,13 @@ type AccessRequest = {
   } | null;
 };
 
+type StatusTab = 'ALL' | 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED';
+
 export default function AccessRequests() {
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusTab>('PENDING');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedRequest, setSelectedRequest] = useState<AccessRequest | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [decisionNotes, setDecisionNotes] = useState('');
@@ -35,19 +40,15 @@ export default function AccessRequests() {
   const [deleteRequest, setDeleteRequest] = useState<AccessRequest | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ tone: 'success' | 'denied'; message: string } | null>(null);
 
-  useEffect(() => {
-    fetchRequests();
-  }, [statusFilter]);
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     try {
       setLoading(true);
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const url = statusFilter === 'ALL' 
-        ? `${base}/api/access-requests/admin`
-        : `${base}/api/access-requests/admin?status=${statusFilter}`;
       const token = localStorage.getItem('token');
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      // Load all statuses once so SegmentedTabs can show accurate counts (NGB-083).
+      const response = await fetch(`${base}/api/access-requests/admin`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await response.json();
       setRequests(data.requests || []);
     } catch (error) {
@@ -56,7 +57,41 @@ export default function AccessRequests() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void fetchRequests();
+  }, [fetchRequests]);
+
+  const searchedRequests = useMemo(() => {
+    if (!searchQuery.trim()) return requests;
+    const q = searchQuery.trim().toLowerCase();
+    return requests.filter((r) => {
+      const email = (r.email || '').toLowerCase();
+      const name = (r.fullName || '').toLowerCase();
+      const reason = (r.reason || '').toLowerCase();
+      const status = (r.status || '').toLowerCase();
+      return email.includes(q) || name.includes(q) || reason.includes(q) || status.includes(q);
+    });
+  }, [requests, searchQuery]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: searchedRequests.length,
+      PENDING: searchedRequests.filter((r) => r.status === 'PENDING').length,
+      APPROVED: searchedRequests.filter((r) => r.status === 'APPROVED').length,
+      DENIED: searchedRequests.filter((r) => r.status === 'DENIED').length,
+      EXPIRED: searchedRequests.filter((r) => r.status === 'EXPIRED').length,
+    }),
+    [searchedRequests],
+  );
+
+  const filteredRequests = useMemo(() => {
+    if (statusFilter === 'ALL') return searchedRequests;
+    return searchedRequests.filter((r) => r.status === statusFilter);
+  }, [searchedRequests, statusFilter]);
+
+  const pager = useClientTablePage(filteredRequests);
 
   const handleApprove = (request: AccessRequest) => {
     setSelectedRequest(request);
@@ -146,7 +181,9 @@ export default function AccessRequests() {
     }
   };
 
-  const filteredRequests = requests;
+  if (loading) {
+    return <div style={{ padding: 20 }}>Loading access requests...</div>;
+  }
 
   return (
     <div>
@@ -166,58 +203,65 @@ export default function AccessRequests() {
           {actionFeedback.message}
         </div>
       ) : null}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 24,
-          flexWrap: 'wrap',
-          gap: 12,
-        }}
-      >
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Access Requests</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <ActionToggleButton
-            text="All"
-            icon={Filter}
-            selected={statusFilter === 'ALL'}
-            onClick={() => setStatusFilter('ALL')}
-          />
-          <ActionToggleButton
-            text="Pending"
-            icon={Clock}
-            selected={statusFilter === 'PENDING'}
-            onClick={() => setStatusFilter('PENDING')}
-          />
-          <ActionToggleButton
-            text="Approved"
-            icon={CheckCircle}
-            selected={statusFilter === 'APPROVED'}
-            onClick={() => setStatusFilter('APPROVED')}
-          />
-          <ActionToggleButton
-            text="Denied"
-            icon={XCircle}
-            selected={statusFilter === 'DENIED'}
-            onClick={() => setStatusFilter('DENIED')}
-          />
-          <ActionToggleButton
-            text="Expired"
-            icon={Timer}
-            selected={statusFilter === 'EXPIRED'}
-            onClick={() => setStatusFilter('EXPIRED')}
-          />
-        </div>
       </div>
 
-      {loading ? (
-        <div style={loadingStyle}>Loading...</div>
-      ) : filteredRequests.length === 0 ? (
-        <div style={emptyStyle}>No access requests found</div>
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Review people who requested access to this NoGira instance. Approve to invite them, deny with an optional note,
+        or delete stale requests.
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 520 }}>
+          <Search
+            size={16}
+            style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
+          />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by email, name, or reason..."
+            style={searchInputStyle}
+          />
+        </div>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          leading={
+            <SegmentedTabs<StatusTab>
+              aria-label="Access request status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
+                { value: 'PENDING', label: 'Pending', icon: Clock, count: tabCounts.PENDING },
+                { value: 'APPROVED', label: 'Approved', icon: CheckCircle, count: tabCounts.APPROVED },
+                { value: 'DENIED', label: 'Denied', icon: XCircle, count: tabCounts.DENIED },
+                { value: 'EXPIRED', label: 'Expired', icon: Timer, count: tabCounts.EXPIRED },
+              ]}
+            />
+          }
+        />
+      </div>
+
+      {filteredRequests.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          No access requests in this view. Try another tab or clear the search filter.
+        </div>
       ) : (
         <AccessRequestsTable
-          requests={filteredRequests}
+          requests={pager.pageItems}
           actionLoading={actionLoading}
           onApprove={handleApprove}
           onDeny={handleDeny}
@@ -276,17 +320,11 @@ export default function AccessRequests() {
   );
 }
 
-const loadingStyle: React.CSSProperties = {
-  padding: 40,
-  textAlign: 'center',
-  color: '#6b7280',
-};
-
-const emptyStyle: React.CSSProperties = {
-  padding: 40,
-  textAlign: 'center',
-  color: '#6b7280',
-  background: 'white',
+const searchInputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '10px 12px 10px 36px',
+  border: '1px solid #EAECF0',
   borderRadius: 8,
-  border: '1px solid #e5e7eb',
+  fontSize: 14,
+  outline: 'none',
 };

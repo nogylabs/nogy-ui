@@ -6,8 +6,8 @@ import { useCursorInfiniteFeed } from '../../../shared/hooks/useCursorInfiniteFe
 import { showToast } from '../../../shared/components/toast';
 import MobileActivityCreateFab from '../../activities/components/MobileActivityCreateFab';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
-import { createWikiPage, fetchWikiTree } from '../api/wiki-api';
-import { findWikiHomePage } from '../utils/wiki-tree';
+import { createWikiPage, fetchWikiBranch } from '../api/wiki-api';
+import { WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import '../styles/wiki-shell.css';
 import { fetchWikiSearchFeed, knowledgeSearchParams, type WikiSearchFeedItem } from '../../search/api/knowledge-search-api';
@@ -82,8 +82,8 @@ export default function MobileWikiFeedPage() {
     if (!targetWorkspaceId || creating) return;
     setCreating(true);
     try {
-      const tree = await fetchWikiTree(targetWorkspaceId);
-      const home = findWikiHomePage(tree);
+      const root = await fetchWikiBranch(targetWorkspaceId, { parentId: 'root', limit: 50 });
+      const home = root.items.find((item) => item.title === WIKI_HOME_TITLE);
       const created = await createWikiPage({
         workspaceId: targetWorkspaceId,
         parentPageId: home?.id ?? null,

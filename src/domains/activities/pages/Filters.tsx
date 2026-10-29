@@ -13,7 +13,7 @@ import {
 } from '../../../shared/lib/savedFiltersApi';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 
 export default function Filters() {
   const navigate = useNavigate();
@@ -157,14 +157,16 @@ export default function Filters() {
             />
           </div>
 
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ActionToggleButton text="All" icon={Filter} selected={scope === 'ALL'} onClick={() => setScope('ALL')} />
-            <ActionToggleButton text="My views" icon={User} selected={scope === 'OWNED'} onClick={() => setScope('OWNED')} />
-            <ActionToggleButton
-              text="Shared with me"
-              icon={Users}
-              selected={scope === 'SHARED_WITH_ME'}
-              onClick={() => setScope('SHARED_WITH_ME')}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <SegmentedTabs<'ALL' | 'OWNED' | 'SHARED_WITH_ME'>
+              aria-label="Saved view scope"
+              value={scope}
+              onChange={setScope}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: allUsers.length },
+                { value: 'OWNED', label: 'My views', icon: User, count: owned.length },
+                { value: 'SHARED_WITH_ME', label: 'Shared with me', icon: Users, count: sharedWithMe.length },
+              ]}
             />
           </div>
         </div>

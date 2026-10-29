@@ -14,35 +14,47 @@ import WikiChangeParentModal from '../components/WikiChangeParentModal';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import WikiEmptyState from '../components/WikiEmptyState';
 import { useWikiTreeExpansion } from '../hooks/useWikiTreeExpansion';
+import { useWikiNavigation } from '../hooks/useWikiNavigation';
 import {
   changeWikiPageParent,
   createWikiPage,
   deleteWikiPage,
   duplicateWikiPage,
   fetchWikiPage,
-  fetchWikiTree,
   isWikiRestrictedAccess,
   reorderWikiPages,
   updateWikiPage,
   type WikiPage,
   type WikiRestrictedAccess,
-  type WikiTreeNode,
 } from '../api/wiki-api';
 import {
   buildWikiBreadcrumbs,
-  findFirstTreePageId,
   findWikiTreeNode,
   isWikiHomeNode,
 } from '../utils/wiki-tree';
 import type { WikiTreeMovePlan } from '../lib/wiki-tree-dnd';
 import { usePreferences } from '../../../shared/lib/usePreferences';
 import '../styles/wiki-shell.css';
+import type { WikiTreeNode } from '../api/wiki-api';
 
 type Caps = {
   canViewWiki?: boolean;
   canEditWiki?: boolean;
   canManageWiki?: boolean;
 };
+
+/** Parent id if found in loaded tree; `null` = root child; `undefined` = not loaded. */
+function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | undefined {
+  const walk = (list: WikiTreeNode[], parent: string | null): string | null | undefined => {
+    for (const node of list) {
+      if (node.id === targetId) return parent;
+      const hit = walk(node.children, node.id);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
+  };
+  return walk(nodes, null);
+}
 
 export default function WorkspaceWikiPage() {
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
@@ -59,12 +71,21 @@ function DesktopWorkspaceWikiPage() {
   const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
-  const [tree, setTree] = useState<WikiTreeNode[]>([]);
+  const {
+    tree,
+    loading: navLoading,
+    error: navError,
+    ancestorPathIds,
+    ensureChildrenLoaded,
+    invalidateAffectedParents,
+    applyOptimisticTreeMove,
+    firstRootId,
+  } = useWikiNavigation(workspaceId, pageId);
   const [page, setPage] = useState<WikiPage | null>(null);
   const [restrictedPage, setRestrictedPage] = useState<WikiRestrictedAccess | null>(null);
   const [caps, setCaps] = useState<Caps>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createParentId, setCreateParentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
@@ -76,11 +97,16 @@ function DesktopWorkspaceWikiPage() {
   } | null>(null);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
   const treeCollapsedTouchedRef = useRef(false);
+  const redirectedToRootRef = useRef(false);
+
+  const loading = navLoading || pageLoading;
+  const error = navError || pageError;
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
 
   useEffect(() => {
     treeCollapsedTouchedRef.current = false;
+    redirectedToRootRef.current = false;
   }, [workspaceId]);
 
   useEffect(() => {
@@ -132,13 +158,6 @@ function DesktopWorkspaceWikiPage() {
     if (res.ok) setCaps(await res.json());
   }, [workspaceId]);
 
-  const loadTree = useCallback(async () => {
-    if (!workspaceId) return [] as WikiTreeNode[];
-    const t = await fetchWikiTree(workspaceId);
-    setTree(t);
-    return t;
-  }, [workspaceId]);
-
   const loadPage = useCallback(async (id: string) => {
     const result = await fetchWikiPage(id);
     if (isWikiRestrictedAccess(result)) {
@@ -159,32 +178,36 @@ function DesktopWorkspaceWikiPage() {
     [workspaceId, navigate]
   );
 
-  const refresh = useCallback(async () => {
+  useEffect(() => {
     if (!workspaceId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      await loadCaps();
-      const t = await loadTree();
-      if (pageId) {
-        await loadPage(pageId);
-      } else {
-        setPage(null);
-        const first = findFirstTreePageId(t);
-        if (first) {
-          navigate(`/workspaces/${workspaceId}/wiki/${first}`, { replace: true });
+    let cancelled = false;
+    (async () => {
+      setPageLoading(true);
+      setPageError(null);
+      try {
+        await loadCaps();
+        if (cancelled) return;
+        if (pageId) {
+          await loadPage(pageId);
+        } else {
+          setPage(null);
         }
+      } catch (e: unknown) {
+        if (!cancelled) setPageError((e as Error)?.message || 'Failed to load wiki');
+      } finally {
+        if (!cancelled) setPageLoading(false);
       }
-    } catch (e: unknown) {
-      setError((e as Error)?.message || 'Failed to load wiki');
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId, pageId, loadCaps, loadTree, loadPage, navigate]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, pageId, loadCaps, loadPage]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
+    redirectedToRootRef.current = true;
+    navigate(`/workspaces/${workspaceId}/wiki/${firstRootId}`, { replace: true });
+  }, [pageId, navLoading, firstRootId, workspaceId, navigate]);
 
   const openCreate = (parentPageId: string | null) => {
     setCreateParentId(parentPageId);
@@ -201,7 +224,7 @@ function DesktopWorkspaceWikiPage() {
         contentMarkdown: '',
       });
       setCreateOpen(false);
-      await loadTree();
+      await invalidateAffectedParents([createParentId]);
       goToPage(created.id);
     } catch (e: unknown) {
       showToast({ variant: 'red', message: (e as Error)?.message || 'Create failed' });
@@ -210,8 +233,9 @@ function DesktopWorkspaceWikiPage() {
 
   const handleDuplicate = async (id: string) => {
     try {
+      const parent = findParentId(tree, id);
       const created = await duplicateWikiPage(id);
-      await loadTree();
+      await invalidateAffectedParents([parent === undefined ? null : parent]);
       goToPage(created.id);
     } catch (e: unknown) {
       showToast({ variant: 'red', message: (e as Error)?.message || 'Duplicate failed' });
@@ -225,19 +249,57 @@ function DesktopWorkspaceWikiPage() {
   const requestChangeParent = useCallback(
     (targetPageId: string) => {
       const node = findWikiTreeNode(tree, targetPageId);
-      if (!node || isWikiHomeNode(node)) return;
-      setChangeParentTarget({
-        pageId: node.id,
-        title: node.title,
-        versionNumber: node.versionNumber,
-      });
+      if (node) {
+        if (isWikiHomeNode(node)) return;
+        setChangeParentTarget({
+          pageId: node.id,
+          title: node.title,
+          versionNumber: node.versionNumber,
+        });
+        return;
+      }
+      if (page && page.id === targetPageId && !isWikiHomeNode(page)) {
+        setChangeParentTarget({
+          pageId: page.id,
+          title: page.title,
+          versionNumber: page.versionNumber,
+        });
+      }
     },
-    [tree]
+    [tree, page]
   );
 
   const handleWikiTreeMove = useCallback(
     async (plan: WikiTreeMovePlan) => {
       if (!workspaceId) return;
+      const parentsToInvalidate: Array<string | null> = [];
+      const movedPageId = plan.reparent?.pageId ?? plan.reorder[0]?.id;
+      const treeOldParent =
+        movedPageId !== undefined ? findParentId(tree, movedPageId) : undefined;
+      if (treeOldParent !== undefined) parentsToInvalidate.push(treeOldParent);
+
+      const toParentId =
+        plan.reparent?.parentPageId ??
+        plan.reorder.find((r) => r.id === movedPageId)?.parentPageId ??
+        treeOldParent ??
+        null;
+      parentsToInvalidate.push(toParentId);
+
+      const orderedSiblingIds =
+        plan.reorder.length > 0
+          ? [...plan.reorder].sort((a, b) => a.sortOrder - b.sortOrder).map((r) => r.id)
+          : undefined;
+
+      // NGB-074: move the node in local tree first — no full-branch refetch.
+      if (movedPageId) {
+        applyOptimisticTreeMove({
+          pageId: movedPageId,
+          fromParentId: treeOldParent,
+          toParentId,
+          orderedSiblingIds,
+        });
+      }
+
       try {
         let parentChanged = false;
         if (plan.reparent) {
@@ -250,27 +312,28 @@ function DesktopWorkspaceWikiPage() {
         if (plan.reorder.length > 0) {
           await reorderWikiPages(workspaceId, plan.reorder);
         }
-        await loadTree();
-        if (pageId && plan.reorder.some((item) => item.id === pageId)) {
+        if (pageId && (plan.reparent?.pageId === pageId || plan.reorder.some((item) => item.id === pageId))) {
           await loadPage(pageId);
         }
         if (parentChanged) {
           showToast({ variant: 'blue', message: 'Wiki page parent changed', icon: { name: 'BookOpen' } });
         }
       } catch (e: unknown) {
+        await invalidateAffectedParents(parentsToInvalidate);
         showToast({ variant: 'red', message: (e as Error)?.message || 'Move failed' });
       }
     },
-    [workspaceId, loadTree, loadPage, pageId]
+    [workspaceId, tree, applyOptimisticTreeMove, invalidateAffectedParents, loadPage, pageId]
   );
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      const parentId = findParentId(tree, deleteTarget.id);
       await deleteWikiPage(deleteTarget.id);
       setDeleteTarget(null);
-      await loadTree();
+      await invalidateAffectedParents([parentId === undefined ? null : parentId]);
       if (pageId === deleteTarget.id && workspaceId) {
         navigate(`/workspaces/${workspaceId}/wiki`);
         setPage(null);
@@ -291,11 +354,30 @@ function DesktopWorkspaceWikiPage() {
     if (!page) return;
     const updated = await updateWikiPage(page.id, payload);
     setPage(updated);
-    await loadTree();
+    await invalidateAffectedParents([page.parentPageId]);
   };
 
-  const crumbs = pageId ? buildWikiBreadcrumbs(tree, pageId) : [];
-  const { isExpanded, toggleExpanded } = useWikiTreeExpansion(workspaceId ?? '', tree, pageId);
+  const crumbsFromTree = pageId ? buildWikiBreadcrumbs(tree, pageId) : [];
+  const crumbs =
+    crumbsFromTree.length > 0
+      ? crumbsFromTree
+      : ancestorPathIds.length > 0 && page
+        ? [
+            ...ancestorPathIds.slice(0, -1).map((id) => {
+              const n = findWikiTreeNode(tree, id);
+              return { id, title: n?.title ?? '…' };
+            }),
+            { id: page.id, title: page.title },
+          ]
+        : [];
+
+  const { isExpanded, toggleExpanded } = useWikiTreeExpansion(workspaceId ?? '', tree, pageId, {
+    lazy: true,
+    ancestorPathIds,
+    onExpandRequest: (id) => {
+      void ensureChildrenLoaded(id);
+    },
+  });
 
   if (!workspaceId) {
     return <p>Select a workspace.</p>;
@@ -420,12 +502,16 @@ function DesktopWorkspaceWikiPage() {
           tree={tree}
           onClose={() => setChangeParentTarget(null)}
           onConfirm={async (parentPageId) => {
+            const oldParent = findParentId(tree, changeParentTarget.pageId);
             await changeWikiPageParent(changeParentTarget.pageId, {
               lastKnownVersionNumber: changeParentTarget.versionNumber,
               parentPageId,
             });
             setChangeParentTarget(null);
-            await loadTree();
+            await invalidateAffectedParents([
+              oldParent === undefined ? null : oldParent,
+              parentPageId,
+            ]);
             if (pageId === changeParentTarget.pageId) {
               await loadPage(changeParentTarget.pageId);
             }

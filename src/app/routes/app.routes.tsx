@@ -136,6 +136,7 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
           <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account" element={<ManageAccount />} />
+          <Route path="/account/:userId" element={<ManageAccount />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
         </Route>
       </Route>

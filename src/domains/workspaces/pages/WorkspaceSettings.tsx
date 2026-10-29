@@ -7,7 +7,7 @@ import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPane
 import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
 import WorkspaceNotificationMatrix from '../components/notification-matrix/WorkspaceNotificationMatrix';
 import WorkspacePriorityDefaults from '../components/priority-defaults/WorkspacePriorityDefaults';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ActionButton from '../../../shared/components/ActionButton';
 const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications', 'defaults']);
 type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications' | 'defaults';
@@ -208,31 +208,19 @@ export default function WorkspaceSettings() {
             guest access for signed-in users.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <ActionToggleButton
-            text="Access"
-            selected={activeTab === 'access'}
-            onClick={() => setSearchParams({ tab: 'access' }, { replace: true })}
-          />
-          <ActionToggleButton
-            text="Permissions"
-            selected={activeTab === 'permissions'}
-            onClick={() => setSearchParams({ tab: 'permissions' }, { replace: true })}
-          />
-          <ActionToggleButton
-            text="Schemes"
-            selected={activeTab === 'schemes'}
-            onClick={() => setSearchParams({ tab: 'schemes' }, { replace: true })}
-          />
-          <ActionToggleButton
-            text="Notifications"
-            selected={activeTab === 'notifications'}
-            onClick={() => setSearchParams({ tab: 'notifications' }, { replace: true })}
-          />
-          <ActionToggleButton
-            text="Defaults"
-            selected={activeTab === 'defaults'}
-            onClick={() => setSearchParams({ tab: 'defaults' }, { replace: true })}
+        <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>
+          <SegmentedTabs<SettingsTab>
+            aria-label="Workspace settings"
+            value={activeTab}
+            onChange={(tab) => setSearchParams({ tab }, { replace: true })}
+            showIcons={false}
+            items={[
+              { value: 'access', label: 'Access' },
+              { value: 'permissions', label: 'Permissions' },
+              { value: 'schemes', label: 'Schemes' },
+              { value: 'notifications', label: 'Notifications' },
+              { value: 'defaults', label: 'Defaults' },
+            ]}
           />
         </div>
       </div>

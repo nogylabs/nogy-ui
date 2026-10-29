@@ -19,9 +19,23 @@ function readWikiTreePrefs(
   };
 }
 
-export function useWikiTreeExpansion(workspaceId: string, tree: WikiTreeNode[], selectedPageId?: string) {
+export function useWikiTreeExpansion(
+  workspaceId: string,
+  tree: WikiTreeNode[],
+  selectedPageId?: string,
+  options?: {
+    /** When true, do not prune expansion prefs merely because a page is not loaded yet. */
+    lazy?: boolean;
+    /** Explicit ancestor path (root→…→selected) from the ancestors API. */
+    ancestorPathIds?: string[];
+    onExpandRequest?: (pageId: string) => void;
+  }
+) {
   const { preferences, setNamespace } = usePreferences();
   const validIds = useMemo(() => collectAllPageIds(tree), [tree]);
+  const lazy = Boolean(options?.lazy);
+  const ancestorPathIds = options?.ancestorPathIds;
+  const onExpandRequest = options?.onExpandRequest;
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   // After the first manual toggle, local state is authoritative; preference
   // snapshot echoes must not rebuild the set (they re-expanded collapsed nodes).
@@ -42,22 +56,30 @@ export function useWikiTreeExpansion(workspaceId: string, tree: WikiTreeNode[], 
   useEffect(() => {
     if (userTouchedRef.current) return;
     const saved = readWikiTreePrefs(preferences, workspaceId);
-    const next = new Set(pruneExpandedIds(saved.expanded, validIds));
+    // Lazy nav: absence from a partially loaded tree is not deletion.
+    const next = new Set(lazy ? saved.expanded : pruneExpandedIds(saved.expanded, validIds));
     for (const root of tree) next.add(root.id);
-    if (selectedPageId) {
-      for (const id of pathToPageIds(tree, selectedPageId)) next.add(id);
-      lastAutoExpandedPageRef.current = selectedPageId;
-    }
-    const collapsed = new Set(pruneExpandedIds(saved.collapsed, validIds));
+    const path =
+      ancestorPathIds && ancestorPathIds.length > 0
+        ? ancestorPathIds
+        : selectedPageId
+          ? pathToPageIds(tree, selectedPageId)
+          : [];
+    for (const id of path) next.add(id);
+    if (selectedPageId) lastAutoExpandedPageRef.current = selectedPageId;
+    const collapsed = new Set(lazy ? saved.collapsed : pruneExpandedIds(saved.collapsed, validIds));
     for (const id of collapsed) next.delete(id);
     collapsedIdsRef.current = collapsed;
     setExpandedIds(next);
-  }, [workspaceId, tree, selectedPageId, preferences, validIds]);
+  }, [workspaceId, tree, selectedPageId, preferences, validIds, lazy, ancestorPathIds]);
 
   // Reveal the page path when the user navigates, even after manual toggles.
   useEffect(() => {
     if (!selectedPageId || lastAutoExpandedPageRef.current === selectedPageId) return;
-    const path = pathToPageIds(tree, selectedPageId);
+    const path =
+      ancestorPathIds && ancestorPathIds.length > 0
+        ? ancestorPathIds
+        : pathToPageIds(tree, selectedPageId);
     if (path.length === 0) return;
     lastAutoExpandedPageRef.current = selectedPageId;
     if (!userTouchedRef.current) return;
@@ -67,7 +89,7 @@ export function useWikiTreeExpansion(workspaceId: string, tree: WikiTreeNode[], 
       for (const id of path) next.add(id);
       return next;
     });
-  }, [selectedPageId, tree]);
+  }, [selectedPageId, tree, ancestorPathIds]);
 
   const persist = useCallback(
     async (expanded: Set<string>, collapsed: Set<string>) => {
@@ -102,12 +124,13 @@ export function useWikiTreeExpansion(workspaceId: string, tree: WikiTreeNode[], 
         } else {
           next.add(pageId);
           collapsed.delete(pageId);
+          onExpandRequest?.(pageId);
         }
         void persist(next, collapsed);
         return next;
       });
     },
-    [persist]
+    [persist, onExpandRequest]
   );
 
   return { isExpanded, toggleExpanded };

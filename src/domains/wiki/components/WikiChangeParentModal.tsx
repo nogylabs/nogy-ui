@@ -1,12 +1,9 @@
-import { useMemo, useState } from 'react';
-import type { WikiTreeNode } from '../api/wiki-api';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  collectAllPageIds,
-  collectWikiDescendantIds,
-  findWikiHomePage,
-  findWikiTreeNode,
-  WIKI_HOME_TITLE,
-} from '../utils/wiki-tree';
+  fetchWikiBranch,
+  type WikiTreeNode,
+} from '../api/wiki-api';
+import { WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import WikiPagePickerModal, { type WikiPagePickerItem } from './WikiPagePickerModal';
 
 type Props = {
@@ -14,41 +11,55 @@ type Props = {
   workspaceId: string;
   pageId: string;
   pageTitle: string;
+  /** Loaded navigation tree (partial under lazy nav). Used only as a soft exclude hint. */
   tree: WikiTreeNode[];
   onClose: () => void;
   onConfirm: (newParentId: string) => Promise<void>;
 };
 
+/** Search-driven change-parent; server cycle checks remain authoritative (NG-734-P17). */
 export default function WikiChangeParentModal({
   open,
   workspaceId,
   pageId,
   pageTitle,
-  tree,
+  tree: _tree,
   onClose,
   onConfirm,
 }: Props) {
   const [submitting, setSubmitting] = useState(false);
+  const [homePinned, setHomePinned] = useState<WikiPagePickerItem[]>([]);
 
-  const excluded = useMemo(() => {
-    const node = findWikiTreeNode(tree, pageId);
-    return node ? collectWikiDescendantIds(node) : new Set([pageId]);
-  }, [tree, pageId]);
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const root = await fetchWikiBranch(workspaceId, { parentId: 'root', limit: 50 });
+        if (cancelled) return;
+        const home = root.items.find((item) => item.title === WIKI_HOME_TITLE);
+        if (!home || home.id === pageId) {
+          setHomePinned([]);
+          return;
+        }
+        setHomePinned([
+          {
+            pageId: home.id,
+            title: WIKI_HOME_TITLE,
+            workspaceName: 'Current workspace',
+            subtitle: 'Move under workspace root',
+          },
+        ]);
+      } catch {
+        if (!cancelled) setHomePinned([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, workspaceId, pageId]);
 
-  const validPageIds = useMemo(() => collectAllPageIds(tree), [tree]);
-
-  const pinnedItems = useMemo((): WikiPagePickerItem[] => {
-    const wikiHome = findWikiHomePage(tree);
-    if (!wikiHome || excluded.has(wikiHome.id)) return [];
-    return [
-      {
-        pageId: wikiHome.id,
-        title: WIKI_HOME_TITLE,
-        workspaceName: 'Current workspace',
-        subtitle: 'Move under workspace root',
-      },
-    ];
-  }, [excluded, tree]);
+  const excluded = useMemo(() => new Set([pageId]), [pageId]);
 
   return (
     <WikiPagePickerModal
@@ -58,8 +69,7 @@ export default function WikiChangeParentModal({
       workspaceId={workspaceId}
       confirmLabel="Change parent"
       excludePageIds={excluded}
-      validPageIds={validPageIds}
-      pinnedItems={pinnedItems}
+      pinnedItems={homePinned}
       submitting={submitting}
       onClose={onClose}
       onConfirm={async (newParentId) => {

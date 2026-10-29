@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Archive, ChevronLeft, ChevronRight, RotateCcw, Search, Trash2 } from 'lucide-react';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
@@ -206,10 +206,21 @@ export default function WorkspaceArchive() {
             }}
           />
         </div>
-        <ActionToggleButton text="All" selected={tab === 'all'} onClick={() => setTab('all')} />
-        <ActionToggleButton text="Activities" selected={tab === 'activities'} onClick={() => setTab('activities')} />
-        <ActionToggleButton text="Wiki pages" selected={tab === 'wiki-pages'} onClick={() => setTab('wiki-pages')} />
-        <ActionToggleButton text="Whiteboards" selected={tab === 'whiteboards'} onClick={() => setTab('whiteboards')} />
+        <SegmentedTabs<ArchiveTab>
+          aria-label="Archive types"
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setOffset(0);
+          }}
+          showIcons={false}
+          items={[
+            { value: 'all', label: 'All' },
+            { value: 'activities', label: 'Activities' },
+            { value: 'wiki-pages', label: 'Wiki pages' },
+            { value: 'whiteboards', label: 'Whiteboards' },
+          ]}
+        />
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>

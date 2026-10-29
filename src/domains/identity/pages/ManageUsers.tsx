@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Edit, Trash2, Plus, ShieldCheck, Search, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Archive, Edit, Filter, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { showToast } from '../../../shared/components/toast';
 import { userOriginLabel } from '../lib/user-origin-labels';
@@ -77,6 +80,12 @@ export default function ManageUsers() {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [restoreLoading, setRestoreLoading] = useState(false);
   const [anonymizeLoading, setAnonymizeLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   const sessionUser = getCurrentUser();
 
@@ -99,20 +108,22 @@ export default function ManageUsers() {
     setLoading(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const lc = lifecycleTab.toLowerCase();
-      const response = await fetch(`${base}/api/system/users?lifecycle=${lc}`, {
+      // Load all lifecycles once so SegmentedTabs can show accurate counts (NG-738).
+      const response = await fetch(`${base}/api/system/users?lifecycle=all`, {
         credentials: 'include',
         headers: authHeaders(),
       });
       const data = await response.json();
       setUsers(Array.isArray(data) ? data : []);
+      setSelectedIds(new Set());
+      setActionsOpen(false);
     } catch (error) {
       console.error('Failed to fetch users:', error);
       setUsers([]);
     } finally {
       setLoading(false);
     }
-  }, [lifecycleTab]);
+  }, []);
 
   useEffect(() => {
     void fetchPolicy();
@@ -122,7 +133,7 @@ export default function ManageUsers() {
     void fetchUsers();
   }, [fetchUsers]);
 
-  const filtered = useMemo(() => {
+  const searchedUsers = useMemo(() => {
     if (!searchQuery.trim()) return users;
     const q = searchQuery.trim().toLowerCase();
     return users.filter((u) => {
@@ -132,6 +143,67 @@ export default function ManageUsers() {
       return email.includes(q) || name.includes(q) || origin.includes(q);
     });
   }, [searchQuery, users]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: searchedUsers.length,
+      ACTIVE: searchedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE').length,
+      ARCHIVED: searchedUsers.filter((u) => u.lifecycleStatus === 'ARCHIVED').length,
+    }),
+    [searchedUsers],
+  );
+
+  const filtered = useMemo(() => {
+    if (lifecycleTab === 'ALL') return searchedUsers;
+    if (lifecycleTab === 'ACTIVE') {
+      return searchedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE');
+    }
+    return searchedUsers.filter((u) => u.lifecycleStatus === 'ARCHIVED');
+  }, [lifecycleTab, searchedUsers]);
+
+  const pager = useClientTablePage(filtered);
+
+  const selectableFiltered = useMemo(
+    () => filtered.filter((u) => u.id !== sessionUser?.id && u.lifecycleStatus !== 'ANONYMIZED'),
+    [filtered, sessionUser?.id],
+  );
+
+  const allSelectableSelected =
+    selectableFiltered.length > 0 && selectableFiltered.every((u) => selectedIds.has(u.id));
+  const someSelectableSelected = selectableFiltered.some((u) => selectedIds.has(u.id));
+
+  useEffect(() => {
+    const el = headerCheckboxRef.current;
+    if (el) el.indeterminate = someSelectableSelected && !allSelectableSelected;
+  }, [someSelectableSelected, allSelectableSelected]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (!checked) {
+      setSelectedIds(new Set());
+      return;
+    }
+    setSelectedIds(new Set(selectableFiltered.map((u) => u.id)));
+  };
+
+  const selectedUsers = useMemo(
+    () => filtered.filter((u) => selectedIds.has(u.id)),
+    [filtered, selectedIds],
+  );
+
+  const canBulkArchive =
+    policy.allowUserArchiving && selectedUsers.some((u) => u.lifecycleStatus === 'ACTIVE');
+  const canBulkDelete =
+    policy.allowUserAnonymization &&
+    selectedUsers.some((u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED');
 
   const handleAnonymizeClick = (user: User) => {
     setAnonymizeUser(user);
@@ -232,6 +304,85 @@ export default function ManageUsers() {
     }
   };
 
+  const handleBulkArchive = async () => {
+    const targets = selectedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE');
+    if (targets.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      let ok = 0;
+      let fail = 0;
+      for (const u of targets) {
+        const res = await fetch(`${base}/api/system/users/${u.id}/archive`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: authHeaders(),
+        });
+        if (res.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 user archived' : `${ok} users archived`,
+          icon: { name: 'Archive' },
+        });
+      }
+      if (fail > 0) {
+        showToast({ variant: 'red', message: `${fail} archive request(s) failed` });
+      }
+      setBulkArchiveOpen(false);
+      await fetchUsers();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    const targets = selectedUsers.filter(
+      (u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED',
+    );
+    if (targets.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      let ok = 0;
+      let fail = 0;
+      for (const u of targets) {
+        const res = await fetch(`${base}/api/system/users/${u.id}/anonymize`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: authHeaders(),
+        });
+        if (res.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 user deleted' : `${ok} users deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) {
+        showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      }
+      setBulkDeleteOpen(false);
+      await fetchUsers();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const bulkArchiveCount = selectedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE').length;
+  const bulkDeleteCount = selectedUsers.filter(
+    (u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED',
+  ).length;
+
   if (loading) {
     return <div style={{ padding: 20 }}>Loading users...</div>;
   }
@@ -239,10 +390,7 @@ export default function ManageUsers() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>Manage Users</h2>
-          <p style={{ color: '#667085', fontSize: 14 }}>Directory: <strong>Local</strong></p>
-        </div>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Manage Users</h2>
         <button style={createBtnStyle} onClick={() => setAddUserModalOpen(true)}>
           <Plus size={16} />
           Add User
@@ -267,15 +415,64 @@ export default function ManageUsers() {
             style={searchInputStyle}
           />
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <ActionToggleButton text="All" selected={lifecycleTab === 'ALL'} onClick={() => setLifecycleTab('ALL')} />
-          <ActionToggleButton text="Active" selected={lifecycleTab === 'ACTIVE'} onClick={() => setLifecycleTab('ACTIVE')} />
-          <ActionToggleButton
-            text="Archived"
-            selected={lifecycleTab === 'ARCHIVED'}
-            onClick={() => setLifecycleTab('ARCHIVED')}
-          />
-        </div>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selectedIds.size}
+          actionsOpen={actionsOpen}
+          onActionsOpenChange={setActionsOpen}
+          menuActions={[
+            ...(policy.allowUserArchiving
+              ? [
+                  {
+                    key: 'archive',
+                    label: 'Archive',
+                    icon: 'archive' as const,
+                    tone: 'danger' as const,
+                    disabled: !canBulkArchive,
+                    onClick: () => setBulkArchiveOpen(true),
+                  },
+                ]
+              : []),
+            ...(policy.allowUserAnonymization
+              ? [
+                  {
+                    key: 'delete',
+                    label: 'Delete',
+                    icon: 'delete' as const,
+                    tone: 'danger' as const,
+                    disabled: !canBulkDelete,
+                    onClick: () => setBulkDeleteOpen(true),
+                  },
+                ]
+              : []),
+          ]}
+          leading={
+            <SegmentedTabs<LifecycleTab>
+              aria-label="User lifecycle"
+              value={lifecycleTab}
+              onChange={(next) => {
+                setLifecycleTab(next);
+                setSelectedIds(new Set());
+                setActionsOpen(false);
+              }}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
+                { value: 'ACTIVE', label: 'Active', icon: UserCheck, count: tabCounts.ACTIVE },
+                { value: 'ARCHIVED', label: 'Archived', icon: Archive, count: tabCounts.ARCHIVED },
+              ]}
+            />
+          }
+        />
       </div>
 
       {filtered.length === 0 ? (
@@ -287,27 +484,74 @@ export default function ManageUsers() {
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={headerCheckboxRef}
+                    type="checkbox"
+                    checked={allSelectableSelected}
+                    onChange={(e) => toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all users"
+                  />
+                </th>
                 <th style={headerCellStyle}>Full name</th>
                 <th style={headerCellStyle}>Email</th>
                 <th style={headerCellStyle}>Role</th>
                 <th style={headerCellStyle}>Status</th>
                 <th style={headerCellStyle}>Source</th>
+                <th style={headerCellStyle}>Directory</th>
                 <th style={headerCellStyle}>Created</th>
                 <th style={{ ...headerCellStyle, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((user) => {
+              {pager.pageItems.map((user) => {
                 const isSelf = sessionUser?.id === user.id;
                 const archived = user.lifecycleStatus === 'ARCHIVED';
                 const anonymized = user.lifecycleStatus === 'ANONYMIZED';
                 const status = lifecycleStatusLabel(user);
                 const rowDimmed = archived || anonymized;
+                const isSelected = selectedIds.has(user.id);
+                const canSelect = !isSelf && !anonymized;
 
                 return (
-                  <tr key={user.id} style={rowDimmed ? { ...rowStyle, opacity: 0.72 } : rowStyle}>
+                  <tr
+                    key={user.id}
+                    style={{
+                      ...(rowDimmed ? { ...rowStyle, opacity: 0.72 } : rowStyle),
+                      background: isSelected ? '#EFF6FF' : undefined,
+                    }}
+                  >
+                    <td
+                      style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={!canSelect}
+                        onChange={() => canSelect && toggleSelect(user.id)}
+                        style={{ cursor: canSelect ? 'pointer' : 'not-allowed' }}
+                        aria-label={`Select ${displayFullName(user)}`}
+                      />
+                    </td>
                     <td style={cellStyle}>
-                      <div style={{ fontWeight: 500, color: '#111827' }}>{displayFullName(user)}</div>
+                      {anonymized ? (
+                        <div style={{ fontWeight: 500, color: '#111827' }}>{displayFullName(user)}</div>
+                      ) : (
+                        <Link
+                          to={`/account/${user.id}`}
+                          style={{ fontWeight: 500, color: '#111827', textDecoration: 'none' }}
+                          onMouseEnter={(e) => {
+                            (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'underline';
+                          }}
+                          onMouseLeave={(e) => {
+                            (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'none';
+                          }}
+                        >
+                          {displayFullName(user)}
+                        </Link>
+                      )}
                     </td>
                     <td style={cellStyle}>
                       <div style={{ color: '#475467' }}>{displayEmail(user)}</div>
@@ -339,6 +583,9 @@ export default function ManageUsers() {
                     <td style={cellStyle}>
                       <span style={{ fontSize: 13, color: '#475467' }}>{userOriginLabel(user.origin)}</span>
                     </td>
+                    <td style={cellStyle}>
+                      <span style={{ fontSize: 13, color: '#475467' }}>Local</span>
+                    </td>
                     <td style={cellStyle}>{new Date(user.createdAt).toLocaleDateString()}</td>
                     <td style={{ ...cellStyle, textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
@@ -364,10 +611,10 @@ export default function ManageUsers() {
                             </>
                           ) : policy.allowUserArchiving ? (
                             <ActionIconButton
-                              icon={Trash2}
+                              icon={Archive}
                               onClick={() => setArchiveUser(user)}
                               title="Archive user"
-                              color="#F79009"
+                              color="#F04438"
                             />
                           ) : null
                         ) : isSelf ? (
@@ -457,6 +704,46 @@ export default function ManageUsers() {
         loading={anonymizeLoading}
         onCancel={() => setAnonymizeUser(null)}
         onConfirm={() => void handleConfirmAnonymize()}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={bulkArchiveOpen}
+        title="Archive users?"
+        requireTypedConfirm={false}
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Archive <strong>{bulkArchiveCount}</strong> selected{' '}
+            {bulkArchiveCount === 1 ? 'user' : 'users'}? They will not be able to sign in until restored. Their data and
+            history remain in the system.
+          </p>
+        }
+        itemLabel={`${bulkArchiveCount} user${bulkArchiveCount === 1 ? '' : 's'}`}
+        confirmButtonLabel="Archive user"
+        loading={bulkLoading}
+        onCancel={() => setBulkArchiveOpen(false)}
+        onConfirm={() => void handleBulkArchive()}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete user"
+        message={
+          <div style={{ marginTop: 12, color: '#344054' }}>
+            <p style={{ margin: '0 0 12px' }}>
+              Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+              {bulkDeleteCount === 1 ? 'user' : 'users'}? They will no longer be able to sign in. Activities, comments,
+              wiki pages, and audit history attributed to these users will remain.
+            </p>
+            <p style={{ margin: 0 }}>This action cannot be undone.</p>
+          </div>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of users to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete user"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
       />
     </div>
   );

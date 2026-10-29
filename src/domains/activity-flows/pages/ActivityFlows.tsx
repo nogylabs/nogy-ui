@@ -1,8 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, X, Maximize2, Copy } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Edit, Trash2, Maximize2, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import SettingsListSearchLeading from '../../../shared/components/settings/SettingsListSearchLeading';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import {
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
+import { showToast } from '../../../shared/components/toast';
 import WorkflowModal from '../components/WorkflowModal';
 
 type ActivityFlow = {
@@ -37,11 +51,32 @@ export default function ActivityFlows() {
     transitions: any[];
   } | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return flows;
+    const q = searchQuery.trim().toLowerCase();
+    return flows.filter((f) => {
+      const name = (f.name || '').toLowerCase();
+      const description = (f.description || '').toLowerCase();
+      return name.includes(q) || description.includes(q);
+    });
+  }, [flows, searchQuery]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered);
 
   useEffect(() => {
     fetchFlows();
   }, []);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when filter data changes
+  }, [filtered.length, searchQuery]);
 
   const fetchFlows = async () => {
     try {
@@ -58,6 +93,7 @@ export default function ActivityFlows() {
       if (!response.ok) throw new Error('Failed to fetch flows');
       const data = await response.json();
       setFlows(Array.isArray(data) ? data : []);
+      selection.clearSelection();
     } catch (error) {
       console.error('Failed to fetch flows:', error);
     } finally {
@@ -227,6 +263,44 @@ export default function ActivityFlows() {
     }
   };
 
+  const bulkDeleteCount = selection.selectedItems.length;
+
+  const handleBulkDelete = async () => {
+    if (bulkDeleteCount === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      let ok = 0;
+      let fail = 0;
+      for (const item of selection.selectedItems) {
+        const response = await fetch(`${base}/api/workspace-settings/activity-flows/${item.id}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers,
+        });
+        if (response.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 flow deleted' : `${ok} flows deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      await fetchFlows();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString('en-US', { 
@@ -244,35 +318,76 @@ export default function ActivityFlows() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Activity Flows</h2>
-        <button onClick={handleCreate} style={createBtnStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Flows</h2>
+        <button type="button" onClick={handleCreate} style={createBtnStyle}>
           <Plus size={16} />
           <span>Create Flow</span>
         </button>
       </div>
 
-      <p style={{ fontSize: 14, color: '#667085', marginBottom: 20 }}>
-        Activity flows define the workflow states and transitions for different activity types.
-        Create visual workflows with statuses and rules.
-      </p>
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Activity flows define workflow states and transitions. Build visual workflows with statuses, rules, and publish
+        versions for use in flow schemes.
+      </div>
 
-      {flows.length === 0 ? (
-        <div style={emptyStateStyle}>
-          <p style={{ fontSize: 16, fontWeight: 500, marginBottom: 8 }}>No flows yet</p>
-          <p style={{ fontSize: 14, color: '#667085', marginBottom: 16 }}>
-            Create your first activity flow to define workflow states and transitions.
-          </p>
-          <button onClick={handleCreate} style={createBtnStyle}>
-            <Plus size={16} />
-            <span>Create Flow</span>
-          </button>
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger',
+              icon: 'delete',
+              disabled: selection.selectionCount === 0,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SettingsListSearchLeading
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search flows by name or description..."
+            />
+          }
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          {flows.length === 0
+            ? 'No activity flows yet. Create one to get started.'
+            : 'No flows match your search.'}
         </div>
       ) : (
         <div style={tableContainerStyle}>
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={selection.headerCheckboxRef}
+                    type="checkbox"
+                    checked={selection.allSelectableSelected}
+                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all flows"
+                  />
+                </th>
                 <th style={headerCellStyle}>Name</th>
                 <th style={headerCellStyle}>Description</th>
                 <th style={headerCellStyle}>Latest Version</th>
@@ -283,8 +398,19 @@ export default function ActivityFlows() {
               </tr>
             </thead>
             <tbody>
-              {flows.map((flow) => (
-                <tr key={flow.id} style={rowStyle}>
+              {pager.pageItems.map((flow) => {
+                const isSelected = selection.selectedIds.has(flow.id);
+                return (
+                <tr key={flow.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
+                  <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => selection.toggleSelect(flow.id)}
+                      style={{ cursor: 'pointer' }}
+                      aria-label={`Select ${flow.name}`}
+                    />
+                  </td>
                   <td style={cellStyle}>
                     <div style={{ fontWeight: 500 }}>{flow.name}</div>
                   </td>
@@ -323,7 +449,8 @@ export default function ActivityFlows() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
@@ -366,70 +493,27 @@ export default function ActivityFlows() {
         }}
         onConfirm={handleDeleteConfirm}
       />
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete activity flows"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+            {bulkDeleteCount === 1 ? 'flow' : 'flows'}? Nodes and transitions will be removed.
+          </p>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of items to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete flows"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
     </div>
   );
 }
-
-// Styles
-const createBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '10px 16px',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  border: 'none',
-  cursor: 'pointer',
-};
-
-const emptyStateStyle: React.CSSProperties = {
-  border: '1px dashed #EAECF0',
-  borderRadius: 12,
-  padding: 48,
-  textAlign: 'center',
-  background: '#FAFBFC',
-};
-
-const tableContainerStyle: React.CSSProperties = {
-  border: '1px solid #EAECF0',
-  borderRadius: 12,
-  overflow: 'hidden',
-  background: '#fff',
-};
-
-const tableStyle: React.CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-};
-
-const headerRowStyle: React.CSSProperties = {
-  background: '#F9FAFB',
-  borderBottom: '1px solid #EAECF0',
-};
-
-const headerCellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  textAlign: 'left',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#667085',
-  textTransform: 'uppercase',
-  letterSpacing: '0.5px',
-};
-
-const rowStyle: React.CSSProperties = {
-  borderBottom: '1px solid #EAECF0',
-  transition: 'background 0.15s',
-};
-
-const cellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  fontSize: 14,
-  color: '#344054',
-};
 
 const draftBadgeStyle: React.CSSProperties = {
   display: 'inline-block',
@@ -449,82 +533,4 @@ const publishedBadgeStyle: React.CSSProperties = {
   color: '#027A48',
   fontSize: 12,
   fontWeight: 500,
-};
-
-
-// Modal styles
-const overlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0, 0, 0, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-};
-
-const modalStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: 12,
-  padding: 24,
-  width: '90%',
-  maxWidth: 500,
-  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-};
-
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  marginBottom: 20,
-};
-
-const closeBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 4,
-  color: '#667085',
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 14,
-  fontWeight: 500,
-  marginBottom: 6,
-  color: '#344054',
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: '#fff',
-  color: '#344054',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-};
-
-const submitBtnStyle: React.CSSProperties = {
-  padding: '10px 20px',
-  border: 'none',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
 };

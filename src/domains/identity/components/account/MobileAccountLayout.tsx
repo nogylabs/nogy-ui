@@ -23,11 +23,13 @@ type Props = {
   workspaceRows: AccountWorkspaceRow[];
   onBack: () => void;
   onClose: () => void;
-  onEditName: () => void;
-  onChangePhoto: () => void;
-  onChangePassword: () => void;
-  onEditTimezone: () => void;
-  onDeleteAccount: () => void;
+  onEditName?: () => void;
+  onChangePhoto?: () => void;
+  onChangePassword?: () => void;
+  onEditTimezone?: () => void;
+  onDeleteAccount?: () => void;
+  /** NG-736 — admin viewing another user: hide PAT / password / photo edit */
+  readonlyView?: boolean;
 };
 
 export default function MobileAccountLayout(props: Props) {
@@ -40,7 +42,7 @@ export default function MobileAccountLayout(props: Props) {
           <ChevronLeft size={22} />
         </button>
         <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: '#101828' }}>
-          {tokensOpen ? 'Personal access tokens' : 'Manage Account'}
+          {tokensOpen ? 'Personal access tokens' : props.readonlyView ? 'User account' : 'Manage Account'}
         </div>
         <button type="button" aria-label="Close" onClick={props.onClose} style={iconButtonStyle}>
           <X size={20} />
@@ -63,25 +65,34 @@ export default function MobileAccountLayout(props: Props) {
             lastLoginLabel={props.lastLoginLabel}
             avatarSeedUserId={props.userId}
             avatarFileId={props.avatarFileId}
-            onChangePhotoClick={props.onChangePhoto}
-            onEditName={props.onEditName}
+            onChangePhotoClick={props.readonlyView ? undefined : props.onChangePhoto}
+            onEditName={props.readonlyView ? undefined : props.onEditName}
           />
 
           <SettingsSection title="Preferences">
-            <SettingsRow icon={<Clock3 size={20} />} label="Timezone" value={props.timezone} onClick={props.onEditTimezone} />
+            <SettingsRow
+              icon={<Clock3 size={20} />}
+              label="Timezone"
+              value={props.timezone}
+              onClick={props.readonlyView ? undefined : props.onEditTimezone}
+              disabled={props.readonlyView}
+              hideChevron={props.readonlyView}
+            />
             <SettingsRow icon={<Globe2 size={20} />} label="Language" value="English (US) · Coming soon" disabled hideChevron />
             <SettingsRow icon={<Palette size={20} />} label="Theme" value="System · Coming soon" disabled hideChevron />
           </SettingsSection>
 
-          <SettingsSection title="Security & access">
-            <SettingsRow icon={<LockKeyhole size={20} />} label="Change password" onClick={props.onChangePassword} />
-            <SettingsRow
-              icon={<KeyRound size={20} />}
-              label="Personal access tokens"
-              value="Manage API and MCP access"
-              onClick={() => setTokensOpen(true)}
-            />
-          </SettingsSection>
+          {props.readonlyView ? null : (
+            <SettingsSection title="Security & access">
+              <SettingsRow icon={<LockKeyhole size={20} />} label="Change password" onClick={props.onChangePassword} />
+              <SettingsRow
+                icon={<KeyRound size={20} />}
+                label="Personal access tokens"
+                value="Manage API and MCP access"
+                onClick={() => setTokensOpen(true)}
+              />
+            </SettingsSection>
+          )}
 
           <SettingsSection title="Workspaces">
             <div style={{ padding: 16, overflowX: 'auto' }}>
@@ -98,7 +109,7 @@ export default function MobileAccountLayout(props: Props) {
             ]}
           />
 
-          {props.canDeleteAccount ? (
+          {!props.readonlyView && props.canDeleteAccount ? (
             <div style={{ marginTop: 22 }}>
               <SettingsRow icon={<Trash2 size={20} />} label="Delete account" danger hideChevron onClick={props.onDeleteAccount} />
             </div>

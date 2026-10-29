@@ -1,10 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useNavigate } from 'react-router-dom';
-import { Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import SettingsListSearchLeading from '../../../shared/components/settings/SettingsListSearchLeading';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import {
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
+import { showToast } from '../../../shared/components/toast';
 
 type ScreenScheme = {
   id: string;
@@ -31,10 +45,27 @@ export default function ScreenSchemes() {
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<Array<string | { label: string; href?: string }>>(
     []
   );
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return schemes;
+    const q = searchQuery.trim().toLowerCase();
+    return schemes.filter((s) => (s.name || '').toLowerCase().includes(q));
+  }, [schemes, searchQuery]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered);
 
   useEffect(() => {
     fetchSchemes();
   }, []);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when filter data changes
+  }, [filtered.length, searchQuery]);
 
   const fetchSchemes = async () => {
     try {
@@ -45,6 +76,7 @@ export default function ScreenSchemes() {
       if (!response.ok) throw new Error();
       const data = await response.json();
       setSchemes(data);
+      selection.clearSelection();
     } catch (error) {
       console.error('Failed to fetch schemes');
     } finally {
@@ -78,6 +110,40 @@ export default function ScreenSchemes() {
     }
   };
 
+  const bulkDeleteCount = selection.selectedItems.length;
+
+  const handleBulkDelete = async () => {
+    if (bulkDeleteCount === 0) return;
+    setBulkLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      let ok = 0;
+      let fail = 0;
+      for (const item of selection.selectedItems) {
+        const response = await fetch(`${base}/api/workspace-settings/screen-schemes/${item.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 screen scheme deleted' : `${ok} screen schemes deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      await fetchSchemes();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const renderIcon = (iconName: string, size = 10, color?: string) => {
     if (!iconName) return null;
     const IconComponent = (LucideIcons as any)[iconName];
@@ -85,48 +151,104 @@ export default function ScreenSchemes() {
   };
 
   if (loading) {
-    return <div style={containerStyle}><div style={{ color: '#667085' }}>Loading...</div></div>;
+    return <div style={{ color: '#667085' }}>Loading...</div>;
   }
 
   return (
-    <div style={containerStyle}>
-      <div style={headerStyle}>
-        <div>
-          <h2 style={{ fontSize: 24, fontWeight: 600, marginBottom: 8 }}>Activity Screen Schemes</h2>
-          <p style={{ fontSize: 14, color: '#667085' }}>
-            Map activity types to screens for different workspace configurations
-          </p>
-        </div>
-        <button onClick={() => navigate('/settings/activity-screen-schemes/new')} style={createBtnStyle}>
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Screen Schemes</h2>
+        <button type="button" onClick={() => navigate('/settings/activity-screen-schemes/new')} style={createBtnStyle}>
           <Plus size={16} />
           Create Screen Scheme
         </button>
       </div>
 
-      {schemes.length === 0 ? (
-        <div style={emptyStyle}>
-          <button onClick={() => navigate('/settings/activity-screen-schemes/new')} style={createBtnStyle}>
-            <Plus size={16} />
-            Create Screen Scheme
-          </button>
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Screen schemes link type and field schemes, then map each activity type to a screen. Assign them to workspaces
+        so create and edit forms use the right layout.
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger',
+              icon: 'delete',
+              disabled: selection.selectionCount === 0,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SettingsListSearchLeading
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search screen schemes by name..."
+            />
+          }
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          {schemes.length === 0
+            ? 'No screen schemes yet. Create one to get started.'
+            : 'No screen schemes match your search.'}
         </div>
       ) : (
         <div style={tableContainerStyle}>
           <table style={tableStyle}>
             <thead>
-              <tr style={theadRowStyle}>
-                <th style={thStyle}>Name</th>
-                <th style={thStyle}>Linked Schemes</th>
-                <th style={thStyle}>Mappings</th>
-                <th style={thStyle}>Workspaces</th>
-                <th style={{ ...thStyle, width: 100, textAlign: 'right' }}>Actions</th>
+              <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={selection.headerCheckboxRef}
+                    type="checkbox"
+                    checked={selection.allSelectableSelected}
+                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all screen schemes"
+                  />
+                </th>
+                <th style={headerCellStyle}>Name</th>
+                <th style={headerCellStyle}>Linked Schemes</th>
+                <th style={headerCellStyle}>Mappings</th>
+                <th style={headerCellStyle}>Workspaces</th>
+                <th style={{ ...headerCellStyle, width: 100, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {schemes.map((scheme) => (
-                <tr key={scheme.id} style={tbodyRowStyle}>
-                  <td style={tdStyle}><div style={{ fontWeight: 500 }}>{scheme.name}</div></td>
-                  <td style={tdStyle}>
+              {pager.pageItems.map((scheme) => {
+                const isSelected = selection.selectedIds.has(scheme.id);
+                return (
+                <tr key={scheme.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
+                  <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => selection.toggleSelect(scheme.id)}
+                      style={{ cursor: 'pointer' }}
+                      aria-label={`Select ${scheme.name}`}
+                    />
+                  </td>
+                  <td style={cellStyle}><div style={{ fontWeight: 500 }}>{scheme.name}</div></td>
+                  <td style={cellStyle}>
                     <div style={{ fontSize: 13, color: '#344054' }}>
                       <div style={{ marginBottom: 2 }}>
                         <span style={{ fontWeight: 500, color: '#667085' }}>Type</span>
@@ -140,7 +262,7 @@ export default function ScreenSchemes() {
                       </div>
                     </div>
                   </td>
-                  <td style={tdStyle}>
+                  <td style={cellStyle}>
                     {scheme.assignments.map(a => (
                       <div key={a.id} style={{ fontSize: 12, marginBottom: 2 }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -150,12 +272,12 @@ export default function ScreenSchemes() {
                       </div>
                     ))}
                   </td>
-                  <td style={tdStyle}>
+                  <td style={cellStyle}>
                     <div style={{ fontSize: 14, color: '#344054', fontWeight: 500 }}>
                       {scheme._count?.Workspace || 0}
                     </div>
                   </td>
-                  <td style={{ ...tdStyle, textAlign: 'right' }}>
+                  <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                       <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-screen-schemes/${scheme.id}`)} title="Edit" />
                       <ActionIconButton
@@ -187,7 +309,8 @@ export default function ScreenSchemes() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
@@ -213,18 +336,25 @@ export default function ScreenSchemes() {
         }}
         onConfirm={handleDelete}
       />
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete screen schemes"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+            {bulkDeleteCount === 1 ? 'scheme' : 'schemes'}?
+          </p>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of items to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete schemes"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
     </div>
   );
 }
-
-const containerStyle: React.CSSProperties = { padding: '24px 32px' };
-const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 };
-const createBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-const emptyStyle: React.CSSProperties = { padding: '48px 24px', textAlign: 'center', background: '#F9FAFB', borderRadius: 8, border: '1px dashed #EAECF0' };
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflow: 'hidden' };
-const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse' };
-const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
-const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
-const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
 

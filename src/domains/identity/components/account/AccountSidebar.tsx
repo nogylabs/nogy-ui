@@ -1,7 +1,7 @@
 import { Camera } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
-import { useMeAvatarObjectUrl } from '../../../../shared/avatar/useMeAvatarObjectUrl';
+import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 
 const AVATAR_DISPLAY_PX = 168;
 const MOBILE_AVATAR_PX = 80;
@@ -28,11 +28,12 @@ export default function AccountSidebar({
   /** Stable seed for identicon only (not shown as “User ID” in the sidebar). */
   avatarSeedUserId: string;
   avatarFileId?: string | null;
-  onChangePhotoClick: () => void;
+  /** Omit to hide the change-photo control (readonly admin view). */
+  onChangePhotoClick?: () => void;
   presentation?: 'desktop' | 'mobile';
   onEditName?: () => void;
 }) {
-  const uploaded = useMeAvatarObjectUrl(avatarFileId);
+  const uploaded = useUserAvatarObjectUrl(avatarSeedUserId, avatarFileId);
   const avatarSrc = resolveUserAvatarSrc(
     { userId: avatarSeedUserId, avatarFileId: avatarFileId ?? null },
     uploaded,
@@ -66,28 +67,30 @@ export default function AccountSidebar({
               objectFit: 'cover',
             }}
           />
-          <button
-            type="button"
-            aria-label="Change profile picture"
-            onClick={onChangePhotoClick}
-            style={{
-              position: 'absolute',
-              right: mobile ? -2 : 4,
-              bottom: mobile ? -2 : 10,
-              width: mobile ? 32 : 40,
-              height: mobile ? 32 : 40,
-              borderRadius: 999,
-              border: '1px solid #EAECF0',
-              background: '#fff',
-              cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Camera size={mobile ? 16 : 18} color="#344054" />
-          </button>
+          {onChangePhotoClick ? (
+            <button
+              type="button"
+              aria-label="Change profile picture"
+              onClick={onChangePhotoClick}
+              style={{
+                position: 'absolute',
+                right: mobile ? -2 : 4,
+                bottom: mobile ? -2 : 10,
+                width: mobile ? 32 : 40,
+                height: mobile ? 32 : 40,
+                borderRadius: 999,
+                border: '1px solid #EAECF0',
+                background: '#fff',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Camera size={mobile ? 16 : 18} color="#344054" />
+            </button>
+          ) : null}
         </div>
         {mobile && onEditName ? (
           <button type="button" onClick={onEditName} style={nameButtonStyle}>

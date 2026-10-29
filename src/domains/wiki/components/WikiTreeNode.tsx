@@ -53,7 +53,8 @@ export default function WikiTreeNode({
   const [menuOpen, setMenuOpen] = useState(false);
   const [starred, setStarred] = useState(() => isWikiPageStarred(node.id));
   const menuRef = useRef<HTMLDivElement>(null);
-  const hasChildren = node.children.length > 0;
+  const hasChildren =
+    typeof node.hasChildren === 'boolean' ? node.hasChildren : node.children.length > 0;
   const selected = selectedPageId === node.id;
   const padLeft = 4 + depth * 14;
   const canDrag = canManage && !isWikiHomeNode(node);
@@ -225,25 +226,40 @@ export default function WikiTreeNode({
           </div>
         )}
       </div>
-      {open &&
-        node.children.map((child) => (
-          <WikiTreeNode
-            key={child.id}
-            node={child}
-            depth={depth + 1}
-            selectedPageId={selectedPageId}
-            canEdit={canEdit}
-            canManage={canManage}
-            isExpanded={isExpanded}
-            onToggleExpand={onToggleExpand}
-            onSelect={onSelect}
-            onNewSubPage={onNewSubPage}
-            onChangeParent={onChangeParent}
-            onDuplicate={onDuplicate}
-            onDelete={onDelete}
-            dndActive={dndActive}
-          />
-        ))}
+      {open && (
+        <>
+          {node.childrenState === 'loading' && node.children.length === 0 ? (
+            <div className="wiki-tree-row" style={{ paddingLeft: padLeft + 20, opacity: 0.6 }}>
+              Loading…
+            </div>
+          ) : null}
+          {node.childrenState === 'error' && node.children.length === 0 ? (
+            <div className="wiki-tree-row" style={{ paddingLeft: padLeft + 20 }}>
+              <button type="button" className="wiki-tree-label" onClick={() => onToggleExpand(node.id)}>
+                Retry
+              </button>
+            </div>
+          ) : null}
+          {node.children.map((child) => (
+            <WikiTreeNode
+              key={child.id}
+              node={child}
+              depth={depth + 1}
+              selectedPageId={selectedPageId}
+              canEdit={canEdit}
+              canManage={canManage}
+              isExpanded={isExpanded}
+              onToggleExpand={onToggleExpand}
+              onSelect={onSelect}
+              onNewSubPage={onNewSubPage}
+              onChangeParent={onChangeParent}
+              onDuplicate={onDuplicate}
+              onDelete={onDelete}
+              dndActive={dndActive}
+            />
+          ))}
+        </>
+      )}
     </div>
   );
 }
