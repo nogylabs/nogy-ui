@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Mail, Trash2 } from 'lucide-react';
-import ActionButton from '../../../shared/components/ActionButton';
+import {
+  CheckCircle,
+  Filter,
+  Hourglass,
+  LoaderCircle,
+  Mail,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
-import MatrixCheckbox from '../../../shared/components/MatrixCheckbox';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import { SETTINGS_PAGE_SIZE_OPTIONS } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import {
   settingsBadgeStyle,
   settingsCellStyle,
@@ -29,26 +39,24 @@ export type NotificationJobRow = {
   subjectPreview: string;
 };
 
+type StatusTab = 'ALL' | 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED';
+
+type StatusCounts = Record<StatusTab, number>;
+
+const EMPTY_COUNTS: StatusCounts = {
+  ALL: 0,
+  PENDING: 0,
+  PROCESSING: 0,
+  DONE: 0,
+  FAILED: 0,
+};
+
 function authHeaders(): HeadersInit {
   const token = localStorage.getItem('token');
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
-}
-
-const PAGE_SIZE = 50;
-
-function pageWindow(current: number, totalPages: number): Array<number | 'gap'> {
-  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
-  const pages: Array<number | 'gap'> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(totalPages - 1, current + 1);
-  if (start > 2) pages.push('gap');
-  for (let n = start; n <= end; n += 1) pages.push(n);
-  if (end < totalPages - 1) pages.push('gap');
-  pages.push(totalPages);
-  return pages;
 }
 
 function statusBadge(status: string): React.CSSProperties {
@@ -62,22 +70,27 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
   const [jobs, setJobs] = useState<NotificationJobRow[]>([]);
   const [total, setTotal] = useState(0);
   const [pendingEventCount, setPendingEventCount] = useState(0);
+  const [statusCounts, setStatusCounts] = useState<StatusCounts>(EMPTY_COUNTS);
+  const [statusTab, setStatusTab] = useState<StatusTab>('ALL');
   const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState<number>(SETTINGS_PAGE_SIZE_OPTIONS[1]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [clearModal, setClearModal] = useState<null | { scope: 'sent' | 'unsent' | 'selected' }>(null);
   const [deleteJob, setDeleteJob] = useState<NotificationJobRow | null>(null);
 
-  const fetchJobs = useCallback(async (pageNum: number) => {
+  const selection = useSettingsListSelection(jobs);
+
+  const fetchJobs = useCallback(async (pageNum: number, size: number, tab: StatusTab) => {
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
     if (!base) return;
     setLoading(true);
     setError('');
     try {
+      const statusQuery = tab === 'ALL' ? '' : `&status=${tab}`;
       const res = await fetch(
-        `${base}/api/system/notifications/jobs?page=${pageNum}&pageSize=${PAGE_SIZE}`,
+        `${base}/api/system/notifications/jobs?page=${pageNum}&pageSize=${size}${statusQuery}`,
         { headers: authHeaders(), credentials: 'include' },
       );
       const data = await res.json().catch(() => ({}));
@@ -86,25 +99,40 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         setJobs([]);
         setTotal(0);
         setPendingEventCount(0);
+        setStatusCounts(EMPTY_COUNTS);
         return;
       }
       setJobs(Array.isArray(data.jobs) ? data.jobs : []);
       setTotal(typeof data.total === 'number' ? data.total : 0);
       setPendingEventCount(typeof data.pendingEventCount === 'number' ? data.pendingEventCount : 0);
+      const counts = data.statusCounts;
+      setStatusCounts({
+        ALL: typeof counts?.ALL === 'number' ? counts.ALL : 0,
+        PENDING: typeof counts?.PENDING === 'number' ? counts.PENDING : 0,
+        PROCESSING: typeof counts?.PROCESSING === 'number' ? counts.PROCESSING : 0,
+        DONE: typeof counts?.DONE === 'number' ? counts.DONE : 0,
+        FAILED: typeof counts?.FAILED === 'number' ? counts.FAILED : 0,
+      });
     } catch (e) {
       console.error(e);
       setError('Network error');
       setJobs([]);
       setTotal(0);
       setPendingEventCount(0);
+      setStatusCounts(EMPTY_COUNTS);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchJobs(page);
-  }, [page, fetchJobs]);
+    void fetchJobs(page, pageSize, statusTab);
+  }, [page, pageSize, statusTab, fetchJobs]);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when tab / page data changes
+  }, [statusTab, page, pageSize, jobs.length]);
 
   const retry = async (id: string) => {
     if (isReadOnly) return;
@@ -122,7 +150,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         alert(typeof data?.error === 'string' ? data.error : 'Retry failed');
         return;
       }
-      await fetchJobs(page);
+      await fetchJobs(page, pageSize, statusTab);
     } catch (e) {
       console.error(e);
       alert('Network error');
@@ -149,8 +177,8 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         return;
       }
       setDeleteJob(null);
-      setSelectedIds((current) => current.filter((id) => id !== job.id));
-      await fetchJobs(page);
+      selection.clearSelection();
+      await fetchJobs(page, pageSize, statusTab);
     } catch (e) {
       console.error(e);
       setError('Network error while deleting jobs');
@@ -166,6 +194,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
     setBusy(true);
     setError('');
     try {
+      const selectedIds = [...selection.selectedIds];
       const res = scope === 'selected'
         ? await fetch(`${base}/api/system/notifications/jobs/bulk-delete`, {
             method: 'POST',
@@ -184,10 +213,10 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         return;
       }
       setClearModal(null);
-      if (scope === 'selected') setSelectedIds([]);
+      selection.clearSelection();
       const nextPage = scope === 'selected' ? page : 1;
       if (nextPage !== page) setPage(nextPage);
-      await fetchJobs(nextPage);
+      await fetchJobs(nextPage, pageSize, statusTab);
     } catch (e) {
       console.error(e);
       setError('Network error while deleting jobs');
@@ -196,9 +225,11 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const pageIds = jobs.map((job) => job.id);
-  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1);
+  const pageIndex = page - 1;
+  const rangeStart = total === 0 ? 0 : pageIndex * pageSize + 1;
+  const rangeEnd = Math.min(pageIndex * pageSize + pageSize, total);
+
   const clearCopy = clearModal?.scope === 'sent'
     ? {
         title: 'Clear sent and failed jobs?',
@@ -213,7 +244,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         }
       : {
           title: 'Delete selected jobs?',
-          message: `This removes ${selectedIds.length} selected job${selectedIds.length === 1 ? '' : 's'}.`,
+          message: `This removes ${selection.selectionCount} selected job${selection.selectionCount === 1 ? '' : 's'}.`,
           confirm: 'Delete selected',
         };
 
@@ -248,37 +279,90 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         onCancel={() => !busy && setClearModal(null)}
         onConfirm={() => clearModal && void executeClearJobs(clearModal.scope)}
       />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 600, color: '#344054', margin: 0 }}>Outbound delivery jobs</h3>
-        {!isReadOnly ? (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <ActionButton
-              text={busy ? '…' : `Delete selected${selectedIds.length ? ` (${selectedIds.length})` : ''}`}
-              color="danger"
-              onClick={() => setClearModal({ scope: 'selected' })}
-              enabled={!busy && selectedIds.length > 0}
-            />
-            <ActionButton
-              text={busy ? '…' : 'Clear sent and failed'}
-              color="gray"
-              onClick={() => setClearModal({ scope: 'sent' })}
-              enabled={!busy}
-            />
-            <ActionButton
-              text={busy ? '…' : 'Clear unsent'}
-              color="black"
-              onClick={() => setClearModal({ scope: 'unsent' })}
-              enabled={!busy}
-            />
-          </div>
-        ) : null}
-      </div>
-      <p style={{ fontSize: 13, color: '#667085', marginBottom: 8 }}>
-        Each page lists 50 jobs. <strong>PENDING</strong> is waiting to send, <strong>PROCESSING</strong> is in progress, <strong>DONE</strong> was sent, and <strong>FAILED</strong> is an error.
+
+      <h3 style={{ fontSize: 16, fontWeight: 600, color: '#344054', margin: '0 0 8px' }}>Outbound delivery jobs</h3>
+      <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.5 }}>
+        Filter by status and page through delivery attempts.{' '}
+        <strong>PENDING</strong> is waiting to send, <strong>PROCESSING</strong> is in progress,{' '}
+        <strong>DONE</strong> was sent, and <strong>FAILED</strong> is an error.
         {pendingEventCount > 0
           ? ` ${pendingEventCount} event${pendingEventCount === 1 ? ' is' : 's are'} still waiting and ${pendingEventCount === 1 ? 'is' : 'are'} not in this table. Clear unsent removes them.`
           : ' No events are waiting outside this table.'}
       </p>
+
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={rangeStart}
+          rangeEnd={rangeEnd}
+          total={total}
+          pageIndex={pageIndex}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          onPageSizeChange={(n) => {
+            setPageSize(n);
+            setPage(1);
+            selection.clearSelection();
+          }}
+          canPrev={page > 1 && !busy}
+          canNext={page < totalPages && total > 0 && !busy}
+          onPrev={() => setPage((p) => Math.max(1, p - 1))}
+          onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+          selectionCount={isReadOnly ? 0 : selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={
+            isReadOnly
+              ? undefined
+              : [
+                  {
+                    key: 'delete-selected',
+                    label: 'Delete',
+                    icon: 'delete',
+                    tone: 'danger',
+                    disabled: busy || selection.selectionCount === 0,
+                    onClick: () => setClearModal({ scope: 'selected' }),
+                  },
+                  {
+                    key: 'clear-sent',
+                    label: 'Clear sent and failed',
+                    icon: 'delete',
+                    tone: 'danger',
+                    requireSelection: false,
+                    disabled: busy,
+                    onClick: () => setClearModal({ scope: 'sent' }),
+                  },
+                  {
+                    key: 'clear-unsent',
+                    label: 'Clear unsent',
+                    icon: 'delete',
+                    tone: 'danger',
+                    requireSelection: false,
+                    disabled: busy,
+                    onClick: () => setClearModal({ scope: 'unsent' }),
+                  },
+                ]
+          }
+          leading={
+            <SegmentedTabs<StatusTab>
+              aria-label="Delivery job status"
+              value={statusTab}
+              onChange={(next) => {
+                setStatusTab(next);
+                setPage(1);
+                selection.clearSelection();
+              }}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: statusCounts.ALL },
+                { value: 'PENDING', label: 'Pending', icon: Hourglass, count: statusCounts.PENDING },
+                { value: 'PROCESSING', label: 'Processing', icon: LoaderCircle, count: statusCounts.PROCESSING },
+                { value: 'DONE', label: 'Done', icon: CheckCircle, count: statusCounts.DONE },
+                { value: 'FAILED', label: 'Failed', icon: XCircle, count: statusCounts.FAILED },
+              ]}
+            />
+          }
+        />
+      </div>
+
       {error ? (
         <p style={{ color: '#B42318', marginBottom: 8 }} role="alert">
           {error}
@@ -287,47 +371,57 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
       {loading ? (
         <p style={{ color: '#667085' }}>Loading jobs…</p>
       ) : jobs.length === 0 ? (
-        <p style={{ padding: 24, textAlign: 'center', color: '#667085' }}>No delivery jobs yet. Try a board share or the pipeline test.</p>
+        <p style={{ padding: 24, textAlign: 'center', color: '#667085' }}>
+          {statusTab === 'ALL'
+            ? 'No delivery jobs yet. Try a board share or the pipeline test.'
+            : 'No delivery jobs in this view. Try another tab.'}
+        </p>
       ) : (
-        <>
-          <div style={settingsTableContainerStyle}>
-            <table style={settingsTableStyle}>
-              <thead>
-                <tr style={settingsHeaderRowStyle}>
-                  <th style={{ ...settingsHeaderCellStyle, width: 44 }}>
-                    {!isReadOnly ? (
-                      <MatrixCheckbox
-                        checked={allPageSelected}
-                        disabled={busy || pageIds.length === 0}
-                        aria-label="Select all jobs on this page"
-                        onChange={(next) => {
-                          setSelectedIds((current) => next
-                            ? [...new Set([...current, ...pageIds])]
-                            : current.filter((id) => !pageIds.includes(id)));
-                        }}
-                      />
-                    ) : null}
-                  </th>
-                  <th style={settingsHeaderCellStyle}>Created</th>
-                  <th style={settingsHeaderCellStyle}>Status</th>
-                  <th style={settingsHeaderCellStyle}>Event</th>
-                  <th style={settingsHeaderCellStyle}>To</th>
-                  <th style={{ ...settingsHeaderCellStyle, maxWidth: 200 }}>Subject</th>
-                  <th style={{ ...settingsHeaderCellStyle, textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((j) => (
-                  <tr key={j.id} style={settingsRowStyle}>
+        <div style={settingsTableContainerStyle}>
+          <table style={settingsTableStyle}>
+            <thead>
+              <tr style={settingsHeaderRowStyle}>
+                <th style={{ ...settingsHeaderCellStyle, width: 44 }}>
+                  {!isReadOnly ? (
+                    <input
+                      ref={selection.headerCheckboxRef}
+                      type="checkbox"
+                      checked={selection.allSelectableSelected}
+                      disabled={busy || jobs.length === 0}
+                      onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                      style={{ cursor: 'pointer' }}
+                      aria-label="Select all jobs on this page"
+                    />
+                  ) : null}
+                </th>
+                <th style={settingsHeaderCellStyle}>Created</th>
+                <th style={settingsHeaderCellStyle}>Status</th>
+                <th style={settingsHeaderCellStyle}>Event</th>
+                <th style={settingsHeaderCellStyle}>To</th>
+                <th style={{ ...settingsHeaderCellStyle, maxWidth: 200 }}>Subject</th>
+                <th style={{ ...settingsHeaderCellStyle, textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j) => {
+                const isSelected = selection.selectedIds.has(j.id);
+                return (
+                  <tr
+                    key={j.id}
+                    style={{
+                      ...settingsRowStyle,
+                      background: isSelected ? '#EFF6FF' : undefined,
+                    }}
+                  >
                     <td style={settingsCellStyle}>
                       {!isReadOnly ? (
-                        <MatrixCheckbox
-                          checked={selectedIds.includes(j.id)}
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
                           disabled={busy}
                           aria-label={`Select job ${j.domainEventType || j.id}`}
-                          onChange={(next) => {
-                            setSelectedIds((current) => next ? [...current, j.id] : current.filter((id) => id !== j.id));
-                          }}
+                          onChange={() => selection.toggleSelect(j.id)}
+                          style={{ cursor: 'pointer' }}
                         />
                       ) : null}
                     </td>
@@ -365,31 +459,11 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: '#667085' }}>
-              Page {page} of {totalPages} ({total} jobs, 50 per page)
-            </span>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <ActionButton text="Previous" color="gray" onClick={() => setPage((p) => Math.max(1, p - 1))} enabled={page > 1 && !busy} />
-              {pageWindow(page, totalPages).map((item, index) => item === 'gap' ? (
-                <span key={`gap-${index}`} style={{ fontSize: 13, color: '#667085', alignSelf: 'center' }}>…</span>
-              ) : (
-                <ActionButton
-                  key={item}
-                  text={String(item)}
-                  color={item === page ? 'black' : 'gray'}
-                  onClick={() => setPage(item)}
-                  enabled={item !== page && !busy}
-                />
-              ))}
-              <ActionButton text="Next" color="gray" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} enabled={page < totalPages && !busy} />
-            </div>
-          </div>
-        </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

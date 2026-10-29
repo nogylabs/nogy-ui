@@ -16,6 +16,11 @@ export type SettingsBulkMenuAction = {
   /** Danger/archive accent */
   tone?: 'danger' | 'default';
   icon?: 'archive' | 'delete';
+  /**
+   * When false, this action can open/run without a row selection (e.g. scope clear).
+   * Default true — selection required (NG-737).
+   */
+  requireSelection?: boolean;
 };
 
 type Props = {
@@ -59,7 +64,14 @@ export default function SettingsListControls({
   leading,
 }: Props) {
   const showActions = Boolean(menuActions && menuActions.length > 0);
-  const actionsEnabled = selectionCount > 0;
+  const hasAlwaysOnAction = Boolean(
+    menuActions?.some((a) => a.requireSelection === false && !a.disabled),
+  );
+  const actionsEnabled = selectionCount > 0 || hasAlwaysOnAction;
+  const visibleMenuActions = (menuActions ?? []).filter((a) => {
+    if (a.requireSelection === false) return true;
+    return selectionCount > 0;
+  });
 
   return (
     <div style={rowStyle}>
@@ -121,7 +133,7 @@ export default function SettingsListControls({
               color="gray"
               enabled={actionsEnabled}
               onClick={() => onActionsOpenChange?.(!actionsOpen)}
-              title="Bulk actions on selected rows"
+              title="Bulk actions"
             />
             {actionsOpen && actionsEnabled ? (
               <>
@@ -136,7 +148,7 @@ export default function SettingsListControls({
                     zIndex: 1001,
                   }}
                 >
-                  {menuActions!.map((a) => {
+                  {visibleMenuActions.map((a) => {
                     const Icon = a.icon === 'archive' ? Archive : a.icon === 'delete' ? Trash2 : null;
                     const color =
                       a.disabled ? '#98A2B3' : a.tone === 'danger' ? ARCHIVE_ITEM_COLOR : '#111827';
