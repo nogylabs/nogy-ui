@@ -1,5 +1,6 @@
 import type { NavigateFunction } from 'react-router-dom';
 import { workspaceBoardPath } from '../../../shared/lib/kanbanBoardViewerQuery';
+import { authenticatedHomePath, isMobileShellViewport } from '../../../shared/lib/viewportBreakpoints';
 import { postProvisionOnboardingTasks, postWizardOffBootstrap, type ProvisionResponse } from '../api/onboarding.api';
 
 export type OnboardingFinishPayload = {
@@ -27,7 +28,10 @@ export async function navigateToOnboardingMissionsBoard(navigate: NavigateFuncti
   redirectToOnboardingBoard(navigate, result);
 }
 
-/** NG-713 — wizard OFF: server ensures profile, provisions, marks redirect, then navigate. */
+/**
+ * NG-713 — wizard OFF: server ensures profile, provisions, marks redirect, then navigate.
+ * NG-734-P25 / NGB-091 — mobile stays on authenticated own-work Search; desktop opens ONBOARDING Kanban.
+ */
 export async function runWizardOffFirstLoginBootstrap(
   navigate: NavigateFunction,
 ): Promise<ProvisionResponse | null> {
@@ -46,6 +50,10 @@ export async function runWizardOffFirstLoginBootstrap(
     defaultKanbanBoardId: bootstrap.defaultKanbanBoardId ?? null,
     items: [],
   };
-  redirectToOnboardingBoard(navigate, result);
+  if (isMobileShellViewport()) {
+    navigate(authenticatedHomePath(), { replace: true });
+  } else {
+    redirectToOnboardingBoard(navigate, result);
+  }
   return result;
 }
