@@ -3,10 +3,13 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Pen } from 'lucide-react';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import {
+  branchItemToTreeNode,
+  fetchWikiBranch,
   fetchWikiPage,
-  fetchWikiTree,
+  fetchWikiPageAncestors,
   updateWikiPage,
   isWikiRestrictedAccess,
+  type WikiNavAncestorItem,
   type WikiPage,
   type WikiRestrictedAccess,
   type WikiTreeNode,
@@ -20,13 +23,7 @@ import WikiPageMeta from './WikiPageMeta';
 import WikiPageEditor from './WikiPageEditor';
 import MobileWikiChildList from './MobileWikiChildList';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
-import {
-  buildWikiBreadcrumbs,
-  findChildNodes,
-  findWikiHomePage,
-  findWikiTreeNode,
-  isWikiHomeNode,
-} from '../utils/wiki-tree';
+import { isWikiHomeNode, WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import '../styles/wiki-content.css';
 
 type WikiNavState = {
@@ -43,7 +40,9 @@ export default function MobileWikiPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const navState = (location.state ?? {}) as WikiNavState;
-  const [tree, setTree] = useState<WikiTreeNode[]>([]);
+  const [children, setChildren] = useState<WikiTreeNode[]>([]);
+  const [ancestors, setAncestors] = useState<WikiNavAncestorItem[]>([]);
+  const [homeId, setHomeId] = useState<string | null>(null);
   const [page, setPage] = useState<WikiPage | null>(null);
   const [restricted, setRestricted] = useState<WikiRestrictedAccess | null>(null);
   const [canView, setCanView] = useState(true);
@@ -54,15 +53,38 @@ export default function MobileWikiPage() {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const { attachments, downloadAttachment } = useWikiAttachments(page?.id);
 
-  const home = useMemo(() => findWikiHomePage(tree), [tree]);
-  const children = useMemo(
-    () => (page ? findChildNodes(tree, page.id) : []),
-    [tree, page],
+  const home = useMemo(
+    () => (homeId ? ({ id: homeId, title: WIKI_HOME_TITLE } as WikiTreeNode) : null),
+    [homeId],
   );
   const parent = useMemo(() => {
     if (!page?.parentPageId) return null;
-    return findWikiTreeNode(tree, page.parentPageId);
-  }, [page, tree]);
+    const fromAncestors = ancestors.find((a) => a.id === page.parentPageId);
+    return fromAncestors
+      ? ({ id: fromAncestors.id, title: fromAncestors.title } as WikiTreeNode)
+      : null;
+  }, [page, ancestors]);
+  const crumbs = useMemo(() => {
+    if (!page) return [];
+    return [...ancestors.map((a) => ({ id: a.id, title: a.title })), { id: page.id, title: page.title }];
+  }, [ancestors, page]);
+  // Minimal tree for editor APIs that still accept WikiTreeNode[].
+  const tree = useMemo((): WikiTreeNode[] => {
+    if (!page) return [];
+    return [
+      {
+        id: page.id,
+        title: page.title,
+        slug: page.slug,
+        sortOrder: page.sortOrder,
+        versionNumber: page.versionNumber,
+        updatedAt: page.updatedAt,
+        hasChildren: children.length > 0,
+        childrenLoaded: true,
+        children,
+      },
+    ];
+  }, [page, children]);
 
   const goToPage = useCallback((id: string) => {
     if (!workspaceId) return;
@@ -83,15 +105,16 @@ export default function MobileWikiPage() {
       try {
         const token = localStorage.getItem('token');
         const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
-        const [nextTree, capsRes] = await Promise.all([
-          fetchWikiTree(workspaceId),
+        const [rootBranch, capsRes] = await Promise.all([
+          fetchWikiBranch(workspaceId, { parentId: 'root', limit: 50 }),
           fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             credentials: 'include',
           }),
         ]);
         if (cancelled) return;
-        setTree(nextTree);
+        const homeItem = rootBranch.items.find((item) => item.title === WIKI_HOME_TITLE);
+        setHomeId(homeItem?.id ?? rootBranch.items[0]?.id ?? null);
         let canEditPage = false;
         if (capsRes.ok) {
           const caps = await capsRes.json();
@@ -107,8 +130,14 @@ export default function MobileWikiPage() {
           setLoading(false);
           return;
         }
-        const result = await fetchWikiPage(pageId);
+        const [result, ancestorItems, childBranch] = await Promise.all([
+          fetchWikiPage(pageId),
+          fetchWikiPageAncestors(pageId),
+          fetchWikiBranch(workspaceId, { parentId: pageId, limit: 50 }),
+        ]);
         if (cancelled) return;
+        setAncestors(ancestorItems);
+        setChildren(childBranch.items.map(branchItemToTreeNode));
         if (isWikiRestrictedAccess(result)) {
           setRestricted(result);
           setPage(null);
@@ -117,8 +146,7 @@ export default function MobileWikiPage() {
           if (canEditPage && (location.state as WikiNavState | null)?.startEditing) setEditing(true);
         }
       } catch (e: unknown) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load wiki');
-      } finally {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load wiki');      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -172,7 +200,8 @@ export default function MobileWikiPage() {
     if (!page || !workspaceId) return;
     const updated = await updateWikiPage(page.id, payload);
     setPage(updated);
-    setTree(await fetchWikiTree(workspaceId));
+    const childBranch = await fetchWikiBranch(workspaceId, { parentId: page.id, limit: 50 });
+    setChildren(childBranch.items.map(branchItemToTreeNode));
   };
 
   if (editing && page && workspaceId) {
@@ -181,7 +210,7 @@ export default function MobileWikiPage() {
         page={page}
         tree={tree}
         workspaceId={workspaceId}
-        crumbs={buildWikiBreadcrumbs(tree, page.id)}
+        crumbs={crumbs}
         canView
         canEdit
         canManage={false}

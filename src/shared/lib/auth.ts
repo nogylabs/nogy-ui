@@ -1,3 +1,5 @@
+import { clearWikiNavigationQueryCache } from './wiki-nav-cache';
+
 /** Fired after `refreshCurrentUserFromServer` updates `sessionStorage.currentUser`. */
 export const IDENTITY_USER_UPDATED_EVENT = 'nogira-identity-user-updated';
 
@@ -111,6 +113,8 @@ export function getCurrentUser(): any {
 export function logout() {
   localStorage.removeItem('token');
   sessionStorage.removeItem('currentUser');
+  // Drop private wiki nav cache before another identity can render it (NG-734-P17).
+  clearWikiNavigationQueryCache();
   window.location.href = '/login';
 }
 

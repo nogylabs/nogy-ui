@@ -24,7 +24,39 @@ export type WikiTreeNode = {
   sortOrder: number;
   versionNumber: number;
   updatedAt: string;
+  /** Server-confirmed expandability (lazy nav). Falls back to children.length when absent. */
+  hasChildren?: boolean;
+  /** True once a branch page has been fetched for this node. */
+  childrenLoaded?: boolean;
+  /** More siblings under this node's parent window (pagination). */
+  nextCursor?: string | null;
+  childrenState?: 'notLoaded' | 'loading' | 'loaded' | 'error';
   children: WikiTreeNode[];
+};
+
+export type WikiNavBranchItem = {
+  id: string;
+  parentId: string | null;
+  title: string;
+  slug: string;
+  hasChildren: boolean;
+  sortOrder: number;
+  versionNumber: number;
+  updatedAt: string;
+};
+
+export type WikiNavBranchResponse = {
+  items: WikiNavBranchItem[];
+  nextCursor: string | null;
+  prevCursor: string | null;
+};
+
+export type WikiNavAncestorItem = {
+  id: string;
+  parentId: string | null;
+  title: string;
+  slug: string;
+  sortOrder: number;
 };
 
 export type WikiPage = {
@@ -60,6 +92,7 @@ export function isWikiRestrictedAccess(value: WikiPageFetchResult): value is Wik
   return Boolean((value as WikiRestrictedAccess).restricted && (value as WikiRestrictedAccess).archived);
 }
 
+/** Legacy full-tree fetch (compatibility). Prefer fetchWikiBranch for navigation. */
 export async function fetchWikiTree(workspaceId: string): Promise<WikiTreeNode[]> {
   const res = await fetch(`${base()}/api/wiki/tree/${workspaceId}`, {
     headers: headers(),
@@ -68,6 +101,64 @@ export async function fetchWikiTree(workspaceId: string): Promise<WikiTreeNode[]
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load wiki tree');
   const data = await res.json();
   return data.tree ?? [];
+}
+
+export async function fetchWikiBranch(
+  workspaceId: string,
+  options: {
+    parentId: string;
+    limit?: number;
+    cursor?: string | null;
+    aroundPageId?: string | null;
+    signal?: AbortSignal;
+  }
+): Promise<WikiNavBranchResponse> {
+  const params = new URLSearchParams();
+  params.set('parentId', options.parentId);
+  if (options.limit != null) params.set('limit', String(options.limit));
+  if (options.cursor) params.set('cursor', options.cursor);
+  if (options.aroundPageId) params.set('aroundPageId', options.aroundPageId);
+  const res = await fetch(`${base()}/api/wiki/tree/${workspaceId}?${params.toString()}`, {
+    headers: headers(),
+    credentials: 'include',
+    signal: options.signal,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load wiki branch');
+  const data = await res.json();
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    nextCursor: data.nextCursor ?? null,
+    prevCursor: data.prevCursor ?? null,
+  };
+}
+
+export async function fetchWikiPageAncestors(
+  pageId: string,
+  signal?: AbortSignal
+): Promise<WikiNavAncestorItem[]> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/ancestors`, {
+    headers: headers(),
+    credentials: 'include',
+    signal,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load ancestors');
+  const data = await res.json();
+  return Array.isArray(data.items) ? data.items : [];
+}
+
+export function branchItemToTreeNode(item: WikiNavBranchItem): WikiTreeNode {
+  return {
+    id: item.id,
+    title: item.title,
+    slug: item.slug,
+    sortOrder: item.sortOrder,
+    versionNumber: item.versionNumber,
+    updatedAt: item.updatedAt,
+    hasChildren: item.hasChildren,
+    childrenLoaded: false,
+    childrenState: item.hasChildren ? 'notLoaded' : 'loaded',
+    children: [],
+  };
 }
 
 export async function fetchWikiPage(pageId: string): Promise<WikiPageFetchResult> {

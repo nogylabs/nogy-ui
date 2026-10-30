@@ -1,0 +1,342 @@
+.ng-auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #f6f7f9;
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+}
+
+.ng-auth__frame {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.ng-auth__header {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.ng-auth__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ng-auth__brand-logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.ng-auth__brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ng-auth__main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.ng-auth__card {
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px rgba(17, 24, 39, 0.06);
+  overflow: hidden;
+}
+
+.ng-auth__content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.ng-auth__panel {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  gap: 16px;
+  animation: ng-auth-enter 0.3s ease-out;
+}
+
+.ng-auth__intro {
+  margin-bottom: 8px;
+}
+
+.ng-auth__eyebrow {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #667085;
+}
+
+.ng-auth__title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111827;
+}
+
+.ng-auth__description {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #667085;
+}
+
+.ng-auth__links {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #667085;
+}
+
+.ng-auth__aside {
+  display: none;
+  position: relative;
+  overflow: hidden;
+  background: #0a0a0a;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  padding: 40px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.ng-auth__aside-ring {
+  position: absolute;
+  border: 1px solid rgba(22, 163, 74, 0.24);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.ng-auth__aside-ring--lg {
+  width: 256px;
+  height: 256px;
+  top: -64px;
+  right: -64px;
+}
+
+.ng-auth__aside-ring--sm {
+  width: 160px;
+  height: 160px;
+  top: -24px;
+  right: -24px;
+}
+
+.ng-auth__aside-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #16a34a;
+}
+
+.ng-auth__aside-title {
+  margin: 14px 0 0;
+  max-width: 300px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.ng-auth__aside-text {
+  margin: 12px 0 0;
+  max-width: 300px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.ng-auth__aside-items {
+  display: grid;
+  gap: 12px;
+  position: relative;
+}
+
+.ng-auth__aside-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.ng-auth__aside-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(22, 163, 74, 0.16);
+  color: #16a34a;
+  flex-shrink: 0;
+}
+
+.ng-auth__aside-item-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.ng-auth__aside-item-detail {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.ng-auth__aside-footer {
+  position: relative;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 20px;
+}
+
+.ng-auth__aside-footer p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.ng-auth__aside-footer small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.ng-auth-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ng-auth-field__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #344054;
+}
+
+.ng-auth-field__required {
+  color: #b42318;
+  margin-left: 2px;
+}
+
+.ng-auth-field__control {
+  position: relative;
+}
+
+.ng-auth-field__icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #98a2b3;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ng-auth-field__control--multiline .ng-auth-field__icon {
+  top: 13px;
+  transform: none;
+}
+
+.ng-auth-field__control input:focus,
+.ng-auth-field__control textarea:focus {
+  outline: none;
+  border-color: #98a2b3;
+  box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
+}
+
+.ng-auth-field__control input::placeholder,
+.ng-auth-field__control textarea::placeholder {
+  color: #98a2b3;
+}
+
+.ng-auth button[type='submit']:not(:disabled):hover {
+  opacity: 0.88;
+}
+
+.ng-auth a:hover {
+  text-decoration: underline;
+}
+
+@keyframes ng-auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 640px) {
+  .ng-auth__content {
+    padding: 56px 40px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ng-auth__frame {
+    padding: 32px 40px 0;
+  }
+
+  .ng-auth__card {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+
+  .ng-auth__content {
+    padding: 56px 64px;
+  }
+
+  .ng-auth__aside {
+    display: flex;
+  }
+
+  .ng-auth__title {
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-auth__panel {
+    animation: none;
+  }
+}

@@ -1,11 +1,17 @@
-import { ReactNode } from 'react';
-import LogoDisplay from '../../../../shared/components/LogoDisplay';
+import type { ReactElement, ReactNode } from 'react';
+import { CheckCircle2, KeyRound, LayoutDashboard, Network, type LucideIcon } from 'lucide-react';
+import { usePublicBrand } from '../../../../shared/components/LogoDisplay';
+import NogiraBrandMark from '../../../../shared/components/NogiraBrandMark';
 import PoweredByNoGira from '../../../../shared/components/PoweredByNoGira';
-import { authWrap, authCard, authError, logoContainer } from './AuthStyles';
+import { authError, authSuccessBadge } from './AuthStyles';
+import './auth-shell.css';
+
+type BrandText = string | ((applicationName: string) => string);
 
 interface AuthPageLayoutProps {
-  title: string;
-  description?: string;
+  title: BrandText;
+  eyebrow?: string;
+  description?: BrandText;
   error?: string;
   children?: ReactNode;
   footerLinks?: ReactNode;
@@ -14,8 +20,13 @@ interface AuthPageLayoutProps {
   onSubmit?: (e: React.FormEvent) => void;
 }
 
+function resolveText(text: BrandText | undefined, applicationName: string): string | undefined {
+  return typeof text === 'function' ? text(applicationName) : text;
+}
+
 export default function AuthPageLayout({
   title,
+  eyebrow,
   description,
   error,
   children,
@@ -24,56 +35,127 @@ export default function AuthPageLayout({
   as = 'div',
   onSubmit,
 }: AuthPageLayoutProps) {
-  // If success content is provided, show it instead of the form
-  if (successContent) {
-    return (
-      <div style={authWrap}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={authCard}>
-            <div style={logoContainer}>
-              <LogoDisplay />
-            </div>
-            {successContent}
-          </div>
-          <PoweredByNoGira padding="16px 16px 32px" />
-        </div>
-      </div>
-    );
-  }
-
-  const Container = as === 'form' ? 'form' : 'div';
+  const { logo, applicationName, loading } = usePublicBrand();
+  const resolvedTitle = resolveText(title, applicationName);
+  const resolvedDescription = resolveText(description, applicationName);
+  const isSuccess = Boolean(successContent);
+  const Container = !isSuccess && as === 'form' ? 'form' : 'div';
 
   return (
-    <div style={authWrap}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <Container style={authCard} onSubmit={as === 'form' ? onSubmit : undefined}>
-        {/* Logo Display */}
-        <div style={logoContainer}>
-          <LogoDisplay />
-        </div>
+    <div className="ng-auth">
+      <div className="ng-auth__frame">
+        <header className="ng-auth__header">
+          <span className="ng-auth__brand">
+            {logo?.data ? (
+              <img src={logo.data} alt="" className="ng-auth__brand-logo" />
+            ) : (
+              <NogiraBrandMark size={36} borderRadius={8} />
+            )}
+            <span className="ng-auth__brand-name">{loading ? '' : applicationName}</span>
+          </span>
+        </header>
 
-        <h2 style={{ marginBottom: 12 }}>{title}</h2>
-        {description && (
-          <p style={{ fontSize: 13, color: '#667085', marginBottom: description ? 12 : 0, lineHeight: 1.5 }}>
-            {description}
-          </p>
-        )}
-        {error && <div style={authError}>{error}</div>}
-        
-        {children && children}
+        <main className="ng-auth__main">
+          <div className="ng-auth__card">
+            <div className="ng-auth__content">
+              <Container
+                className="ng-auth__panel"
+                style={isSuccess ? { textAlign: 'center' } : undefined}
+                onSubmit={Container === 'form' ? onSubmit : undefined}
+              >
+                <div className="ng-auth__intro">
+                  {isSuccess && (
+                    <div style={authSuccessBadge} aria-hidden="true">
+                      <CheckCircle2 size={28} />
+                    </div>
+                  )}
+                  {eyebrow && <p className="ng-auth__eyebrow">{eyebrow}</p>}
+                  <h1 className="ng-auth__title">{resolvedTitle}</h1>
+                  {resolvedDescription && <p className="ng-auth__description">{resolvedDescription}</p>}
+                </div>
 
-        {footerLinks && (
-          <div style={{ 
-            fontSize: 13, 
-            marginTop: 8,
-          }}>
-            {footerLinks}
+                {error && <div style={authError}>{error}</div>}
+
+                {isSuccess ? successContent : children}
+
+                {!isSuccess && footerLinks && <div className="ng-auth__links">{footerLinks}</div>}
+              </Container>
+            </div>
+
+            <AuthAside />
           </div>
-        )}
-      </Container>
-      <PoweredByNoGira padding="16px 16px 32px" />
+        </main>
       </div>
+
+      <PoweredByNoGira padding="8px 16px 24px" />
     </div>
   );
 }
 
+interface AuthFieldProps {
+  label: string;
+  icon: LucideIcon;
+  required?: boolean;
+  multiline?: boolean;
+  children: ReactElement;
+}
+
+export function AuthField({ label, icon: Icon, required, multiline, children }: AuthFieldProps) {
+  return (
+    <label className="ng-auth-field">
+      <span className="ng-auth-field__label">
+        {label}
+        {required && <span className="ng-auth-field__required" aria-hidden="true">*</span>}
+      </span>
+      <span
+        className={`ng-auth-field__control${multiline ? ' ng-auth-field__control--multiline' : ''}`}
+        style={{ display: 'block' }}
+      >
+        <Icon size={16} className="ng-auth-field__icon" aria-hidden="true" />
+        {children}
+      </span>
+    </label>
+  );
+}
+
+const ASIDE_ITEMS: { icon: LucideIcon; title: string; detail: string }[] = [
+  { icon: LayoutDashboard, title: 'Plan the work', detail: 'Workspaces, boards and roadmaps' },
+  { icon: Network, title: 'Connect the context', detail: 'Wiki pages linked to activities' },
+  { icon: KeyRound, title: 'Control access', detail: 'Secure, role-based team workspaces' },
+];
+
+function AuthAside() {
+  return (
+    <aside className="ng-auth__aside" aria-hidden="true">
+      <span className="ng-auth__aside-ring ng-auth__aside-ring--lg" />
+      <span className="ng-auth__aside-ring ng-auth__aside-ring--sm" />
+
+      <div style={{ position: 'relative' }}>
+        <p className="ng-auth__aside-eyebrow">One place for the work</p>
+        <h2 className="ng-auth__aside-title">Plan, track, and ship work in one place</h2>
+        <p className="ng-auth__aside-text">
+          Keep boards, activities and team documentation in the same shared context.
+        </p>
+      </div>
+
+      <div className="ng-auth__aside-items">
+        {ASIDE_ITEMS.map(({ icon: Icon, title, detail }) => (
+          <div key={title} className="ng-auth__aside-item">
+            <span className="ng-auth__aside-icon">
+              <Icon size={18} strokeWidth={1.7} />
+            </span>
+            <div>
+              <p className="ng-auth__aside-item-title">{title}</p>
+              <p className="ng-auth__aside-item-detail">{detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="ng-auth__aside-footer">
+        <p>Built for teams that ship.</p>
+        <small>Useful structure, without the ceremony.</small>
+      </div>
+    </aside>
+  );
+}

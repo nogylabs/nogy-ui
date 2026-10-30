@@ -1,4 +1,4 @@
-import { Activity, Users } from 'lucide-react';
+import { Activity, FileText, Presentation, Users } from 'lucide-react';
 import {
   FilePenLine,
   FolderClock,
@@ -22,7 +22,12 @@ type Workspace = {
   updatedAt?: string;
   visibility?: 'OPEN' | 'PRIVATE';
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
-  _count?: { activities: number; memberships: number };
+  _count?: {
+    activities: number;
+    memberships: number;
+    wikiPages?: number;
+    whiteboards?: number;
+  };
 };
 
 function formatDateYmd(iso: string | undefined): string {
@@ -149,6 +154,16 @@ export default function WorkspaceEntityCard({
           icon: Activity,
           label: (workspace._count?.activities ?? 0) === 1 ? 'activity' : 'activities',
           value: workspace._count?.activities ?? 0,
+        },
+        {
+          icon: FileText,
+          label: (workspace._count?.wikiPages ?? 0) === 1 ? 'wiki page' : 'wiki pages',
+          value: workspace._count?.wikiPages ?? 0,
+        },
+        {
+          icon: Presentation,
+          label: (workspace._count?.whiteboards ?? 0) === 1 ? 'whiteboard' : 'whiteboards',
+          value: workspace._count?.whiteboards ?? 0,
         },
       ]}
       actions={[

@@ -20,6 +20,13 @@ import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
 import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
 import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
+import {
+  applyMobileOwnWorkAssignee,
+  isMobileActivityListPath,
+  isMobileOwnWorkAssignee,
+  readRememberedMobileActivityListQuery,
+  rememberMobileActivityListQuery,
+} from '../../lib/mobileOwnWorkQuery';
 import { knowledgeFeedFromPath, knowledgeFeedHref } from '../../lib/knowledgeFeedPaths';
 import ChallengePlayOverlay from '../../../domains/challenge/components/ChallengePlayOverlay';
 import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
@@ -356,7 +363,12 @@ export default function Layout() {
       return;
     }
     if (workspaceId) {
-      navigate(`/workspaces/${workspaceId}/activities`);
+      if (isMobileShell) {
+        const params = applyMobileOwnWorkAssignee(new URLSearchParams());
+        navigate(`/workspaces/${workspaceId}/activities?${params.toString()}`);
+      } else {
+        navigate(`/workspaces/${workspaceId}/activities`);
+      }
       return;
     }
     try {
@@ -365,7 +377,12 @@ export default function Layout() {
     } catch {
       /* ignore */
     }
-    navigate('/home/search');
+    if (isMobileShell) {
+      const params = applyMobileOwnWorkAssignee(new URLSearchParams());
+      navigate(`/home/search?${params.toString()}`);
+    } else {
+      navigate('/home/search');
+    }
   };
 
   useEffect(() => {
@@ -385,6 +402,23 @@ export default function Layout() {
     navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true });
   }, [location.pathname, location.search, navigate]);
 
+  // Mobile: any activity list URL must keep own-work assignee, including after Wiki/Whiteboards (NGB-090).
+  useEffect(() => {
+    if (!isMobileShell) return;
+    if (!isMobileActivityListPath(location.pathname)) return;
+    const params = new URLSearchParams(location.search);
+    if (isMobileOwnWorkAssignee(params.get('assigneeIds'))) {
+      rememberMobileActivityListQuery(location.search);
+      return;
+    }
+    applyMobileOwnWorkAssignee(params);
+    rememberMobileActivityListQuery(params.toString());
+    navigate(
+      { pathname: location.pathname, search: `?${params.toString()}` },
+      { replace: true },
+    );
+  }, [isMobileShell, location.pathname, location.search, navigate]);
+
   const activeCategory = (() => {
     const tokens = (new URLSearchParams(location.search).get('statusCategories') || '')
       .split(',')
@@ -395,21 +429,33 @@ export default function Layout() {
 
   const openKnowledgeModule = (module: 'wiki' | 'whiteboards') => {
     setMobileDrawerOpen(false);
+    if (isMobileShell && isMobileActivityListPath(location.pathname)) {
+      rememberMobileActivityListQuery(location.search);
+    }
     navigate(knowledgeFeedHref(module, effectiveSelected?.id ?? null));
   };
 
   const navigateToActivityCategory = (category: OperationalStatusCategory | 'ALL') => {
-    const path = effectiveSelected
-      ? `/workspaces/${effectiveSelected.id}/activities`
+    const feedWorkspaceId = knowledgeFeedFromPath(location.pathname)
+      ? new URLSearchParams(location.search).get('workspaceIds')?.trim() || null
+      : null;
+    const workspaceId = effectiveSelected?.id ?? feedWorkspaceId;
+    const path = workspaceId
+      ? `/workspaces/${workspaceId}/activities`
       : '/home/search';
     const nextParams = location.pathname === path
       ? new URLSearchParams(location.search)
-      : new URLSearchParams();
+      : readRememberedMobileActivityListQuery();
     nextParams.delete('cursor');
     nextParams.delete('statusKeys');
     nextParams.delete('statusCategory');
+    // Knowledge-feed URLs use workspaceIds; do not carry that into activity list query.
+    nextParams.delete('workspaceIds');
     if (category === 'ALL') nextParams.delete('statusCategories');
     else nextParams.set('statusCategories', category);
+    // Mobile: always pin own-work assignee so category switches never collide on others' tickets (NGB-089 / NGB-090).
+    applyMobileOwnWorkAssignee(nextParams);
+    rememberMobileActivityListQuery(nextParams.toString());
     const query = nextParams.toString();
     navigate(query ? `${path}?${query}` : path);
     setMobileDrawerOpen(false);

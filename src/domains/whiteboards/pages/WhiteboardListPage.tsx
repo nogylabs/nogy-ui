@@ -7,15 +7,10 @@ import {
 } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { showToast } from '../../../shared/components/toast';
 import { accentForTitle } from '../lib/whiteboard-palettes';
 import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
-
-const tabs: { id: WhiteboardFilterTab; label: string }[] = [
-  { id: 'all', label: 'All boards' },
-  { id: 'recent', label: 'Recent' },
-  { id: 'starred', label: 'Starred' },
-];
 
 type NameModalMode = 'create' | 'edit';
 
@@ -159,37 +154,22 @@ function DesktopWhiteboardListPage() {
           ) : null}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex' }}>
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                style={{
-                  padding: '10px 16px',
-                  fontSize: 14,
-                  fontWeight: 500,
-                  border: 'none',
-                  borderBottom: activeTab === tab.id ? '2px solid #111827' : '2px solid transparent',
-                  background: 'transparent',
-                  color: activeTab === tab.id ? '#111827' : '#667085',
-                  cursor: 'pointer',
-                  marginBottom: -1,
-                }}
-              >
-                {tab.label}
-                {tab.id === 'starred' && starredCount > 0 ? (
-                  <span style={{
-                    marginLeft: 8, fontSize: 11, padding: '1px 6px', borderRadius: 999,
-                    background: '#F2F4F7', color: '#344054',
-                  }}>
-                    {starredCount}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', paddingBottom: 16 }}>
+          <SegmentedTabs<WhiteboardFilterTab>
+            aria-label="Whiteboard filters"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { value: 'all', label: 'All boards', icon: Layers },
+              { value: 'recent', label: 'Recent', icon: Clock },
+              {
+                value: 'starred',
+                label: 'Starred',
+                icon: Star,
+                count: starredCount > 0 ? starredCount : undefined,
+              },
+            ]}
+          />
 
           <div style={{ position: 'relative', width: 256 }}>
             <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#98A2B3' }} />

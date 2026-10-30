@@ -1,13 +1,8 @@
 import { useState, type CSSProperties } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, LayoutGrid, List, Presentation, Search } from 'lucide-react';
+import { ChevronRight, Clock, LayoutGrid, List, Presentation, Search, Star } from 'lucide-react';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
-
-const tabs: { id: WhiteboardFilterTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'recent', label: 'Recent' },
-  { id: 'starred', label: 'Starred' },
-];
 
 export default function MobileWhiteboardBrowser() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -23,12 +18,17 @@ export default function MobileWhiteboardBrowser() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#FFFFFF' }}>
       <div style={{ padding: '16px 16px 0' }}>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#101828' }}>Whiteboards</h1>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          {tabs.map((tab) => (
-            <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} style={tabStyle(activeTab === tab.id)}>
-              {tab.label}
-            </button>
-          ))}
+        <div style={{ marginTop: 12, minWidth: 0 }}>
+          <SegmentedTabs<WhiteboardFilterTab>
+            aria-label="Whiteboard filters"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { value: 'all', label: 'All', icon: Presentation },
+              { value: 'recent', label: 'Recent', icon: Clock },
+              { value: 'starred', label: 'Starred', icon: Star },
+            ]}
+          />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, border: '1px solid #D0D5DD', borderRadius: 8, padding: '0 10px', height: 40 }}>
@@ -74,20 +74,6 @@ export default function MobileWhiteboardBrowser() {
       </div>
     </div>
   );
-}
-
-function tabStyle(active: boolean): CSSProperties {
-  return {
-    height: 32,
-    padding: '0 12px',
-    borderRadius: 999,
-    border: '1px solid #EAECF0',
-    background: active ? '#111827' : '#FFFFFF',
-    color: active ? '#FFFFFF' : '#344054',
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: 'pointer',
-  };
 }
 
 function viewBtn(active: boolean): CSSProperties {

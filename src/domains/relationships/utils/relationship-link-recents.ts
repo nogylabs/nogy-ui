@@ -1,5 +1,8 @@
 import { readGlobalSearchRecentItems, type GlobalSearchRecentItem } from '../../search/hooks/useGlobalSearchRecent';
-import { fetchWikiTree, type WikiTreeNode } from '../../wiki/api/wiki-api';
+import {
+  fetchWikiSearchFeed,
+  knowledgeSearchParams,
+} from '../../search/api/knowledge-search-api';
 import { listWhiteboards } from '../../whiteboards/api/whiteboard-api';
 import type { RelationshipEndpointType } from '../api/relationships-api';
 
@@ -18,18 +21,6 @@ const RECENT_LIMIT = 5;
 function apiBase(): string {
   return (window as unknown as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_
     ?.REACT_APP_API_BASE_URL as string;
-}
-
-function flattenWikiTree(nodes: WikiTreeNode[]): WikiTreeNode[] {
-  const out: WikiTreeNode[] = [];
-  const walk = (list: WikiTreeNode[]) => {
-    for (const node of list) {
-      out.push(node);
-      if (node.children.length > 0) walk(node.children);
-    }
-  };
-  walk(nodes);
-  return out;
 }
 
 function mapPersonalRecent(
@@ -100,19 +91,28 @@ async function loadSystemRecentWikiPages(
   workspaceId: string,
   signal: AbortSignal,
 ): Promise<RelationshipLinkSearchResult[]> {
-  const tree = await fetchWikiTree(workspaceId);
-  if (signal.aborted) return [];
-  return flattenWikiTree(tree)
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    .slice(0, RECENT_LIMIT)
-    .map((page) => ({
-      id: page.id,
+  try {
+    const feed = await fetchWikiSearchFeed(
+      knowledgeSearchParams({
+        q: '',
+        workspaceId,
+        sort: 'updatedAt:desc',
+        cursor: null,
+      }),
+      signal,
+    );
+    if (signal.aborted) return [];
+    return feed.items.slice(0, RECENT_LIMIT).map((page) => ({
+      id: page.pageId,
       type: 'WIKI_PAGE' as const,
       title: page.title,
       workspaceId,
-      workspaceName: 'Current workspace',
-      subtitle: page.slug,
+      workspaceName: page.workspace.name || 'Current workspace',
+      subtitle: 'Recently updated',
     }));
+  } catch {
+    return [];
+  }
 }
 
 async function loadSystemRecentWhiteboards(

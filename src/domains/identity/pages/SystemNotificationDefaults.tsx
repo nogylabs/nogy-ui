@@ -101,14 +101,14 @@ export default function SystemNotificationDefaults() {
 
   if (loading) {
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <div style={{ color: '#667085' }}>Loading…</div>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <h1 style={titleStyle}>Notification defaults</h1>
       <p style={subStyle}>
         Default workspace notification matrix for <strong>new</strong> workspaces and any workspace that has not

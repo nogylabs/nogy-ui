@@ -142,14 +142,14 @@ export default function SystemActivityFieldDefaults() {
 
   if (loading) {
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <p style={{ color: '#667085' }}>Loading…</p>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <h1 style={titleStyle}>Default activity fields</h1>
       <p style={subStyle}>
         System-wide <strong>Priority</strong> options for new workspaces and any workspace that has not customized

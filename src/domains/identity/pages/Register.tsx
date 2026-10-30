@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
-import AuthPageLayout from '../components/auth/AuthPageLayout';
-import { authInput, authButton, authButtonDisabled } from '../components/auth/AuthStyles';
+import { Eye, EyeOff, CheckCircle2, XCircle, LockKeyhole, Mail, MessageSquareText, UserRound } from 'lucide-react';
+import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
+import {
+  authFieldInput,
+  authButton,
+  authButtonDisabled,
+  authLink,
+  authSuccessText,
+} from '../components/auth/AuthStyles';
 import PasswordValidator from '../components/auth/PasswordValidator';
 import { showToast } from '../../../shared/components/toast';
 import {
@@ -193,7 +199,7 @@ export default function Register() {
 
   if (mode === 'loading' || gameJoining) {
     return (
-      <AuthPageLayout title="Register">
+      <AuthPageLayout eyebrow="Get started" title={(app) => `Create your ${app} account`}>
         <p style={{ color: '#667085', fontSize: 14, textAlign: 'center' }}>
           {gameJoining ? 'Joining challenge…' : 'Loading…'}
         </p>
@@ -204,14 +210,14 @@ export default function Register() {
   if (success && mode === 'signup') {
     return (
       <AuthPageLayout
+        eyebrow="All set"
         title="Registration successful"
         successContent={
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
+            <p style={authSuccessText}>
               Thanks for registering. Check your inbox for a confirmation link to activate your account.
             </p>
-            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={authLink}>
               Return to login
             </Link>
           </div>
@@ -223,15 +229,15 @@ export default function Register() {
   if (success && mode === 'access-request') {
     return (
       <AuthPageLayout
+        eyebrow="Request sent"
         title="Request submitted"
         successContent={
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <p style={{ color: '#667085', marginBottom: 24, fontSize: 14 }}>
+            <p style={authSuccessText}>
               Thanks — we received your access request. An administrator will review it. You will get an email when it
               is approved or rejected.
             </p>
-            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={authLink}>
               Return to login
             </Link>
           </div>
@@ -243,11 +249,12 @@ export default function Register() {
   if (mode === 'signup') {
     return (
       <AuthPageLayout
-        title="Register"
+        eyebrow="Get started"
+        title={(app) => `Create your ${app} account`}
         description={
           gameToken
             ? 'Create your account to join the event challenge.'
-            : 'Create your account with email and password.'
+            : 'Set up your account to start working with your team.'
         }
         error={error}
         as="form"
@@ -255,7 +262,7 @@ export default function Register() {
         footerLinks={
           <div style={{ textAlign: 'center' }}>
             Already have an account?{' '}
-            <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+            <Link to={loginHref} style={authLink}>
               Login
             </Link>
           </div>
@@ -276,63 +283,71 @@ export default function Register() {
             Challenge code: <strong style={{ fontFamily: 'ui-monospace, monospace' }}>{gameToken}</strong>
           </div>
         ) : null}
-        <input
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Full name *"
-          type="text"
-          style={authInput}
-          required
-        />
-        <input
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email *"
-          type="email"
-          style={authInput}
-          required
-        />
-        <div style={passwordWrapperStyle}>
+        <AuthField label="Full name" icon={UserRound} required>
           <input
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password *"
-            type={showPassword ? 'text' : 'password'}
-            style={passwordInputStyle}
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Full name *"
+            type="text"
+            style={authFieldInput}
             required
           />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            style={eyeButtonStyle}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
-        <PasswordValidator password={password} />
-        <div>
+        </AuthField>
+        <AuthField label="Email" icon={Mail} required>
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email *"
+            type="email"
+            style={authFieldInput}
+            required
+          />
+        </AuthField>
+        <AuthField label="Password" icon={LockKeyhole} required>
           <div style={passwordWrapperStyle}>
             <input
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm password *"
-              type={showConfirmPassword ? 'text' : 'password'}
-              style={{
-                ...passwordInputStyle,
-                borderColor: passwordMismatch ? '#EF4444' : passwordsMatch ? '#10B981' : undefined,
-              }}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password *"
+              type={showPassword ? 'text' : 'password'}
+              style={passwordInputStyle}
               required
             />
             <button
               type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              onClick={() => setShowPassword(!showPassword)}
               style={eyeButtonStyle}
-              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
+        </AuthField>
+        <PasswordValidator password={password} />
+        <div>
+          <AuthField label="Confirm password" icon={LockKeyhole} required>
+            <div style={passwordWrapperStyle}>
+              <input
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm password *"
+                type={showConfirmPassword ? 'text' : 'password'}
+                style={{
+                  ...passwordInputStyle,
+                  borderColor: passwordMismatch ? '#EF4444' : passwordsMatch ? '#10B981' : passwordInputStyle.borderColor,
+                }}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                style={eyeButtonStyle}
+                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              >
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </AuthField>
           {confirmPassword ? (
             <div style={matchIndicatorContainerStyle}>
               {passwordsMatch ? (
@@ -362,48 +377,55 @@ export default function Register() {
 
   return (
     <AuthPageLayout
-      title="Register"
-      description="Submit a request for access. No account is created until an administrator approves your request."
+      eyebrow="Get started"
+      title="Request an account"
+      description="No account is created until an administrator approves your request."
       error={error}
       as="form"
       onSubmit={onAccessRequestSubmit}
       footerLinks={
         <div style={{ textAlign: 'center' }}>
           Already have an account?{' '}
-          <Link to={loginHref} style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+          <Link to={loginHref} style={authLink}>
             Login
           </Link>
           {' · '}
-          <Link to="/access-request" style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}>
+          <Link to="/access-request" style={authLink}>
             Request access (alternate link)
           </Link>
         </div>
       }
     >
-      <input
-        value={fullName}
-        onChange={(e) => setFullName(e.target.value)}
-        placeholder="Full name *"
-        type="text"
-        style={authInput}
-        required
-      />
-      <input
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email *"
-        type="email"
-        style={authInput}
-        required
-      />
-      <textarea
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="Why do you need access? (at least 10 characters) *"
-        style={{ ...authInput, minHeight: 100, resize: 'vertical' }}
-        required
-        minLength={10}
-      />
+      <AuthField label="Full name" icon={UserRound} required>
+        <input
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Full name *"
+          type="text"
+          style={authFieldInput}
+          required
+        />
+      </AuthField>
+      <AuthField label="Email" icon={Mail} required>
+        <input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email *"
+          type="email"
+          style={authFieldInput}
+          required
+        />
+      </AuthField>
+      <AuthField label="Why do you need access? (at least 10 characters)" icon={MessageSquareText} required multiline>
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Why do you need access? (at least 10 characters) *"
+          style={{ ...authFieldInput, minHeight: 100, resize: 'vertical' }}
+          required
+          minLength={10}
+        />
+      </AuthField>
       <button
         type="submit"
         style={!accessRequestValid || loading ? authButtonDisabled : authButton}
@@ -416,7 +438,7 @@ export default function Register() {
 }
 
 const passwordWrapperStyle: React.CSSProperties = { position: 'relative', width: '100%' };
-const passwordInputStyle: React.CSSProperties = { ...authInput, paddingRight: 40, width: '100%' };
+const passwordInputStyle: React.CSSProperties = { ...authFieldInput, paddingRight: 44, width: '100%' };
 const eyeButtonStyle: React.CSSProperties = {
   position: 'absolute',
   right: 12,

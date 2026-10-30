@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Archive,
+  Filter,
   Settings,
   Trash2,
   Plus,
@@ -10,13 +13,18 @@ import {
   FolderClock,
   Search,
   RotateCcw,
+  UserCheck,
 } from 'lucide-react';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal';
 import EditWorkspaceModal from '../components/EditWorkspaceModal';
 import WorkspacePurgeProgress, { type WorkspacePurgeStepLine } from '../components/WorkspacePurgeProgress';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import { showToast } from '../../../shared/components/toast';
 
 const getWorkspaceIcon = (type: string) => {
   switch (type) {
@@ -44,6 +52,8 @@ type PurgePreviewDto = {
     memberships: number;
     attachmentLinks: number;
     childWorkspaces: number;
+    wikiPages?: number;
+    whiteboards?: number;
   };
   warningLines: string[];
 };
@@ -63,7 +73,13 @@ type Workspace = {
   createdAt: string;
   visibility?: 'OPEN' | 'PRIVATE';
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
-  _count?: { activities: number; memberships: number; boards: number };
+  _count?: {
+    activities: number;
+    memberships: number;
+    boards: number;
+    wikiPages?: number;
+    whiteboards?: number;
+  };
   linkedSchemes?: LinkedSchemes;
 };
 
@@ -107,13 +123,16 @@ export default function ManageWorkspaces() {
   const [purgeProgressRequesting, setPurgeProgressRequesting] = useState(false);
   const [purgeProgressError, setPurgeProgressError] = useState<string | null>(null);
   const [restoreLoadingId, setRestoreLoadingId] = useState<string | null>(null);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   const fetchWorkspaces = useCallback(async () => {
     setLoading(true);
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const lc = lifecycleTab.toLowerCase();
-      const response = await fetch(`${base}/api/workspaces?lifecycle=${lc}`, {
+      // Load all lifecycles once so SegmentedTabs can show accurate counts (NGB-080 / NG-738).
+      const response = await fetch(`${base}/api/workspaces?lifecycle=all`, {
         credentials: 'include',
         headers: authHeaders(),
       });
@@ -125,13 +144,13 @@ export default function ManageWorkspaces() {
     } finally {
       setLoading(false);
     }
-  }, [lifecycleTab]);
+  }, []);
 
   useEffect(() => {
     void fetchWorkspaces();
   }, [fetchWorkspaces]);
 
-  const filtered = useMemo(() => {
+  const searchedWorkspaces = useMemo(() => {
     if (!searchQuery.trim()) return workspaces;
     const q = searchQuery.trim().toLowerCase();
     return workspaces.filter((w) => {
@@ -142,6 +161,38 @@ export default function ManageWorkspaces() {
       );
     });
   }, [searchQuery, workspaces]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: searchedWorkspaces.length,
+      ACTIVE: searchedWorkspaces.filter((w) => w.lifecycleStatus !== 'ARCHIVED').length,
+      ARCHIVED: searchedWorkspaces.filter((w) => w.lifecycleStatus === 'ARCHIVED').length,
+    }),
+    [searchedWorkspaces],
+  );
+
+  const filtered = useMemo(() => {
+    if (lifecycleTab === 'ALL') return searchedWorkspaces;
+    if (lifecycleTab === 'ACTIVE') {
+      return searchedWorkspaces.filter((w) => w.lifecycleStatus !== 'ARCHIVED');
+    }
+    return searchedWorkspaces.filter((w) => w.lifecycleStatus === 'ARCHIVED');
+  }, [lifecycleTab, searchedWorkspaces]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when tab/filter data changes
+  }, [lifecycleTab, filtered.length]);
+
+  const selectedActive = selection.selectedItems.filter((w) => w.lifecycleStatus !== 'ARCHIVED');
+  const selectedArchived = selection.selectedItems.filter((w) => w.lifecycleStatus === 'ARCHIVED');
+  const canBulkArchive = selectedActive.length > 0;
+  /** Permanent delete is enabled for any selection; actives are archived then purged (API requires ARCHIVED). */
+  const canBulkDelete = selection.selectionCount > 0;
+  const bulkDeleteCount = selection.selectionCount;
 
   const handleRestore = async (workspace: Workspace) => {
     try {
@@ -220,12 +271,96 @@ export default function ManageWorkspaces() {
 
   const purgeConfirmExtraDisabled = purgePreviewLoading || purgePreview?.eligible === false;
 
+  const handleBulkArchive = async () => {
+    if (selectedActive.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      let ok = 0;
+      let fail = 0;
+      for (const w of selectedActive) {
+        const res = await fetch(`${base}/api/workspaces/${w.id}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: authHeaders(),
+          body: JSON.stringify({ lifecycleStatus: 'ARCHIVED' }),
+        });
+        if (res.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 workspace archived' : `${ok} workspaces archived`,
+          icon: { name: 'Archive' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} archive request(s) failed` });
+      setBulkArchiveOpen(false);
+      selection.clearSelection();
+      await fetchWorkspaces();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    const targets = selection.selectedItems;
+    if (targets.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      let ok = 0;
+      let fail = 0;
+      for (const w of targets) {
+        let readyToPurge = w.lifecycleStatus === 'ARCHIVED';
+        if (!readyToPurge) {
+          const archiveRes = await fetch(`${base}/api/workspaces/${w.id}`, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: authHeaders(),
+            body: JSON.stringify({ lifecycleStatus: 'ARCHIVED' }),
+          });
+          readyToPurge = archiveRes.ok;
+        }
+        if (!readyToPurge) {
+          fail += 1;
+          continue;
+        }
+        const res = await fetch(`${base}/api/workspaces/${w.id}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: authHeaders(),
+        });
+        if (res.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 workspace deleted' : `${ok} workspaces deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      selection.clearSelection();
+      await fetchWorkspaces();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   if (loading) {
     return <div style={{ padding: 20 }}>Loading workspaces...</div>;
   }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div>
       {purgeProgressOpen ? (
         <WorkspacePurgeProgress
           workspaceName={purgeProgressName}
@@ -240,45 +375,82 @@ export default function ManageWorkspaces() {
           }}
         />
       ) : null}
-      <div style={headerWrapStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#111827', margin: 0 }}>Manage workspaces</h2>
-          <button style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
-            <Plus size={16} />
-            Create Workspace
-          </button>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Manage workspaces</h2>
+        <button style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
+          <Plus size={16} />
+          Create Workspace
+        </button>
+      </div>
+
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Search and filter all workspaces you govern. Active workspaces are listed by default; archive to take a
+        workspace offline from discovery, then restore or permanently delete from the Archived tab.
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 520 }}>
+          <Search
+            size={16}
+            style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
+          />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search workspaces..."
+            style={searchInputStyle}
+          />
         </div>
-        <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
-          Search and filter all workspaces you govern. Active workspaces are listed by default; archive to take a
-          workspace offline from discovery, then restore or permanently delete from the Archived tab.
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 520 }}>
-            <Search
-              size={16}
-              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'archive',
+              label: 'Archive',
+              icon: 'archive',
+              tone: 'danger',
+              disabled: !canBulkArchive,
+              onClick: () => setBulkArchiveOpen(true),
+            },
+            {
+              key: 'delete',
+              label: 'Delete',
+              icon: 'delete',
+              tone: 'danger',
+              disabled: !canBulkDelete,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SegmentedTabs<LifecycleTab>
+              aria-label="Workspace lifecycle"
+              value={lifecycleTab}
+              onChange={(next) => {
+                setLifecycleTab(next);
+                selection.clearSelection();
+              }}
+              items={[
+                { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
+                { value: 'ACTIVE', label: 'Active', icon: UserCheck, count: tabCounts.ACTIVE },
+                { value: 'ARCHIVED', label: 'Archived', icon: Archive, count: tabCounts.ARCHIVED },
+              ]}
             />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search workspaces..."
-              style={searchInputStyle}
-            />
-          </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <ActionToggleButton text="All" selected={lifecycleTab === 'ALL'} onClick={() => setLifecycleTab('ALL')} />
-            <ActionToggleButton
-              text="Active"
-              selected={lifecycleTab === 'ACTIVE'}
-              onClick={() => setLifecycleTab('ACTIVE')}
-            />
-            <ActionToggleButton
-              text="Archived"
-              selected={lifecycleTab === 'ARCHIVED'}
-              onClick={() => setLifecycleTab('ARCHIVED')}
-            />
-          </div>
-        </div>
+          }
+        />
       </div>
 
       {filtered.length === 0 ? (
@@ -286,10 +458,20 @@ export default function ManageWorkspaces() {
           No workspaces in this view. Try another tab or clear the search filter.
         </div>
       ) : (
-        <div style={{ ...tableContainerStyle, marginTop: 16 }}>
+        <div style={tableContainerStyle}>
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={selection.headerCheckboxRef}
+                    type="checkbox"
+                    checked={selection.allSelectableSelected}
+                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all workspaces"
+                  />
+                </th>
                 <th style={{ ...headerCellStyle, width: 40 }}>Type</th>
                 <th style={headerCellStyle}>Name</th>
                 <th style={headerCellStyle}>Key</th>
@@ -300,12 +482,44 @@ export default function ManageWorkspaces() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((workspace) => {
+              {pager.pageItems.map((workspace) => {
                 const archived = workspace.lifecycleStatus === 'ARCHIVED';
+                const isSelected = selection.selectedIds.has(workspace.id);
                 return (
-                  <tr key={workspace.id} style={rowStyle}>
+                  <tr
+                    key={workspace.id}
+                    style={{
+                      ...rowStyle,
+                      background: isSelected ? '#EFF6FF' : undefined,
+                    }}
+                  >
+                    <td
+                      style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => selection.toggleSelect(workspace.id)}
+                        style={{ cursor: 'pointer' }}
+                        aria-label={`Select ${workspace.name}`}
+                      />
+                    </td>
                     <td style={{ ...cellStyle, textAlign: 'center' }}>{getWorkspaceIcon(workspace.type)}</td>
-                    <td style={cellStyle}>{workspace.name}</td>
+                    <td style={cellStyle}>
+                      <Link
+                        to={`/workspaces/${workspace.id}/settings`}
+                        style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}
+                        onMouseEnter={(e) => {
+                          (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'underline';
+                        }}
+                        onMouseLeave={(e) => {
+                          (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'none';
+                        }}
+                      >
+                        {workspace.name}
+                      </Link>
+                    </td>
                     <td style={cellStyle}>
                       <span style={keyBadgeStyle}>{workspace.slug}</span>
                     </td>
@@ -342,10 +556,10 @@ export default function ManageWorkspaces() {
                           </>
                         ) : (
                           <ActionIconButton
-                            icon={Trash2}
+                            icon={Archive}
                             onClick={() => setArchiveWorkspace(workspace)}
                             title="Archive workspace"
-                            color="#F79009"
+                            color="#F04438"
                           />
                         )}
                       </div>
@@ -485,75 +699,70 @@ export default function ManageWorkspaces() {
           }
         }}
       />
+
+      <ConfirmDeleteModal
+        isOpen={bulkArchiveOpen}
+        title="Archive workspaces?"
+        requireTypedConfirm={false}
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Archive <strong>{selectedActive.length}</strong> selected{' '}
+            {selectedActive.length === 1 ? 'workspace' : 'workspaces'}? They will become inactive until restored or
+            permanently deleted.
+          </p>
+        }
+        itemLabel={`${selectedActive.length} workspace${selectedActive.length === 1 ? '' : 's'}`}
+        confirmButtonLabel="Archive workspace"
+        loading={bulkLoading}
+        onCancel={() => setBulkArchiveOpen(false)}
+        onConfirm={() => void handleBulkArchive()}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Permanently delete workspaces"
+        message={
+          <div style={{ marginTop: 12, color: '#344054' }}>
+            <p style={{ margin: '0 0 12px' }}>
+              Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+              {bulkDeleteCount === 1 ? 'workspace' : 'workspaces'}? This cannot be undone.
+            </p>
+            {selectedActive.length > 0 ? (
+              <p style={{ margin: 0 }}>
+                Active workspaces in the selection will be archived first, then permanently deleted.
+              </p>
+            ) : null}
+          </div>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of workspaces to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete permanently"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
     </div>
   );
 }
 
-const createBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '10px 16px',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  border: 'none',
-  cursor: 'pointer',
-};
-
-const headerWrapStyle: React.CSSProperties = {
-  padding: 20,
-  borderBottom: '1px solid #EAECF0',
-  background: '#fff',
-};
+import {
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
 
 const searchInputStyle: React.CSSProperties = {
   width: '100%',
-  border: '1px solid #D0D5DD',
-  borderRadius: 10,
   padding: '10px 12px 10px 36px',
-  fontSize: 13,
-  outline: 'none',
-};
-
-const tableContainerStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
-  borderRadius: 12,
-  overflow: 'hidden',
-  background: '#fff',
-};
-
-const tableStyle: React.CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-};
-
-const headerRowStyle: React.CSSProperties = {
-  background: '#F9FAFB',
-  borderBottom: '1px solid #EAECF0',
-};
-
-const headerCellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  textAlign: 'left',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#667085',
-  textTransform: 'uppercase',
-  letterSpacing: '0.5px',
-};
-
-const rowStyle: React.CSSProperties = {
-  borderBottom: '1px solid #EAECF0',
-  transition: 'background 0.15s',
-};
-
-const cellStyle: React.CSSProperties = {
-  padding: '12px 16px',
+  borderRadius: 8,
   fontSize: 14,
-  color: '#344054',
+  outline: 'none',
 };
 
 const keyBadgeStyle: React.CSSProperties = {

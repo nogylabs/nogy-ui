@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Gauge, Users, Package, Grid2x2, ListTree, Menu, Workflow, Table2, Monitor, Bell, HeartPulse, Replace, Shield, UserPlus, Briefcase, Mail, Mails, SlidersHorizontal, Trophy, ArrowLeft, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
 import Topbar from './Topbar';
@@ -7,10 +7,17 @@ import MobileAppBar from './MobileAppBar';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 
+/** Full-bleed editors (canvas / builders) — no SettingsLayout main padding. */
+function isSettingsFullBleedPath(pathname: string): boolean {
+  return /^\/settings\/activity-flows\/[^/]+$/.test(pathname);
+}
+
 export default function SettingsLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const fullBleed = isSettingsFullBleedPath(location.pathname);
 
   const linkStyle = (isActive: boolean): React.CSSProperties => ({
     display: 'flex',
@@ -203,7 +210,13 @@ export default function SettingsLayout() {
           <Topbar sidebarCollapsed={collapsed} />
         )}
         
-        <main style={{ ...mainStyle, padding: isMobileShell ? 12 : 24 }}>
+        <main
+          style={{
+            ...mainStyle,
+            padding: fullBleed ? 0 : isMobileShell ? 12 : 24,
+            overflow: fullBleed ? 'hidden' : mainStyle.overflow,
+          }}
+        >
           <Outlet />
         </main>
       </div>

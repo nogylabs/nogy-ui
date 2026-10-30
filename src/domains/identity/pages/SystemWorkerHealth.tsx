@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
 import {
   settingsBadgeStyle,
   settingsCellStyle,
@@ -57,19 +59,55 @@ function statusBadge(status: ModeRow['status']): CSSProperties {
   return { ...settingsBadgeStyle, background: '#F2F4F7', color: '#344054' };
 }
 
-function SettingsTable({ headers, children }: { headers: string[]; children: ReactNode }) {
+function PaginatedSettingsTable<T>({
+  items,
+  headers,
+  columns,
+  emptyText,
+  renderRow,
+  rowKey,
+}: {
+  items: T[];
+  headers: string[];
+  columns: number;
+  emptyText: string;
+  rowKey: (item: T) => string;
+  renderRow: (item: T) => ReactNode;
+}) {
+  const pager = useClientTablePage(items);
+
   return (
-    <div style={settingsTableContainerStyle}>
-      <table style={settingsTableStyle}>
-        <thead>
-          <tr style={settingsHeaderRowStyle}>
-            {headers.map((header) => (
-              <th key={header} style={settingsHeaderCellStyle}>{header}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
+    <div>
+      {items.length > 0 ? (
+        <div style={{ marginBottom: 12 }}>
+          <SettingsListControls
+            {...pager}
+            onPageSizeChange={pager.setPageSize}
+            onPrev={pager.goPrev}
+            onNext={pager.goNext}
+          />
+        </div>
+      ) : null}
+      <div style={settingsTableContainerStyle}>
+        <table style={settingsTableStyle}>
+          <thead>
+            <tr style={settingsHeaderRowStyle}>
+              {headers.map((header) => (
+                <th key={header} style={settingsHeaderCellStyle}>{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0
+              ? emptyRow(columns, emptyText)
+              : pager.pageItems.map((item) => (
+                <tr key={rowKey(item)} style={settingsRowStyle}>
+                  {renderRow(item)}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -146,45 +184,54 @@ export default function SystemWorkerHealth() {
           ) : null}
 
           <h3 style={sectionTitleStyle}>Modes</h3>
-          <SettingsTable headers={['Mode', 'What it does', 'Status']}>
-            {body.modes.length === 0
-              ? emptyRow(3, 'No modes reported.')
-              : body.modes.map((mode) => (
-                <tr key={mode.mode} style={settingsRowStyle}>
-                  <td style={settingsCellStyle}>{mode.mode}</td>
-                  <td style={settingsCellStyle}>{MODE_DETAIL[mode.mode] || 'Reserved. This mode does not run yet.'}</td>
-                  <td style={settingsCellStyle}>
-                    <span style={statusBadge(mode.status)}>{mode.status}</span>
-                  </td>
-                </tr>
-              ))}
-          </SettingsTable>
+          <PaginatedSettingsTable
+            items={body.modes}
+            headers={['Mode', 'What it does', 'Status']}
+            columns={3}
+            emptyText="No modes reported."
+            rowKey={(mode) => mode.mode}
+            renderRow={(mode) => (
+              <>
+                <td style={settingsCellStyle}>{mode.mode}</td>
+                <td style={settingsCellStyle}>{MODE_DETAIL[mode.mode] || 'Reserved. This mode does not run yet.'}</td>
+                <td style={settingsCellStyle}>
+                  <span style={statusBadge(mode.status)}>{mode.status}</span>
+                </td>
+              </>
+            )}
+          />
 
           <h3 style={sectionTitleStyle}>Instances</h3>
-          <SettingsTable headers={['Modes', 'Version', 'Last heartbeat', 'Last error']}>
-            {body.instances.length === 0
-              ? emptyRow(4, 'No heartbeat in the last day.')
-              : body.instances.map((instance) => (
-                <tr key={instance.instanceId} style={settingsRowStyle}>
-                  <td style={settingsCellStyle}>{instance.modes.join(', ') || 'no mode'}</td>
-                  <td style={settingsCellStyle}>{instance.version || '—'}</td>
-                  <td style={settingsCellStyle}>{new Date(instance.lastHeartbeatAt).toLocaleString()}</td>
-                  <td style={settingsCellStyle}>{instance.lastQueueError || '—'}</td>
-                </tr>
-              ))}
-          </SettingsTable>
+          <PaginatedSettingsTable
+            items={body.instances}
+            headers={['Modes', 'Version', 'Last heartbeat', 'Last error']}
+            columns={4}
+            emptyText="No heartbeat in the last day."
+            rowKey={(instance) => instance.instanceId}
+            renderRow={(instance) => (
+              <>
+                <td style={settingsCellStyle}>{instance.modes.join(', ') || 'no mode'}</td>
+                <td style={settingsCellStyle}>{instance.version || '—'}</td>
+                <td style={settingsCellStyle}>{new Date(instance.lastHeartbeatAt).toLocaleString()}</td>
+                <td style={settingsCellStyle}>{instance.lastQueueError || '—'}</td>
+              </>
+            )}
+          />
 
           <h3 style={sectionTitleStyle}>Recent failures</h3>
-          <SettingsTable headers={['Error', 'When']}>
-            {body.recentFailures.length === 0
-              ? emptyRow(2, 'No failed jobs.')
-              : body.recentFailures.map((row) => (
-                <tr key={row.id} style={settingsRowStyle}>
-                  <td style={settingsCellStyle}>{row.lastError || 'Failed'}</td>
-                  <td style={settingsCellStyle}>{row.completedAt ? new Date(row.completedAt).toLocaleString() : '—'}</td>
-                </tr>
-              ))}
-          </SettingsTable>
+          <PaginatedSettingsTable
+            items={body.recentFailures}
+            headers={['Error', 'When']}
+            columns={2}
+            emptyText="No failed jobs."
+            rowKey={(row) => row.id}
+            renderRow={(row) => (
+              <>
+                <td style={settingsCellStyle}>{row.lastError || 'Failed'}</td>
+                <td style={settingsCellStyle}>{row.completedAt ? new Date(row.completedAt).toLocaleString() : '—'}</td>
+              </>
+            )}
+          />
         </>
       ) : null}
     </div>

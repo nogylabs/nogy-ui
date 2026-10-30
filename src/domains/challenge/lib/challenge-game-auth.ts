@@ -1,10 +1,10 @@
 import { authHeaders, getApiBase } from '../api/challenges.api';
 import { setActiveChallengeSession } from '../components/ChallengePlayOverlay';
-import { isMobileShellViewport } from '../../../shared/lib/viewportBreakpoints';
+import { authenticatedHomePath } from '../../../shared/lib/viewportBreakpoints';
 
-/** After enroll, desktop stays on Home and a phone opens Search. */
+/** After enroll, same landing as auth home: desktop `/home`, mobile Search assigned to self. */
 export function challengeEnrollLandingPath(): string {
-  return isMobileShellViewport() ? '/home/search' : '/home';
+  return authenticatedHomePath();
 }
 
 function apiBase(): string {

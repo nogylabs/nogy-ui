@@ -1,9 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import StatusFormModal from '../components/StatusFormModal';
 import StatusDeleteModal from '../components/StatusDeleteModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import StatusLabel from '../../../shared/components/StatusLabel';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import SettingsListSearchLeading from '../../../shared/components/settings/SettingsListSearchLeading';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import {
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
+import { showToast } from '../../../shared/components/toast';
 
 type ActivityStatus = {
   id: string;
@@ -14,14 +29,6 @@ type ActivityStatus = {
   defaultDescription: string;
   createdAt: string;
   _count?: { nodes: number };
-};
-
-const STATUS_COLORS = {
-  gray: { background: '#F5F5F5', text: '#666666' },
-  blue: { background: '#DAE8FC', text: '#6C8EBF' },
-  red: { background: '#FEE4E2', text: '#B42318' },
-  purple: { background: '#E9D7FE', text: '#6D28D9' },
-  green: { background: '#D5E8D4', text: '#82B366' },
 };
 
 export default function ActivityStatuses() {
@@ -42,10 +49,31 @@ export default function ActivityStatuses() {
   const [duplicateError, setDuplicateError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [editStatusFlows, setEditStatusFlows] = useState<Array<{ id: string; name: string; version: number }>>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return statuses;
+    const q = searchQuery.trim().toLowerCase();
+    return statuses.filter((s) => {
+      const name = (s.name || '').toLowerCase();
+      const key = (s.key || '').toLowerCase();
+      return name.includes(q) || key.includes(q);
+    });
+  }, [statuses, searchQuery]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered);
 
   useEffect(() => {
     fetchStatuses();
   }, []);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when filter data changes
+  }, [filtered.length, searchQuery]);
 
   const fetchStatuses = async () => {
     try {
@@ -62,6 +90,7 @@ export default function ActivityStatuses() {
       if (!response.ok) throw new Error('Failed to fetch statuses');
       const data = await response.json();
       setStatuses(Array.isArray(data) ? data : []);
+      selection.clearSelection();
     } catch (error) {
       console.error('Failed to fetch statuses:', error);
     } finally {
@@ -226,9 +255,42 @@ export default function ActivityStatuses() {
     }
   };
 
-  const getColorStyle = (colorKey: string) => {
-    const colorDef = STATUS_COLORS[colorKey as keyof typeof STATUS_COLORS] || STATUS_COLORS.gray;
-    return { background: colorDef.background, color: colorDef.text };
+  const bulkDeleteCount = selection.selectedItems.length;
+
+  const handleBulkDelete = async () => {
+    if (bulkDeleteCount === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
+      const headers: HeadersInit = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      let ok = 0;
+      let fail = 0;
+      for (const item of selection.selectedItems) {
+        const response = await fetch(`${base}/api/workspace-settings/activity-statuses/${item.id}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers,
+        });
+        if (response.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 status deleted' : `${ok} statuses deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      await fetchStatuses();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
   };
 
   if (loading) {
@@ -237,35 +299,76 @@ export default function ActivityStatuses() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Activity Statuses</h2>
-        <button onClick={handleCreate} style={createBtnStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Statuses</h2>
+        <button type="button" onClick={handleCreate} style={createBtnStyle}>
           <Plus size={16} />
           <span>Create Status</span>
         </button>
       </div>
 
-      <p style={{ fontSize: 14, color: '#667085', marginBottom: 20 }}>
-        Activity statuses define the available states for activities in workflows.
-        Create and manage custom statuses with categories and colors.
-      </p>
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Statuses are the nodes in activity flows. Define names, keys, categories, and colors; statuses in use on
+        published flows cannot be removed until unreferenced.
+      </div>
 
-      {statuses.length === 0 ? (
-        <div style={emptyStateStyle}>
-          <p style={{ fontSize: 16, fontWeight: 500, marginBottom: 8 }}>No statuses yet</p>
-          <p style={{ fontSize: 14, color: '#667085', marginBottom: 16 }}>
-            Create your first activity status to use in workflows.
-          </p>
-          <button onClick={handleCreate} style={createBtnStyle}>
-            <Plus size={16} />
-            <span>Create Status</span>
-          </button>
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger',
+              icon: 'delete',
+              disabled: selection.selectionCount === 0,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SettingsListSearchLeading
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search statuses by name or key..."
+            />
+          }
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          {statuses.length === 0
+            ? 'No activity statuses yet. Create one to get started.'
+            : 'No statuses match your search.'}
         </div>
       ) : (
         <div style={tableContainerStyle}>
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={selection.headerCheckboxRef}
+                    type="checkbox"
+                    checked={selection.allSelectableSelected}
+                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all statuses"
+                  />
+                </th>
                 <th style={headerCellStyle}>Status</th>
                 <th style={headerCellStyle}>Key</th>
                 <th style={headerCellStyle}>Category</th>
@@ -274,8 +377,19 @@ export default function ActivityStatuses() {
               </tr>
             </thead>
             <tbody>
-              {statuses.map((status) => (
-                <tr key={status.id} style={rowStyle}>
+              {pager.pageItems.map((status) => {
+                const isSelected = selection.selectedIds.has(status.id);
+                return (
+                <tr key={status.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
+                  <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => selection.toggleSelect(status.id)}
+                      style={{ cursor: 'pointer' }}
+                      aria-label={`Select ${status.name}`}
+                    />
+                  </td>
                   <td style={cellStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <StatusLabel statusName={status.name} statusCategory={status.category} color={status.color || null} />
@@ -299,7 +413,8 @@ export default function ActivityStatuses() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
@@ -313,6 +428,24 @@ export default function ActivityStatuses() {
           onConfirm={handleDeleteConfirm}
         />
       )}
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete activity statuses"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+            {bulkDeleteCount === 1 ? 'status' : 'statuses'}? Statuses in use may fail to delete.
+          </p>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of items to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete statuses"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
 
       {modalOpen && (
         <StatusFormModal
@@ -341,13 +474,4 @@ export default function ActivityStatuses() {
   );
 }
 
-const createBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, padding: '10px 16px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
-const emptyStateStyle: React.CSSProperties = { border: '1px dashed #EAECF0', borderRadius: 12, padding: 48, textAlign: 'center', background: '#FAFBFC' };
-const tableContainerStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 12, overflow: 'hidden', background: '#fff' };
-const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse' };
-const headerRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const headerCellStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
-const rowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', transition: 'background 0.15s' };
-const cellStyle: React.CSSProperties = { padding: '12px 16px', fontSize: 14, color: '#344054' };
-const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 12px', borderRadius: 6, fontSize: 13, fontWeight: 500 };
 const categoryBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '2px 8px', borderRadius: 12, background: '#F2F4F7', color: '#344054', fontSize: 12, fontWeight: 500 };

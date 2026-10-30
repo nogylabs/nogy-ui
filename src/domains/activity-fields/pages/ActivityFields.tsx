@@ -1,15 +1,26 @@
-import { useEffect, useState } from 'react';
-const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import FieldFormModal from '../components/FieldFormModal';
 import type { FieldDefinition } from '../components/FieldFormModal';
 import FieldOptionsModal from '../components/FieldOptionsModal';
 import FieldsTable from '../components/FieldsTable';
 import ConfirmDeleteModal, { type ConfirmDeleteWarningBullet } from '../../../shared/components/ConfirmDeleteModal';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import SettingsListSearchLeading from '../../../shared/components/settings/SettingsListSearchLeading';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import { settingsCreateBtnStyle as createBtnStyle } from '../../../shared/components/settings/settingsTableStyles';
+import { showToast } from '../../../shared/components/toast';
+
+const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+
+const isFieldSelectable = (field: FieldDefinition) =>
+  !field.isSystem && !(field._count && field._count.values > 0);
 
 export default function ActivityFields() {
   const [fields, setFields] = useState<FieldDefinition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
   const [createModal, setCreateModal] = useState(false);
   const [editModal, setEditModal] = useState<FieldDefinition | null>(null);
   const [deleteModal, setDeleteModal] = useState<FieldDefinition | null>(null);
@@ -17,10 +28,32 @@ export default function ActivityFields() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deactivateModal, setDeactivateModal] = useState<FieldDefinition | null>(null);
   const [optionsModal, setOptionsModal] = useState<FieldDefinition | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return fields;
+    const q = searchQuery.trim().toLowerCase();
+    return fields.filter((f) => {
+      const name = (f.name || '').toLowerCase();
+      const key = (f.key || '').toLowerCase();
+      const type = (f.type || '').toLowerCase();
+      const uiHint = (f.uiHint || '').toLowerCase();
+      return name.includes(q) || key.includes(q) || type.includes(q) || uiHint.includes(q);
+    });
+  }, [fields, searchQuery]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered, isFieldSelectable);
 
   useEffect(() => {
-    fetchFields();
+    void fetchFields();
   }, []);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when filter data changes
+  }, [filtered.length, searchQuery]);
 
   const fetchFields = async () => {
     try {
@@ -30,12 +63,41 @@ export default function ActivityFields() {
       });
       if (!response.ok) throw new Error('Failed to fetch fields');
       const data = await response.json();
-      setFields(data);
+      setFields(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Failed to fetch fields:', error);
+      setFields([]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadDeleteUsage = (f: FieldDefinition) => {
+    setDeleteModal(f);
+    setDeleteWarningBullets([]);
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspace-settings/fields/${f.id}/usage`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const bullets: ConfirmDeleteWarningBullet[] = [];
+        if (Array.isArray(data.fieldSchemes) && data.fieldSchemes.length > 0) {
+          bullets.push(`${data.fieldSchemes.length} Activity Field Schemes include this field`);
+          data.fieldSchemes.slice(0, 8).forEach((s: any) => {
+            if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-field-schemes/${s.id}` });
+          });
+        }
+        if (Array.isArray(data.screens) && data.screens.length > 0) {
+          bullets.push(`${data.screens.length} Activity Screens include this field`);
+          data.screens.slice(0, 8).forEach((s: any) => {
+            if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-screens/${s.id}` });
+          });
+        }
+        setDeleteWarningBullets(bullets);
+      })
+      .catch(() => {});
   };
 
   const handleDelete = async () => {
@@ -53,12 +115,47 @@ export default function ActivityFields() {
       }
       setDeleteModal(null);
       setDeleteWarningBullets([]);
-      fetchFields();
+      await fetchFields();
     } catch (error: any) {
       console.error('Failed to delete field:', error);
       alert(error.message);
     } finally {
       setDeleteLoading(false);
+    }
+  };
+
+  const bulkDeleteCount = selection.selectedItems.length;
+
+  const handleBulkDelete = async () => {
+    if (bulkDeleteCount === 0) return;
+    setBulkLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      let ok = 0;
+      let fail = 0;
+      for (const item of selection.selectedItems) {
+        const response = await fetch(`${base}/api/workspace-settings/fields/${item.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 field deleted' : `${ok} fields deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      selection.clearSelection();
+      await fetchFields();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
     }
   };
 
@@ -74,7 +171,7 @@ export default function ActivityFields() {
       });
       if (!response.ok) throw new Error('Failed to update field status');
       setDeactivateModal(null);
-      fetchFields();
+      await fetchFields();
     } catch (error) {
       console.error('Failed to update field status:', error);
       alert('Failed to update field status');
@@ -89,7 +186,7 @@ export default function ActivityFields() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Failed to activate field');
-      fetchFields();
+      await fetchFields();
     } catch (error) {
       console.error('Failed to activate field:', error);
       alert('Failed to activate field');
@@ -97,68 +194,95 @@ export default function ActivityFields() {
   };
 
   if (loading) {
-    return (
-      <div style={containerStyle}>
-        <div style={{ fontSize: 14, color: '#667085' }}>Loading...</div>
-      </div>
-    );
+    return <div style={{ fontSize: 14, color: '#667085' }}>Loading activity fields...</div>;
   }
 
   return (
-    <div style={containerStyle}>
-      <div style={headerStyle}>
-        <div>
-          <h2 style={{ fontSize: 24, fontWeight: 600, marginBottom: 8 }}>Activity Fields</h2>
-          <p style={{ fontSize: 14, color: '#667085' }}>
-            Define custom data fields for activities (text, numbers, dates, dropdowns, user pickers)
-          </p>
-        </div>
-        <button onClick={() => setCreateModal(true)} style={createBtnStyle}>
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Fields</h2>
+        <button type="button" onClick={() => setCreateModal(true)} style={createBtnStyle}>
           <Plus size={16} />
-          Create Field
+          <span>Create Field</span>
         </button>
       </div>
 
-      <FieldsTable
-        fields={fields}
-        onEdit={setEditModal}
-        onDelete={(f) => {
-          setDeleteModal(f);
-          setDeleteWarningBullets([]);
-          const token = localStorage.getItem('token');
-          fetch(`${base}/api/workspace-settings/fields/${f.id}/usage`, {
-            headers: { Authorization: `Bearer ${token}` },
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data) => {
-              if (!data) return;
-              const bullets: ConfirmDeleteWarningBullet[] = [];
-              if (Array.isArray(data.fieldSchemes) && data.fieldSchemes.length > 0) {
-                bullets.push(`${data.fieldSchemes.length} Activity Field Schemes include this field`);
-                data.fieldSchemes.slice(0, 8).forEach((s: any) => {
-                  if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-field-schemes/${s.id}` });
-                });
-              }
-              if (Array.isArray(data.screens) && data.screens.length > 0) {
-                bullets.push(`${data.screens.length} Activity Screens include this field`);
-                data.screens.slice(0, 8).forEach((s: any) => {
-                  if (s?.id && s?.name) bullets.push({ label: s.name, href: `/settings/activity-screens/${s.id}` });
-                });
-              }
-              setDeleteWarningBullets(bullets);
-            })
-            .catch(() => {});
-        }}
-        onDeactivate={setDeactivateModal}
-        onActivate={handleActivate}
-        onManageOptions={setOptionsModal}
-      />
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Define custom data fields for activities (text, numbers, dates, dropdowns, user pickers). System fields
+        cannot be deleted; custom fields in use may need scheme or screen cleanup first.
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger',
+              icon: 'delete',
+              disabled: selection.selectionCount === 0,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SettingsListSearchLeading
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search fields by name, key, type, or UI hint..."
+            />
+          }
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          {fields.length === 0 ? 'No activity fields yet. Create one to get started.' : 'No fields match your search.'}
+        </div>
+      ) : (
+        <FieldsTable
+          fields={pager.pageItems}
+          selection={{
+            headerCheckboxRef: selection.headerCheckboxRef,
+            allSelectableSelected: selection.allSelectableSelected,
+            toggleSelectAll: selection.toggleSelectAll,
+            selectedIds: selection.selectedIds,
+            toggleSelect: selection.toggleSelect,
+            isSelectable: isFieldSelectable,
+          }}
+          onEdit={setEditModal}
+          onDelete={loadDeleteUsage}
+          onDeactivate={setDeactivateModal}
+          onActivate={handleActivate}
+          onManageOptions={setOptionsModal}
+        />
+      )}
 
       {(createModal || editModal) && (
         <FieldFormModal
           field={editModal}
-          onClose={() => { setCreateModal(false); setEditModal(null); }}
-          onSave={() => { setCreateModal(false); setEditModal(null); fetchFields(); }}
+          onClose={() => {
+            setCreateModal(false);
+            setEditModal(null);
+          }}
+          onSave={() => {
+            setCreateModal(false);
+            setEditModal(null);
+            void fetchFields();
+          }}
         />
       )}
 
@@ -183,18 +307,46 @@ export default function ActivityFields() {
         onConfirm={handleDelete}
       />
 
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete activity fields"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+            {bulkDeleteCount === 1 ? 'field' : 'fields'}? This action cannot be undone.
+          </p>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of items to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete fields"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
+
       {deactivateModal && (
-        <DeactivateFieldModal field={deactivateModal} onClose={() => setDeactivateModal(null)} onConfirm={handleDeactivate} />
+        <DeactivateFieldModal
+          field={deactivateModal}
+          onClose={() => setDeactivateModal(null)}
+          onConfirm={handleDeactivate}
+        />
       )}
 
-      {optionsModal && (
-        <FieldOptionsModal field={optionsModal} onClose={() => setOptionsModal(null)} />
-      )}
+      {optionsModal && <FieldOptionsModal field={optionsModal} onClose={() => setOptionsModal(null)} />}
     </div>
   );
 }
 
-function DeactivateFieldModal({ field, onClose, onConfirm }: { field: FieldDefinition; onClose: () => void; onConfirm: () => void }) {
+function DeactivateFieldModal({
+  field,
+  onClose,
+  onConfirm,
+}: {
+  field: FieldDefinition;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
   const isActive = field.settings?.isActive !== false;
 
   return (
@@ -202,39 +354,92 @@ function DeactivateFieldModal({ field, onClose, onConfirm }: { field: FieldDefin
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={modalHeaderStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600 }}>{isActive ? 'Deactivate Field' : 'Activate Field'}</h3>
-          <button onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button type="button" onClick={onClose} style={closeBtnStyle}>
+            <X size={20} />
+          </button>
         </div>
         <p style={{ fontSize: 14, color: '#344054', marginBottom: 24 }}>
           {isActive ? (
             <>
               Are you sure you want to deactivate <strong>"{field.name}"</strong>?
-              <br /><br />
-              Deactivated fields will not be available for new field schemes or screens,
-              but existing usage will remain intact.
+              <br />
+              <br />
+              Deactivated fields will not be available for new field schemes or screens, but existing usage will
+              remain intact.
             </>
           ) : (
-            <>Activate <strong>"{field.name}"</strong>?</>
+            <>
+              Activate <strong>"{field.name}"</strong>?
+            </>
           )}
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>Cancel</button>
-          <button onClick={onConfirm} style={saveBtnStyle}>{isActive ? 'Deactivate' : 'Activate'}</button>
+          <button type="button" onClick={onClose} style={cancelBtnStyle}>
+            Cancel
+          </button>
+          <button type="button" onClick={onConfirm} style={saveBtnStyle}>
+            {isActive ? 'Deactivate' : 'Activate'}
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-const containerStyle: React.CSSProperties = { padding: '24px 32px' };
-const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 };
-const createBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-
-const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 600, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
-const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 };
-const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085', display: 'flex', alignItems: 'center' };
-const labelStyle: React.CSSProperties = { display: 'block', fontSize: 14, fontWeight: 500, color: '#344054', marginBottom: 6 };
-const inputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-const deleteBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#B42318', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const overlayStyle: React.CSSProperties = {
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  background: 'rgba(0, 0, 0, 0.5)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+};
+const modalStyle: React.CSSProperties = {
+  background: '#fff',
+  borderRadius: 12,
+  padding: 24,
+  width: '90%',
+  maxWidth: 600,
+  maxHeight: '90vh',
+  overflowY: 'auto',
+  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+};
+const modalHeaderStyle: React.CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 24,
+};
+const closeBtnStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  padding: 4,
+  color: '#667085',
+  display: 'flex',
+  alignItems: 'center',
+};
+const cancelBtnStyle: React.CSSProperties = {
+  padding: '8px 16px',
+  border: '1px solid #EAECF0',
+  borderRadius: 6,
+  background: '#fff',
+  color: '#344054',
+  fontSize: 14,
+  fontWeight: 500,
+  cursor: 'pointer',
+};
+const saveBtnStyle: React.CSSProperties = {
+  padding: '8px 16px',
+  border: 'none',
+  borderRadius: 6,
+  background: '#111827',
+  color: '#fff',
+  fontSize: 14,
+  fontWeight: 500,
+  cursor: 'pointer',
+};

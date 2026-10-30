@@ -33,6 +33,10 @@ import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import {
+  CURRENT_USER_ASSIGNEE_TOKEN,
+  isMobileOwnWorkAssignee,
+} from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 
 export default function Search() {
@@ -109,6 +113,13 @@ export default function Search() {
 
   const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+
+  // Mobile shell: keep Search pinned to the signed-in user's assignments (NGB-089 / NG-734-P23).
+  useEffect(() => {
+    if (!isMobileShell) return;
+    if (isMobileOwnWorkAssignee(assigneeIds)) return;
+    updateUrl({ assigneeIds: CURRENT_USER_ASSIGNEE_TOKEN });
+  }, [isMobileShell, assigneeIds, updateUrl]);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -451,7 +462,7 @@ export default function Search() {
     updateUrl({
       q: null,
       workspaceIds: null,
-      assigneeIds: null,
+      assigneeIds: isMobileShell ? CURRENT_USER_ASSIGNEE_TOKEN : null,
       reporterIds: null,
       typeKeys: null,
       statusKeys: null,
@@ -565,7 +576,9 @@ export default function Search() {
             updateUrl({
               q: draft.q || null,
               workspaceIds: draft.workspaceIds || null,
-              assigneeIds: draft.assigneeIds || null,
+              assigneeIds: isMobileShell
+                ? CURRENT_USER_ASSIGNEE_TOKEN
+                : draft.assigneeIds || null,
               reporterIds: draft.reporterIds || null,
               typeKeys: draft.typeKeys || null,
               statusKeys: draft.statusKeys || null,

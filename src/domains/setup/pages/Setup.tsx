@@ -1,46 +1,52 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import AuthPageLayout from '../../identity/components/auth/AuthPageLayout';
+import { Zap } from 'lucide-react';
+import ActionButton from '../../../shared/components/ActionButton';
 import {
-  authButton,
-  authButtonDisabled,
-  authInput,
-} from '../../identity/components/auth/AuthStyles';
-import { Eye, EyeOff } from 'lucide-react';
+  settingsModalInputStyle,
+  settingsModalLabelStyle,
+} from '../../../shared/components/settings/SettingsModalFrame';
 import {
+  authorizeSetupToken,
+  clearInstallJustCompleted,
+  clearSetupSession,
   createSetupAdmin,
   fetchSetupStatus,
+  hasInstallJustCompleted,
+  hasSetupSession,
+  markInstallJustCompleted,
   saveDatabaseConnection,
+  SetupNetworkError,
   testDatabaseConnection,
+  type SetupOperation,
   type SetupStatus,
 } from '../api/setup.api';
-
-const passwordWrapper: React.CSSProperties = { position: 'relative', width: '100%' };
-const passwordInp: React.CSSProperties = { ...authInput, paddingRight: 40 };
-const eyeButton: React.CSSProperties = {
-  position: 'absolute',
-  right: 8,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  color: '#667085',
-  display: 'flex',
-  alignItems: 'center',
-};
-
-type Step = 'loading' | 'database' | 'admin' | 'building' | 'done';
+import type { InstallWizardStage } from '../content/install-wizard-copy';
+import { isValidSetupEmail } from '../lib/setup-email';
+import InstallWizardShell from '../components/InstallWizardShell';
+import ServerUnavailableScreen from '../components/ServerUnavailableScreen';
+import DatabaseUnavailableScreen from '../components/DatabaseUnavailableScreen';
+import InstallWelcomeStep from '../components/steps/InstallWelcomeStep';
+import InstallCredentialsStep from '../components/steps/InstallCredentialsStep';
+import InstallProgressStep from '../components/steps/InstallProgressStep';
+import InstallCompleteStep from '../components/steps/InstallCompleteStep';
+import { INSTALL_COPY } from '../content/install-wizard-copy';
 
 export default function Setup() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>('loading');
+  const [stage, setStage] = useState<InstallWizardStage>('welcome');
   const [error, setError] = useState('');
   const [status, setStatus] = useState<SetupStatus | null>(null);
-  const [testingDb, setTestingDb] = useState(false);
-  const [savingDb, setSavingDb] = useState(false);
-  const [creatingAdmin, setCreatingAdmin] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [coreUnreachable, setCoreUnreachable] = useState(false);
+  const [databaseUnavailable, setDatabaseUnavailable] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const [token, setToken] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const defaultDbHost =
     (window as any)._env_?.REACT_APP_ENVIRONMENT === 'self-hosted'
@@ -52,240 +58,308 @@ export default function Setup() {
   const [dbUser, setDbUser] = useState('u_nogira');
   const [dbPassword, setDbPassword] = useState('nogira_pass');
 
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const applyStatus = useCallback((s: SetupStatus) => {
+    setStatus(s);
+    setCoreUnreachable(false);
+
+    if (s.loginEnabled || s.state === 'INITIALIZED') {
+      setDatabaseUnavailable(false);
+      if (hasInstallJustCompleted() || hasSetupSession()) {
+        markInstallJustCompleted();
+        setStage('complete');
+        return;
+      }
+      clearSetupSession();
+      navigate('/login', { replace: true });
+      return;
+    }
+
+    if (
+      s.instanceInitialized === true &&
+      (s.state === 'DB_INVALID' || s.state === 'DB_REQUIRED' || s.state === 'RECOVERY_MODE')
+    ) {
+      setDatabaseUnavailable(true);
+      return;
+    }
+    setDatabaseUnavailable(false);
+
+    if (s.state === 'BOOTSTRAPPING' || s.setupInProgress) {
+      if (hasSetupSession()) {
+        setStage('progress');
+      }
+      return;
+    }
+    if (s.state === 'DB_REQUIRED' || s.state === 'DB_INVALID') {
+      if (hasSetupSession()) {
+        setStage('database');
+      } else {
+        setStage('welcome');
+      }
+      return;
+    }
+    if (s.state === 'RECOVERY_MODE') {
+      setError(s.message || 'Installation recovery required');
+      if (hasSetupSession()) setStage('progress');
+      return;
+    }
+    if (s.state === 'ADMIN_REQUIRED') {
+      setStage(hasSetupSession() ? 'credentials' : 'welcome');
+    }
+  }, [navigate]);
 
   const refreshStatus = useCallback(async () => {
-    const s = await fetchSetupStatus();
-    setStatus(s);
-    if (s.loginEnabled || s.state === 'INITIALIZED') {
-      setStep('done');
+    try {
+      const s = await fetchSetupStatus();
+      applyStatus(s);
       return s;
+    } catch (e) {
+      if (e instanceof SetupNetworkError) {
+        setCoreUnreachable(true);
+        if (hasSetupSession() || hasInstallJustCompleted()) {
+          setStage((prev) => (prev === 'complete' ? 'complete' : 'progress'));
+        }
+        throw e;
+      }
+      setError(e instanceof Error ? e.message : 'Failed to load setup');
+      throw e;
     }
-    if (s.state === 'BOOTSTRAPPING') {
-      setStep('building');
-      return s;
-    }
-    if (s.databaseConfigured && (s.state === 'ADMIN_REQUIRED' || !s.setupCompleted)) {
-      setStep('admin');
-      return s;
-    }
-    setStep('database');
-    return s;
-  }, []);
+  }, [applyStatus]);
 
   useEffect(() => {
-    refreshStatus().catch((e) => {
-      setError(e?.message || 'Failed to load setup');
-      setStep('database');
-    });
+    refreshStatus()
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
   }, [refreshStatus]);
 
   useEffect(() => {
-    if (step !== 'building') return;
+    if (stage !== 'progress') return;
     const id = window.setInterval(() => {
-      refreshStatus().then((s) => {
-        if (s.loginEnabled) {
-          setStep('done');
-          navigate('/login', { replace: true });
-        }
-      });
+      refreshStatus()
+        .then((s) => {
+          if (s.loginEnabled || s.state === 'INITIALIZED') {
+            markInstallJustCompleted();
+            setStage('complete');
+          }
+        })
+        .catch(() => undefined);
     }, 1500);
     return () => window.clearInterval(id);
-  }, [step, refreshStatus, navigate]);
+  }, [stage, refreshStatus]);
 
-  useEffect(() => {
-    if (step === 'done') {
-      navigate('/login', { replace: true });
-    }
-  }, [step, navigate]);
+  const operations: SetupOperation[] = useMemo(() => status?.operations || [], [status]);
 
-  const dbPayload = () => ({
-    host: host.trim(),
-    port: Number(port) || 5432,
-    database: database.trim(),
-    username: dbUser.trim(),
-    password: dbPassword,
-  });
-
-  const onTestDb = async () => {
+  const onAuthorize = async () => {
     setError('');
-    setTestingDb(true);
+    setBusy(true);
     try {
-      await testDatabaseConnection(dbPayload());
-    } catch (e: any) {
-      setError(e?.message || 'Connection failed');
-    } finally {
-      setTestingDb(false);
-    }
-  };
-
-  const onSaveDb = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSavingDb(true);
-    try {
-      await saveDatabaseConnection(dbPayload());
-      setStep('building');
-      const s = await refreshStatus();
-      if (s.state === 'ADMIN_REQUIRED') {
-        setStep('admin');
-      } else if (s.state === 'RECOVERY_MODE' || s.state === 'DB_INVALID') {
-        setError(s.message || 'Database setup failed');
-        setStep('database');
-      } else if (s.state !== 'BOOTSTRAPPING') {
-        setStep('database');
+      const result = await authorizeSetupToken(token);
+      applyStatus(result.status);
+      if (result.status.state === 'DB_REQUIRED' || result.status.state === 'DB_INVALID') {
+        setStage('database');
+      } else if (result.status.state === 'BOOTSTRAPPING' || result.status.setupInProgress) {
+        setStage('progress');
+      } else {
+        setStage('credentials');
       }
-    } catch (err: any) {
-      setError(err?.message || 'Failed to configure database');
+    } catch (e: any) {
+      setError(e?.message || 'Authorization failed');
     } finally {
-      setSavingDb(false);
+      setBusy(false);
     }
   };
 
-  const onCreateAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onInstall = async () => {
     setError('');
-    setCreatingAdmin(true);
-    setStep('building');
+    if (!isValidSetupEmail(email)) {
+      setError('Enter a valid email address (for example name@company.com)');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    setBusy(true);
+    setStage('progress');
     try {
-      await createSetupAdmin({ fullName: fullName.trim(), email: email.trim(), password });
-      await refreshStatus();
-      navigate('/login', { replace: true });
-    } catch (err: any) {
-      setError(err?.message || 'Failed to create administrator');
-      setStep('admin');
+      const s = await createSetupAdmin({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+      });
+      applyStatus(s);
+      setStage('progress');
+    } catch (e: any) {
+      if (e instanceof SetupNetworkError) {
+        setCoreUnreachable(true);
+      } else {
+        setError(e?.message || 'Failed to start installation');
+        setStage('credentials');
+      }
     } finally {
-      setCreatingAdmin(false);
+      setBusy(false);
     }
   };
 
-  const phaseLabel =
-    status?.bootstrapPhase && status?.phaseLabels
-      ? status.phaseLabels[status.bootstrapPhase]
-      : 'Building system';
-
-  const secondaryButton: React.CSSProperties = {
-    ...authButton,
-    background: '#fff',
-    color: '#111827',
+  const onSaveDb = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await testDatabaseConnection({
+        host: host.trim(),
+        port: Number(port) || 5432,
+        database: database.trim(),
+        username: dbUser.trim(),
+        password: dbPassword,
+      });
+      const s = await saveDatabaseConnection({
+        host: host.trim(),
+        port: Number(port) || 5432,
+        database: database.trim(),
+        username: dbUser.trim(),
+        password: dbPassword,
+      });
+      applyStatus(s);
+      if (s.state === 'ADMIN_REQUIRED') setStage('credentials');
+      else if (s.state === 'BOOTSTRAPPING') setStage('progress');
+    } catch (e: any) {
+      setError(e?.message || 'Failed to configure database');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (step === 'loading') {
+  const onLoginClick = () => {
+    clearInstallJustCompleted();
+    clearSetupSession();
+    navigate('/login', { replace: true });
+  };
+
+  if (loading) {
     return (
-      <AuthPageLayout title="NoGira Setup" description="Loading setup status…">
-        <p style={{ color: '#667085', fontSize: 14, margin: 0 }}>Please wait…</p>
-      </AuthPageLayout>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', color: '#667085' }}>
+        Loading setup…
+      </div>
     );
   }
 
-  if (step === 'building') {
+  const retryStatus = () => {
+    setLoading(true);
+    setDatabaseUnavailable(false);
+    refreshStatus()
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  };
+
+  if (databaseUnavailable) {
     return (
-      <AuthPageLayout
-        title="Setting up NoGira"
-        description="Please keep this window open until setup completes."
-      >
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>{phaseLabel}</div>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: '#667085', lineHeight: 1.6 }}>
-            <li>Building system</li>
-            <li>Creating default values</li>
-            <li>Creating templates</li>
-            <li>Creating schemes</li>
-            <li>Creating onboarding tasks</li>
-          </ul>
+      <DatabaseUnavailableScreen
+        onRetry={retryStatus}
+        errorCode={status?.errorCode || INSTALL_COPY.defaultErrorCode}
+        message={status?.message}
+      />
+    );
+  }
+
+  if (coreUnreachable && !hasSetupSession() && !hasInstallJustCompleted()) {
+    return (
+      <ServerUnavailableScreen onRetry={retryStatus} errorCode={INSTALL_COPY.defaultErrorCode} />
+    );
+  }
+
+  const footer =
+    stage === 'welcome' ? (
+      <>
+        <div />
+        <ActionButton text={busy ? 'Validating…' : 'Continue'} color="black" size="md" enabled={!busy && token.trim().length > 0} onClick={onAuthorize} />
+      </>
+    ) : stage === 'database' ? (
+      <>
+        <ActionButton text="Back" color="gray" size="md" onClick={() => setStage('welcome')} />
+        <ActionButton text={busy ? 'Saving…' : 'Continue'} color="black" size="md" enabled={!busy} onClick={onSaveDb} />
+      </>
+    ) : stage === 'credentials' ? (
+      <>
+        <ActionButton text="Back" color="gray" size="md" onClick={() => setStage('welcome')} />
+        <ActionButton
+          text={busy ? 'Starting…' : 'Install NoGira'}
+          color="black"
+          size="md"
+          enabled={!busy && Boolean(fullName && email && password && confirmPassword)}
+          onClick={onInstall}
+        />
+      </>
+    ) : stage === 'progress' ? (
+      <>
+        <div style={{ fontSize: 13, color: '#6B7280' }}>
+          {coreUnreachable ? 'Connection lost' : 'Installation in progress'}
         </div>
-      </AuthPageLayout>
-    );
-  }
-
-  if (step === 'admin') {
-    return (
-      <AuthPageLayout
-        title="Create administrator"
-        description="Create the first system administrator account for this instance."
-        error={error}
-        as="form"
-        onSubmit={onCreateAdmin}
-      >
-        <input
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Full name *"
-          type="text"
-          style={authInput}
-          required
-        />
-        <input
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email *"
-          type="email"
-          style={authInput}
-          required
-        />
-        <div style={passwordWrapper}>
-          <input
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password * (min 8 characters)"
-            type={showPassword ? 'text' : 'password'}
-            style={passwordInp}
-            required
-            minLength={8}
+        {coreUnreachable ? (
+          <ActionButton
+            text="Retry"
+            color="black"
+            size="md"
+            onClick={() => {
+              setError('');
+              refreshStatus().catch(() => undefined);
+            }}
           />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            style={eyeButton}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
-        <button
-          type="submit"
-          style={creatingAdmin ? authButtonDisabled : authButton}
-          disabled={creatingAdmin}
-        >
-          {creatingAdmin ? 'Creating account…' : 'Create administrator & finish setup'}
-        </button>
-      </AuthPageLayout>
+        ) : (
+          <div />
+        )}
+      </>
+    ) : (
+      <>
+        <div />
+        <ActionButton text="Log in to NoGira" color="black" size="md" trailingIcon={Zap} onClick={onLoginClick} />
+      </>
     );
-  }
 
   return (
-    <AuthPageLayout
-      title="Connect database"
-      description="Enter your PostgreSQL connection details. You can test the connection before continuing."
-      error={error}
-      as="form"
-      onSubmit={onSaveDb}
-    >
-      <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="Host *" style={authInput} required />
-      <input value={port} onChange={(e) => setPort(e.target.value)} placeholder="Port *" type="number" style={authInput} required />
-      <input value={database} onChange={(e) => setDatabase(e.target.value)} placeholder="Database name *" style={authInput} required />
-      <input value={dbUser} onChange={(e) => setDbUser(e.target.value)} placeholder="Username *" style={authInput} required />
-      <input
-        value={dbPassword}
-        onChange={(e) => setDbPassword(e.target.value)}
-        placeholder="Password *"
-        type="password"
-        style={authInput}
-        required
-      />
-      <button
-        type="button"
-        onClick={onTestDb}
-        style={testingDb ? authButtonDisabled : secondaryButton}
-        disabled={testingDb}
-      >
-        {testingDb ? 'Testing…' : 'Test connection'}
-      </button>
-      <button type="submit" style={savingDb ? authButtonDisabled : authButton} disabled={savingDb}>
-        {savingDb ? 'Saving…' : 'Continue'}
-      </button>
-    </AuthPageLayout>
+    <div className="ng-install-page">
+      <InstallWizardShell stage={stage} error={error} footer={footer}>
+        {stage === 'welcome' ? <InstallWelcomeStep token={token} onTokenChange={setToken} /> : null}
+        {stage === 'credentials' ? (
+          <InstallCredentialsStep
+            fullName={fullName}
+            email={email}
+            password={password}
+            confirmPassword={confirmPassword}
+            onChange={(field, value) => {
+              if (field === 'fullName') setFullName(value);
+              if (field === 'email') setEmail(value);
+              if (field === 'password') setPassword(value);
+              if (field === 'confirmPassword') setConfirmPassword(value);
+            }}
+          />
+        ) : null}
+        {stage === 'progress' ? (
+          <InstallProgressStep operations={operations} connectionLost={coreUnreachable} />
+        ) : null}
+        {stage === 'complete' ? <InstallCompleteStep /> : null}
+        {stage === 'database' ? (
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#16A34A', marginBottom: 6 }}>Database</div>
+            <h2 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 700 }}>Connect database</h2>
+            <p style={{ margin: '0 0 16px', fontSize: 14, color: '#6B7280' }}>
+              PostgreSQL connection details for this NoGira instance.
+            </p>
+            <label style={settingsModalLabelStyle}>Host</label>
+            <input value={host} onChange={(e) => setHost(e.target.value)} style={{ ...settingsModalInputStyle, marginBottom: 10 }} />
+            <label style={settingsModalLabelStyle}>Port</label>
+            <input value={port} onChange={(e) => setPort(e.target.value)} style={{ ...settingsModalInputStyle, marginBottom: 10 }} />
+            <label style={settingsModalLabelStyle}>Database</label>
+            <input value={database} onChange={(e) => setDatabase(e.target.value)} style={{ ...settingsModalInputStyle, marginBottom: 10 }} />
+            <label style={settingsModalLabelStyle}>Username</label>
+            <input value={dbUser} onChange={(e) => setDbUser(e.target.value)} style={{ ...settingsModalInputStyle, marginBottom: 10 }} />
+            <label style={settingsModalLabelStyle}>Password</label>
+            <input type="password" value={dbPassword} onChange={(e) => setDbPassword(e.target.value)} style={settingsModalInputStyle} />
+          </div>
+        ) : null}
+      </InstallWizardShell>
+    </div>
   );
 }

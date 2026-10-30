@@ -39,7 +39,7 @@ function loadPublicBrand(): Promise<PublicBrand> {
     });
 }
 
-function usePublicBrand() {
+export function usePublicBrand() {
   const [brand, setBrand] = useState<PublicBrand>({ logo: null, applicationName: 'NoGira' });
   const [loading, setLoading] = useState(true);
 

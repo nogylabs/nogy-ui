@@ -1,5 +1,13 @@
 import { CheckCircle, XCircle, Trash2, ExternalLink } from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import {
+  settingsCellStyle as cellStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
 
 type AccessRequest = {
   id: string;
@@ -30,21 +38,31 @@ interface AccessRequestsTableProps {
 
 const getStatusColor = (status: string) => {
   switch (status) {
-    case 'PENDING': return '#f59e0b';
-    case 'APPROVED': return '#10b981';
-    case 'DENIED': return '#ef4444';
-    case 'EXPIRED': return '#6b7280';
-    default: return '#6b7280';
+    case 'PENDING':
+      return '#B54708';
+    case 'APPROVED':
+      return '#027A48';
+    case 'DENIED':
+      return '#B42318';
+    case 'EXPIRED':
+      return '#475467';
+    default:
+      return '#475467';
   }
 };
 
 const getStatusBgColor = (status: string) => {
   switch (status) {
-    case 'PENDING': return '#fef3c7';
-    case 'APPROVED': return '#d1fae5';
-    case 'DENIED': return '#fee2e2';
-    case 'EXPIRED': return '#f3f4f6';
-    default: return '#f3f4f6';
+    case 'PENDING':
+      return '#FFFAEB';
+    case 'APPROVED':
+      return '#ECFDF3';
+    case 'DENIED':
+      return '#FEF3F2';
+    case 'EXPIRED':
+      return '#F2F4F7';
+    default:
+      return '#F2F4F7';
   }
 };
 
@@ -67,29 +85,27 @@ export default function AccessRequestsTable({
   onViewDetail,
 }: AccessRequestsTableProps) {
   return (
-    <div style={tableContainer}>
-      <table style={table}>
+    <div style={tableContainerStyle}>
+      <table style={tableStyle}>
         <thead>
-          <tr>
-            <th style={th}>Email</th>
-            <th style={th}>Name</th>
-            <th style={th}>Reason</th>
-            <th style={th}>Status</th>
-            <th style={th}>Requested</th>
-            <th style={{ ...th, textAlign: 'right' }}>Actions</th>
+          <tr style={headerRowStyle}>
+            <th style={headerCellStyle}>Email</th>
+            <th style={headerCellStyle}>Name</th>
+            <th style={headerCellStyle}>Reason</th>
+            <th style={headerCellStyle}>Status</th>
+            <th style={headerCellStyle}>Requested</th>
+            <th style={{ ...headerCellStyle, textAlign: 'right' }}>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {requests.map(request => (
-            <tr key={request.id}>
-              <td style={td}>{request.email}</td>
-              <td style={td}>{request.fullName || '-'}</td>
-              <td style={{ ...td, maxWidth: 300 }}>
-                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {request.reason}
-                </div>
+          {requests.map((request) => (
+            <tr key={request.id} style={rowStyle}>
+              <td style={cellStyle}>{request.email}</td>
+              <td style={cellStyle}>{request.fullName || '—'}</td>
+              <td style={{ ...cellStyle, maxWidth: 300 }}>
+                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{request.reason}</div>
               </td>
-              <td style={td}>
+              <td style={cellStyle}>
                 <span
                   style={{
                     ...statusBadge,
@@ -100,16 +116,34 @@ export default function AccessRequestsTable({
                   {request.status}
                 </span>
               </td>
-              <td style={td}>{formatDate(request.requestedAt)}</td>
-              <td style={td}>
+              <td style={cellStyle}>{formatDate(request.requestedAt)}</td>
+              <td style={{ ...cellStyle, textAlign: 'right' }}>
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                   {request.status === 'PENDING' && (
                     <>
-                      <ActionIconButton icon={CheckCircle} onClick={() => onApprove(request)} title="Approve" color="#10B981" disabled={actionLoading !== null} />
-                      <ActionIconButton icon={XCircle} onClick={() => onDeny(request)} title="Deny" color="#F04438" disabled={actionLoading !== null} />
+                      <ActionIconButton
+                        icon={CheckCircle}
+                        onClick={() => onApprove(request)}
+                        title="Approve"
+                        color="#10B981"
+                        disabled={actionLoading !== null}
+                      />
+                      <ActionIconButton
+                        icon={XCircle}
+                        onClick={() => onDeny(request)}
+                        title="Deny"
+                        color="#F04438"
+                        disabled={actionLoading !== null}
+                      />
                     </>
                   )}
-                  <ActionIconButton icon={Trash2} onClick={() => onDelete(request)} title="Delete" color="#B42318" disabled={actionLoading !== null} />
+                  <ActionIconButton
+                    icon={Trash2}
+                    onClick={() => onDelete(request)}
+                    title="Delete"
+                    color="#B42318"
+                    disabled={actionLoading !== null}
+                  />
                   <ActionIconButton icon={ExternalLink} onClick={() => onViewDetail(request)} title="View detail" />
                 </div>
               </td>
@@ -121,40 +155,11 @@ export default function AccessRequestsTable({
   );
 }
 
-const tableContainer: React.CSSProperties = {
-  background: 'white',
-  borderRadius: 8,
-  overflow: 'hidden',
-  border: '1px solid #e5e7eb',
-};
-
-const table: React.CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-};
-
-const th: React.CSSProperties = {
-  padding: '12px 16px',
-  textAlign: 'left',
-  fontSize: 13,
-  fontWeight: 600,
-  color: '#374151',
-  background: '#f9fafb',
-  borderBottom: '1px solid #e5e7eb',
-};
-
-const td: React.CSSProperties = {
-  padding: '12px 16px',
-  fontSize: 14,
-  color: '#111827',
-  borderBottom: '1px solid #f3f4f6',
-};
-
 const statusBadge: React.CSSProperties = {
   padding: '4px 8px',
-  borderRadius: 4,
+  borderRadius: 6,
   fontSize: 12,
   fontWeight: 500,
   textTransform: 'uppercase',
+  display: 'inline-block',
 };
-

@@ -1,9 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Edit, Trash2, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
+import SettingsListSearchLeading from '../../../shared/components/settings/SettingsListSearchLeading';
+import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import {
+  settingsCellStyle as cellStyle,
+  settingsCreateBtnStyle as createBtnStyle,
+  settingsHeaderCellStyle as headerCellStyle,
+  settingsHeaderRowStyle as headerRowStyle,
+  settingsRowStyle as rowStyle,
+  settingsTableContainerStyle as tableContainerStyle,
+  settingsTableStyle as tableStyle,
+} from '../../../shared/components/settings/settingsTableStyles';
+import { showToast } from '../../../shared/components/toast';
 
 type ActivityType = {
   id: string;
@@ -46,19 +60,42 @@ export default function ActivityTypeSchemes() {
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<Array<string | { label: string; href?: string }>>(
     []
   );
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return schemes;
+    const q = searchQuery.trim().toLowerCase();
+    return schemes.filter((s) => {
+      const name = (s.name || '').toLowerCase();
+      const description = (s.description || '').toLowerCase();
+      return name.includes(q) || description.includes(q);
+    });
+  }, [schemes, searchQuery]);
+
+  const pager = useClientTablePage(filtered);
+  const selection = useSettingsListSelection(filtered);
 
   useEffect(() => {
     fetchSchemes();
   }, []);
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear when filter data changes
+  }, [filtered.length, searchQuery]);
 
   const fetchSchemes = async () => {
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const response = await fetch(`${base}/api/workspace-settings/activity-schemes`, { credentials: 'include' });
       const data = await response.json();
-      setSchemes(data);
+      setSchemes(Array.isArray(data) ? data : []);
+      selection.clearSelection();
     } catch (error) {
       console.error('Failed to fetch schemes:', error);
+      setSchemes([]);
     } finally {
       setLoading(false);
     }
@@ -127,6 +164,40 @@ export default function ActivityTypeSchemes() {
     }
   };
 
+  const bulkDeleteCount = selection.selectedItems.length;
+
+  const handleBulkDelete = async () => {
+    if (bulkDeleteCount === 0) return;
+    setBulkLoading(true);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      let ok = 0;
+      let fail = 0;
+      for (const item of selection.selectedItems) {
+        const response = await fetch(`${base}/api/workspace-settings/activity-schemes/${item.id}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (response.ok) ok += 1;
+        else fail += 1;
+      }
+      if (ok > 0) {
+        showToast({
+          variant: 'yellow',
+          message: ok === 1 ? '1 scheme deleted' : `${ok} schemes deleted`,
+          icon: { name: 'Trash2' },
+        });
+      }
+      if (fail > 0) showToast({ variant: 'red', message: `${fail} delete request(s) failed` });
+      setBulkDeleteOpen(false);
+      await fetchSchemes();
+    } catch {
+      showToast({ variant: 'red', message: 'Network error. Please try again.' });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const renderIcon = (iconName?: string, color?: string) => {
     if (!iconName) return null;
     const IconComponent = (LucideIcons as any)[iconName];
@@ -172,34 +243,76 @@ export default function ActivityTypeSchemes() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Activity Type Schemes</h2>
-        <button onClick={handleCreate} style={createBtnStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Type Schemes</h2>
+        <button type="button" onClick={handleCreate} style={createBtnStyle}>
           <Plus size={16} />
           <span>Create Scheme</span>
         </button>
       </div>
 
-      <p style={{ fontSize: 14, color: '#667085', marginBottom: 20 }}>
-        Activity type schemes define which issue types are available in a workspace and their hierarchy.
-      </p>
+      <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
+        Activity type schemes define which activity types are available in a workspace and their hierarchy. Schemes
+        can be assigned to workspaces; deleting a scheme in use may require reassignment first.
+      </div>
 
-      {schemes.length === 0 ? (
-        <div style={emptyStateStyle}>
-          <p style={{ fontSize: 16, fontWeight: 500, marginBottom: 8 }}>No schemes yet</p>
-          <p style={{ fontSize: 14, color: '#667085', marginBottom: 16 }}>
-            Create your first activity type scheme to organize issue types for your workspaces.
-          </p>
-          <button onClick={handleCreate} style={createBtnStyle}>
-            <Plus size={16} />
-            <span>Create Scheme</span>
-          </button>
+      <div style={{ marginBottom: 16 }}>
+        <SettingsListControls
+          rangeStart={pager.rangeStart}
+          rangeEnd={pager.rangeEnd}
+          total={pager.total}
+          pageIndex={pager.pageIndex}
+          totalPages={pager.totalPages}
+          pageSize={pager.pageSize}
+          onPageSizeChange={pager.setPageSize}
+          canPrev={pager.canPrev}
+          canNext={pager.canNext}
+          onPrev={pager.goPrev}
+          onNext={pager.goNext}
+          selectionCount={selection.selectionCount}
+          actionsOpen={selection.actionsOpen}
+          onActionsOpenChange={selection.setActionsOpen}
+          menuActions={[
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger',
+              icon: 'delete',
+              disabled: selection.selectionCount === 0,
+              onClick: () => setBulkDeleteOpen(true),
+            },
+          ]}
+          leading={
+            <SettingsListSearchLeading
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search schemes by name or description..."
+            />
+          }
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={{ padding: 40, textAlign: 'center', color: '#667085' }}>
+          {schemes.length === 0
+            ? 'No activity type schemes yet. Create one to get started.'
+            : 'No schemes match your search.'}
         </div>
       ) : (
         <div style={tableContainerStyle}>
           <table style={tableStyle}>
             <thead>
               <tr style={headerRowStyle}>
+                <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
+                  <input
+                    ref={selection.headerCheckboxRef}
+                    type="checkbox"
+                    checked={selection.allSelectableSelected}
+                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
+                    style={{ cursor: 'pointer' }}
+                    aria-label="Select all schemes"
+                  />
+                </th>
                 <th style={headerCellStyle}>Name</th>
                 <th style={headerCellStyle}>Description</th>
                 <th style={headerCellStyle}>Activity Types</th>
@@ -208,48 +321,68 @@ export default function ActivityTypeSchemes() {
               </tr>
             </thead>
             <tbody>
-              {schemes.map((scheme) => (
-                <tr key={scheme.id} style={rowStyle}>
-                  <td style={cellStyle}>
-                    <div style={{ fontWeight: 500 }}>{scheme.name}</div>
-                  </td>
-                  <td style={cellStyle}>{scheme.description || '-'}</td>
-                  <td style={cellStyle}>
-                    {renderHierarchy(scheme)}
-                  </td>
-                  <td style={cellStyle}>{scheme._count?.workspaces || 0}</td>
-                  <td style={{ ...cellStyle, textAlign: 'right' }}>
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <ActionIconButton icon={Edit} onClick={() => handleEdit(scheme)} title="Edit scheme" />
-                      <ActionIconButton icon={Copy} onClick={() => handleClone(scheme)} title="Clone scheme" />
-                      <ActionIconButton
-                        icon={Trash2}
-                        onClick={() => {
-                          setDeleteScheme(scheme);
-                          setDeleteWarningBullets([]);
-                          const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-                          fetch(`${base}/api/workspace-settings/activity-schemes/${scheme.id}/usage`, { credentials: 'include' })
-                            .then((r) => (r.ok ? r.json() : null))
-                            .then((data) => {
-                              const total: number | undefined = data?.total;
-                              const workspaces: Array<{ id: string; name: string; slug: string }> | undefined = data?.workspaces;
-                              if (typeof total !== 'number' || total <= 0) return;
-                              const bullets: Array<string | { label: string; href?: string }> = [];
-                              bullets.push(`${total} workspaces are using this scheme`);
-                              for (const w of (workspaces || []).slice(0, 8)) {
-                                bullets.push({ label: `${w.name} (${w.slug})`, href: `/workspaces/${w.id}/activities` });
-                              }
-                              setDeleteWarningBullets(bullets);
-                            })
-                            .catch(() => {});
-                        }}
-                        title="Delete scheme"
-                        color="#B42318"
+              {pager.pageItems.map((scheme) => {
+                const isSelected = selection.selectedIds.has(scheme.id);
+                return (
+                  <tr key={scheme.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
+                    <td
+                      style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => selection.toggleSelect(scheme.id)}
+                        style={{ cursor: 'pointer' }}
+                        aria-label={`Select ${scheme.name}`}
                       />
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td style={cellStyle}>
+                      <div style={{ fontWeight: 500 }}>{scheme.name}</div>
+                    </td>
+                    <td style={cellStyle}>{scheme.description || '—'}</td>
+                    <td style={cellStyle}>{renderHierarchy(scheme)}</td>
+                    <td style={cellStyle}>{scheme._count?.workspaces || 0}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <ActionIconButton icon={Edit} onClick={() => handleEdit(scheme)} title="Edit scheme" />
+                        <ActionIconButton icon={Copy} onClick={() => handleClone(scheme)} title="Clone scheme" />
+                        <ActionIconButton
+                          icon={Trash2}
+                          onClick={() => {
+                            setDeleteScheme(scheme);
+                            setDeleteWarningBullets([]);
+                            const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+                            fetch(`${base}/api/workspace-settings/activity-schemes/${scheme.id}/usage`, {
+                              credentials: 'include',
+                            })
+                              .then((r) => (r.ok ? r.json() : null))
+                              .then((data) => {
+                                const total: number | undefined = data?.total;
+                                const workspaces:
+                                  | Array<{ id: string; name: string; slug: string }>
+                                  | undefined = data?.workspaces;
+                                if (typeof total !== 'number' || total <= 0) return;
+                                const bullets: Array<string | { label: string; href?: string }> = [];
+                                bullets.push(`${total} workspaces are using this scheme`);
+                                for (const w of (workspaces || []).slice(0, 8)) {
+                                  bullets.push({
+                                    label: `${w.name} (${w.slug})`,
+                                    href: `/workspaces/${w.id}/activities`,
+                                  });
+                                }
+                                setDeleteWarningBullets(bullets);
+                              })
+                              .catch(() => {});
+                          }}
+                          title="Delete scheme"
+                          color="#B42318"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -275,79 +408,25 @@ export default function ActivityTypeSchemes() {
         }}
         onConfirm={handleDelete}
       />
+
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen}
+        title="Delete activity type schemes"
+        message={
+          <p style={{ margin: '12px 0 0', color: '#344054' }}>
+            Permanently delete <strong>{bulkDeleteCount}</strong> selected{' '}
+            {bulkDeleteCount === 1 ? 'scheme' : 'schemes'}?
+          </p>
+        }
+        itemLabel={String(bulkDeleteCount)}
+        confirmLabel="Type the number of items to delete:"
+        confirmPlaceholder={String(bulkDeleteCount)}
+        confirmButtonLabel="Delete schemes"
+        loading={bulkLoading}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
     </div>
   );
 }
-
-// Styles
-const createBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  padding: '10px 16px',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 500,
-  border: 'none',
-  cursor: 'pointer',
-};
-
-const emptyStateStyle: React.CSSProperties = {
-  border: '1px dashed #EAECF0',
-  borderRadius: 12,
-  padding: 48,
-  textAlign: 'center',
-  background: '#FAFBFC',
-};
-
-const tableContainerStyle: React.CSSProperties = {
-  border: '1px solid #EAECF0',
-  borderRadius: 12,
-  overflow: 'hidden',
-  background: '#fff',
-};
-
-const tableStyle: React.CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-};
-
-const headerRowStyle: React.CSSProperties = {
-  background: '#F9FAFB',
-  borderBottom: '1px solid #EAECF0',
-};
-
-const headerCellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  textAlign: 'left',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#667085',
-  textTransform: 'uppercase',
-  letterSpacing: '0.5px',
-};
-
-const rowStyle: React.CSSProperties = {
-  borderBottom: '1px solid #EAECF0',
-  transition: 'background 0.15s',
-};
-
-const cellStyle: React.CSSProperties = {
-  padding: '12px 16px',
-  fontSize: 14,
-  color: '#344054',
-};
-
-const defaultBadgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '2px 8px',
-  borderRadius: 12,
-  background: '#ECFDF5',
-  color: '#027A48',
-  fontSize: 12,
-  fontWeight: 500,
-};
-
 
