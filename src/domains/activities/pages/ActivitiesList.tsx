@@ -38,10 +38,7 @@ import { showToast } from '../../../shared/components/toast';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
-import {
-  CURRENT_USER_ASSIGNEE_TOKEN,
-  isMobileOwnWorkAssignee,
-} from '../../../shared/lib/mobileOwnWorkQuery';
+import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
@@ -246,13 +243,6 @@ export default function ActivitiesList() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
-
-  // Mobile shell: keep workspace Activities pinned to the signed-in user's assignments (NGB-089).
-  useEffect(() => {
-    if (!isMobileShell) return;
-    if (isMobileOwnWorkAssignee(assigneeIds)) return;
-    updateFilterUrl({ assigneeIds: CURRENT_USER_ASSIGNEE_TOKEN });
-  }, [isMobileShell, assigneeIds, updateFilterUrl]);
 
   const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [mobileNextCursor, setMobileNextCursor] = useState<string | null>(null);
@@ -1093,9 +1083,7 @@ export default function ActivitiesList() {
           updateFilterUrl({
             q: draft.q || null,
             workspaceIds: draft.workspaceIds || null,
-            assigneeIds: isMobileShell
-              ? CURRENT_USER_ASSIGNEE_TOKEN
-              : draft.assigneeIds || null,
+            assigneeIds: draft.assigneeIds || null,
             reporterIds: draft.reporterIds || null,
             typeKeys: draft.typeKeys || null,
             statusKeys: draft.statusKeys || null,

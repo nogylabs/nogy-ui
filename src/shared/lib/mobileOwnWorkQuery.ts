@@ -11,7 +11,7 @@ export function isMobileOwnWorkAssignee(assigneeIds: string | null | undefined):
   return parts.length === 1 && parts[0] === CURRENT_USER_ASSIGNEE_TOKEN;
 }
 
-/** Pin mobile activity lists to the signed-in user’s assignments (NGB-089 / NG-734-P23). */
+/** Pin mobile activity lists to the signed-in user’s assignments (entry default — NGB-089 / NG-734-P23). */
 export function applyMobileOwnWorkAssignee(params: URLSearchParams): URLSearchParams {
   params.set('assigneeIds', CURRENT_USER_ASSIGNEE_TOKEN);
   return params;
@@ -23,22 +23,26 @@ export function isMobileActivityListPath(pathname: string): boolean {
   return /^\/workspaces\/[^/]+\/activities\/?$/.test(pathname);
 }
 
-/** Remember last mobile activity-list query so category rebuild after Wiki/Whiteboards keeps filters (NGB-090). */
+/**
+ * Remember last mobile activity-list query so category rebuild after Wiki/Whiteboards
+ * can restore non-assignee filters (NGB-090). Stores the actual query — does not force
+ * assignee pin (NG-734-P26 / NGB-092); category entry applies the default pin itself.
+ */
 export function rememberMobileActivityListQuery(search: string): void {
   try {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-    applyMobileOwnWorkAssignee(params);
     sessionStorage.setItem(MOBILE_ACTIVITY_QUERY_KEY, params.toString());
   } catch {
     /* ignore */
   }
 }
 
+/** Last remembered activity-list query as-is (may omit assignee after user cleared Myself). */
 export function readRememberedMobileActivityListQuery(): URLSearchParams {
   try {
     const raw = sessionStorage.getItem(MOBILE_ACTIVITY_QUERY_KEY) || '';
-    return applyMobileOwnWorkAssignee(new URLSearchParams(raw));
+    return new URLSearchParams(raw);
   } catch {
-    return applyMobileOwnWorkAssignee(new URLSearchParams());
+    return new URLSearchParams();
   }
 }
