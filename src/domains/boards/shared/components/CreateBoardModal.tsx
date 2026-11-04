@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
 import {
   BOARD_TYPE_CATALOG,
-  allowedBoardTypesForWorkspace,
   isBoardTypeAllowedForWorkspace,
-  type BoardTypeCatalogEntry,
+  type BoardTypeKey,
 } from '../boardTypeCatalog';
+import BoardDataSourceFields, {
+  boardDataSourcePayload,
+  validateBoardDataSourceForSubmit,
+} from './BoardDataSourceFields';
+import type { BoardDataSourceV1 } from '../lib/board-data-source';
 
 export default function CreateBoardModal({
   workspaceId,
@@ -22,8 +27,8 @@ export default function CreateBoardModal({
   onSuccess: (boardId: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
-  const [boardType, setBoardType] = useState<BoardTypeCatalogEntry | null>(null);
-  const allowedKeys = allowedBoardTypesForWorkspace(workspaceType);
+  const [boardType, setBoardType] = useState<BoardTypeKey>('KANBAN');
+  const [dataSource, setDataSource] = useState<BoardDataSourceV1>({ version: 1, mode: 'ALL' });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,7 +36,7 @@ export default function CreateBoardModal({
   const keyDisplay = keyPart.toUpperCase();
   /** Stored name is always `boardName` only (no workspace key prefix). Preview matches persisted value for SCRUM; Kanban shows display convention. */
   const previewFullName =
-    boardType?.key === 'SCRUM'
+    boardType === 'SCRUM'
       ? boardName.trim()
       : [keyDisplay, boardName.trim()].filter(Boolean).join(' ').trim();
 
@@ -41,8 +46,14 @@ export default function CreateBoardModal({
       return;
     }
 
-    if (!boardType) {
-      setError('Please select a board type');
+    if (!isBoardTypeAllowedForWorkspace(workspaceType, boardType)) {
+      setError('This board type is not available for this workspace');
+      return;
+    }
+
+    const dsErr = validateBoardDataSourceForSubmit(dataSource);
+    if (dsErr) {
+      setError(dsErr);
       return;
     }
 
@@ -61,8 +72,9 @@ export default function CreateBoardModal({
         },
         body: JSON.stringify({
           name: boardName.trim(),
-          type: boardType.key,
+          type: boardType,
           workspaceId: workspaceId,
+          dataSource: boardDataSourcePayload(dataSource),
         }),
       });
 
@@ -101,11 +113,15 @@ export default function CreateBoardModal({
         style={{
           background: '#fff',
           borderRadius: 8,
-          width: '90%',
-          maxWidth: 500,
+          width: '92%',
+          maxWidth: 720,
+          minHeight: 520,
           padding: 24,
-          maxHeight: '90vh',
+          maxHeight: '92vh',
           overflowY: 'auto',
+          overflowX: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -163,58 +179,33 @@ export default function CreateBoardModal({
           </div>
         </div>
 
-        <div style={{ marginBottom: 24 }}>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 12 }}>
+        <div style={{ marginBottom: 20 }}>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 10 }}>
             Board Type
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-            {BOARD_TYPE_CATALOG.map((type) => {
-              const IconComponent = type.icon;
-              const allowed = isBoardTypeAllowedForWorkspace(workspaceType, type.key);
-              return (
-                <button
-                  key={type.key}
-                  type="button"
-                  disabled={!allowed}
-                  onClick={() => {
-                    if (allowed) setBoardType(type);
-                  }}
-                  title={allowed ? undefined : 'Not available for this workspace type'}
-                  style={{
-                    padding: 12,
-                    border: '1px solid #D0D5DD',
-                    borderRadius: 6,
-                    background: boardType?.key === type.key ? '#F2F4F7' : '#fff',
-                    cursor: allowed ? 'pointer' : 'not-allowed',
-                    opacity: allowed ? 1 : 0.45,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 8,
-                    fontSize: 13,
-                    color: '#344054',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!allowed) return;
-                    if (boardType?.key !== type.key) {
-                      e.currentTarget.style.background = '#FAFAFA';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!allowed) return;
-                    if (boardType?.key !== type.key) {
-                      e.currentTarget.style.background = '#fff';
-                    }
-                  }}
-                >
-                  <IconComponent size={24} style={{ color: boardType?.key === type.key ? '#111827' : '#667085' }} />
-                  <span style={{ fontWeight: boardType?.key === type.key ? 500 : 400 }}>{type.name}</span>
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs<BoardTypeKey>
+            aria-label="Board type"
+            showCounts={false}
+            value={boardType}
+            onChange={(key) => {
+              if (isBoardTypeAllowedForWorkspace(workspaceType, key)) setBoardType(key);
+            }}
+            items={BOARD_TYPE_CATALOG.map((type) => ({
+              value: type.key,
+              label: type.name,
+              icon: type.icon,
+              disabled: !isBoardTypeAllowedForWorkspace(workspaceType, type.key),
+            }))}
+            style={{ flexWrap: 'wrap', width: '100%' }}
+          />
         </div>
+
+        <BoardDataSourceFields
+          workspaceId={workspaceId}
+          value={dataSource}
+          onChange={setDataSource}
+          compact
+        />
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button
@@ -252,4 +243,3 @@ export default function CreateBoardModal({
     </div>
   );
 }
-
