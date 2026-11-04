@@ -23,7 +23,6 @@ import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 import {
   applyMobileOwnWorkAssignee,
   isMobileActivityListPath,
-  isMobileOwnWorkAssignee,
   readRememberedMobileActivityListQuery,
   rememberMobileActivityListQuery,
 } from '../../lib/mobileOwnWorkQuery';
@@ -402,22 +401,13 @@ export default function Layout() {
     navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true });
   }, [location.pathname, location.search, navigate]);
 
-  // Mobile: any activity list URL must keep own-work assignee, including after Wiki/Whiteboards (NGB-090).
+  // Mobile: remember activity-list query so Wiki/Whiteboards → category can restore filters (NGB-090).
+  // Do not re-force assigneeIds — that locked cleared Myself (NGB-092 / NG-734-P26).
   useEffect(() => {
     if (!isMobileShell) return;
     if (!isMobileActivityListPath(location.pathname)) return;
-    const params = new URLSearchParams(location.search);
-    if (isMobileOwnWorkAssignee(params.get('assigneeIds'))) {
-      rememberMobileActivityListQuery(location.search);
-      return;
-    }
-    applyMobileOwnWorkAssignee(params);
-    rememberMobileActivityListQuery(params.toString());
-    navigate(
-      { pathname: location.pathname, search: `?${params.toString()}` },
-      { replace: true },
-    );
-  }, [isMobileShell, location.pathname, location.search, navigate]);
+    rememberMobileActivityListQuery(location.search);
+  }, [isMobileShell, location.pathname, location.search]);
 
   const activeCategory = (() => {
     const tokens = (new URLSearchParams(location.search).get('statusCategories') || '')
