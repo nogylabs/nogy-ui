@@ -11,6 +11,14 @@ export type SearchUrlState = {
   statusCategories: string;
   duePreset: string;
   openOnly: string;
+  /** CSV of extra filter field tokens visible in the bar (NG-740). */
+  moreFields: string;
+  /** CSV of PriorityOption ids. */
+  priorityIds: string;
+  /** Pipe-separated label strings. */
+  labels: string;
+  /** Custom field filters: fieldId:v1|v2;fieldId2:v3 */
+  ff: string;
 };
 
 export const SEARCH_URL_DEFAULTS: SearchUrlState = {
@@ -26,6 +34,10 @@ export const SEARCH_URL_DEFAULTS: SearchUrlState = {
   statusCategories: '',
   duePreset: '',
   openOnly: '',
+  moreFields: '',
+  priorityIds: '',
+  labels: '',
+  ff: '',
 };
 
 function splitCsvTokens(raw: string): string[] {
@@ -69,6 +81,10 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     statusCategories: get('statusCategories'),
     duePreset: get('duePreset'),
     openOnly: get('openOnly'),
+    moreFields: get('moreFields'),
+    priorityIds: get('priorityIds'),
+    labels: get('labels'),
+    ff: get('ff'),
   };
 }
 
@@ -84,4 +100,3 @@ export function updateSearchUrlState(params: URLSearchParams, updates: Partial<R
   }
   return next;
 }
-

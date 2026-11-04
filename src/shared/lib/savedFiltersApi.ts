@@ -11,6 +11,11 @@ export type SavedFilterQueryV1 = {
   reporterIds?: string[];
   duePreset?: 'today' | 'overdue';
   openOnly?: boolean;
+  /** NG-741 / NG-740 */
+  priorityIds?: string[];
+  labels?: string[];
+  moreFields?: string[];
+  fieldFilters?: Record<string, string[]>;
   sort?: { field?: string; direction?: 'asc' | 'desc' };
   pageSize?: number;
 };
@@ -26,6 +31,8 @@ export type SavedFilterListItem = {
   queryJson: SavedFilterQueryV1;
   columnsJson?: unknown;
   selectedFields?: unknown;
+  /** ISO — preferred for “recent created” ranking (NG-739 Ph8). */
+  createdAt?: string;
   updatedAt: string;
   resultCount: number | null;
 };

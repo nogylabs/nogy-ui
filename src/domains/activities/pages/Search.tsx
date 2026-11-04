@@ -103,12 +103,24 @@ export default function Search() {
   const [users, setUsers] = useState<UserSelectorOption[]>([]);
   const [types, setTypes] = useState<ActivityTypeTagOption[]>([]);
   const [statuses, setStatuses] = useState<StatusTagOption[]>([]);
+  const [priorities, setPriorities] = useState<Array<{ id: string; key?: string; name: string; color?: string | null }>>([]);
+  const [labelOptions, setLabelOptions] = useState<string[]>([]);
+  const [filterFields, setFilterFields] = useState<
+    Array<{
+      id: string;
+      key: string;
+      name: string;
+      type: string;
+      isSystem?: boolean;
+      options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+    }>
+  >([]);
 
   const abortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<number | null>(null);
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
-  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly } = url;
+  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, moreFields, priorityIds, labels, ff } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   useEffect(() => {
@@ -153,8 +165,11 @@ export default function Search() {
     if (statusCategories) url.searchParams.set('statusCategories', statusCategories);
     if (duePreset) url.searchParams.set('duePreset', duePreset);
     if (openOnly) url.searchParams.set('openOnly', openOnly);
+    if (priorityIds) url.searchParams.set('priorityIds', priorityIds);
+    if (labels) url.searchParams.set('labels', labels);
+    if (ff) url.searchParams.set('ff', ff);
     return url.toString();
-  }, [baseApi, q, sort, pageSize, cursor, feedCursor, isMobileShell, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
+  }, [baseApi, q, sort, pageSize, cursor, feedCursor, isMobileShell, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, priorityIds, labels, ff]);
 
   const optionsUrl = useMemo(() => {
     const url = new URL(`${baseApi}/api/search/options`);
@@ -176,17 +191,33 @@ export default function Search() {
           users: UserSelectorOption[];
           types: ActivityTypeTagOption[];
           statuses: StatusTagOption[];
+          priorities?: Array<{ id: string; key?: string; name: string; color?: string | null }>;
+          labels?: string[];
+          filterFields?: Array<{
+            id: string;
+            key: string;
+            name: string;
+            type: string;
+            isSystem?: boolean;
+            options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+          }>;
         };
         setWorkspaces(Array.isArray(data.workspaces) ? data.workspaces : []);
         setUsers(Array.isArray(data.users) ? data.users : []);
         setTypes(Array.isArray(data.types) ? data.types : []);
         setStatuses(Array.isArray(data.statuses) ? data.statuses : []);
+        setPriorities(Array.isArray(data.priorities) ? data.priorities : []);
+        setLabelOptions(Array.isArray(data.labels) ? data.labels : []);
+        setFilterFields(Array.isArray(data.filterFields) ? data.filterFields : []);
       } catch (e) {
         console.error(e);
         setWorkspaces([]);
         setUsers([]);
         setTypes([]);
         setStatuses([]);
+        setPriorities([]);
+        setLabelOptions([]);
+        setFilterFields([]);
       } finally {
         setOptionsLoading(false);
       }
@@ -203,12 +234,12 @@ export default function Search() {
     setRevealedId(null);
     nextPageCacheRef.current = {};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
+  }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, priorityIds, labels, ff]);
 
   // NG-095 Critical 4: clear selection when filters change — not on cursor-only paging; not on sort-only change.
   useEffect(() => {
     setSelectedIds([]);
-  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly]);
+  }, [q, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, priorityIds, labels, ff]);
 
   const fetchItems = (immediate: boolean, opts?: { silent?: boolean }) => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
@@ -372,6 +403,34 @@ export default function Search() {
 
   const saveViewQueryJson: SavedFilterQueryV1 = useMemo(() => {
     const parsedDuePreset = duePreset === 'today' || duePreset === 'overdue' ? duePreset : undefined;
+    const labelList = labels
+      ? labels
+          .split('|')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const moreList = moreFields
+      ? moreFields
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const fieldFilters: Record<string, string[]> = {};
+    if (ff) {
+      for (const chunk of ff.split(';')) {
+        const trimmed = chunk.trim();
+        if (!trimmed) continue;
+        const colon = trimmed.indexOf(':');
+        if (colon <= 0) continue;
+        const fieldId = trimmed.slice(0, colon).trim();
+        const values = trimmed
+          .slice(colon + 1)
+          .split('|')
+          .map((v) => v.trim())
+          .filter(Boolean);
+        if (fieldId && values.length) fieldFilters[fieldId] = values;
+      }
+    }
     return {
       version: 1,
       q: q || '',
@@ -383,11 +442,15 @@ export default function Search() {
       reporterIds: parseCsv(reporterIds),
       duePreset: parsedDuePreset,
       openOnly: openOnly === 'true' ? true : undefined,
+      priorityIds: parseCsv(priorityIds),
+      labels: labelList.length ? labelList : undefined,
+      moreFields: moreList.length ? moreList : undefined,
+      fieldFilters: Object.keys(fieldFilters).length ? fieldFilters : undefined,
       sort: { field: sortState.by, direction: sortState.order },
       pageSize: pageSize ? Number(pageSize) : 50,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, sortState.by, sortState.order, pageSize]);
+  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, priorityIds, labels, moreFields, ff, sortState.by, sortState.order, pageSize]);
 
   const handleNextPage = () => {
     if (!nextCursor) return;
@@ -459,6 +522,10 @@ export default function Search() {
       statusCategories: null,
       duePreset: null,
       openOnly: null,
+      moreFields: null,
+      priorityIds: null,
+      labels: null,
+      ff: null,
       cursor: null,
     });
 
@@ -698,11 +765,18 @@ export default function Search() {
         typeKeys={typeKeys}
         statusKeys={statusKeys}
         statusCategories={statusCategories}
+        priorityIds={priorityIds}
+        labels={labels}
+        ff={ff}
+        moreFields={moreFields}
         onUpdate={updateUrl}
         workspaces={workspaces}
         users={users}
         types={types}
         statuses={statuses}
+        priorities={priorities}
+        labelOptions={labelOptions}
+        filterFields={filterFields}
         optionsLoading={optionsLoading}
         parseCsv={parseCsv}
         csv={csv}

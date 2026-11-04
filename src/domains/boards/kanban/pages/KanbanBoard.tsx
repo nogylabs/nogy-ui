@@ -224,7 +224,7 @@ export default function KanbanBoard() {
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?listMode=flat&limit=1000`, {
+      const response = await fetch(`${base}/api/boards/${boardId}/activities?limit=1000`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
@@ -271,7 +271,7 @@ export default function KanbanBoard() {
 
   const refreshFromDetailPanel = useCallback(() => {
     void fetchActivities({ silent: true });
-  }, [workspaceId, sortBy]);
+  }, [boardId, sortBy]);
 
   useActivityUpdatedSync(refreshFromDetailPanel);
 

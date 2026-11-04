@@ -25,6 +25,12 @@ import { getToken } from '../../../../shared/lib/auth';
 import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
 import MatrixCheckbox from '../../../../shared/components/MatrixCheckbox';
 import { isDefaultAssigneeFilterCurrentUser } from '../../../../shared/lib/kanbanBoardConfiguration';
+import BoardDataSourceFields, {
+  boardDataSourcePayload,
+  initialBoardDataSourceFromBoard,
+  validateBoardDataSourceForSubmit,
+} from '../../shared/components/BoardDataSourceFields';
+import type { BoardDataSourceV1 } from '../../shared/lib/board-data-source';
 
 type Board = {
   id: string;
@@ -32,6 +38,7 @@ type Board = {
   type: string;
   workspaceId: string;
   configuration: unknown;
+  dataSource?: unknown;
   defaultAssigneeFilterCurrentUser?: boolean;
   columns: Array<{
     id: string;
@@ -107,14 +114,14 @@ function ColumnStatusesDropArea({
   );
 }
 
-function PoolDropZone() {
+function PoolDropZone({ children }: { children: ReactNode }) {
   const id = 'drop-pool';
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
     <div
       ref={setNodeRef}
       style={{
-        minHeight: 56,
+        minHeight: 72,
         padding: 12,
         borderRadius: 8,
         border: `2px dashed ${isOver ? '#3B82F6' : '#EAECF0'}`,
@@ -123,7 +130,12 @@ function PoolDropZone() {
         color: '#667085',
       }}
     >
-      Drag statuses here to unassign
+      <div style={{ marginBottom: 8, fontWeight: 500, color: '#374151' }}>
+        Unassigned pool — drag here to unassign, or drag out to a column
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', minHeight: 36 }}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -134,6 +146,7 @@ function SortableColumnCard({
   workspaceStatuses,
   onUpdate,
   onDelete,
+  onUnassignStatus,
   canDelete,
 }: {
   col: ColumnLocal;
@@ -141,6 +154,7 @@ function SortableColumnCard({
   workspaceStatuses: ActivityStatus[];
   onUpdate: (idx: number, patch: Partial<ColumnLocal>) => void;
   onDelete: (idx: number) => void;
+  onUnassignStatus: (statusId: string, fromColumnIndex: number) => void;
   canDelete: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -265,6 +279,7 @@ function SortableColumnCard({
               status={s}
               dragId={statusDragId(s.id, columnIndex)}
               dragData={{ type: 'status' as const, statusId: s.id, source: columnIndex }}
+              onUnassign={() => onUnassignStatus(s.id, columnIndex)}
             />
           ))}
         </ColumnStatusesDropArea>
@@ -289,6 +304,9 @@ export default function BoardSettingsModal({
     () =>
       board.defaultAssigneeFilterCurrentUser ??
       isDefaultAssigneeFilterCurrentUser(board.configuration)
+  );
+  const [dataSource, setDataSource] = useState<BoardDataSourceV1>(() =>
+    initialBoardDataSourceFromBoard(board)
   );
   const initialColumns: ColumnLocal[] = useMemo(
     () =>
@@ -409,6 +427,11 @@ export default function BoardSettingsModal({
   };
 
   const handleSave = async () => {
+    const dsErr = validateBoardDataSourceForSubmit(dataSource);
+    if (dsErr) {
+      alert(dsErr);
+      return;
+    }
     setSaving(true);
     try {
       const token = getToken();
@@ -422,7 +445,10 @@ export default function BoardSettingsModal({
         },
         body: JSON.stringify({
           name: boardName,
-          configuration: { defaultAssigneeFilterCurrentUser: defaultAssigneeFilter },
+          configuration: {
+            defaultAssigneeFilterCurrentUser: defaultAssigneeFilter,
+            dataSource: boardDataSourcePayload(dataSource),
+          },
         }),
       });
 
@@ -538,44 +564,65 @@ export default function BoardSettingsModal({
           <div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#111827' }}>Configure columns in board</h2>
             <p style={{ margin: '6px 0 0', fontSize: 13, color: '#667085' }}>
-              Drag columns to reorder · Drag statuses onto a column (or pool to unassign) · inspired by NoGiraSample
+              Drag columns to reorder · Drag statuses onto a column · Use × on a status (or drop on pool) to unassign
             </p>
           </div>
           <ActionIconButton icon={X} title="Close" onClick={onClose} size={22} />
         </div>
 
         <div style={{ padding: '16px 24px', overflowY: 'auto', flex: 1 }}>
-          <label style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600, color: '#344054' }}>
-            Board name
-          </label>
-          <input
-            type="text"
-            value={boardName}
-            onChange={(e) => setBoardName(e.target.value)}
+          <div
             style={{
-              width: '100%',
-              maxWidth: 480,
-              padding: '10px 12px',
-              border: '1px solid #EAECF0',
-              borderRadius: 8,
-              fontSize: 14,
-              marginBottom: 20,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 24,
+              marginBottom: 8,
+              alignItems: 'flex-start',
             }}
-          />
+          >
+            <div style={{ flex: '1 1 280px', minWidth: 0, maxWidth: '100%' }}>
+              <label style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600, color: '#344054' }}>
+                Board name
+              </label>
+              <input
+                type="text"
+                value={boardName}
+                onChange={(e) => setBoardName(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  border: '1px solid #EAECF0',
+                  borderRadius: 8,
+                  fontSize: 14,
+                  marginBottom: 16,
+                }}
+              />
 
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20, maxWidth: 560 }}>
-            <MatrixCheckbox
-              checked={defaultAssigneeFilter}
-              onChange={setDefaultAssigneeFilter}
-              aria-label="Default assignee filter: current user"
-              title="When enabled, sidebar links open this board filtered to activities assigned to you"
-            />
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>Default assignee filter (myself)</div>
-              <div style={{ fontSize: 12, color: '#667085', marginTop: 4, lineHeight: 1.45 }}>
-                When enabled, opening this board from the workspace sidebar includes assigneeIds=currentUser in the
-                URL. Users can still clear the filter on the board.
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                <MatrixCheckbox
+                  checked={defaultAssigneeFilter}
+                  onChange={setDefaultAssigneeFilter}
+                  aria-label="Default assignee filter: current user"
+                  title="When enabled, sidebar links open this board filtered to activities assigned to you"
+                />
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>
+                    Default assignee filter (myself)
+                  </div>
+                  <div style={{ fontSize: 12, color: '#667085', marginTop: 4, lineHeight: 1.45 }}>
+                    When enabled, opening this board from the workspace sidebar includes assigneeIds=currentUser in
+                    the URL. Users can still clear the filter on the board.
+                  </div>
+                </div>
               </div>
+            </div>
+
+            <div style={{ flex: '1 1 280px', minWidth: 0, maxWidth: '100%' }}>
+              <BoardDataSourceFields
+                workspaceId={board.workspaceId}
+                value={dataSource}
+                onChange={setDataSource}
+              />
             </div>
           </div>
 
@@ -590,7 +637,7 @@ export default function BoardSettingsModal({
                 Available statuses{' '}
                 <span style={{ fontWeight: 400, color: '#667085' }}>({poolStatuses.length})</span>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+              <PoolDropZone>
                 {poolStatuses.map((s) => (
                   <DraggableStatusChip
                     key={s.id}
@@ -599,13 +646,12 @@ export default function BoardSettingsModal({
                     dragData={{ type: 'status' as const, statusId: s.id, source: 'pool' }}
                   />
                 ))}
-                {poolStatuses.length === 0 && (
-                  <span style={{ fontSize: 12, color: '#9CA3AF' }}>All statuses assigned to columns</span>
-                )}
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <PoolDropZone />
-              </div>
+                {poolStatuses.length === 0 ? (
+                  <span style={{ fontSize: 12, color: '#9CA3AF' }}>
+                    All statuses assigned to columns — drop a status here to unassign
+                  </span>
+                ) : null}
+              </PoolDropZone>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -625,6 +671,7 @@ export default function BoardSettingsModal({
                     workspaceStatuses={workspaceStatuses}
                     onUpdate={updateColumn}
                     onDelete={deleteColumn}
+                    onUnassignStatus={(statusId, fromIdx) => moveStatus(statusId, fromIdx, 'pool')}
                     canDelete={columns.length > 1}
                   />
                 ))}
