@@ -19,7 +19,9 @@ type Activity = {
   currentStatus: { id: string; key: string; name: string; color?: string; category: string };
   assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
+  /** @deprecated prefer priorityOption */
   priority?: number | null;
+  priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
 };
@@ -70,7 +72,10 @@ export function sortActivities(activities: Activity[], sortBy: SortOption): Acti
       });
       break;
     case 'priority':
-      sorted.sort((a, b) => (a.priority ?? 999) - (b.priority ?? 999));
+      sorted.sort(
+        (a, b) =>
+          (a.priorityOption?.weight ?? a.priority ?? 999) - (b.priorityOption?.weight ?? b.priority ?? 999),
+      );
       break;
     case 'updated':
       sorted.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());

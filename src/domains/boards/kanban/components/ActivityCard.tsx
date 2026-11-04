@@ -3,6 +3,16 @@ import { CSS } from '@dnd-kit/utilities';
 import * as LucideIcons from 'lucide-react';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import PriorityOptionLabel from '../../../../shared/components/PriorityOptionLabel';
+import StatusLabel from '../../../../shared/components/StatusLabel';
+
+export type BoardCardPriorityOption = {
+  id: string;
+  key?: string;
+  name: string;
+  color?: string | null;
+  weight?: number | null;
+};
 
 type Activity = {
   id: string;
@@ -27,7 +37,9 @@ type Activity = {
     fullName?: string;
     avatarFileId?: string | null;
   } | null;
+  /** @deprecated NG-402 — prefer priorityOption */
   priority?: number | null;
+  priorityOption?: BoardCardPriorityOption | null;
 };
 
 function AssigneeAvatar({
@@ -57,23 +69,6 @@ const renderIcon = (iconName?: string, size = 16, color?: string) => {
   if (!IconComponent) return null;
   return <IconComponent size={size} color={color || 'currentColor'} />;
 };
-
-/** Palette aligned to `example/NoGiraSample (2)/KanbanBoard.tsx` priority badges. */
-function priorityPill(priority?: number | null): { label: string; background: string; text: string; border: string } {
-  if (priority == null || priority === 0) {
-    return { label: 'None', background: '#F3F4F6', text: '#4B5563', border: '#D1D5DB' };
-  }
-  if (priority === 1) {
-    return { label: 'Critical', background: '#FEE2E2', text: '#B91C1C', border: '#FECACA' };
-  }
-  if (priority === 2) {
-    return { label: 'High', background: '#FFEDD5', text: '#C2410C', border: '#FDBA74' };
-  }
-  if (priority <= 4) {
-    return { label: 'Medium', background: '#DBEAFE', text: '#1D4ED8', border: '#93C5FD' };
-  }
-  return { label: 'Low', background: '#F3F4F6', text: '#374151', border: '#D1D5DB' };
-}
 
 function activityIsDoneLike(activity: Activity): boolean {
   const cat = (activity.currentStatus.category || '').trim().toUpperCase();
@@ -124,7 +119,7 @@ export default function ActivityCard({
 
   const doneLike = activityIsDoneLike(activity) || Boolean(doneColumnTint);
   const baseBg = doneLike ? 'rgb(241 255 240)' : '#fff';
-  const pill = priorityPill(activity.priority);
+  const priorityOption = activity.priorityOption ?? null;
 
   const cardStyle: React.CSSProperties = {
     ...style,
@@ -200,26 +195,14 @@ export default function ActivityCard({
             {activity.key}
           </span>
         </div>
-        <span
-          title="Priority"
-          style={{
-            display: 'inline-block',
-            flexShrink: 0,
-            padding: '4px 10px',
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 500,
-            background: pill.background,
-            color: pill.text,
-            border: `1px solid ${pill.border}99`,
-            maxWidth: 110,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            verticalAlign: 'middle',
-          }}
-        >
-          {pill.label}
+        <span style={{ flexShrink: 0, maxWidth: 120, minWidth: 0 }}>
+          <StatusLabel
+            size="compact"
+            statusName={activity.currentStatus.name}
+            statusCategory={activity.currentStatus.category}
+            color={activity.currentStatus.color}
+            title={activity.currentStatus.name}
+          />
         </span>
       </div>
 
@@ -245,6 +228,7 @@ export default function ActivityCard({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
         }}
       >
         {activity.assignee ? (
@@ -255,6 +239,7 @@ export default function ActivityCard({
               gap: '6px',
               fontSize: '12px',
               color: '#667085',
+              minWidth: 0,
             }}
           >
             <AssigneeAvatar assignee={activity.assignee} />
@@ -272,6 +257,31 @@ export default function ActivityCard({
         ) : (
           <div style={{ fontSize: '12px', color: '#9CA3AF' }}>Unassigned</div>
         )}
+        <span
+          title={priorityOption?.name || 'Priority'}
+          aria-label={priorityOption?.name ? `Priority ${priorityOption.name}` : 'No priority'}
+          style={{ flexShrink: 0, maxWidth: 104, minWidth: 0 }}
+        >
+          {priorityOption?.name ? (
+            <PriorityOptionLabel
+              label={priorityOption.name}
+              color={priorityOption.color}
+              size={13}
+              density="compact"
+              swatchPosition="end"
+              title={priorityOption.name}
+            />
+          ) : (
+            <PriorityOptionLabel
+              label="None"
+              color="#D1D5DB"
+              size={13}
+              density="compact"
+              swatchPosition="end"
+              title="Priority"
+            />
+          )}
+        </span>
       </div>
     </div>
   );

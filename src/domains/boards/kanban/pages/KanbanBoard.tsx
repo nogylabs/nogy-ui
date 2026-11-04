@@ -70,7 +70,9 @@ type Activity = {
   currentStatus: { id: string; key: string; name: string; color?: string; category: string };
   assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
+  /** @deprecated prefer priorityOption */
   priority?: number | null;
+  priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
 };
@@ -241,7 +243,10 @@ export default function KanbanBoard() {
             });
             break;
           case 'priority':
-            sortedActivities.sort((a: Activity, b: Activity) => (a.priority ?? 999) - (b.priority ?? 999));
+            sortedActivities.sort(
+              (a: Activity, b: Activity) =>
+                (a.priorityOption?.weight ?? a.priority ?? 999) - (b.priorityOption?.weight ?? b.priority ?? 999),
+            );
             break;
           case 'updated':
             sortedActivities.sort((a: Activity, b: Activity) =>

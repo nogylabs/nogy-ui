@@ -6,6 +6,13 @@ export type PriorityOptionLabelProps = {
   title?: string;
   /** When true, render only the color swatch (e.g. child activity table). */
   swatchOnly?: boolean;
+  /** Swatch before label (default) or after label (board cards). */
+  swatchPosition?: 'start' | 'end';
+  /**
+   * `compact` — ~90% typography/gap vs default (board card footer).
+   * Does not change `size` unless the caller also passes a smaller swatch.
+   */
+  density?: 'default' | 'compact';
 };
 
 const DEFAULT_COLOR = '#6C8EBF';
@@ -16,9 +23,14 @@ export default function PriorityOptionLabel({
   size = 20,
   title,
   swatchOnly = false,
+  swatchPosition = 'start',
+  density = 'default',
 }: PriorityOptionLabelProps) {
   const swatch = (color && color.trim()) || DEFAULT_COLOR;
   const tooltip = title || label || undefined;
+  const compact = density === 'compact';
+  const gap = compact ? 9 : 10;
+  const fontSize = compact ? 12 : 13;
 
   const swatchNode = (
     <span
@@ -27,7 +39,7 @@ export default function PriorityOptionLabel({
       style={{
         width: size,
         height: size,
-        borderRadius: 4,
+        borderRadius: compact ? 3.5 : 4,
         background: swatch,
         flexShrink: 0,
         border: '1px solid rgba(17, 24, 39, 0.08)',
@@ -44,32 +56,43 @@ export default function PriorityOptionLabel({
     );
   }
 
+  const labelNode = label ? (
+    <span
+      style={{
+        fontSize,
+        fontWeight: 500,
+        color: '#344054',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {label}
+    </span>
+  ) : null;
+
   return (
     <span
       title={tooltip}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 10,
+        gap,
         minWidth: 0,
         maxWidth: '100%',
       }}
     >
-      {swatchNode}
-      {label ? (
-        <span
-          style={{
-            fontSize: 13,
-            fontWeight: 500,
-            color: '#344054',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {label}
-        </span>
-      ) : null}
+      {swatchPosition === 'end' ? (
+        <>
+          {labelNode}
+          {swatchNode}
+        </>
+      ) : (
+        <>
+          {swatchNode}
+          {labelNode}
+        </>
+      )}
     </span>
   );
 }
