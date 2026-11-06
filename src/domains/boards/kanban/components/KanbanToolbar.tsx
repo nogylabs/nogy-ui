@@ -201,6 +201,9 @@ export default function KanbanToolbar({
           </div>
           )}
           <button
+            type="button"
+            title="Board settings"
+            aria-label="Board settings"
             onClick={onSettings}
             style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
           >

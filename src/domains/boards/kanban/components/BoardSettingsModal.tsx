@@ -25,11 +25,17 @@ import { getToken } from '../../../../shared/lib/auth';
 import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
 import MatrixCheckbox from '../../../../shared/components/MatrixCheckbox';
 import { isDefaultAssigneeFilterCurrentUser } from '../../../../shared/lib/kanbanBoardConfiguration';
+import BoardCardExtraFieldsPicker from '../../shared/components/BoardCardExtraFieldsPicker';
 import BoardDataSourceFields, {
   boardDataSourcePayload,
   initialBoardDataSourceFromBoard,
   validateBoardDataSourceForSubmit,
 } from '../../shared/components/BoardDataSourceFields';
+import {
+  boardCardExtraFieldsPayload,
+  parseBoardCardExtraFields,
+  type BoardCardExtraFieldsV1,
+} from '../../shared/lib/board-card-extra-fields';
 import type { BoardDataSourceV1 } from '../../shared/lib/board-data-source';
 
 type Board = {
@@ -39,6 +45,7 @@ type Board = {
   workspaceId: string;
   configuration: unknown;
   dataSource?: unknown;
+  cardExtraFields?: unknown;
   defaultAssigneeFilterCurrentUser?: boolean;
   columns: Array<{
     id: string;
@@ -308,6 +315,11 @@ export default function BoardSettingsModal({
   const [dataSource, setDataSource] = useState<BoardDataSourceV1>(() =>
     initialBoardDataSourceFromBoard(board)
   );
+  const [cardExtraFields, setCardExtraFields] = useState<BoardCardExtraFieldsV1>(() =>
+    board.cardExtraFields
+      ? parseBoardCardExtraFields(board.cardExtraFields)
+      : parseBoardCardExtraFields(board.configuration)
+  );
   const initialColumns: ColumnLocal[] = useMemo(
     () =>
       board.columns
@@ -448,6 +460,7 @@ export default function BoardSettingsModal({
           configuration: {
             defaultAssigneeFilterCurrentUser: defaultAssigneeFilter,
             dataSource: boardDataSourcePayload(dataSource),
+            cardExtraFields: boardCardExtraFieldsPayload(cardExtraFields),
           },
         }),
       });
@@ -615,6 +628,12 @@ export default function BoardSettingsModal({
                   </div>
                 </div>
               </div>
+
+              <BoardCardExtraFieldsPicker
+                workspaceId={board.workspaceId}
+                value={cardExtraFields}
+                onChange={setCardExtraFields}
+              />
             </div>
 
             <div style={{ flex: '1 1 280px', minWidth: 0, maxWidth: '100%' }}>

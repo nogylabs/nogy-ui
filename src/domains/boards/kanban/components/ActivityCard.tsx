@@ -5,6 +5,7 @@ import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvata
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 import PriorityOptionLabel from '../../../../shared/components/PriorityOptionLabel';
 import StatusLabel from '../../../../shared/components/StatusLabel';
+import type { BoardCardFieldDisplay } from '../../shared/lib/board-card-extra-fields';
 
 export type BoardCardPriorityOption = {
   id: string;
@@ -40,6 +41,34 @@ type Activity = {
   /** @deprecated NG-402 — prefer priorityOption */
   priority?: number | null;
   priorityOption?: BoardCardPriorityOption | null;
+  /** NG-743 — configured board card field rows (between summary and assignee). */
+  cardFields?: BoardCardFieldDisplay[];
+};
+
+const cardFieldTextStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#667085',
+  lineHeight: 1.35,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+};
+
+/** ~90% of LabelsSelector chip (12px → ~11px, padding 3/8 → ~3/7). */
+const cardFieldChipStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  maxWidth: '100%',
+  padding: '2px 7px',
+  borderRadius: 999,
+  background: '#F2F4F7',
+  color: '#344054',
+  fontSize: 11,
+  fontWeight: 500,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 };
 
 function AssigneeAvatar({
@@ -120,6 +149,9 @@ export default function ActivityCard({
   const doneLike = activityIsDoneLike(activity) || Boolean(doneColumnTint);
   const baseBg = doneLike ? 'rgb(241 255 240)' : '#fff';
   const priorityOption = activity.priorityOption ?? null;
+  // Configured fields always render (empty → muted "None", Q743.3 B).
+  const cardFields = activity.cardFields || [];
+  const hasExtraFields = cardFields.length > 0;
 
   const cardStyle: React.CSSProperties = {
     ...style,
@@ -129,7 +161,7 @@ export default function ActivityCard({
     ...(rankDropPosition === 'after' ? { borderBottom: '2px solid #111827' } : {}),
     borderRadius: '6px',
     padding: '12px',
-    height: '120px',
+    ...(hasExtraFields ? { minHeight: 120 } : { height: 120 }),
     display: 'flex',
     flexDirection: 'column',
     boxShadow: isSelected ? '0 0 0 1px #111827' : '0 1px 2px rgba(0,0,0,0.05)',
@@ -208,20 +240,81 @@ export default function ActivityCard({
 
       <div
         style={{
-          flex: 1,
+          flex: hasExtraFields ? '0 1 auto' : 1,
           fontSize: '14px',
           color: '#111827',
           lineHeight: '1.4',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           display: '-webkit-box',
-          WebkitLineClamp: 2,
+          WebkitLineClamp: hasExtraFields ? 2 : 2,
           WebkitBoxOrient: 'vertical',
-          marginBottom: '8px',
+          marginBottom: hasExtraFields ? 6 : 8,
         }}
       >
         {activity.summary}
       </div>
+
+      {hasExtraFields ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            marginBottom: 8,
+            minWidth: 0,
+          }}
+          data-testid="board-card-extra-fields"
+        >
+          {cardFields.map((row) => {
+            const isEmpty =
+              row.empty === true ||
+              (row.kind === 'chips' && (row.chips?.length ?? 0) === 0) ||
+              ((row.kind === 'text' || row.kind === 'option') && !row.text?.trim());
+
+            if (isEmpty) {
+              return (
+                <div
+                  key={row.fieldId}
+                  style={{ ...cardFieldTextStyle, color: '#9CA3AF' }}
+                  title={`${row.name}: None`}
+                >
+                  None
+                </div>
+              );
+            }
+
+            if (row.kind === 'chips') {
+              return (
+                <div
+                  key={row.fieldId}
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}
+                  title={row.name}
+                >
+                  {(row.chips || []).map((chip) => (
+                    <span
+                      key={`${row.fieldId}-${chip.label}`}
+                      style={{
+                        ...cardFieldChipStyle,
+                        ...(chip.color
+                          ? { background: `${chip.color}22`, color: chip.color }
+                          : null),
+                      }}
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            }
+            return (
+              <div key={row.fieldId} style={cardFieldTextStyle} title={`${row.name}: ${row.text}`}>
+                {row.text}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div
         style={{
@@ -229,6 +322,7 @@ export default function ActivityCard({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
+          marginTop: hasExtraFields ? 'auto' : undefined,
         }}
       >
         {activity.assignee ? (

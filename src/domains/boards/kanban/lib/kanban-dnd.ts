@@ -71,12 +71,12 @@ export function sortActivities(activities: Activity[], sortBy: SortOption): Acti
         return a.rank.localeCompare(b.rank);
       });
       break;
-    case 'priority':
-      sorted.sort(
-        (a, b) =>
-          (a.priorityOption?.weight ?? a.priority ?? 999) - (b.priorityOption?.weight ?? b.priority ?? 999),
-      );
+    case 'priority': {
+      // High → low by PriorityOption.weight (Critical first); missing priority last (NGB-094 / NG-744).
+      const weightOf = (a: Activity) => a.priorityOption?.weight ?? a.priority ?? Number.NEGATIVE_INFINITY;
+      sorted.sort((a, b) => weightOf(b) - weightOf(a));
       break;
+    }
     case 'updated':
       sorted.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
       break;

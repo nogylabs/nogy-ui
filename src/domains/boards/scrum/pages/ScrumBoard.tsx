@@ -10,7 +10,12 @@ import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import type { StatusTagOption } from '../../../../shared/components/StatusTagSelector';
-import { createDndHandlers, SortOption, type RankDropIndicator } from '../../kanban/lib/kanban-dnd';
+import {
+  createDndHandlers,
+  sortActivities,
+  SortOption,
+  type RankDropIndicator,
+} from '../../kanban/lib/kanban-dnd';
 import type { ScrumViewMode, ScrumSprint, ScrumTask } from '../lib/scrum-types';
 import { fetchBoardToolbarFilterOptions, workflowStatusesForBoardColumns } from '../../shared/board-toolbar-filter-options';
 import { formatBoardToolbarTitle } from '../../shared/board-display';
@@ -363,7 +368,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     if (filterStatusKeys.length > 0) {
       list = list.filter((a) => filterStatusKeys.includes(a.currentStatus.key));
     }
-    return intersectActivitiesByIds(list, ftsIdSet);
+    list = intersectActivitiesByIds(list, ftsIdSet);
+    return sortActivities(list as Activity[], sortBy);
   }, [
     activities,
     ftsIdSet,
@@ -371,6 +377,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     resolvedReporterFilter,
     filterTypeKeys,
     filterStatusKeys,
+    sortBy,
   ]);
 
   const toolbarTaskFilters = useMemo(
