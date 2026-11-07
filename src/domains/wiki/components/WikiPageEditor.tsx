@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { exportWikiPagePdf, type WikiPage } from '../api/wiki-api';
+import { type WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
+import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WikiPageHeader from './WikiPageHeader';
 import WikiPageMeta from './WikiPageMeta';
@@ -501,15 +502,7 @@ export default function WikiPageEditor({
     if (!canView || exportingPdf) return;
     setExportingPdf(true);
     try {
-      const blob = await exportWikiPagePdf(page.id);
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${page.title || 'wiki-page'}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      await downloadWikiPagePdf(page.id, page.title);
     } catch (e: unknown) {
       showToast({
         variant: 'red',
