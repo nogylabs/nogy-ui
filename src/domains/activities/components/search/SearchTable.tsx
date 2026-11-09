@@ -167,7 +167,13 @@ export default function SearchTable({
                   }}
                   onClick={() => {
                     if (!isSortable) return;
-                    const nextOrder = isActive && activeOrder === 'asc' ? 'desc' : 'asc';
+                    // Priority first click = high→low (desc), matching Kanban/Scrum (NG-744 / NGB-094).
+                    let nextOrder: 'asc' | 'desc';
+                    if (!isActive) {
+                      nextOrder = sortKey === 'priority' ? 'desc' : 'asc';
+                    } else {
+                      nextOrder = activeOrder === 'asc' ? 'desc' : 'asc';
+                    }
                     onSortChange?.(`${sortKey}:${nextOrder}`);
                   }}
                 >
@@ -319,6 +325,7 @@ const columnToSortKey: Record<string, string> = {
   Status: 'status',
   Assignee: 'assignee',
   Reporter: 'reporter',
+  Priority: 'priority',
   Updated: 'updatedAt',
   'Last activity': 'lastActivity',
   'Due date': 'dueDate',

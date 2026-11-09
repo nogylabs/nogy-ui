@@ -32,7 +32,9 @@ type Activity = {
   currentStatus: { id: string; key: string; name: string; category: string };
   assignee?: { id: string; email: string; fullName?: string } | null;
   reporter: { id: string; email: string; fullName?: string };
+  /** @deprecated prefer priorityOption */
   priority?: number | null;
+  priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
 };

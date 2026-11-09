@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Pen } from 'lucide-react';
+import { ChevronLeft, FileDown, MoreHorizontal, Pen } from 'lucide-react';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
+import { showToast } from '../../../shared/components/toast';
 import {
   branchItemToTreeNode,
   fetchWikiBranch,
@@ -22,9 +23,11 @@ import WikiImageLightbox from './WikiImageLightbox';
 import WikiPageMeta from './WikiPageMeta';
 import WikiPageEditor from './WikiPageEditor';
 import MobileWikiChildList from './MobileWikiChildList';
+import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
 import { isWikiHomeNode, WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import '../styles/wiki-content.css';
+import '../styles/wiki-shell.css';
 
 type WikiNavState = {
   wikiNav?: boolean;
@@ -51,6 +54,8 @@ export default function MobileWikiPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const { attachments, downloadAttachment } = useWikiAttachments(page?.id);
 
   const home = useMemo(
@@ -204,6 +209,21 @@ export default function MobileWikiPage() {
     setChildren(childBranch.items.map(branchItemToTreeNode));
   };
 
+  const handleExportPdf = useCallback(async () => {
+    if (!page || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await downloadWikiPagePdf(page.id, page.title);
+    } catch (e: unknown) {
+      showToast({
+        variant: 'red',
+        message: e instanceof Error ? e.message : 'Could not export this page to PDF.',
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [page, exportingPdf]);
+
   if (editing && page && workspaceId) {
     return (
       <WikiPageEditor
@@ -244,6 +264,43 @@ export default function MobileWikiPage() {
             </button>
           ) : null}
         </div>
+        {page && canView ? (
+          <div style={{ position: 'relative', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              style={iconBtnStyle}
+              title="Page actions"
+              aria-label="Page actions"
+              aria-expanded={menuOpen}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+            {menuOpen ? (
+              <>
+                <div className="wiki-dropdown-backdrop" onClick={() => setMenuOpen(false)} />
+                <div
+                  className="wiki-dropdown"
+                  style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30 }}
+                >
+                  <button
+                    type="button"
+                    className="wiki-dropdown-item"
+                    disabled={exportingPdf}
+                    onClick={() => {
+                      if (exportingPdf) return;
+                      setMenuOpen(false);
+                      void handleExportPdf();
+                    }}
+                  >
+                    <FileDown size={16} />
+                    {exportingPdf ? 'Exporting…' : 'Export to PDF'}
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {allowEdit ? (
           <button type="button" onClick={() => setEditing(true)} style={editPenStyle} title="Edit" aria-label="Edit">
             <Pen size={14} />

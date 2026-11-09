@@ -33,6 +33,7 @@ import {
   getActivitiesForColumn,
   isColumnExceeded,
   createDndHandlers,
+  sortActivities,
   type RankDropIndicator,
 } from '../lib/kanban-dnd';
 import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
@@ -70,7 +71,9 @@ type Activity = {
   currentStatus: { id: string; key: string; name: string; color?: string; category: string };
   assignee?: { id: string; email: string; fullName?: string; avatarFileId?: string | null } | null;
   reporter: { id: string; email: string; fullName?: string; avatarFileId?: string | null };
+  /** @deprecated prefer priorityOption */
   priority?: number | null;
+  priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
 };
@@ -224,43 +227,13 @@ export default function KanbanBoard() {
     try {
       const token = getToken();
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/boards/${boardId}/activities?limit=1000`, {
+      const response = await fetch(`${base}/api/boards/${boardId}/activities?limit=5000`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
-        let sortedActivities = data.items ?? data.activities ?? [];
-
-        switch (sortBy) {
-          case 'rank':
-            sortedActivities.sort((a: Activity, b: Activity) => {
-              if (!a.rank && !b.rank) return 0;
-              if (!a.rank) return 1;
-              if (!b.rank) return -1;
-              return a.rank.localeCompare(b.rank);
-            });
-            break;
-          case 'priority':
-            sortedActivities.sort((a: Activity, b: Activity) => (a.priority ?? 999) - (b.priority ?? 999));
-            break;
-          case 'updated':
-            sortedActivities.sort((a: Activity, b: Activity) =>
-              new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-            );
-            break;
-          case 'created':
-            sortedActivities.sort((a: Activity, b: Activity) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            );
-            break;
-          case 'assignee':
-            sortedActivities.sort((a: Activity, b: Activity) =>
-              (a.assignee?.email || '').localeCompare(b.assignee?.email || '')
-            );
-            break;
-        }
-
-        setActivities(sortedActivities);
+        const rows = (data.items ?? data.activities ?? []) as Activity[];
+        setActivities(sortActivities(rows, sortBy));
       }
     } catch (error) {
       console.error('Failed to fetch activities:', error);

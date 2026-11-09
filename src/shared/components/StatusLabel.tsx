@@ -6,8 +6,19 @@ type Props = {
   /** Optional explicit color. Accepts a hex string (e.g. #82B366) or a known color key (gray/blue/green/red/purple). */
   color?: string | null | undefined;
   title?: string;
-  /** `chip` matches the mobile status-category chips. Desktop callers keep the default size. */
-  size?: 'default' | 'chip';
+  /**
+   * `chip` — mobile status-category chips.
+   * `compact` — same chrome as `default` at ~80% (board cards).
+   * Desktop callers keep `default`.
+   */
+  size?: 'default' | 'chip' | 'compact';
+};
+
+const COMPACT = {
+  minWidth: 80,
+  padding: '3px 8px',
+  fontSize: 10,
+  fontWeight: 500 as const,
 };
 
 export default function StatusLabel({ statusName, statusCategory, color, title, size = 'default' }: Props) {
@@ -33,6 +44,23 @@ export default function StatusLabel({ statusName, statusCategory, color, title, 
     }
   }
 
+  const sizing =
+    size === 'chip'
+      ? {
+          minWidth: 0 as number | undefined,
+          padding: MOBILE_STATUS_CHIP.padding,
+          fontSize: MOBILE_STATUS_CHIP.fontSize,
+          fontWeight: MOBILE_STATUS_CHIP.fontWeight,
+        }
+      : size === 'compact'
+        ? COMPACT
+        : {
+            minWidth: 100,
+            padding: '4px 10px',
+            fontSize: 12,
+            fontWeight: 500 as const,
+          };
+
   return (
     <span
       title={title || meta.label}
@@ -41,12 +69,12 @@ export default function StatusLabel({ statusName, statusCategory, color, title, 
         alignItems: 'center',
         justifyContent: 'center',
         boxSizing: 'border-box',
-        minWidth: size === 'chip' ? 0 : 100,
+        minWidth: sizing.minWidth,
         textAlign: 'center',
-        padding: size === 'chip' ? MOBILE_STATUS_CHIP.padding : '4px 10px',
+        padding: sizing.padding,
         borderRadius: 999,
-        fontSize: size === 'chip' ? MOBILE_STATUS_CHIP.fontSize : 12,
-        fontWeight: size === 'chip' ? MOBILE_STATUS_CHIP.fontWeight : 500,
+        fontSize: sizing.fontSize,
+        fontWeight: sizing.fontWeight,
         background: resolved.background,
         color: resolved.text,
         border: `1px solid ${borderColor}66`,

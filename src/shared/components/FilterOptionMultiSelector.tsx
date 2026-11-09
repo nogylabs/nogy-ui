@@ -15,6 +15,11 @@ type Props = {
   disabled?: boolean;
   allowClear?: boolean;
   maxResults?: number;
+  /** When set, block selecting more than this many ids (already-selected may still be cleared). */
+  maxSelected?: number;
+  /** Accessible name for the trigger / listbox. */
+  'aria-label'?: string;
+  searchPlaceholder?: string;
 };
 
 /** Multi-select chip control for Search More fields (NG-740) — StatusTagSelector chrome. */
@@ -26,6 +31,9 @@ export default function FilterOptionMultiSelector({
   disabled = false,
   allowClear = true,
   maxResults = 40,
+  maxSelected,
+  'aria-label': ariaLabel,
+  searchPlaceholder = 'Search…',
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,8 +59,11 @@ export default function FilterOptionMultiSelector({
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
 
+  const atMax = typeof maxSelected === 'number' && value.length >= maxSelected;
+
   const toggle = (id: string) => {
     if (value.includes(id)) onChange(value.filter((x) => x !== id));
+    else if (typeof maxSelected === 'number' && value.length >= maxSelected) return;
     else onChange([...value, id]);
   };
 
@@ -61,6 +72,8 @@ export default function FilterOptionMultiSelector({
       <button
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-expanded={open}
         onClick={() => !disabled && setOpen((v) => !v)}
         style={{
           width: '100%',
@@ -136,7 +149,7 @@ export default function FilterOptionMultiSelector({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search…"
+            placeholder={searchPlaceholder}
             style={{
               width: '100%',
               boxSizing: 'border-box',
@@ -148,16 +161,23 @@ export default function FilterOptionMultiSelector({
             }}
             autoFocus
           />
+          {atMax ? (
+            <div style={{ padding: '8px 12px 0', fontSize: 12, color: '#667085' }}>
+              Maximum {maxSelected} selected
+            </div>
+          ) : null}
           <div style={{ maxHeight: 240, overflowY: 'auto' }}>
             {filtered.length === 0 ? (
               <div style={{ padding: 12, fontSize: 13, color: '#667085' }}>No matches</div>
             ) : (
               filtered.map((o) => {
                 const checked = value.includes(o.id);
+                const blocked = atMax && !checked;
                 return (
                   <button
                     key={o.id}
                     type="button"
+                    disabled={blocked}
                     onClick={() => toggle(o.id)}
                     style={{
                       width: '100%',
@@ -167,13 +187,14 @@ export default function FilterOptionMultiSelector({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 10,
-                      cursor: 'pointer',
+                      cursor: blocked ? 'not-allowed' : 'pointer',
+                      opacity: blocked ? 0.45 : 1,
                       fontSize: 13,
                       color: '#111827',
                       textAlign: 'left',
                     }}
                   >
-                    <input type="checkbox" readOnly checked={checked} />
+                    <input type="checkbox" readOnly checked={checked} disabled={blocked} />
                     {o.color ? (
                       <span style={{ width: 10, height: 10, borderRadius: 999, background: o.color, flexShrink: 0 }} />
                     ) : null}

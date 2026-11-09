@@ -3,6 +3,17 @@ import { CSS } from '@dnd-kit/utilities';
 import * as LucideIcons from 'lucide-react';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import PriorityOptionLabel from '../../../../shared/components/PriorityOptionLabel';
+import StatusLabel from '../../../../shared/components/StatusLabel';
+import type { BoardCardFieldDisplay } from '../../shared/lib/board-card-extra-fields';
+
+export type BoardCardPriorityOption = {
+  id: string;
+  key?: string;
+  name: string;
+  color?: string | null;
+  weight?: number | null;
+};
 
 type Activity = {
   id: string;
@@ -27,7 +38,37 @@ type Activity = {
     fullName?: string;
     avatarFileId?: string | null;
   } | null;
+  /** @deprecated NG-402 — prefer priorityOption */
   priority?: number | null;
+  priorityOption?: BoardCardPriorityOption | null;
+  /** NG-743 — configured board card field rows (between summary and assignee). */
+  cardFields?: BoardCardFieldDisplay[];
+};
+
+const cardFieldTextStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#667085',
+  lineHeight: 1.35,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+};
+
+/** ~90% of LabelsSelector chip (12px → ~11px, padding 3/8 → ~3/7). */
+const cardFieldChipStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  maxWidth: '100%',
+  padding: '2px 7px',
+  borderRadius: 999,
+  background: '#F2F4F7',
+  color: '#344054',
+  fontSize: 11,
+  fontWeight: 500,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 };
 
 function AssigneeAvatar({
@@ -57,23 +98,6 @@ const renderIcon = (iconName?: string, size = 16, color?: string) => {
   if (!IconComponent) return null;
   return <IconComponent size={size} color={color || 'currentColor'} />;
 };
-
-/** Palette aligned to `example/NoGiraSample (2)/KanbanBoard.tsx` priority badges. */
-function priorityPill(priority?: number | null): { label: string; background: string; text: string; border: string } {
-  if (priority == null || priority === 0) {
-    return { label: 'None', background: '#F3F4F6', text: '#4B5563', border: '#D1D5DB' };
-  }
-  if (priority === 1) {
-    return { label: 'Critical', background: '#FEE2E2', text: '#B91C1C', border: '#FECACA' };
-  }
-  if (priority === 2) {
-    return { label: 'High', background: '#FFEDD5', text: '#C2410C', border: '#FDBA74' };
-  }
-  if (priority <= 4) {
-    return { label: 'Medium', background: '#DBEAFE', text: '#1D4ED8', border: '#93C5FD' };
-  }
-  return { label: 'Low', background: '#F3F4F6', text: '#374151', border: '#D1D5DB' };
-}
 
 function activityIsDoneLike(activity: Activity): boolean {
   const cat = (activity.currentStatus.category || '').trim().toUpperCase();
@@ -124,7 +148,10 @@ export default function ActivityCard({
 
   const doneLike = activityIsDoneLike(activity) || Boolean(doneColumnTint);
   const baseBg = doneLike ? 'rgb(241 255 240)' : '#fff';
-  const pill = priorityPill(activity.priority);
+  const priorityOption = activity.priorityOption ?? null;
+  // Configured fields always render (empty → muted "None", Q743.3 B).
+  const cardFields = activity.cardFields || [];
+  const hasExtraFields = cardFields.length > 0;
 
   const cardStyle: React.CSSProperties = {
     ...style,
@@ -134,7 +161,7 @@ export default function ActivityCard({
     ...(rankDropPosition === 'after' ? { borderBottom: '2px solid #111827' } : {}),
     borderRadius: '6px',
     padding: '12px',
-    height: '120px',
+    ...(hasExtraFields ? { minHeight: 120 } : { height: 120 }),
     display: 'flex',
     flexDirection: 'column',
     boxShadow: isSelected ? '0 0 0 1px #111827' : '0 1px 2px rgba(0,0,0,0.05)',
@@ -200,51 +227,102 @@ export default function ActivityCard({
             {activity.key}
           </span>
         </div>
-        <span
-          title="Priority"
-          style={{
-            display: 'inline-block',
-            flexShrink: 0,
-            padding: '4px 10px',
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 500,
-            background: pill.background,
-            color: pill.text,
-            border: `1px solid ${pill.border}99`,
-            maxWidth: 110,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            verticalAlign: 'middle',
-          }}
-        >
-          {pill.label}
+        <span style={{ flexShrink: 0, maxWidth: 120, minWidth: 0 }}>
+          <StatusLabel
+            size="compact"
+            statusName={activity.currentStatus.name}
+            statusCategory={activity.currentStatus.category}
+            color={activity.currentStatus.color}
+            title={activity.currentStatus.name}
+          />
         </span>
       </div>
 
       <div
         style={{
-          flex: 1,
+          flex: hasExtraFields ? '0 1 auto' : 1,
           fontSize: '14px',
           color: '#111827',
           lineHeight: '1.4',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           display: '-webkit-box',
-          WebkitLineClamp: 2,
+          WebkitLineClamp: hasExtraFields ? 2 : 2,
           WebkitBoxOrient: 'vertical',
-          marginBottom: '8px',
+          marginBottom: hasExtraFields ? 6 : 8,
         }}
       >
         {activity.summary}
       </div>
+
+      {hasExtraFields ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            marginBottom: 8,
+            minWidth: 0,
+          }}
+          data-testid="board-card-extra-fields"
+        >
+          {cardFields.map((row) => {
+            const isEmpty =
+              row.empty === true ||
+              (row.kind === 'chips' && (row.chips?.length ?? 0) === 0) ||
+              ((row.kind === 'text' || row.kind === 'option') && !row.text?.trim());
+
+            if (isEmpty) {
+              return (
+                <div
+                  key={row.fieldId}
+                  style={{ ...cardFieldTextStyle, color: '#9CA3AF' }}
+                  title={`${row.name}: None`}
+                >
+                  None
+                </div>
+              );
+            }
+
+            if (row.kind === 'chips') {
+              return (
+                <div
+                  key={row.fieldId}
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}
+                  title={row.name}
+                >
+                  {(row.chips || []).map((chip) => (
+                    <span
+                      key={`${row.fieldId}-${chip.label}`}
+                      style={{
+                        ...cardFieldChipStyle,
+                        ...(chip.color
+                          ? { background: `${chip.color}22`, color: chip.color }
+                          : null),
+                      }}
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            }
+            return (
+              <div key={row.fieldId} style={cardFieldTextStyle} title={`${row.name}: ${row.text}`}>
+                {row.text}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
+          marginTop: hasExtraFields ? 'auto' : undefined,
         }}
       >
         {activity.assignee ? (
@@ -255,6 +333,7 @@ export default function ActivityCard({
               gap: '6px',
               fontSize: '12px',
               color: '#667085',
+              minWidth: 0,
             }}
           >
             <AssigneeAvatar assignee={activity.assignee} />
@@ -272,6 +351,31 @@ export default function ActivityCard({
         ) : (
           <div style={{ fontSize: '12px', color: '#9CA3AF' }}>Unassigned</div>
         )}
+        <span
+          title={priorityOption?.name || 'Priority'}
+          aria-label={priorityOption?.name ? `Priority ${priorityOption.name}` : 'No priority'}
+          style={{ flexShrink: 0, maxWidth: 104, minWidth: 0 }}
+        >
+          {priorityOption?.name ? (
+            <PriorityOptionLabel
+              label={priorityOption.name}
+              color={priorityOption.color}
+              size={13}
+              density="compact"
+              swatchPosition="end"
+              title={priorityOption.name}
+            />
+          ) : (
+            <PriorityOptionLabel
+              label="None"
+              color="#D1D5DB"
+              size={13}
+              density="compact"
+              swatchPosition="end"
+              title="Priority"
+            />
+          )}
+        </span>
       </div>
     </div>
   );
