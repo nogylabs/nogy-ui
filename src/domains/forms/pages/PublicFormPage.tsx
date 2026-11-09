@@ -18,6 +18,7 @@ type FormPayload = {
   requiresAuth?: boolean;
   privacyRequired?: boolean;
   allowRegistration?: boolean;
+  thirdPartySharing?: { parties: string; purpose: string } | null;
   successMessage?: string | null;
   viewerEmail?: string | null;
   unavailable?: boolean;
@@ -36,6 +37,7 @@ export default function PublicFormPage() {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [email, setEmail] = useState('');
   const [privacy, setPrivacy] = useState(false);
+  const [thirdPartySharing, setThirdPartySharing] = useState(false);
   const [registerAccount, setRegisterAccount] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -124,6 +126,7 @@ export default function PublicFormPage() {
           summary,
           externalEmail: email.trim(),
           privacyAccepted: privacy,
+          thirdPartySharingAccepted: thirdPartySharing,
           registerAccount,
           values,
           idempotencyKey: crypto.randomUUID(),
@@ -146,6 +149,7 @@ export default function PublicFormPage() {
     setDoneEmail('');
     setValues({});
     setPrivacy(false);
+    setThirdPartySharing(false);
     setRegisterAccount(false);
     setFieldErrors({});
     setEmailError('');
@@ -286,6 +290,28 @@ export default function PublicFormPage() {
                     </span>
                   </label>
                   {privacyError ? <p className="ng-public-form__error"><AlertCircle size={14} /> {privacyError}</p> : null}
+                </div>
+              ) : null}
+              {form.thirdPartySharing ? (
+                <div className="ng-public-form__box">
+                  <p className="ng-public-form__sharing-disclosure">
+                    Optional: share limited personal information with <strong>{form.thirdPartySharing.parties}</strong> for{' '}
+                    <strong>{form.thirdPartySharing.purpose}</strong>. This is separate from the Privacy Policy consent above and is not required to submit.
+                  </p>
+                  <label className="ng-public-form__consent">
+                    <input
+                      className="ng-public-form__sr"
+                      type="checkbox"
+                      checked={thirdPartySharing}
+                      onChange={(event) => setThirdPartySharing(event.target.checked)}
+                    />
+                    <span className={`ng-public-form__check${thirdPartySharing ? ' ng-public-form__check--on' : ''}`}>
+                      {thirdPartySharing ? <CheckMark /> : null}
+                    </span>
+                    <span>
+                      I consent to NoGira sharing limited personal information with the third parties named above for the stated purpose.
+                    </span>
+                  </label>
                 </div>
               ) : null}
               {form.allowRegistration ? (

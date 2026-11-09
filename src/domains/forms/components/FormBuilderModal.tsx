@@ -172,12 +172,23 @@ export default function FormBuilderModal({
     return next;
   }
 
+  function assertThirdPartySharingConfig(): boolean {
+    if (draft.access !== 'PUBLIC' || !draft.thirdPartySharingEnabled) return true;
+    if (!draft.thirdPartySharingParties.trim() || !draft.thirdPartySharingPurpose.trim()) {
+      setError('Third-party sharing requires parties and purpose');
+      setStepIndex(2);
+      return false;
+    }
+    return true;
+  }
+
   async function onSave() {
     if (!draft.name.trim() || !draft.activityTypeId) {
       setError('Name and activity type are required');
       setStepIndex(0);
       return;
     }
+    if (!assertThirdPartySharingConfig()) return;
     setBusy(true);
     try {
       setError('');
@@ -197,6 +208,7 @@ export default function FormBuilderModal({
       setStepIndex(0);
       return;
     }
+    if (!assertThirdPartySharingConfig()) return;
     setBusy(true);
     try {
       setError('');
@@ -352,6 +364,39 @@ export default function FormBuilderModal({
               Allow registration
             </label>
           ) : null}
+          {draft.access === 'PUBLIC' ? (
+            <>
+              <label style={checkStyle}>
+                <MatrixCheckbox
+                  checked={draft.thirdPartySharingEnabled}
+                  onChange={(thirdPartySharingEnabled) => patch({ thirdPartySharingEnabled })}
+                  aria-label="Offer third-party sharing consent"
+                />
+                Offer optional third-party sharing consent
+              </label>
+              {draft.thirdPartySharingEnabled ? (
+                <>
+                  <label style={{ ...settingsModalLabelStyle, marginTop: 12 }}>Third parties</label>
+                  <textarea
+                    value={draft.thirdPartySharingParties}
+                    onChange={(event) => patch({ thirdPartySharingParties: event.target.value })}
+                    placeholder="e.g. Event sponsors ACME Corp and Partner Org"
+                    style={settingsModalTextareaStyle}
+                  />
+                  <label style={{ ...settingsModalLabelStyle, marginTop: 12 }}>Sharing purpose</label>
+                  <textarea
+                    value={draft.thirdPartySharingPurpose}
+                    onChange={(event) => patch({ thirdPartySharingPurpose: event.target.value })}
+                    placeholder="e.g. Coordination related to your submission or event participation"
+                    style={settingsModalTextareaStyle}
+                  />
+                  <p style={{ margin: '8px 0 0', fontSize: 12, color: '#667085', lineHeight: 1.45 }}>
+                    Shown before the optional consent checkbox. Sharing is recorded only when the submitter opts in.
+                  </p>
+                </>
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
       {stepIndex === 3 ? (
@@ -440,6 +485,9 @@ export function emptyDraft(): FormDraft {
     defaultCreatorUserId: '',
     allowRepeatSubmissions: true,
     allowRegistration: false,
+    thirdPartySharingEnabled: false,
+    thirdPartySharingParties: '',
+    thirdPartySharingPurpose: '',
     successMessage: '',
     unavailableMessage: '',
     confirmationBody: '',
@@ -462,6 +510,9 @@ export function toDraft(form: any): FormDraft {
     defaultCreatorUserId: form.defaultCreatorUserId ?? '',
     allowRepeatSubmissions: Boolean(form.allowRepeatSubmissions),
     allowRegistration: Boolean(form.allowRegistration),
+    thirdPartySharingEnabled: Boolean(form.thirdPartySharingEnabled),
+    thirdPartySharingParties: form.thirdPartySharingParties ?? '',
+    thirdPartySharingPurpose: form.thirdPartySharingPurpose ?? '',
     successMessage: form.successMessage ?? '',
     unavailableMessage: form.unavailableMessage ?? '',
     confirmationBody: form.confirmationBody ?? '',

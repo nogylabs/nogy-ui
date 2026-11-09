@@ -41,6 +41,9 @@ export type FormDraft = {
   defaultCreatorUserId: string;
   allowRepeatSubmissions: boolean;
   allowRegistration: boolean;
+  thirdPartySharingEnabled: boolean;
+  thirdPartySharingParties: string;
+  thirdPartySharingPurpose: string;
   successMessage: string;
   unavailableMessage: string;
   confirmationBody: string;
@@ -73,6 +76,9 @@ export function saveForm(id: string, draft: FormDraft) {
       defaultCreatorUserId: draft.defaultCreatorUserId || null,
       allowRepeatSubmissions: draft.allowRepeatSubmissions,
       allowRegistration: draft.allowRegistration,
+      thirdPartySharingEnabled: draft.thirdPartySharingEnabled,
+      thirdPartySharingParties: draft.thirdPartySharingParties,
+      thirdPartySharingPurpose: draft.thirdPartySharingPurpose,
       successMessage: draft.successMessage,
       unavailableMessage: draft.unavailableMessage,
       confirmationBody: draft.confirmationBody,
