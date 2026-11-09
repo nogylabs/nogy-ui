@@ -5,7 +5,8 @@ import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import WikiPageHeader from './WikiPageHeader';
 import WikiPageMeta from './WikiPageMeta';
-import WikiBlockEditor, { type WikiBlockEditorHandle } from './WikiBlockEditor';
+import LazyWikiBlockEditor from './LazyWikiBlockEditor';
+import type { WikiBlockEditorHandle } from './wiki-block-editor-types';
 import type { MacroBlock } from '../blocks/types';
 import WikiContentRenderer from '../macros/WikiContentRenderer';
 import MacroConfigPanel from '../macros/MacroConfigPanel';
@@ -247,7 +248,13 @@ export default function WikiPageEditor({
     macroType: string;
   } | null>(null);
   const [macroConfigBlock, setMacroConfigBlock] = useState<MacroBlock | null>(null);
-  const { attachments, load: loadAttachments, downloadAttachment } = useWikiAttachments(page.id);
+  // NG-748: list fetch only when view macros need it or user is editing (images use src URLs directly).
+  const needsAttachmentList =
+    mode === 'edit' ||
+    /attachments-list|\{\{\s*attachments/i.test(page.contentMarkdown);
+  const { attachments, downloadAttachment } = useWikiAttachments(page.id, {
+    enabled: needsAttachmentList,
+  });
 
   const downloadAttachmentById = useCallback(
     (attachmentId: string) => {
@@ -345,9 +352,7 @@ export default function WikiPageEditor({
     setRenamingTitle(false);
   }, [page.id, page.title, page.contentMarkdown, page.versionNumber, presentation]);
 
-  useEffect(() => {
-    void loadAttachments();
-  }, [page.id, loadAttachments]);
+  // NG-748: useWikiAttachments already auto-loads on pageId — do not call load() again (was double-fetch).
 
   const childNodes = useMemo(() => findChildNodes(tree, page.id), [tree, page.id]);
 
@@ -624,7 +629,7 @@ export default function WikiPageEditor({
               <>
                 {editTab === 'editor' ? (
                   <div className="wiki-editor-mount" ref={editorMountRef}>
-                    <WikiBlockEditor
+                    <LazyWikiBlockEditor
                       key={`${page.id}-${editSession}`}
                       ref={editorHandleRef}
                       initialMarkdown={editorInitialMarkdown}

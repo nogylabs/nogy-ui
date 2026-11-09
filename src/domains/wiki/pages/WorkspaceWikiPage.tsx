@@ -36,6 +36,9 @@ import type { WikiTreeMovePlan } from '../lib/wiki-tree-dnd';
 import { usePreferences } from '../../../shared/lib/usePreferences';
 import '../styles/wiki-shell.css';
 import type { WikiTreeNode } from '../api/wiki-api';
+import { wikiPagePath } from '../utils/wiki-page-path';
+import { scheduleWikiEditorIdlePrefetch } from '../prefetch/wiki-prefetch';
+import { NgLoading } from '../../../shared/loading';
 
 type Caps = {
   canViewWiki?: boolean;
@@ -99,10 +102,17 @@ function DesktopWorkspaceWikiPage() {
   const treeCollapsedTouchedRef = useRef(false);
   const redirectedToRootRef = useRef(false);
 
-  const loading = navLoading || pageLoading;
+  // NG-748 / NGB-097: body must not wait on wiki tree (navLoading). Tree and content load independently.
+  const contentLoading = pageLoading;
   const error = navError || pageError;
 
   const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+
+  // NG-749-P4 — desktop idle Editor prefetch after interactive when editing permitted
+  useEffect(() => {
+    if (pageLoading || !page || page.archivedAt || !caps.canEditWiki) return;
+    return scheduleWikiEditorIdlePrefetch({ canEdit: true, surface: 'desktop' });
+  }, [pageLoading, page, caps.canEditWiki]);
 
   useEffect(() => {
     treeCollapsedTouchedRef.current = false;
@@ -173,7 +183,7 @@ function DesktopWorkspaceWikiPage() {
   const goToPage = useCallback(
     (id: string) => {
       if (!workspaceId) return;
-      navigate(`/workspaces/${workspaceId}/wiki/${id}`);
+      navigate(wikiPagePath(workspaceId, id));
     },
     [workspaceId, navigate]
   );
@@ -185,13 +195,13 @@ function DesktopWorkspaceWikiPage() {
       setPageLoading(true);
       setPageError(null);
       try {
-        await loadCaps();
-        if (cancelled) return;
-        if (pageId) {
-          await loadPage(pageId);
-        } else {
+        // NG-748: parallelize caps + page (sequential await was on the critical path for body paint).
+        const pagePromise = pageId ? loadPage(pageId) : Promise.resolve(null).then(() => {
           setPage(null);
-        }
+          return null;
+        });
+        await Promise.all([loadCaps(), pagePromise]);
+        if (cancelled) return;
       } catch (e: unknown) {
         if (!cancelled) setPageError((e as Error)?.message || 'Failed to load wiki');
       } finally {
@@ -206,7 +216,7 @@ function DesktopWorkspaceWikiPage() {
   useEffect(() => {
     if (pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
     redirectedToRootRef.current = true;
-    navigate(`/workspaces/${workspaceId}/wiki/${firstRootId}`, { replace: true });
+    navigate(wikiPagePath(workspaceId, firstRootId), { replace: true });
   }, [pageId, navLoading, firstRootId, workspaceId, navigate]);
 
   const openCreate = (parentPageId: string | null) => {
@@ -425,7 +435,9 @@ function DesktopWorkspaceWikiPage() {
           <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
         </div>
         <div className="wiki-sidebar-tree">
-          {!loading && (
+          {navLoading ? (
+            <NgLoading variant="skeleton" layout="wiki-tree" label="Loading tree…" />
+          ) : (
             <WikiTree
               nodes={tree}
               selectedPageId={pageId}
@@ -460,11 +472,13 @@ function DesktopWorkspaceWikiPage() {
             <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
           </button>
         )}
-        {loading && <p style={{ padding: 20 }}>Loading wiki…</p>}
+        {contentLoading ? (
+          <NgLoading variant="skeleton" layout="wiki-page" label="Loading wiki…" />
+        ) : null}
         {error && <p style={{ padding: 20, color: '#B42318' }}>{error}</p>}
-        {!loading && !error && !pageId && <WikiEmptyState />}
-        {!loading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
-        {!loading && !error && page && (
+        {!contentLoading && !error && !pageId && <WikiEmptyState />}
+        {!contentLoading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
+        {!contentLoading && !error && page && (
           <WikiPageEditor
             page={page}
             tree={tree}

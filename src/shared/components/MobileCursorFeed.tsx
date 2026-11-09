@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { mobilePillChipStyle } from '../lib/mobilePillChip';
+import { NgLoading, type NgSkeletonLayoutId } from '../loading';
 
 type Props = {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -18,6 +19,8 @@ type Props = {
   emptyMessage: string;
   canLoadMore: boolean;
   onRetry: () => void;
+  /** When set, empty loading uses this skeleton layout instead of plain text. */
+  skeletonLayout?: NgSkeletonLayoutId;
   children: ReactNode;
 };
 
@@ -38,6 +41,7 @@ export default function MobileCursorFeed({
   emptyMessage,
   canLoadMore,
   onRetry,
+  skeletonLayout,
   children,
 }: Props) {
   return (
@@ -64,7 +68,13 @@ export default function MobileCursorFeed({
             <button type="button" onClick={onRetry} style={retryStyle}>Try again</button>
           </div>
         ) : null}
-        {loading && empty ? <p style={messageStyle}>Loading…</p> : null}
+        {loading && empty ? (
+          skeletonLayout ? (
+            <NgLoading variant="skeleton" layout={skeletonLayout} label="Loading…" />
+          ) : (
+            <p style={messageStyle}>Loading…</p>
+          )
+        ) : null}
         {!loading && !error && empty ? (
           <div style={messageStyle}>
             <div style={emptyTitleStyle}>{emptyTitle}</div>

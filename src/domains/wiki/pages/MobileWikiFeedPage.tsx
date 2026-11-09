@@ -8,6 +8,7 @@ import MobileActivityCreateFab from '../../activities/components/MobileActivityC
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import { createWikiPage, fetchWikiBranch } from '../api/wiki-api';
 import { WIKI_HOME_TITLE } from '../utils/wiki-tree';
+import { wikiPagePath } from '../utils/wiki-page-path';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import '../styles/wiki-shell.css';
 import { fetchWikiSearchFeed, knowledgeSearchParams, type WikiSearchFeedItem } from '../../search/api/knowledge-search-api';
@@ -91,7 +92,7 @@ export default function MobileWikiFeedPage() {
         contentMarkdown: '',
       });
       setCreateOpen(false);
-      navigate(`/workspaces/${targetWorkspaceId}/wiki/${created.id}`, {
+      navigate(wikiPagePath(targetWorkspaceId, created.id), {
         state: { wikiNav: true, startEditing: true },
       });
     } catch (e: unknown) {
@@ -124,12 +125,13 @@ export default function MobileWikiFeedPage() {
       emptyMessage={appliedQ ? 'Try a different search.' : 'Pages you can view will show up here.'}
       canLoadMore={Boolean(feed.nextCursor)}
       onRetry={feed.refresh}
+      skeletonLayout="wiki-search-mobile"
     >
       {feed.items.map((item) => (
         <button
           key={item.id}
           type="button"
-          onClick={() => navigate(`/workspaces/${item.workspace.id}/wiki/${item.pageId}`, { state: { wikiNav: true } })}
+          onClick={() => navigate(wikiPagePath(item.workspace.id, item.pageId), { state: { wikiNav: true } })}
           style={rowStyle}
         >
           <FileText size={18} color="#344054" style={{ flexShrink: 0 }} />

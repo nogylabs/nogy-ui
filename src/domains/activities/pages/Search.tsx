@@ -226,6 +226,7 @@ export default function Search() {
   }, [optionsUrl]);
 
   // Reset paging history when the query (excluding cursor) changes.
+  // Clear feed so mobile category/filter nav shows skeleton fragments (not stale cards + circle).
   useEffect(() => {
     setCursorBackStack([]);
     setFeedCursor(null);
@@ -233,6 +234,10 @@ export default function Search() {
     setSelecting(false);
     setRevealedId(null);
     nextPageCacheRef.current = {};
+    setFeedItems([]);
+    setItems([]);
+    setLoading(true);
+    setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, sort, pageSize, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, priorityIds, labels, ff]);
 

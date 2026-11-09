@@ -32,15 +32,30 @@ const authHeadersOnly = () => {
   return { Authorization: `Bearer ${token}` };
 };
 
+/** In-flight dedupe — React StrictMode remounts otherwise fire ×2 identical GETs (NG-748 / NGB-097). */
+const listAttachmentsInflight = new Map<string, Promise<WikiAttachment[]>>();
+
 export async function listWikiPageAttachments(pageId: string): Promise<WikiAttachment[]> {
-  const response = await fetch(`${apiBase()}/api/wiki/pages/${pageId}/attachments`, {
-    headers: authHeadersJson(),
-  });
-  if (!response.ok) {
-    throw new Error('Failed to fetch wiki attachments');
+  const existing = listAttachmentsInflight.get(pageId);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const response = await fetch(`${apiBase()}/api/wiki/pages/${pageId}/attachments`, {
+      headers: authHeadersJson(),
+    });
+    if (!response.ok) {
+      throw new Error('Failed to fetch wiki attachments');
+    }
+    const data = await response.json();
+    return Array.isArray(data.items) ? (data.items as WikiAttachment[]) : [];
+  })();
+
+  listAttachmentsInflight.set(pageId, promise);
+  try {
+    return await promise;
+  } finally {
+    listAttachmentsInflight.delete(pageId);
   }
-  const data = await response.json();
-  return Array.isArray(data.items) ? data.items : [];
 }
 
 export type UploadWikiAttachmentOptions = {

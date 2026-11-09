@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ActionButton from '../../../shared/components/ActionButton';
 import { showToast } from '../../../shared/components/toast';
+import { wikiPagePath } from '../../wiki/utils/wiki-page-path';
 import {
   type RelationshipTarget,
   type RelationshipType,
@@ -71,7 +72,7 @@ export default function ActivityRelationshipsSection({
         navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`);
         break;
       case 'WIKI_PAGE':
-        navigate(`/workspaces/${item.workspaceId}/wiki/${item.id}`);
+        navigate(wikiPagePath(item.workspaceId, item.id));
         break;
       case 'WHITEBOARD':
         navigate(`/workspaces/${item.workspaceId}/whiteboards/${item.id}`);

@@ -4,16 +4,24 @@ import { listWikiPageHistory, type WikiPageHistoryItem } from '../history/wiki-p
 const INITIAL_LIMIT = 10;
 const NEXT_PAGE_LIMIT = 50;
 
-export function useWikiPageHistory(pageId?: string) {
+export type UseWikiPageHistoryOptions = {
+  /** When false, skip auto-fetch (NG-748). Default true when pageId set. */
+  enabled?: boolean;
+};
+
+export function useWikiPageHistory(pageId?: string, options?: UseWikiPageHistoryOptions) {
+  const enabled = options?.enabled !== false && Boolean(pageId);
   const [items, setItems] = useState<WikiPageHistoryItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadFirstPage = useCallback(async () => {
-    if (!pageId) {
-      setItems([]);
-      setNextCursor(null);
+    if (!pageId || !enabled) {
+      if (!pageId) {
+        setItems([]);
+        setNextCursor(null);
+      }
       return;
     }
 
@@ -31,7 +39,7 @@ export function useWikiPageHistory(pageId?: string) {
     } finally {
       setLoading(false);
     }
-  }, [pageId]);
+  }, [pageId, enabled]);
 
   const loadMore = useCallback(async () => {
     if (!pageId || !nextCursor) return;
@@ -53,8 +61,9 @@ export function useWikiPageHistory(pageId?: string) {
   }, [pageId, nextCursor]);
 
   useEffect(() => {
-    loadFirstPage();
-  }, [loadFirstPage]);
+    if (!enabled) return;
+    void loadFirstPage();
+  }, [loadFirstPage, enabled]);
 
   return useMemo(
     () => ({

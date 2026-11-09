@@ -14,6 +14,7 @@ import {
 import WikiBreadcrumbs from './WikiBreadcrumbs';
 import type { WikiBreadcrumb } from '../utils/wiki-tree';
 import { isWikiPageStarred, toggleWikiPageStarred } from '../hooks/useWikiPageStar';
+import { prefetchWikiEditorOnIntent } from '../prefetch/wiki-prefetch';
 
 type Props = {
   crumbs: WikiBreadcrumb[];
@@ -207,7 +208,13 @@ export default function WikiPageHeader({
               </div>
             )}
             {canEdit && (
-              <button type="button" className="wiki-btn wiki-btn-sm wiki-btn-primary" onClick={onEdit}>
+              <button
+                type="button"
+                className="wiki-btn wiki-btn-sm wiki-btn-primary"
+                onClick={onEdit}
+                onPointerDown={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
+                onFocus={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
+              >
                 Edit page
               </button>
             )}

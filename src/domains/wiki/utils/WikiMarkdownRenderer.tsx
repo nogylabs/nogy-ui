@@ -6,6 +6,7 @@ import RichMarkdownRendererCore, {
 } from '../../../shared/rich-document/renderer/RichMarkdownRendererCore';
 import { isAllowedExternalImageSrc } from './wiki-image-markdown';
 import { isInternalWikiAttachmentSrc } from './wiki-insert-markup';
+import { wikiPagePath } from './wiki-page-path';
 import '../styles/wiki-markdown.css';
 
 type Props = {
@@ -46,7 +47,7 @@ export default function WikiMarkdownRenderer({ markdown, className, onImageClick
         navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(key || activityId)}`);
       }}
       onWikiMentionClick={({ pageId, workspaceId }) => {
-        navigate(`/workspaces/${workspaceId}/wiki/${pageId}`);
+        navigate(wikiPagePath(workspaceId, pageId));
       }}
       onWhiteboardMentionClick={({ whiteboardId, workspaceId }) => {
         navigate(`/workspaces/${workspaceId}/whiteboards/${whiteboardId}`);

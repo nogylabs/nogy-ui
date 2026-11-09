@@ -34,18 +34,34 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
   const [collapsed, setCollapsed] = useState(true);
   const [activeTab, setActiveTab] = useState<PageContextTab>('links');
   const [backlinkCount, setBacklinkCount] = useState(0);
-  const { attachments } = useWikiAttachments(pageId);
-  const commentsState = useWikiPageComments(pageId);
+  // NG-748: do not fetch sidebar data while rail is collapsed (was ×6 attachments + comments/history/backlinks on every open).
+  const contextEnabled = !collapsed;
+  const attachmentsState = useWikiAttachments(pageId, { enabled: contextEnabled });
+  const { attachments } = attachmentsState;
+  const commentsState = useWikiPageComments(pageId, { enabled: contextEnabled });
   const commentCount = commentsState.totalCount;
-  const historyState = useWikiPageHistory(pageId);
+  const historyState = useWikiPageHistory(pageId, { enabled: contextEnabled });
 
   useEffect(() => {
     setActiveTab('links');
     setCollapsed(true);
-    void fetchWikiBacklinks(pageId)
-      .then((items) => setBacklinkCount(items.length))
-      .catch(() => setBacklinkCount(0));
+    setBacklinkCount(0);
   }, [pageId]);
+
+  useEffect(() => {
+    if (!contextEnabled) return;
+    let cancelled = false;
+    void fetchWikiBacklinks(pageId)
+      .then((items) => {
+        if (!cancelled) setBacklinkCount(items.length);
+      })
+      .catch(() => {
+        if (!cancelled) setBacklinkCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pageId, contextEnabled]);
 
   const headings = extractHeadingsFromMarkdown(markdown);
   const railOpen = !collapsed;
@@ -61,7 +77,7 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
         <div className="wiki-attachments-rail">
           {activeTab === 'links' ? <WikiUsedByActivities pageId={pageId} /> : null}
           {activeTab === 'attachments' ? (
-            <WikiAttachmentPanel pageId={pageId} canEdit={canEdit} />
+            <WikiAttachmentPanel pageId={pageId} canEdit={canEdit} attachmentsState={attachmentsState} />
           ) : null}
           {activeTab === 'comments' ? (
             <section className="wiki-page-context-panel">

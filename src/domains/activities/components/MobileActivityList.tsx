@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
+import { NgLoading } from '../../../shared/loading';
 import MobileActivityCard from './MobileActivityCard';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
 
@@ -83,13 +84,16 @@ export default function MobileActivityList({
         </div>
       ) : null}
       {error ? <div style={errorStyle}>{error}</div> : null}
-      {loading && items.length === 0 ? <div style={messageStyle}>Loading activities…</div> : null}
+      {loading && items.length === 0 ? (
+        <NgLoading variant="skeleton" layout="activity-mobile" label="Loading activities…" />
+      ) : null}
       {!loading && !error && items.length === 0 ? (
         <div style={messageStyle}>
           <div style={emptyTitleStyle}>{emptyTitle}</div>
           <div>{emptyMessage}</div>
         </div>
       ) : null}
+      {/* Replace-nav clears items so skeletons show; append/load-more keeps cards with no circle overlay (NG-751 follow-up). */}
       {items.map((activity) => (
         <MobileActivityCard
           key={activity.id}
@@ -106,7 +110,6 @@ export default function MobileActivityList({
         />
       ))}
       {canLoadMore ? <div ref={sentinelRef} style={sentinelStyle} /> : null}
-      {loading && items.length > 0 ? <div style={{ ...messageStyle, padding: '8px 12px' }}>Loading…</div> : null}
     </div>
   );
 }

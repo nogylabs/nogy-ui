@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../../../../shared/components/StatusLabel';
+import { NgLoading } from '../../../../shared/loading';
 import ActivityOptionalColumnCell from '../ActivityOptionalColumnCell';
 import ActivityRowKebabMenu from '../ActivityRowKebabMenu';
 import type { ActivityOptionalColumnFields } from '../../lib/activityTableColumns';
@@ -123,6 +124,9 @@ export default function SearchTable({
         cloneDisabled={!onCloneClick}
         cloneDisabledTitle={onCloneClick ? undefined : 'Clone is not available from search yet'}
       />
+      {loading && items.length === 0 ? (
+        <NgLoading variant="skeleton" layout="activity-table" label="Loading…" style={{ minWidth: tableMinWidth }} />
+      ) : (
       <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
         <thead>
           <tr style={tableHeaderRowStyle}>
@@ -198,13 +202,7 @@ export default function SearchTable({
           </tr>
         </thead>
         <tbody>
-          {loading ? (
-            <tr>
-              <td colSpan={displayColumns.length + 2} style={{ padding: 16, fontSize: 13, color: '#667085' }}>
-                Loading…
-              </td>
-            </tr>
-          ) : items.length === 0 ? (
+          {items.length === 0 ? (
             <tr>
               <td colSpan={displayColumns.length + 2} style={{ padding: 16, fontSize: 13, color: '#667085' }}>
                 No results
@@ -313,6 +311,7 @@ export default function SearchTable({
           )}
         </tbody>
       </table>
+      )}
     </div>
   );
 }
