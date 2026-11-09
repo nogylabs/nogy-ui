@@ -12,6 +12,7 @@ type ActivityRow = ActivityOptionalColumnFields & {
   id: string;
   key: string;
   summary: string;
+  createdAt?: string;
   updatedAt: string;
   lastActivityAt?: string | null;
   workspace?: { id: string; slug: string; name: string };
@@ -269,10 +270,15 @@ export default function SearchTable({
                       cell = <StatusLabel statusName={a.currentStatus.name} statusCategory={a.currentStatus.category} color={a.currentStatus.color} />;
                       break;
                     case 'Updated':
+                    case 'Last activity':
                       cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.updatedAt)}</span>;
                       break;
-                    case 'Last activity':
-                      cell = <span style={{ fontSize: 12, color: '#667085' }}>{formatDate(a.lastActivityAt || a.updatedAt)}</span>;
+                    case 'Created':
+                      cell = (
+                        <span style={{ fontSize: 12, color: '#667085' }}>
+                          {a.createdAt ? formatDate(a.createdAt) : '-'}
+                        </span>
+                      );
                       break;
                     default: {
                       const optional = <ActivityOptionalColumnCell column={col} activity={a} />;
@@ -326,10 +332,12 @@ const columnToSortKey: Record<string, string> = {
   Reporter: 'reporter',
   Priority: 'priority',
   Updated: 'updatedAt',
-  'Last activity': 'lastActivity',
+  'Last activity': 'updatedAt',
+  Created: 'createdAt',
   'Due date': 'dueDate',
   'Start Date': 'startDate',
   Completed: 'completedAt',
+  Resolved: 'completedAt',
 };
 
 const tableContainerStyle: React.CSSProperties = {

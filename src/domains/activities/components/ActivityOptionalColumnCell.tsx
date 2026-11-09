@@ -22,6 +22,7 @@ export default function ActivityOptionalColumnCell({ column, activity }: Props) 
         <span style={{ fontSize: 12, color: '#344054' }}>{formatPlanningDateDisplay(activity.startDate)}</span>
       );
     case 'Completed':
+    case 'Resolved':
       return (
         <span style={{ fontSize: 12, color: '#344054' }}>{formatCompletedDisplay(activity.completedAt)}</span>
       );

@@ -10,14 +10,14 @@ export const STANDARD_ACTIVITY_TABLE_COLUMNS = [
   'Status',
   'Priority',
   'Updated',
-  'Last activity',
 ] as const;
 
-/** NG-602 Ph4 — optional native activity columns. */
+/** NG-602 Ph4 / NG-755 — optional native activity columns (Resolved = completedAt). */
 export const OPTIONAL_ACTIVITY_TABLE_COLUMNS = [
   'Due date',
   'Start Date',
-  'Completed',
+  'Created',
+  'Resolved',
   'Labels',
 ] as const;
 
@@ -41,6 +41,8 @@ export type ActivityOptionalColumnFields = {
 /** Field catalogue names that already have a table column label. */
 const COLUMN_NAME_ALIASES: Record<string, string> = {
   'due date': 'Due date',
+  completed: 'Resolved',
+  'last activity': 'Updated',
 };
 
 function canonicalColumnName(name: string): string {

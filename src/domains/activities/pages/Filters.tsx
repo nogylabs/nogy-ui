@@ -8,6 +8,7 @@ import {
   deleteSavedFilter,
   getSavedFilter,
   listSavedFilters,
+  searchUrlWithSavedColumns,
   type SavedFilterListItem,
   type SavedFilterQueryV1,
 } from '../../../shared/lib/savedFiltersApi';
@@ -195,7 +196,7 @@ export default function Filters() {
                     <SavedFilterEntityCard
                       key={item.id}
                       item={item}
-                      onClick={() => navigate(item.canonicalUrl)}
+                      onClick={() => navigate(searchUrlWithSavedColumns(item.canonicalUrl, item.columnsJson))}
                       isFavorite={!!favoriteIds[item.id]}
                       onToggleFavorite={async () => {
                         const isFav = !!favoriteIds[item.id];

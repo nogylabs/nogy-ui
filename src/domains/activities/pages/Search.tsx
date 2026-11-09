@@ -83,9 +83,11 @@ export default function Search() {
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [catalogueFields, setCatalogueFields] = useState<Array<{ id: string; name: string; key: string; type: string; isSystem: boolean }>>([]);
-  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => [
-    'Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated',
-  ]);
+  const defaultSelectedColumns = useMemo(
+    () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated'],
+    [],
+  );
+  const [selectedColumns, setSelectedColumns] = useState<string[]>(() => defaultSelectedColumns);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -120,7 +122,7 @@ export default function Search() {
   const debounceRef = useRef<number | null>(null);
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
-  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, moreFields, priorityIds, labels, ff } = url;
+  const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, moreFields, priorityIds, labels, ff, cols } = url;
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
   useEffect(() => {
@@ -317,10 +319,24 @@ export default function Search() {
 
   const displayColumns = useMemo(() => selectedColumns, [selectedColumns]);
 
+  useEffect(() => {
+    const fromUrl = cols
+      ? cols
+          .split('|')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    if (fromUrl.length) {
+      setSelectedColumns(fromUrl);
+      return;
+    }
+    setSelectedColumns(defaultSelectedColumns);
+  }, [cols, defaultSelectedColumns]);
+
   const handleExport = async () => {
     if (selectedIds.length === 0) return;
     try {
-      await postSearchExportCsv(selectedIds);
+      await postSearchExportCsv(selectedIds, selectedColumns);
     } catch (e) {
       console.error(e);
     }
@@ -451,11 +467,12 @@ export default function Search() {
       labels: labelList.length ? labelList : undefined,
       moreFields: moreList.length ? moreList : undefined,
       fieldFilters: Object.keys(fieldFilters).length ? fieldFilters : undefined,
+      visibleColumns: selectedColumns,
       sort: { field: sortState.by, direction: sortState.order },
       pageSize: pageSize ? Number(pageSize) : 50,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, priorityIds, labels, moreFields, ff, sortState.by, sortState.order, pageSize]);
+  }, [q, workspaceIds, typeKeys, statusKeys, statusCategories, assigneeIds, reporterIds, duePreset, openOnly, priorityIds, labels, moreFields, ff, sortState.by, sortState.order, pageSize, selectedColumns]);
 
   const handleNextPage = () => {
     if (!nextCursor) return;
@@ -531,6 +548,7 @@ export default function Search() {
       priorityIds: null,
       labels: null,
       ff: null,
+      cols: null,
       cursor: null,
     });
 
@@ -870,7 +888,10 @@ export default function Search() {
           availableFields={catalogueFields}
           leadingColumns={['Workspace']}
           selectedFields={selectedColumns}
-          onSave={(cols) => setSelectedColumns(cols)}
+          onSave={(nextCols) => {
+            setSelectedColumns(nextCols);
+            updateUrl({ cols: nextCols.length ? nextCols.join('|') : null, cursor: null });
+          }}
           onClose={() => setShowSettingsModal(false)}
         />
       ) : null}

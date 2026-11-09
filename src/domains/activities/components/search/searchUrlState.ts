@@ -19,6 +19,8 @@ export type SearchUrlState = {
   labels: string;
   /** Custom field filters: fieldId:v1|v2;fieldId2:v3 */
   ff: string;
+  /** NG-755 — pipe-separated Configure columns labels (spaces allowed in tokens). */
+  cols: string;
 };
 
 export const SEARCH_URL_DEFAULTS: SearchUrlState = {
@@ -38,6 +40,7 @@ export const SEARCH_URL_DEFAULTS: SearchUrlState = {
   priorityIds: '',
   labels: '',
   ff: '',
+  cols: '',
 };
 
 function splitCsvTokens(raw: string): string[] {
@@ -85,6 +88,7 @@ export function readSearchUrlState(params: URLSearchParams): SearchUrlState {
     priorityIds: get('priorityIds'),
     labels: get('labels'),
     ff: get('ff'),
+    cols: get('cols'),
   };
 }
 

@@ -16,9 +16,32 @@ export type SavedFilterQueryV1 = {
   labels?: string[];
   moreFields?: string[];
   fieldFilters?: Record<string, string[]>;
+  /** NG-755 — Configure columns labels (also encoded as `cols` in canonicalUrl) */
+  visibleColumns?: string[];
   sort?: { field?: string; direction?: 'asc' | 'desc' };
   pageSize?: number;
 };
+
+/** Append `cols` from columnsJson when canonical URL lacks them (legacy saved views). */
+export function searchUrlWithSavedColumns(canonicalUrl: string, columnsJson?: unknown): string {
+  try {
+    const u = new URL(canonicalUrl, typeof window !== 'undefined' ? window.location.origin : 'http://local');
+    if (u.searchParams.get('cols')?.trim()) return `${u.pathname}${u.search}`;
+    const visible =
+      columnsJson &&
+      typeof columnsJson === 'object' &&
+      Array.isArray((columnsJson as { visibleColumns?: unknown }).visibleColumns)
+        ? ((columnsJson as { visibleColumns: unknown[] }).visibleColumns as unknown[])
+            .map((c) => String(c).trim())
+            .filter(Boolean)
+        : [];
+    if (!visible.length) return `${u.pathname}${u.search}`;
+    u.searchParams.set('cols', visible.join('|'));
+    return `${u.pathname}${u.search}`;
+  } catch {
+    return canonicalUrl;
+  }
+}
 
 export type SavedFilterListItem = {
   id: string;

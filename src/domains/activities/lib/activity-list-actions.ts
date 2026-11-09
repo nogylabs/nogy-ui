@@ -1,5 +1,5 @@
-/** NG-095: selection-only CSV export (POST). */
-export async function postSearchExportCsv(ids: string[]): Promise<void> {
+/** NG-095 / NG-755: selection-only CSV export (POST). Optional `columns` = displayed Configure columns. */
+export async function postSearchExportCsv(ids: string[], columns?: string[]): Promise<void> {
   const token = localStorage.getItem('token');
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const response = await fetch(`${base}/api/search/export`, {
@@ -9,7 +9,7 @@ export async function postSearchExportCsv(ids: string[]): Promise<void> {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...(columns?.length ? { columns } : {}) }),
   });
   if (!response.ok) throw new Error(`Export failed (${response.status})`);
   const blob = await response.blob();
