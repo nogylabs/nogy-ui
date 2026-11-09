@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { X, ExternalLink } from 'lucide-react';
-import WorkflowModal from '../../activity-flows/components/WorkflowModal';
+import { NgLoading } from '../../../shared/loading';
+import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
 import ArchivedActivityAccessDenied from './ArchivedActivityAccessDenied';
 import ActivityDetailHeaderActions from './ActivityDetailHeaderActions';
@@ -491,10 +492,7 @@ export default function ActivityDetailModal({
   };
 
   const loadingBlock = (
-    <div style={loadingStyle}>
-      <div style={spinnerStyle}></div>
-      <p>Loading activity details...</p>
-    </div>
+    <NgLoading variant="page" label="Loading activity details…" size="md" style={{ padding: 60 }} />
   );
 
   if (loading) {
@@ -625,7 +623,7 @@ export default function ActivityDetailModal({
         {body}
         {statusModal}
         {showWorkflow && activity.flow && (
-          <WorkflowModal
+          <LazyWorkflowModal
             flowId={activity.flow.id}
             currentStatus={activity.currentStatus}
             flowNodes={activity.flow.nodes}
@@ -650,9 +648,9 @@ export default function ActivityDetailModal({
       </div>
       {statusModal}
 
-      {/* Workflow Modal */}
+      {/* Workflow Modal — NG-752 lazy reactflow boundary */}
       {showWorkflow && activity.flow && (
-        <WorkflowModal
+        <LazyWorkflowModal
           flowId={activity.flow.id}
           currentStatus={activity.currentStatus}
           flowNodes={activity.flow.nodes}
@@ -806,20 +804,3 @@ const commentHeaderStyle: React.CSSProperties = {
   fontSize: 12
 };
 
-const loadingStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 60,
-  gap: 16
-};
-
-const spinnerStyle: React.CSSProperties = {
-  width: 32,
-  height: 32,
-  border: '3px solid #E5E7EB',
-  borderTop: '3px solid #000',
-  borderRadius: '50%',
-  animation: 'spin 1s linear infinite'
-};

@@ -41,6 +41,7 @@ import {
   filterScrumTasksByToolbar,
   hasScrumToolbarTaskFilters,
 } from '../lib/scrum-assignee-filters';
+import { NgLoading } from '../../../../shared/loading';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -508,10 +509,10 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
 
   let body: ReactNode;
   if (loading && activities.length === 0 && viewMode === 'activeSprint') {
-    body = <p style={{ padding: 24 }}>Loading activities…</p>;
+    body = <NgLoading variant="skeleton" layout="kanban" label="Loading activities…" />;
   } else if (viewMode === 'backlog') {
     body = scrum.loading ? (
-      <p style={{ padding: 24 }}>Loading backlog…</p>
+      <NgLoading variant="skeleton" layout="scrum-backlog" label="Loading backlog…" />
     ) : (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>

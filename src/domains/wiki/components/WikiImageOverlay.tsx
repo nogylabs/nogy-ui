@@ -8,7 +8,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import type { WikiEditorHandle } from './WikiEditor';
+import type { WikiEditorHandle } from './wiki-block-editor-types';
 import {
   downloadWikiAttachmentBlob,
   fetchWikiAttachmentBlob,

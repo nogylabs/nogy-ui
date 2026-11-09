@@ -1,14 +1,11 @@
 import { forwardRef, useMemo } from 'react';
 import RichDocumentEditor from '../../../shared/rich-document/editor/RichDocumentEditor';
-import type { RichDocumentEditorHandle } from '../../../shared/rich-document/editor/RichDocumentEditorHandle';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import { createWikiRichDocumentEditorBridge } from '../utils/wiki-rich-document-editor-bridge';
+import type { WikiEditorHandle } from './wiki-block-editor-types';
 import '../styles/wiki-editor.css';
 
-export type WikiEditorHandle = RichDocumentEditorHandle & {
-  insertWikiImage: RichDocumentEditorHandle['insertRichImage'];
-  insertWikiMermaid: RichDocumentEditorHandle['insertMermaid'];
-};
+export type { WikiEditorHandle } from './wiki-block-editor-types';
 
 type Props = {
   initialMarkdown: string;

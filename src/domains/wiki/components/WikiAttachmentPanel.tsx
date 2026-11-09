@@ -3,12 +3,19 @@ import { Paperclip, Upload } from 'lucide-react';
 import { useWikiAttachments } from '../hooks/useWikiAttachments';
 import WikiAttachmentRow from './WikiAttachmentRow';
 
+type AttachmentsState = ReturnType<typeof useWikiAttachments>;
+
 type Props = {
   pageId: string;
   canEdit: boolean;
+  /** When provided by PageContextSidebar, avoids a second list fetch (NG-748). */
+  attachmentsState?: AttachmentsState;
 };
 
-export default function WikiAttachmentPanel({ pageId, canEdit }: Props) {
+export default function WikiAttachmentPanel({ pageId, canEdit, attachmentsState }: Props) {
+  const internalState = useWikiAttachments(attachmentsState ? undefined : pageId, {
+    enabled: !attachmentsState,
+  });
   const {
     attachments,
     loading,
@@ -20,7 +27,7 @@ export default function WikiAttachmentPanel({ pageId, canEdit }: Props) {
     removeAttachment,
     downloadAttachment,
     thumbnailUrlFor,
-  } = useWikiAttachments(pageId);
+  } = attachmentsState ?? internalState;
 
   const [thumbById, setThumbById] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);

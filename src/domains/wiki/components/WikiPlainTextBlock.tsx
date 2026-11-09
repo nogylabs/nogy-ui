@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { autosizeTextarea } from '../../../shared/lib/autosize-textarea';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import { splitMarkdownAtOffset } from '../../../shared/rich-document/editor/block-insert-split';
-import type { WikiEditorHandle } from './WikiEditor';
+import type { WikiEditorHandle } from './wiki-block-editor-types';
 
 type Props = {
   initialMarkdown: string;

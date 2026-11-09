@@ -35,6 +35,7 @@ import ActivityActionsDropdown from '../components/ActivityActionsDropdown';
 import ActivityCloneModal from '../components/ActivityCloneModal';
 import ActivityMoveModal from '../components/ActivityMoveModal';
 import { showToast } from '../../../shared/components/toast';
+import { NgLoading } from '../../../shared/loading';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
@@ -253,12 +254,16 @@ export default function ActivitiesList() {
   const appendFeedRef = useRef(false);
 
   // NG-095 Critical 4: filters or workspace change clears selection (not pagination offset).
+  // Clear rows so mobile category/filter nav shows skeleton fragments (not stale cards + circle).
   useEffect(() => {
     setSelectedActivities(new Set());
     setOffset(0);
     setFeedCursor(null);
     appendFeedRef.current = false;
     setSelecting(false);
+    setRootRows([]);
+    setMobileNextCursor(null);
+    setListLoading(true);
   }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories]);
 
   useEffect(() => {
@@ -976,11 +981,7 @@ export default function ActivitiesList() {
         onUpdate={updateFilterUrl}
         onOpenFilters={() => setFiltersOpen(true)}
       />
-      {listLoading && rootRows.length === 0 ? (
-        <div style={{ padding: 32, textAlign: 'center', color: '#667085' }}>Loading activities…</div>
-      ) : (
-        <>
-        <MobileActivityList
+      <MobileActivityList
           items={mobileCards}
           loading={listLoading}
           emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
@@ -1053,8 +1054,6 @@ export default function ActivitiesList() {
             void fetchActivities();
           }}
         />
-        </>
-      )}
       <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
       <MobileActivityFilterSheet
         open={filtersOpen}
@@ -1205,8 +1204,8 @@ export default function ActivitiesList() {
       />
 
       {listLoading && rootRows.length === 0 ? (
-        <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center', color: '#667085' }}>
-          Loading activities…
+        <div style={tableWrapStyle}>
+          <NgLoading variant="skeleton" layout="activity-table" label="Loading activities…" />
         </div>
       ) : rootRows.length === 0 ? (
         <div style={{ ...tableWrapStyle, padding: 48, textAlign: 'center' }}>

@@ -48,9 +48,7 @@ export function activityDetailPath(workspaceId: string, key: string): string {
   return `/workspaces/${workspaceId}/activities/${encodeURIComponent(key)}`;
 }
 
-export function wikiPagePath(workspaceId: string, pageId: string): string {
-  return `/workspaces/${workspaceId}/wiki/${pageId}`;
-}
+export { wikiPagePath } from '../../wiki/utils/wiki-page-path';
 
 export function fullSearchPath(q: string): string {
   return `/home/search?q=${encodeURIComponent(q.trim())}`;

@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import { NgLoading } from '../../../shared/loading';
 import MobileActivityDetailHost from '../components/MobileActivityDetailHost';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, X } from 'lucide-react';
-import WorkflowModal from '../../activity-flows/components/WorkflowModal';
+import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
 import ArchivedActivityAccessDenied from '../components/ArchivedActivityAccessDenied';
 import ActivityDetailHeaderActions from '../components/ActivityDetailHeaderActions';
@@ -436,10 +437,7 @@ export default function Browse() {
   if (loading) {
     return (
       <div style={containerStyle}>
-        <div style={loadingStyle}>
-          <div style={spinnerStyle}></div>
-          <p>Loading activity...</p>
-        </div>
+        <NgLoading variant="page" label="Loading activity…" size="lg" />
       </div>
     );
   }
@@ -561,7 +559,7 @@ export default function Browse() {
 
       {/* Workflow Modal */}
       {showWorkflow && activity.flow && (
-        <WorkflowModal
+        <LazyWorkflowModal
           flowId={activity.flow.id}
           currentStatus={activity.currentStatus}
           flowNodes={activity.flow.nodes}
@@ -604,24 +602,6 @@ const iconButtonStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center'
-};
-
-const loadingStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 100,
-  gap: 16
-};
-
-const spinnerStyle: React.CSSProperties = {
-  width: 40,
-  height: 40,
-  border: '4px solid #E5E7EB',
-  borderTop: '4px solid #000',
-  borderRadius: '50%',
-  animation: 'spin 1s linear infinite'
 };
 
 const emptyStyle: React.CSSProperties = {

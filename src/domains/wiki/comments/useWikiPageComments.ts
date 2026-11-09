@@ -10,7 +10,13 @@ import {
 const INITIAL_LIMIT = 5;
 const NEXT_PAGE_LIMIT = 10;
 
-export function useWikiPageComments(pageId?: string) {
+export type UseWikiPageCommentsOptions = {
+  /** When false, skip auto-fetch (NG-748). Default true when pageId set. */
+  enabled?: boolean;
+};
+
+export function useWikiPageComments(pageId?: string, options?: UseWikiPageCommentsOptions) {
+  const enabled = options?.enabled !== false && Boolean(pageId);
   const [comments, setComments] = useState<WikiPageComment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -19,10 +25,12 @@ export function useWikiPageComments(pageId?: string) {
   const [error, setError] = useState<string | null>(null);
 
   const loadFirstPage = useCallback(async () => {
-    if (!pageId) {
-      setComments([]);
-      setNextCursor(null);
-      setTotalCount(0);
+    if (!pageId || !enabled) {
+      if (!pageId) {
+        setComments([]);
+        setNextCursor(null);
+        setTotalCount(0);
+      }
       return;
     }
 
@@ -41,7 +49,7 @@ export function useWikiPageComments(pageId?: string) {
     } finally {
       setLoading(false);
     }
-  }, [pageId]);
+  }, [pageId, enabled]);
 
   const loadMore = useCallback(async () => {
     if (!pageId || !nextCursor) return;
@@ -122,8 +130,9 @@ export function useWikiPageComments(pageId?: string) {
   );
 
   useEffect(() => {
-    loadFirstPage();
-  }, [loadFirstPage]);
+    if (!enabled) return;
+    void loadFirstPage();
+  }, [loadFirstPage, enabled]);
 
   return useMemo(
     () => ({

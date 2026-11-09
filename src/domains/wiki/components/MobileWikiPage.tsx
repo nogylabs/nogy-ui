@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, FileDown, MoreHorizontal, Pen } from 'lucide-react';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
+import { NgLoading } from '../../../shared/loading';
 import { showToast } from '../../../shared/components/toast';
+import {
+  prefetchWikiEditorOnIntent,
+  scheduleWikiEditorIdlePrefetch,
+} from '../prefetch/wiki-prefetch';
 import {
   branchItemToTreeNode,
   fetchWikiBranch,
@@ -26,6 +31,7 @@ import MobileWikiChildList from './MobileWikiChildList';
 import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
 import { isWikiHomeNode, WIKI_HOME_TITLE } from '../utils/wiki-tree';
+import { wikiPagePath } from '../utils/wiki-page-path';
 import '../styles/wiki-content.css';
 import '../styles/wiki-shell.css';
 
@@ -93,7 +99,7 @@ export default function MobileWikiPage() {
 
   const goToPage = useCallback((id: string) => {
     if (!workspaceId) return;
-    navigate(`/workspaces/${workspaceId}/wiki/${id}`, {
+    navigate(wikiPagePath(workspaceId, id), {
       state: { wikiNav: true } satisfies WikiNavState,
     });
   }, [navigate, workspaceId]);
@@ -102,6 +108,7 @@ export default function MobileWikiPage() {
     if (!workspaceId) return;
     let cancelled = false;
     setLoading(true);
+    setPage(null);
     setError(null);
     setRestricted(null);
     setEditing(false);
@@ -170,11 +177,11 @@ export default function MobileWikiPage() {
       return;
     }
     if (workspaceId && page?.parentPageId) {
-      navigate(`/workspaces/${workspaceId}/wiki/${page.parentPageId}`);
+      navigate(wikiPagePath(workspaceId, page.parentPageId));
       return;
     }
     if (workspaceId && home && page && !isWikiHomeNode(page)) {
-      navigate(`/workspaces/${workspaceId}/wiki/${home.id}`);
+      navigate(wikiPagePath(workspaceId, home.id));
       return;
     }
     if (workspaceId) navigate(knowledgeFeedHref('wiki', workspaceId));
@@ -196,6 +203,12 @@ export default function MobileWikiPage() {
 
   const showChildren = Boolean(page && children.length > 0 && !hasChildPagesMacro(page.contentMarkdown));
   const allowEdit = Boolean(page && canEdit && !page.archivedAt);
+
+  // NG-749-P4 — optional gated idle (skipped on Save-Data / slow cellular)
+  useEffect(() => {
+    if (loading || !allowEdit) return;
+    return scheduleWikiEditorIdlePrefetch({ canEdit: true, surface: 'mobile' });
+  }, [loading, allowEdit]);
 
   const handleSave = async (payload: {
     title: string;
@@ -302,18 +315,26 @@ export default function MobileWikiPage() {
           </div>
         ) : null}
         {allowEdit ? (
-          <button type="button" onClick={() => setEditing(true)} style={editPenStyle} title="Edit" aria-label="Edit">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            onPointerDown={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' })}
+            onFocus={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' })}
+            style={editPenStyle}
+            title="Edit"
+            aria-label="Edit"
+          >
             <Pen size={14} />
           </button>
         ) : null}
       </header>
 
       <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
-        {loading ? <p style={{ color: '#667085' }}>Loading wiki…</p> : null}
         {error ? <p style={{ color: '#B42318' }}>{error}</p> : null}
         {!loading && !error && !pageId ? <p style={{ color: '#667085' }}>No wiki pages yet.</p> : null}
         {!loading && !error && pageId && !page ? <p style={{ color: '#667085' }}>Page not found.</p> : null}
-        {page ? (
+        {loading ? <NgLoading variant="skeleton" layout="wiki-page" label="Loading wiki…" /> : null}
+        {!loading && page ? (
           <div className="mobile-wiki-reader wiki-content">
             <WikiPageMeta page={page} />
             <WikiContentRenderer

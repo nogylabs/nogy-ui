@@ -6,7 +6,7 @@ import { createRelationship } from '../../relationships/api/relationships-api';
 import InsertActivityReferenceModal from '../../relationships/components/InsertActivityReferenceModal';
 import type { GlobalSearchActivityHit } from '../../search/api/global-search-api';
 import { showToast } from '../../../shared/components/toast';
-import type { WikiBlockEditorHandle } from './WikiBlockEditor';
+import type { WikiBlockEditorHandle } from './wiki-block-editor-types';
 import {
   isWikiModalInsertCommand,
   WIKI_INSERT_COMMANDS,

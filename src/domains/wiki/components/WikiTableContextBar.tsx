@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { WikiEditorHandle } from './WikiEditor';
+import type { WikiEditorHandle } from './wiki-block-editor-types';
 
 type Props = {
   cell: HTMLTableCellElement;

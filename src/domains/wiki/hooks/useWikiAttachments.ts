@@ -17,15 +17,21 @@ export type WikiUploadJob = {
   abort?: () => void;
 };
 
-export function useWikiAttachments(pageId?: string) {
+export type UseWikiAttachmentsOptions = {
+  /** When false, skip auto-fetch (NG-748 — defer Page Context until expand). Default true. */
+  enabled?: boolean;
+};
+
+export function useWikiAttachments(pageId?: string, options?: UseWikiAttachmentsOptions) {
+  const enabled = options?.enabled !== false;
   const [attachments, setAttachments] = useState<WikiAttachment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadJobs, setUploadJobs] = useState<WikiUploadJob[]>([]);
 
   const load = useCallback(async () => {
-    if (!pageId) {
-      setAttachments([]);
+    if (!pageId || !enabled) {
+      if (!pageId) setAttachments([]);
       return;
     }
     try {
@@ -38,11 +44,12 @@ export function useWikiAttachments(pageId?: string) {
     } finally {
       setLoading(false);
     }
-  }, [pageId]);
+  }, [pageId, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     void load();
-  }, [load]);
+  }, [load, enabled]);
 
   const uploadFiles = useCallback(
     async (files: FileList | File[]) => {

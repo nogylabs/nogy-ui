@@ -6,7 +6,7 @@ import type { WikiAttachment } from '../api/wiki-attachments-api';
 import { blocksToMarkdown } from '../blocks/wiki-block-serialize';
 import { markdownToBlocks } from '../blocks/wiki-block-parse';
 import type { MacroBlock, TextBlock, WikiBlock } from '../blocks/types';
-import WikiEditor, { type WikiEditorHandle } from './WikiEditor';
+import WikiEditor from './WikiEditor';
 import StaticMarkdownPreview from './StaticMarkdownPreview';
 import WikiMacroBlock from './WikiMacroBlock';
 import WikiCodeBlock from './WikiCodeBlock';
@@ -22,19 +22,10 @@ import {
   toWikiStoredImageSrc,
 } from '../utils/wiki-image-markdown';
 import { normalizeWikiMarkdown } from '../utils/normalize-wiki-markdown';
+import type { WikiBlockEditorHandle, WikiEditorHandle } from './wiki-block-editor-types';
 import '../styles/wiki-block-editor.css';
 
-export type WikiBlockEditorHandle = WikiEditorHandle & {
-  insertSeparatorBlock: () => void;
-  getMacroBlock: (blockId: string) => MacroBlock | null;
-  updateMacroBlock: (blockId: string, patch: Partial<MacroBlock>) => void;
-  getDiagramBlock: (blockId: string) => Extract<WikiBlock, { type: 'diagram' }> | null;
-  updateDiagramBlock: (blockId: string, source: string) => void;
-  replaceWikiImage: (
-    blockId: string,
-    params: { imageUrl: string; alt: string; width?: number }
-  ) => void;
-};
+export type { WikiBlockEditorHandle } from './wiki-block-editor-types';
 
 type Props = {
   initialMarkdown: string;

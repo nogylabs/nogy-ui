@@ -4,7 +4,7 @@ import RichDocumentEditorTabs, {
   type RichDocumentEditorTab,
 } from '../../../shared/rich-document/editor/RichDocumentEditorTabs';
 import type { RichDocumentEditorHandle } from '../../../shared/rich-document/editor/RichDocumentEditorHandle';
-import ActivityEditor from './ActivityEditor';
+import LazyActivityEditor from './LazyActivityEditor';
 import ActivityMarkdownRenderer from './ActivityMarkdownRenderer';
 import ActivityFormatToolbar from './ActivityFormatToolbar';
 import ActivityInsertTableModal from './ActivityInsertTableModal';
@@ -166,7 +166,7 @@ export default function ActivityDescriptionField({
       {editTab === 'editor' ? (
         <div className="activity-description-editor-scroll">
           <div className="activity-description-editor-mount">
-          <ActivityEditor
+          <LazyActivityEditor
             key={`${activityId}-${editSession}`}
             ref={editorHandleRef}
             activityId={activityId}

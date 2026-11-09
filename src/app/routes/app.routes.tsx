@@ -1,6 +1,8 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import Layout from '../../shared/components/Layout/Layout';
 import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
+import { NgLoading } from '../../shared/loading';
 
 import Home from '../../domains/workspaces/pages/Home';
 import MyWork from '../../domains/activities/pages/MyWork';
@@ -10,16 +12,14 @@ import Dashboards from '../../domains/activities/pages/Dashboards';
 import Favorites from '../../domains/activities/pages/Favorites';
 import Filters from '../../domains/activities/pages/Filters';
 import Search from '../../domains/activities/pages/Search';
-import MobileWikiFeedPage from '../../domains/wiki/pages/MobileWikiFeedPage';
 import MobileWhiteboardFeedPage from '../../domains/whiteboards/pages/MobileWhiteboardFeedPage';
 import ActivitiesList from '../../domains/activities/pages/ActivitiesList';
 import KanbanBoard from '../../domains/boards/kanban/pages/KanbanBoard';
 import Browse from '../../domains/activities/pages/Browse';
 import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
 import Settings from '../../domains/workspaces/pages/Settings';
-import WorkspaceInsightsShell from '../../domains/workspaces/pages/WorkspaceInsightsShell';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
-import WorkspaceWikiPage from '../../domains/wiki/pages/WorkspaceWikiPage';
+import WikiLegacyPagesPathRedirect from '../../domains/wiki/components/WikiLegacyPagesPathRedirect';
 import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
 import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
@@ -38,10 +38,6 @@ import ManageAccount from '../../domains/identity/pages/ManageAccount';
 import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
 import ActivityTypeSchemes from '../../domains/activity-types/pages/ActivityTypeSchemes';
 import SchemeBuilderLevels from '../../domains/activity-types/pages/SchemeBuilderLevels';
-import ActivityFlows from '../../domains/activity-flows/pages/ActivityFlows';
-import FlowEditor from '../../domains/activity-flows/pages/FlowEditor';
-import ActivityFlowSchemes from '../../domains/activity-flows/pages/ActivityFlowSchemes';
-import FlowSchemeBuilder from '../../domains/activity-flows/pages/FlowSchemeBuilder';
 import ActivityStatuses from '../../domains/activity-flows/pages/ActivityStatuses';
 import ActivityFields from '../../domains/activity-fields/pages/ActivityFields';
 import SystemActivityFieldDefaults from '../../domains/priorities/pages/SystemActivityFieldDefaults';
@@ -74,6 +70,29 @@ import ChallengePresenterPage from '../../domains/challenge/pages/ChallengePrese
 import ChallengeJoinPage from '../../domains/challenge/pages/ChallengeJoinPage';
 import PublicFormPage from '../../domains/forms/pages/PublicFormPage';
 import ChallengeWaitingPage from '../../domains/challenge/pages/ChallengeWaitingPage';
+
+/** NG-749-P2 — route-level lazy wiki pages (shared desktop + mobile entry). */
+const WorkspaceWikiPage = lazy(() => import('../../domains/wiki/pages/WorkspaceWikiPage'));
+const MobileWikiFeedPage = lazy(() => import('../../domains/wiki/pages/MobileWikiFeedPage'));
+
+/** NG-752 — keep recharts / reactflow out of the cold main chunk. */
+const WorkspaceInsightsShell = lazy(() => import('../../domains/workspaces/pages/WorkspaceInsightsShell'));
+const ActivityFlows = lazy(() => import('../../domains/activity-flows/pages/ActivityFlows'));
+const FlowEditor = lazy(() => import('../../domains/activity-flows/pages/FlowEditor'));
+const ActivityFlowSchemes = lazy(() => import('../../domains/activity-flows/pages/ActivityFlowSchemes'));
+const FlowSchemeBuilder = lazy(() => import('../../domains/activity-flows/pages/FlowSchemeBuilder'));
+
+function LazyPageFallback({ label }: { label: string }) {
+  return <NgLoading variant="page" label={label} size="lg" />;
+}
+
+function LazyPageRoute({ children, label }: { children: ReactNode; label: string }) {
+  return <Suspense fallback={<LazyPageFallback label={label} />}>{children}</Suspense>;
+}
+
+function LazyWikiRoute({ children }: { children: ReactNode }) {
+  return <LazyPageRoute label="Loading wiki…">{children}</LazyPageRoute>;
+}
 
 function WorkspaceFormsRedirect() {
   const { workspaceId } = useParams();
@@ -114,7 +133,14 @@ export default function AppRoutes() {
           <Route path="/home/dashboards" element={<Dashboards />} />
           <Route path="/home/favorites" element={<Favorites />} />
           <Route path="/home/search" element={<Search />} />
-          <Route path="/home/wiki" element={<MobileWikiFeedPage />} />
+          <Route
+            path="/home/wiki"
+            element={
+              <LazyWikiRoute>
+                <MobileWikiFeedPage />
+              </LazyWikiRoute>
+            }
+          />
           <Route path="/home/whiteboards" element={<MobileWhiteboardFeedPage />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
@@ -122,12 +148,45 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
           <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
-          <Route path="/workspaces/:workspaceId/insights" element={<WorkspaceInsightsShell />} />
+          <Route
+            path="/workspaces/:workspaceId/insights"
+            element={
+              <LazyPageRoute label="Loading insights…">
+                <WorkspaceInsightsShell />
+              </LazyPageRoute>
+            }
+          />
           <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
-          <Route path="/workspaces/:workspaceId/wiki" element={<WorkspaceWikiPage />} />
+          <Route
+            path="/workspaces/:workspaceId/wiki"
+            element={
+              <LazyWikiRoute>
+                <WorkspaceWikiPage />
+              </LazyWikiRoute>
+            }
+          />
           <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
-          <Route path="/workspaces/:workspaceId/wiki/:pageId" element={<WorkspaceWikiPage />} />
-          <Route path="/workspaces/:workspaceId/wiki/:pageId/:slug" element={<WorkspaceWikiPage />} />
+          {/* NG-749-P0 / NGB-099: legacy /wiki/pages/:pageId → canonical /wiki/:pageId (must be before :pageId) */}
+          <Route
+            path="/workspaces/:workspaceId/wiki/pages/:pageId"
+            element={<WikiLegacyPagesPathRedirect />}
+          />
+          <Route
+            path="/workspaces/:workspaceId/wiki/:pageId"
+            element={
+              <LazyWikiRoute>
+                <WorkspaceWikiPage />
+              </LazyWikiRoute>
+            }
+          />
+          <Route
+            path="/workspaces/:workspaceId/wiki/:pageId/:slug"
+            element={
+              <LazyWikiRoute>
+                <WorkspaceWikiPage />
+              </LazyWikiRoute>
+            }
+          />
           <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
           <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
@@ -162,8 +221,22 @@ export default function AppRoutes() {
           <Route path="/settings/activity-schemes" element={<ActivityTypeSchemes />} />
           <Route path="/settings/activity-schemes/new" element={<SchemeBuilderLevels />} />
           <Route path="/settings/activity-schemes/:id" element={<SchemeBuilderLevels />} />
-          <Route path="/settings/activity-flows" element={<ActivityFlows />} />
-          <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
+          <Route
+            path="/settings/activity-flows"
+            element={
+              <LazyPageRoute label="Loading activity flows…">
+                <ActivityFlows />
+              </LazyPageRoute>
+            }
+          />
+          <Route
+            path="/settings/activity-flow-schemes"
+            element={
+              <LazyPageRoute label="Loading flow schemes…">
+                <ActivityFlowSchemes />
+              </LazyPageRoute>
+            }
+          />
           <Route path="/settings/activity-fields" element={<ActivityFields />} />
           <Route path="/settings/activity-fields/default" element={<SystemActivityFieldDefaults />} />
           <Route path="/settings/activity-field-schemes" element={<ActivityFieldSchemes />} />
@@ -174,10 +247,22 @@ export default function AppRoutes() {
           <Route path="/settings/activity-screen-schemes/new" element={<ScreenSchemeBuilder />} />
           <Route path="/settings/activity-screen-schemes/:id" element={<ScreenSchemeBuilder />} />
           <Route path="/settings/activity-statuses" element={<ActivityStatuses />} />
-          <Route path="/settings/activity-flows" element={<ActivityFlows />} />
-          <Route path="/settings/activity-flows/:id" element={<FlowEditor />} />
-          <Route path="/settings/activity-flow-schemes" element={<ActivityFlowSchemes />} />
-          <Route path="/settings/activity-flow-schemes/:id" element={<FlowSchemeBuilder />} />
+          <Route
+            path="/settings/activity-flows/:id"
+            element={
+              <LazyPageRoute label="Loading flow editor…">
+                <FlowEditor />
+              </LazyPageRoute>
+            }
+          />
+          <Route
+            path="/settings/activity-flow-schemes/:id"
+            element={
+              <LazyPageRoute label="Loading flow scheme…">
+                <FlowSchemeBuilder />
+              </LazyPageRoute>
+            }
+          />
           <Route path="/settings/permission-schemes" element={<PermissionSchemes />} />
           <Route path="/settings/challenges" element={<ChallengeAdminListPage />} />
           <Route path="/settings/challenges/:id/present" element={<ChallengePresenterPage />} />

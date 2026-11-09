@@ -38,6 +38,7 @@ import {
 } from '../lib/kanban-dnd';
 import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
+import { NgLoading } from '../../../../shared/loading';
 import { intersectActivitiesByIds } from '../../shared/lib/intersectActivitiesByIds';
 import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
@@ -334,11 +335,7 @@ export default function KanbanBoard() {
   const boardSelection = boardActions.boardSelection;
 
   if (loading && !board) {
-    return (
-      <div style={{ padding: '24px', textAlign: 'center' }}>
-        <p>Loading board...</p>
-      </div>
-    );
+    return <NgLoading variant="skeleton" layout="kanban" label="Loading board…" />;
   }
 
   if (!board) {

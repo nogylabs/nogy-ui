@@ -22,7 +22,7 @@ import {
   Underline,
 } from 'lucide-react';
 import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
-import type { WikiEditorHandle } from './WikiEditor';
+import type { WikiEditorHandle } from './wiki-block-editor-types';
 import WikiInsertMoreMenu from './WikiInsertMoreMenu';
 
 type Props = {
