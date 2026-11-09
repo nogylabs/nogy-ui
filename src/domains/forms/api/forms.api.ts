@@ -104,6 +104,11 @@ export function publishForm(id: string) {
   return send<{ form: any }>(`/api/admin/forms/${id}/publish`, { method: 'POST', body: '{}' });
 }
 
+/** Re-enable a DISABLED form by publishing (Core clears disabledReason → PUBLISHED). */
+export function enableForm(id: string) {
+  return publishForm(id);
+}
+
 export function previewForm(id: string, expectedConfigVersion: number) {
   return send<{ token: string; code: string }>(`/api/admin/forms/${id}/preview`, {
     method: 'POST',
