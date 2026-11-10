@@ -166,7 +166,7 @@ export default function AccessRequestDetailModal({
                   <select
                     value={decisionRole}
                     onChange={(e) => onDecisionRoleChange(e.target.value as any)}
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' }}
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' }}
                   >
                     <option value="USER">User</option>
                     <option value="ADMIN">Admin</option>

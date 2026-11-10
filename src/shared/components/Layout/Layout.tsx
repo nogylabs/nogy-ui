@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
+import { Home, LayoutDashboard, LayoutPanelLeft, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -467,13 +467,24 @@ export default function Layout() {
         gridTemplateColumns: isMobileShell ? 'minmax(0, 1fr)' : sidebarCollapsed ? '64px 1fr' : 'var(--workspace-sidebar-width, 240px) 1fr',
         height: '100dvh',
         minWidth: 0,
+        overflow: 'hidden',
         transition: isMobileShell ? undefined : 'grid-template-columns 0.2s',
-        background: '#fff',
+        background: 'var(--ng-shell-sidebar, var(--ng-surface-chrome, #fff))',
         ['--workspace-sidebar-width' as string]: '240px',
       }}
     >
       {!isMobileShell ? (
-      <aside style={{ borderRight: '1px solid #EAECF0', overflow: 'auto', background: '#fff' }}>
+      <aside
+        className="ng-shell-aside"
+        style={{
+          borderRight: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+          minHeight: 0,
+          background: 'var(--ng-shell-sidebar, var(--ng-surface-chrome, #fff))',
+          color: 'var(--ng-shell-fg, var(--ng-fg, #111827))',
+        }}
+      >
         <div style={sidebarHeaderStyle}>
           {!sidebarCollapsed && (
             <button 
@@ -500,6 +511,7 @@ export default function Layout() {
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
               <NavLink to="/home/filters" style={({ isActive }) => linkStyle(isActive)}><Filter size={16} /> Filters</NavLink>
               <NavLink to="/home/boards" style={({ isActive }) => linkStyle(isActive)}><PanelsTopLeft size={16} /> Boards</NavLink>
+              <NavLink to="/home/configure-layout" style={({ isActive }) => linkStyle(isActive)}><LayoutPanelLeft size={16} /> Configure layout</NavLink>
             </Section>
 
             <Section title="Workspaces">
@@ -602,14 +614,15 @@ export default function Layout() {
         
         {sidebarCollapsed && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 8px' }}>
-            <NavLink to="/home" end style={iconOnlyStyle}><Home size={20} /></NavLink>
-            <NavLink to="/home/my-work" style={iconOnlyStyle}><ClipboardList size={20} /></NavLink>
-            <NavLink to="/home/search" style={iconOnlyStyle}><Search size={20} /></NavLink>
-            <NavLink to="/home/workspaces" style={iconOnlyStyle}><Briefcase size={20} /></NavLink>
-            <NavLink to="/home/dashboards" style={iconOnlyStyle}><LayoutDashboard size={20} /></NavLink>
-            <NavLink to="/home/favorites" style={iconOnlyStyle}><Star size={20} /></NavLink>
-            <NavLink to="/home/filters" style={iconOnlyStyle}><Filter size={20} /></NavLink>
-            <NavLink to="/home/boards" style={iconOnlyStyle}><PanelsTopLeft size={20} /></NavLink>
+            <NavLink to="/home" end style={({ isActive }) => iconOnlyStyle(isActive)}><Home size={20} /></NavLink>
+            <NavLink to="/home/my-work" style={({ isActive }) => iconOnlyStyle(isActive)}><ClipboardList size={20} /></NavLink>
+            <NavLink to="/home/search" style={({ isActive }) => iconOnlyStyle(isActive)}><Search size={20} /></NavLink>
+            <NavLink to="/home/workspaces" style={({ isActive }) => iconOnlyStyle(isActive)}><Briefcase size={20} /></NavLink>
+            <NavLink to="/home/dashboards" style={({ isActive }) => iconOnlyStyle(isActive)}><LayoutDashboard size={20} /></NavLink>
+            <NavLink to="/home/favorites" style={({ isActive }) => iconOnlyStyle(isActive)}><Star size={20} /></NavLink>
+            <NavLink to="/home/filters" style={({ isActive }) => iconOnlyStyle(isActive)}><Filter size={20} /></NavLink>
+            <NavLink to="/home/boards" style={({ isActive }) => iconOnlyStyle(isActive)}><PanelsTopLeft size={20} /></NavLink>
+            <NavLink to="/home/configure-layout" style={({ isActive }) => iconOnlyStyle(isActive)} title="Configure layout"><LayoutPanelLeft size={20} /></NavLink>
             {effectiveSelected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
@@ -628,7 +641,7 @@ export default function Layout() {
         )}
       </aside>
       ) : null}
-      <div key="route-content" style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', minWidth: 0, minHeight: 0 }}>
+      <div key="route-content" style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
         {isMobileShell ? (
           <MobileAppBar
             title={effectiveSelected?.name || 'All Workspaces'}
@@ -814,7 +827,7 @@ export default function Layout() {
 const sidebarHeaderStyle: React.CSSProperties = {
   height: 56,
   padding: '0 12px',
-  borderBottom: '1px solid #EAECF0',
+  borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -831,7 +844,7 @@ const brandButtonStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  color: '#111827',
+  color: 'var(--ng-shell-fg, var(--ng-fg, #111827))',
 };
 
 const sidebarToggleStyle: React.CSSProperties = {
@@ -840,14 +853,14 @@ const sidebarToggleStyle: React.CSSProperties = {
   cursor: 'pointer',
   padding: 6,
   borderRadius: 6,
-  color: '#344054',
+  color: 'var(--ng-shell-fg, var(--ng-fg, #344054))',
   display: 'flex',
   alignItems: 'center',
 };
 
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 11,
-  color: '#667085',
+  color: 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
   padding: '12px 12px 8px',
   fontWeight: 600,
   textTransform: 'uppercase',
@@ -863,23 +876,31 @@ function linkStyle(active: boolean): React.CSSProperties {
     margin: '0 8px',
     borderRadius: 6,
     fontSize: 13,
-    color: '#344054',
+    color: active
+      ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+      : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
     textDecoration: 'none',
-    background: active ? '#F2F4F7' : 'transparent',
+    background: active ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
     fontWeight: active ? 500 : 400,
+    transition: 'all 0.2s',
   };
 }
 
-const iconOnlyStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 8,
-  margin: '0 8px',
-  borderRadius: 6,
-  color: '#344054',
-  textDecoration: 'none',
-};
+function iconOnlyStyle(active: boolean): React.CSSProperties {
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+    margin: '0 8px',
+    borderRadius: 6,
+    color: active
+      ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+      : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
+    background: active ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
+    textDecoration: 'none',
+  };
+}
 
 const workspaceHeaderStyle: React.CSSProperties = {
   display: 'flex',
@@ -891,7 +912,7 @@ const workspaceHeaderStyle: React.CSSProperties = {
   borderRadius: 6,
   border: 'none',
   background: 'transparent',
-  color: '#344054',
+  color: 'var(--ng-shell-fg, var(--ng-fg, #344054))',
   fontSize: 13,
   cursor: 'pointer',
 };
@@ -918,7 +939,7 @@ const mobileAccountButtonStyle: React.CSSProperties = {
   border: 0,
   borderRadius: 8,
   background: 'transparent',
-  color: '#344054',
+  color: 'var(--ng-shell-header-fg, var(--ng-fg, #344054))',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -931,13 +952,13 @@ const mobileDrawerSectionStyle: React.CSSProperties = {
 
 const mobileDrawerDividerStyle: React.CSSProperties = {
   height: 1,
-  background: '#EAECF0',
+  background: 'var(--ng-shell-border, var(--ng-border, #EAECF0))',
   margin: '10px 16px',
 };
 
 const mobileDrawerLabelStyle: React.CSSProperties = {
   padding: '8px 12px',
-  color: '#667085',
+  color: 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: 0.6,
@@ -954,8 +975,10 @@ function mobileDrawerItemStyle(active: boolean): React.CSSProperties {
     border: 0,
     borderRadius: 8,
     padding: '10px 12px',
-    background: active ? '#F2F4F7' : 'transparent',
-    color: '#344054',
+    background: active ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
+    color: active
+      ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+      : 'var(--ng-shell-fg, var(--ng-fg, #344054))',
     fontSize: 14,
     fontWeight: active ? 700 : 500,
     textAlign: 'left',

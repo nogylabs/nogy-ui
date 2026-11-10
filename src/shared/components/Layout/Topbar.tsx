@@ -90,7 +90,17 @@ export default function Topbar({
   };
 
   return (
-    <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 16px', borderBottom: '1px solid #EAECF0' }}>
+    <header
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        padding: '0 16px',
+        background: 'var(--ng-shell-header, var(--ng-surface-chrome, #f6f7f9))',
+        borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+        color: 'var(--ng-shell-header-fg, var(--ng-shell-muted, #667085))',
+      }}
+    >
       {/* Right side: Create + Search + Settings + Avatar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <ActionButton
@@ -257,15 +267,15 @@ const iconBtnStyle: React.CSSProperties = {
   background: 'transparent',
   border: 'none',
   cursor: 'pointer',
-  color: '#667085',
+  color: 'var(--ng-shell-header-fg, var(--ng-shell-muted, #667085))',
 };
 
 const dropdownStyle: React.CSSProperties = {
   position: 'absolute',
   right: 0,
   top: 44,
-  background: '#fff',
-  border: '1px solid #EAECF0',
+  background: 'var(--ng-shell-search-bg, var(--ng-surface-panel, #fff))',
+  border: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
   borderRadius: 8,
   padding: 8,
   minWidth: 220,
@@ -279,7 +289,7 @@ const menuItem: React.CSSProperties = {
   gap: 10,
   padding: '8px 12px',
   fontSize: 14,
-  color: '#344054',
+  color: 'var(--ng-fg, #344054)',
   cursor: 'pointer',
   borderRadius: 6,
   transition: 'background 0.15s',

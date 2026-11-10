@@ -128,7 +128,7 @@ function CardShell({
     <div
       style={{
         border: '1px solid #EAECF0',
-        background: '#fff',
+        background: 'var(--ng-surface-panel, #fff)',
         borderRadius: 10,
         boxShadow: '0 1px 0 rgba(0,0,0,0.02)',
         ...style,
@@ -356,7 +356,7 @@ export default function Home() {
                   onClick={() => navigate('/home/workspaces')}
                   style={{
                     border: '1px solid #D0D5DD',
-                    background: '#fff',
+                    background: 'var(--ng-surface-panel, #fff)',
                     borderRadius: 8,
                     padding: '8px 10px',
                     fontSize: 12,
@@ -388,7 +388,7 @@ export default function Home() {
                           border: '1px solid #EAECF0',
                           borderRadius: 10,
                           cursor: 'pointer',
-                          background: '#fff',
+                          background: 'var(--ng-surface-panel, #fff)',
                         }}
                         role="button"
                         tabIndex={0}

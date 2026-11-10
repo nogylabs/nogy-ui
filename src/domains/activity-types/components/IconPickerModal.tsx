@@ -112,7 +112,7 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085' };
 const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, outline: 'none' };
 const iconPickerOverlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 };
-const iconPickerModalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 20, width: '90%', maxWidth: 450, boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)' };
+const iconPickerModalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, padding: 20, width: '90%', maxWidth: 450, boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)' };
 const iconGridStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, maxHeight: 300, overflowY: 'auto', padding: 4 };
-const iconCellStyle: React.CSSProperties = { padding: 12, borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s', background: '#fff' };
-const paginationBtnStyle: React.CSSProperties = { padding: '6px 10px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#667085' };
+const iconCellStyle: React.CSSProperties = { padding: 12, borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s', background: 'var(--ng-surface-panel, #fff)' };
+const paginationBtnStyle: React.CSSProperties = { padding: '6px 10px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#667085' };

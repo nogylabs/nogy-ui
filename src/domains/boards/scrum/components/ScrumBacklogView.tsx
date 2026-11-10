@@ -458,7 +458,7 @@ function SprintColumn({
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      <div style={{ padding: '16px 16px 0', borderBottom: '1px solid #EAECF0', background: '#fff' }}>
+      <div style={{ padding: '16px 16px 0', borderBottom: '1px solid #EAECF0', background: 'var(--ng-surface-panel, #fff)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -540,7 +540,7 @@ function SprintColumn({
           </div>
         )}
       </div>
-      <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: '#fff' }}>
+      <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: 'var(--ng-surface-panel, #fff)' }}>
         {activeSprint ? (
           <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
         ) : (
@@ -581,7 +581,7 @@ function ColumnHeader({
     filterAssignees != null && onToggleAssigneeFilter != null && (filterMemberOptions?.length ?? 0) > 0;
 
   return (
-    <div style={{ padding: hideTitle ? '0 0 12px' : '16px 16px 12px', borderBottom: hideTitle ? 'none' : '1px solid #EAECF0', background: '#fff' }}>
+    <div style={{ padding: hideTitle ? '0 0 12px' : '16px 16px 12px', borderBottom: hideTitle ? 'none' : '1px solid #EAECF0', background: 'var(--ng-surface-panel, #fff)' }}>
       {!hideTitle && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{title}</h2>

@@ -118,7 +118,7 @@ const iconBtnStyle: CSSProperties = {
   flexShrink: 0,
   border: 'none',
   borderLeft: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
   color: '#667085',
 };

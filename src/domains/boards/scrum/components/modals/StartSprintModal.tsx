@@ -100,7 +100,7 @@ export default function StartSprintModal({
         id="start-sprint-form"
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        style={{ background: '#fff', borderRadius: 10, padding: 24, width: 'min(480px, 92vw)' }}
+        style={{ background: 'var(--ng-surface-panel, #fff)', borderRadius: 10, padding: 24, width: 'min(480px, 92vw)' }}
       >
         <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 600 }}>{isNew ? 'New Sprint' : 'Start Sprint'}</h2>
         <p style={{ margin: '0 0 20px', fontSize: 14, color: '#667085' }}>

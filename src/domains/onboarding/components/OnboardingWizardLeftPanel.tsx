@@ -42,7 +42,7 @@ export default function OnboardingWizardLeftPanel({ step, pmTool }: Props) {
               width: 32,
               height: 32,
               borderRadius: 8,
-              background: '#fff',
+              background: 'var(--ng-surface-panel, #fff)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

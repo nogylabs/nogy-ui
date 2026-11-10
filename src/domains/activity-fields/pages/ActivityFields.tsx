@@ -11,6 +11,7 @@ import { useClientTablePage } from '../../../shared/components/settings/useClien
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import { settingsCreateBtnStyle as createBtnStyle } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import { showNotice } from '../../../shared/components/notice';
 
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 
@@ -118,7 +119,7 @@ export default function ActivityFields() {
       await fetchFields();
     } catch (error: any) {
       console.error('Failed to delete field:', error);
-      alert(error.message);
+      showNotice({ variant: 'warning', message: error.message });
     } finally {
       setDeleteLoading(false);
     }
@@ -174,7 +175,7 @@ export default function ActivityFields() {
       await fetchFields();
     } catch (error) {
       console.error('Failed to update field status:', error);
-      alert('Failed to update field status');
+      showNotice({ variant: 'warning', message: 'Failed to update field status' });
     }
   };
 
@@ -189,7 +190,7 @@ export default function ActivityFields() {
       await fetchFields();
     } catch (error) {
       console.error('Failed to activate field:', error);
-      alert('Failed to activate field');
+      showNotice({ variant: 'warning', message: 'Failed to activate field' });
     }
   };
 
@@ -399,7 +400,7 @@ const overlayStyle: React.CSSProperties = {
   zIndex: 1000,
 };
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: '90%',
@@ -427,7 +428,7 @@ const cancelBtnStyle: React.CSSProperties = {
   padding: '8px 16px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,
@@ -437,8 +438,8 @@ const saveBtnStyle: React.CSSProperties = {
   padding: '8px 16px',
   border: 'none',
   borderRadius: 6,
-  background: '#111827',
-  color: '#fff',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
   fontSize: 14,
   fontWeight: 500,
   cursor: 'pointer',

@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import FlowMappingTable from '../components/FlowMappingTable';
 import FlowPreviewModal from '../components/FlowPreviewModal';
+import { showNotice } from '../../../shared/components/notice';
 
 type ActivityType = {
   id: string;
@@ -156,17 +157,17 @@ export default function FlowSchemeBuilder() {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      alert('Please enter a schema name');
+      showNotice({ variant: 'warning', message: 'Please enter a schema name' });
       return;
     }
 
     if (!selectedTypeSchemeId) {
-      alert('Please select an Activity Type Scheme');
+      showNotice({ variant: 'warning', message: 'Please select an Activity Type Scheme' });
       return;
     }
 
     if (mappings.length !== activityTypes.length) {
-      alert('All activity types must be mapped to a flow');
+      showNotice({ variant: 'warning', message: 'All activity types must be mapped to a flow' });
       return;
     }
 
@@ -202,7 +203,7 @@ export default function FlowSchemeBuilder() {
       navigate('/settings/activity-flow-schemes');
     } catch (error: any) {
       console.error('Failed to save schema:', error);
-      alert(error.message || 'Failed to save schema');
+      showNotice({ variant: 'warning', message: error.message || 'Failed to save schema' });
     } finally {
       setSaving(false);
     }
@@ -312,7 +313,7 @@ const sectionStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns
 const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 };
 const labelStyle: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
-const selectStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const selectStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const actionsStyle: React.CSSProperties = { display: 'flex', gap: 12, justifyContent: 'flex-end', paddingTop: 24, borderTop: '1px solid #EAECF0' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

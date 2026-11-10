@@ -1,3 +1,29 @@
+:root {
+  --ng-surface-canvas: #f6f7f9;
+  --ng-surface-panel: #ffffff;
+  --ng-surface-chrome: #ffffff;
+  --ng-fg: #111827;
+  --ng-fg-muted: #667085;
+  --ng-border: #eaecf0;
+  --ng-hover: #F2F4F7;
+  --ng-selected: #F2F4F7;
+  --ng-focus: #98a2b3;
+  --ng-primary: #111827;
+  --ng-primary-fg: #ffffff;
+  --ng-shell-sidebar: #f6f7f9;
+  --ng-shell-header: #ffffff;
+  --ng-shell-header-fg: #667085;
+  --ng-shell-bg: #ffffff;
+  --ng-shell-fg: #111827;
+  --ng-shell-muted: #667085;
+  --ng-shell-border: #eaecf0;
+  --ng-shell-hover: #F2F4F7;
+  --ng-shell-selected: #F2F4F7;
+  --ng-shell-selected-fg: #111827;
+  --ng-shell-focus: #98a2b3;
+  --ng-shell-search-bg: #f6f7f9;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -12,8 +38,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color: #1D2939;
-  background: #FCFCFD;
+  color: var(--ng-fg, #1D2939);
+  background: var(--ng-surface-canvas, #FCFCFD);
 }
 
 button {
@@ -25,8 +51,43 @@ a {
   text-decoration: none;
 }
 
+/* NG-756-PX3: keep aside scrollable without a thick gutter on the content seam */
+.ng-shell-aside {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.ng-shell-aside:hover {
+  scrollbar-color: rgba(127, 127, 127, 0.45) transparent;
+}
+.ng-shell-aside::-webkit-scrollbar {
+  width: 6px;
+}
+.ng-shell-aside::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ng-shell-aside::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+.ng-shell-aside:hover::-webkit-scrollbar-thumb {
+  background: rgba(127, 127, 127, 0.45);
+}
+
+html[data-layout-density="compact"] .ng-shell-aside a,
+html[data-layout-density="compact"] .ng-shell-aside button {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
 input {
   font-family: inherit;
+}
+
+/* NG-756-PX8: native checkboxes track organisation primary CTA */
+input[type='checkbox'] {
+  accent-color: var(--ng-primary, #111827);
+  width: 14px;
+  height: 14px;
 }
 
 /* NG-726-P10: iOS WebKit zooms the page when a focused text control is under 16px.

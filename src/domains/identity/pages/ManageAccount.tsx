@@ -16,6 +16,8 @@ import ModalShell from '../components/account/ModalShell';
 import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipTable';
 import PersonalAccessTokensSection from '../components/account/PersonalAccessTokensSection';
 import type { AccountWorkspaceRow } from '../types/account-workspaces';
+import { usePreferences } from '../../../shared/lib/usePreferences';
+import type { AppearanceMode } from '../../../shared/theme/loginTokens';
 
 const LAYOUT_BREAKPOINT_PX = 1024;
 
@@ -57,7 +59,7 @@ function CardShell({ children, style }: { children: ReactNode; style?: CSSProper
     <div
       style={{
         border: '1px solid #EAECF0',
-        background: '#fff',
+        background: 'var(--ng-surface-panel, #fff)',
         borderRadius: 10,
         boxShadow: '0 1px 0 rgba(0,0,0,0.02)',
         ...style,
@@ -603,7 +605,7 @@ export default function ManageAccount() {
                   onEdit={readonlyView ? undefined : () => openModal('timezone')}
                 />
                 <PreferenceCard title="Language" hint="Coming soon" value="English (US)" disabled />
-                <PreferenceCard title="Theme" hint="Coming soon" value="System" disabled />
+                <AppearancePreferenceCard readonly={Boolean(readonlyView)} />
               </div>
             </CardShell>
 
@@ -687,6 +689,42 @@ function IdentityCard({
   );
 }
 
+const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
+  FOLLOW_ORG: 'Follow organisation',
+  LIGHT: 'Light',
+  DARK: 'Dark',
+  MATCH_DEVICE: 'Match device',
+};
+
+function AppearancePreferenceCard({ readonly }: { readonly: boolean }) {
+  const { preferences, setNamespace } = usePreferences();
+  const mode = ((preferences as any)?.appearance?.mode as AppearanceMode | undefined) || 'FOLLOW_ORG';
+  return (
+    <div style={identityCardStyle}>
+      <div style={{ fontWeight: 700, color: '#111827', fontSize: 14 }}>Appearance</div>
+      <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>Personal theme preference</div>
+      {readonly ? (
+        <div style={{ marginTop: 18, fontWeight: 700, color: '#111827' }}>{APPEARANCE_LABELS[mode]}</div>
+      ) : (
+        <select
+          value={mode}
+          onChange={(e) => {
+            const next = e.target.value as AppearanceMode;
+            void setNamespace('appearance', { version: 1, mode: next }, { source: 'user' });
+          }}
+          style={{ marginTop: 14, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid #D0D5DD', padding: '8px 10px' }}
+        >
+          {(Object.keys(APPEARANCE_LABELS) as AppearanceMode[]).map((k) => (
+            <option key={k} value={k}>
+              {APPEARANCE_LABELS[k]}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
 function PreferenceCard({
   title,
   hint,
@@ -755,7 +793,7 @@ const identityCardStyle: CSSProperties = {
   borderRadius: 10,
   padding: 16,
   minHeight: 112,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const iconGhostBtnStyle: CSSProperties = {

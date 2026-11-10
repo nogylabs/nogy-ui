@@ -132,7 +132,7 @@ const cardStyle: CSSProperties = {
   borderRadius: 12,
   boxSizing: 'border-box',
   touchAction: 'pan-y',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const rowStyle: CSSProperties = { minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 };
@@ -186,5 +186,5 @@ const checkStyle: CSSProperties = {
   height: 28,
   borderRadius: 6,
   border: '1px solid #D0D5DD',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };

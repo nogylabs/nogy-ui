@@ -133,10 +133,10 @@ export default function FormFieldSettings({
   );
 }
 
-const cardStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 12, marginBottom: 8, background: '#fff' };
+const cardStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 12, marginBottom: 8, background: 'var(--ng-surface-panel, #fff)' };
 const gripStyle: React.CSSProperties = { border: 'none', background: 'transparent', color: '#667085', cursor: 'grab', padding: 4, borderRadius: 6 };
 const removeStyle: React.CSSProperties = { border: 'none', background: 'transparent', color: '#667085', cursor: 'pointer', padding: 4, borderRadius: 6, alignSelf: 'start' };
-const menuStyle: React.CSSProperties = { position: 'absolute', top: 28, left: 0, zIndex: 2, background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,23,42,0.12)', minWidth: 140 };
+const menuStyle: React.CSSProperties = { position: 'absolute', top: 28, left: 0, zIndex: 2, background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,23,42,0.12)', minWidth: 140 };
 const menuItemStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'transparent', padding: '8px 12px', cursor: 'pointer', color: '#B42318', fontSize: 13 };
 const nameButtonStyle: React.CSSProperties = { border: 'none', background: 'transparent', padding: 0, cursor: 'text', textAlign: 'left' };
 const nameStyle: React.CSSProperties = { fontSize: 14, fontWeight: 600, color: '#111827' };

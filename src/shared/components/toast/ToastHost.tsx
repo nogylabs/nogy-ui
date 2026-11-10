@@ -55,7 +55,7 @@ function variantStyle(v: ToastVariant): CSSProperties {
         color: '#B54708',
       };
     default:
-      return { background: '#fff', borderColor: '#EAECF0', color: '#344054' };
+      return { background: 'var(--ng-surface-panel, #fff)', borderColor: '#EAECF0', color: '#344054' };
   }
 }
 

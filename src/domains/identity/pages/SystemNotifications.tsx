@@ -31,7 +31,7 @@ const warnStyle: React.CSSProperties = {
   marginBottom: 20,
   fontSize: 14,
 };
-const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
+const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: 'var(--ng-surface-panel, #fff)' };
 function authHeaders(): HeadersInit {
   const token = localStorage.getItem('token');
   return {

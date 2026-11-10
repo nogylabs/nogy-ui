@@ -4,6 +4,7 @@ import PriorityOptionsTable, {
 } from '../../../priorities/components/PriorityOptionsTable';
 import PriorityRemovalRemapModal from '../../../priorities/components/PriorityRemovalRemapModal';
 import ActionButton from '../../../../shared/components/ActionButton';
+import { showConfirm } from '../../../../shared/components/notice';
 import {
   fetchPriorityOptionUsageCounts,
   listRemovedPriorityOptions,
@@ -124,7 +125,10 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
 
   const reset = async () => {
     if (!base || readOnly) return;
-    if (!window.confirm('Reset this workspace to system default priority settings?')) return;
+    {
+      const __ok = await showConfirm({ variant: 'danger', title: 'Please confirm', message: 'Reset this workspace to system default priority settings?' });
+      if (!__ok) return;
+    }
     setSaving(true);
     setError('');
     try {

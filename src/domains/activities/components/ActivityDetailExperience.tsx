@@ -1423,14 +1423,14 @@ const titleInputStyle: React.CSSProperties = {
 };
 const saveStatusStyle: React.CSSProperties = { fontSize: 12, marginLeft: 8 };
 const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 100, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
-const statusHistoryRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: '#fff' };
+const statusHistoryRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)' };
 const statusBadgeStyle: React.CSSProperties = { minWidth: 100, textAlign: 'center', padding: '4px 10px', border: '1px solid #EAECF0', borderRadius: 999, fontSize: 12, fontWeight: 500 };
 const historyListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 12 };
 const historyItemStyle: React.CSSProperties = { display: 'flex', gap: 12 };
 const historyIconStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: '50%', background: '#F2F4F7', color: '#344054', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const historyTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054' };
 const mutedSmallStyle: React.CSSProperties = { margin: 0, fontSize: 12, color: '#667085' };
-const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', color: '#344054', cursor: 'pointer', fontSize: 13 };
+const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)', color: '#344054', cursor: 'pointer', fontSize: 13 };
 const childThStyle: React.CSSProperties = { textAlign: 'left', padding: '10px 12px', fontSize: 12, fontWeight: 600, color: '#667085', borderBottom: '1px solid #EAECF0' };
 const childTdStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 13, color: '#344054', verticalAlign: 'middle' };
 const childAvatarStyle: React.CSSProperties = { width: 22, height: 22, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600, flexShrink: 0 };
@@ -1443,7 +1443,7 @@ const planningDateInputStyle: React.CSSProperties = {
   padding: '8px 10px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 13,
   fontFamily: 'inherit',
@@ -1451,6 +1451,6 @@ const planningDateInputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 const propertyLabelStyle: React.CSSProperties = { display: 'block', fontSize: 12, color: '#667085', marginBottom: 4 };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 10px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 13, outline: 'none' };
+const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 10px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 13, outline: 'none' };
 const dateValueStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#344054' };
 const emptyTextStyle: React.CSSProperties = { fontSize: 13, color: '#98A2B3' };

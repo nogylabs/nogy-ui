@@ -1396,7 +1396,7 @@ export default function WorkspacePlanView({
                   height: 14,
                   transform: 'translate(-50%, -50%) rotate(45deg)',
                   border: `2px solid ${stroke}`,
-                  background: '#fff',
+                  background: 'var(--ng-surface-panel, #fff)',
                   boxSizing: 'border-box',
                 }}
               />
@@ -1472,7 +1472,7 @@ export default function WorkspacePlanView({
                   transform: 'translate(-50%, -50%)',
                   borderRadius: 999,
                   border: `2px solid ${stroke}`,
-                  background: '#fff',
+                  background: 'var(--ng-surface-panel, #fff)',
                   boxSizing: 'border-box',
                 }}
               />
@@ -2227,7 +2227,7 @@ const overlayWrap: CSSProperties = {
 };
 
 const overlayCard: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: 440,

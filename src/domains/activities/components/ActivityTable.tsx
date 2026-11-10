@@ -450,7 +450,7 @@ export default function ActivityTable({
   );
 }
 
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible', width: '100%' };
+const tableContainerStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible', width: '100%' };
 const tableStyle: React.CSSProperties = { width: 'max-content', minWidth: '100%', borderCollapse: 'collapse' };
 const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
 const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };

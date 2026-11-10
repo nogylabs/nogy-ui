@@ -244,7 +244,7 @@ const outsideToolbarStyle: CSSProperties = {
 };
 
 const nodeContainerStyle: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '2px solid #EAECF0',
   borderRadius: 8,
   minWidth: 200,
@@ -267,7 +267,7 @@ const bodyStyle: CSSProperties = {
 };
 
 const deleteNodeBtnStyle: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   padding: 6,
@@ -280,7 +280,7 @@ const deleteNodeBtnStyle: CSSProperties = {
 };
 
 const iconNodeBtnStyle: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   padding: 6,
@@ -324,7 +324,7 @@ const modalOverlayStyle: CSSProperties = {
 };
 
 const modalStyle: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 8,
   padding: 20,
   width: '90%',
@@ -370,7 +370,7 @@ const cancelBtnStyle: CSSProperties = {
   padding: '8px 16px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 13,
   fontWeight: 500,

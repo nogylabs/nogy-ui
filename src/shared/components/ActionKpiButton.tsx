@@ -61,9 +61,9 @@ const baseStyle: React.CSSProperties = {
 };
 
 const grayVariant: React.CSSProperties = {
-  background: '#FFFFFF',
-  color: '#111827',
-  borderColor: '#D0D5DD',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #111827)',
+  borderColor: 'var(--ng-border, #D0D5DD)',
 };
 
 const disabledStyle: React.CSSProperties = {

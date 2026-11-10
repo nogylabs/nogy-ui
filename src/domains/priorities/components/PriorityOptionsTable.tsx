@@ -204,7 +204,7 @@ export default function PriorityOptionsTable({ options, readOnly, saving, onChan
             fontSize: 13,
             border: '1px solid #EAECF0',
             borderRadius: 6,
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             cursor: 'pointer',
           }}
         >

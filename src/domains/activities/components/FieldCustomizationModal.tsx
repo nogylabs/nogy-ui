@@ -121,6 +121,6 @@ const searchStyle: React.CSSProperties = {
   outline: 'none',
 };
 const modalOverlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 8, padding: 24, minWidth: 400, maxWidth: 600, maxHeight: '80vh', overflow: 'auto', boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)' };
+const modalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 8, padding: 24, minWidth: 400, maxWidth: 600, maxHeight: '80vh', overflow: 'auto', boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)' };
 const primaryButtonStyle: React.CSSProperties = { padding: '8px 16px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-const secondaryButtonStyle: React.CSSProperties = { padding: '8px 16px', background: '#fff', color: '#344054', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const secondaryButtonStyle: React.CSSProperties = { padding: '8px 16px', background: 'var(--ng-surface-panel, #fff)', color: '#344054', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };

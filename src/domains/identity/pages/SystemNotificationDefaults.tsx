@@ -7,7 +7,7 @@ import ActionButton from '../../../shared/components/ActionButton';
 
 const titleStyle: React.CSSProperties = { fontSize: 20, fontWeight: 600, marginBottom: 8, color: '#111827' };
 const subStyle: React.CSSProperties = { fontSize: 14, color: '#667085', marginBottom: 24, lineHeight: 1.55 };
-const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
+const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: 'var(--ng-surface-panel, #fff)' };
 
 type DefaultsV2 = { version: number; rows: NotificationRecipientMatrixRow[] };
 

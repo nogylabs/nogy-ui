@@ -77,7 +77,7 @@ export default function SlashCommandPicker({
     width: 360,
     maxHeight: menuHeight,
     overflowY: 'auto',
-    background: '#fff',
+    background: 'var(--ng-surface-panel, #fff)',
     border: '1px solid #EAECF0',
     borderRadius: 10,
     boxShadow: '0 12px 32px rgba(15, 23, 42, 0.14)',

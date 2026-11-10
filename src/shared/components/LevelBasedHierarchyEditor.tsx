@@ -405,7 +405,7 @@ const levelsContainerStyle: React.CSSProperties = {
   padding: 16,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   minHeight: 400,
 };
 
@@ -449,7 +449,7 @@ const chipStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 6,
   padding: '6px 8px 6px 4px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   fontSize: 13,

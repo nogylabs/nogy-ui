@@ -125,6 +125,6 @@ const retryStyle: CSSProperties = {
   minHeight: 36,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#175CD3',
 };

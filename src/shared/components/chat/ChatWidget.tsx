@@ -47,7 +47,7 @@ const panelStyle: React.CSSProperties = {
   bottom: 16,
   width: 340,
   height: 420,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 12,
   display: 'flex',

@@ -29,7 +29,7 @@ const availableFieldItemStyle: React.CSSProperties = {
   padding: 12, 
   border: '1px solid #EAECF0', 
   borderRadius: 6, 
-  background: '#fff' 
+  background: 'var(--ng-surface-panel, #fff)' 
 };
 
 const addBtnStyle: React.CSSProperties = { 

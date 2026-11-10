@@ -35,6 +35,7 @@ import SystemFormsPage from '../../domains/forms/pages/SystemFormsPage';
 import WorkspaceFormsPage from '../../domains/forms/pages/WorkspaceFormsPage';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
+import ConfigureLayout from '../../domains/identity/pages/ConfigureLayout';
 import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
 import ActivityTypeSchemes from '../../domains/activity-types/pages/ActivityTypeSchemes';
 import SchemeBuilderLevels from '../../domains/activity-types/pages/SchemeBuilderLevels';
@@ -144,6 +145,7 @@ export default function AppRoutes() {
           <Route path="/home/whiteboards" element={<MobileWhiteboardFeedPage />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
+          <Route path="/home/configure-layout" element={<ConfigureLayout />} />
           <Route path="/workspaces" element={<Navigate to="/home" replace />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
           <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />

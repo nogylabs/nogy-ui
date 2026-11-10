@@ -11,6 +11,7 @@ import { useClientTablePage } from '../../../shared/components/settings/useClien
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { showToast } from '../../../shared/components/toast';
 import { userOriginLabel } from '../lib/user-origin-labels';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 
 type LifecycleTab = 'ALL' | 'ACTIVE' | 'ARCHIVED';
 
@@ -485,12 +486,10 @@ export default function ManageUsers() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={allSelectableSelected}
-                    onChange={(e) => toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={someSelectableSelected && !allSelectableSelected}
+                    onChange={(v) => toggleSelectAll(v)}
                     aria-label="Select all users"
                   />
                 </th>
@@ -526,12 +525,10 @@ export default function ManageUsers() {
                       style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <input
-                        type="checkbox"
+                      <SettingsListCheckbox
                         checked={isSelected}
                         disabled={!canSelect}
-                        onChange={() => canSelect && toggleSelect(user.id)}
-                        style={{ cursor: canSelect ? 'pointer' : 'not-allowed' }}
+                        onChange={() => toggleSelect(user.id)}
                         aria-label={`Select ${displayFullName(user)}`}
                       />
                     </td>

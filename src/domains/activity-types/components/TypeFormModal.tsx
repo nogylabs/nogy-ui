@@ -206,14 +206,14 @@ export default function TypeFormModal({ isOpen, onClose, onSaved, activityType }
 }
 
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 };
-const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 500, boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)' };
+const modalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, padding: 24, width: '90%', maxWidth: 500, boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)' };
 const headerStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 };
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085' };
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 6, color: '#344054' };
 const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, outline: 'none' };
 const hintStyle: React.CSSProperties = { fontSize: 12, color: '#667085', marginTop: 4 };
-const cancelBtnStyle: React.CSSProperties = { padding: '10px 20px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const cancelBtnStyle: React.CSSProperties = { padding: '10px 20px', border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const submitBtnStyle: React.CSSProperties = { padding: '10px 20px', border: 'none', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const errorStyle: React.CSSProperties = { background: '#FEF3F2', color: '#B42318', padding: '10px 12px', borderRadius: 8, fontSize: 13 };
-const iconSearchBtnStyle: React.CSSProperties = { padding: '10px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#667085' };
+const iconSearchBtnStyle: React.CSSProperties = { padding: '10px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#667085' };
 const previewBoxStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: '#F5F5F5', border: '1px solid #EAECF0', borderRadius: 8, minHeight: 120 };

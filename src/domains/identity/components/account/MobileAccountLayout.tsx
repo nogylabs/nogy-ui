@@ -7,6 +7,8 @@ import SettingsRow from './SettingsRow';
 import SettingsSection from './SettingsSection';
 import WorkspaceMembershipTable from './WorkspaceMembershipTable';
 import type { AccountWorkspaceRow } from '../../types/account-workspaces';
+import { usePreferences } from '../../../../shared/lib/usePreferences';
+import type { AppearanceMode } from '../../../../shared/theme/loginTokens';
 
 type Props = {
   fullName: string;
@@ -32,16 +34,68 @@ type Props = {
   readonlyView?: boolean;
 };
 
+const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
+  FOLLOW_ORG: 'Follow organisation',
+  LIGHT: 'Light',
+  DARK: 'Dark',
+  MATCH_DEVICE: 'Match device',
+};
+
 export default function MobileAccountLayout(props: Props) {
   const [tokensOpen, setTokensOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { preferences, setNamespace } = usePreferences();
+  const mode = ((preferences as any)?.appearance?.mode as AppearanceMode | undefined) || 'FOLLOW_ORG';
+
+  if (appearanceOpen && !props.readonlyView) {
+    return (
+      <div style={{ minHeight: '100%', paddingBottom: 32, background: 'var(--ng-surface-canvas, #f6f7f9)', color: 'var(--ng-fg, #111827)' }}>
+        <header style={barStyle}>
+          <button type="button" aria-label="Back" onClick={() => setAppearanceOpen(false)} style={iconButtonStyle}>
+            <ChevronLeft size={22} />
+          </button>
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 700 }}>Appearance</div>
+          <button type="button" aria-label="Close" onClick={props.onClose} style={iconButtonStyle}>
+            <X size={20} />
+          </button>
+        </header>
+        <div style={{ padding: 16, display: 'grid', gap: 8 }}>
+          <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--ng-fg-muted, #667085)' }}>
+            Personal theme preference (same options as desktop)
+          </p>
+          {(Object.keys(APPEARANCE_LABELS) as AppearanceMode[]).map((key) => {
+            const active = mode === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  void setNamespace('appearance', { version: 1, mode: key }, { source: 'user' });
+                  setAppearanceOpen(false);
+                }}
+                style={{
+                  ...choiceStyle,
+                  borderColor: active ? 'var(--ng-focus, #98a2b3)' : 'var(--ng-border, #EAECF0)',
+                  background: active ? 'var(--ng-selected, #F2F4F7)' : 'var(--ng-surface-panel, #fff)',
+                  fontWeight: active ? 700 : 500,
+                }}
+              >
+                {APPEARANCE_LABELS[key]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ minHeight: '100%', paddingBottom: 32 }}>
+    <div style={{ minHeight: '100%', paddingBottom: 32, background: 'var(--ng-surface-canvas, #f6f7f9)', color: 'var(--ng-fg, #111827)' }}>
       <header style={barStyle}>
         <button type="button" aria-label="Back" onClick={tokensOpen ? () => setTokensOpen(false) : props.onBack} style={iconButtonStyle}>
           <ChevronLeft size={22} />
         </button>
-        <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: '#101828' }}>
+        <div style={{ flex: 1, fontSize: 16, fontWeight: 700 }}>
           {tokensOpen ? 'Personal access tokens' : props.readonlyView ? 'User account' : 'Manage Account'}
         </div>
         <button type="button" aria-label="Close" onClick={props.onClose} style={iconButtonStyle}>
@@ -79,7 +133,14 @@ export default function MobileAccountLayout(props: Props) {
               hideChevron={props.readonlyView}
             />
             <SettingsRow icon={<Globe2 size={20} />} label="Language" value="English (US) · Coming soon" disabled hideChevron />
-            <SettingsRow icon={<Palette size={20} />} label="Theme" value="System · Coming soon" disabled hideChevron />
+            <SettingsRow
+              icon={<Palette size={20} />}
+              label="Appearance"
+              value={APPEARANCE_LABELS[mode]}
+              onClick={props.readonlyView ? undefined : () => setAppearanceOpen(true)}
+              disabled={props.readonlyView}
+              hideChevron={props.readonlyView}
+            />
           </SettingsSection>
 
           {props.readonlyView ? null : (
@@ -126,8 +187,9 @@ const barStyle: CSSProperties = {
   gap: 8,
   minHeight: 56,
   padding: '4px 8px',
-  background: '#FFFFFF',
-  borderBottom: '1px solid #EAECF0',
+  background: 'var(--ng-shell-header, var(--ng-surface-chrome, #fff))',
+  borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+  color: 'var(--ng-shell-header-fg, var(--ng-fg, #101828))',
   position: 'sticky',
   top: 0,
   zIndex: 2,
@@ -139,9 +201,21 @@ const iconButtonStyle: CSSProperties = {
   border: 0,
   borderRadius: 8,
   background: 'transparent',
-  color: '#101828',
+  color: 'inherit',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
+  cursor: 'pointer',
+};
+
+const choiceStyle: CSSProperties = {
+  width: '100%',
+  minHeight: 48,
+  borderRadius: 10,
+  border: '1px solid',
+  padding: '12px 14px',
+  textAlign: 'left',
+  fontSize: 15,
+  color: 'var(--ng-fg, #111827)',
   cursor: 'pointer',
 };

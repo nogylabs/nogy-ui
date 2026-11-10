@@ -20,6 +20,7 @@ import StatusNode from '../components/FlowNodes/StatusNode';
 import StartNode from '../components/FlowNodes/StartNode';
 import FlowToolbar from '../components/FlowToolbar';
 import FlowPalette from '../components/FlowPalette';
+import { showNotice } from '../../../shared/components/notice';
 import {
   EdgeEditModal,
   DeleteNodeModal,
@@ -202,7 +203,7 @@ function FlowEditorInner() {
       }
     } catch (error) {
       console.error('Failed to fetch flow:', error);
-      alert('Failed to load flow');
+      showNotice({ variant: 'warning', message: 'Failed to load flow' });
       navigate('/settings/activity-flows');
     } finally {
       setLoading(false);
@@ -392,7 +393,7 @@ function FlowEditorInner() {
       setEditingName(false);
     } catch (error) {
       console.error('Save draft failed:', error);
-      alert('Failed to save draft. Please try again.');
+      showNotice({ variant: 'warning', message: 'Failed to save draft. Please try again.' });
     } finally {
       setSaving(false);
     }
@@ -442,7 +443,7 @@ function FlowEditorInner() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to publish flow');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to publish flow' });
         setSaving(false);
         return;
       }
@@ -452,7 +453,7 @@ function FlowEditorInner() {
       fetchFlow();
     } catch (error) {
       console.error('Publish error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     } finally {
       setSaving(false);
     }
@@ -483,7 +484,7 @@ function FlowEditorInner() {
     const node = nodesRef.current.find((n) => n.id === nodeId);
     if (!node) return;
     if (node.type === 'startNode') {
-      alert('Cannot delete the Start node');
+      showNotice({ variant: 'warning', message: 'Cannot delete the Start node' });
       return;
     }
     const incomingEdges = edgesRef.current.filter((e) => e.target === nodeId);
@@ -507,7 +508,7 @@ function FlowEditorInner() {
   if (!flow) return <div style={{ padding: 20 }}>Flow not found</div>;
 
   return (
-    <div style={{ display: 'flex', height: '100%', minHeight: 0, background: '#fff' }}>
+    <div style={{ display: 'flex', height: '100%', minHeight: 0, background: 'var(--ng-surface-panel, #fff)' }}>
       {showPalette && (
         <FlowPalette
           statuses={statuses}
@@ -666,7 +667,7 @@ export default function FlowEditor() {
 }
 
 const infoPanelStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   padding: '8px 12px',

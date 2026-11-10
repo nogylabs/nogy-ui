@@ -57,7 +57,7 @@ export default function CeremonyTimer({ totalSeconds, running = true, onExpire }
           padding: '6px 12px',
           border: '1px solid #EAECF0',
           borderRadius: 6,
-          background: '#fff',
+          background: 'var(--ng-surface-panel, #fff)',
           cursor: 'pointer',
           fontSize: 13,
           color: '#344054',

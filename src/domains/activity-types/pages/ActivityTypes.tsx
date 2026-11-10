@@ -18,6 +18,8 @@ import {
   settingsTableStyle as tableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 const renderIcon = (iconName?: string, size = 18, color?: string) => {
   if (!iconName) return <span style={{ fontSize: size }}>📋</span>;
@@ -110,7 +112,7 @@ export default function ActivityTypes() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to delete activity type');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to delete activity type' });
         return;
       }
 
@@ -119,7 +121,7 @@ export default function ActivityTypes() {
       await fetchTypes();
     } catch (error) {
       console.error('Delete error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     } finally {
       setDeleteLoading(false);
     }
@@ -229,12 +231,10 @@ export default function ActivityTypes() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all activity types"
                   />
                 </th>
@@ -254,11 +254,9 @@ export default function ActivityTypes() {
                       style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <input
-                        type="checkbox"
+                      <SettingsListCheckbox
                         checked={isSelected}
                         onChange={() => selection.toggleSelect(type.id)}
-                        style={{ cursor: 'pointer' }}
                         aria-label={`Select ${type.name}`}
                       />
                     </td>

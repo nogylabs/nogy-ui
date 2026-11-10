@@ -582,7 +582,7 @@ export default function WorkspaceSettings() {
                       columns[index % 3].push(field);
                     });
                     return (
-                      <div key={assignment.id} style={{ padding: 12, background: '#fff', border: '1px solid #EAECF0', borderRadius: 6 }}>
+                      <div key={assignment.id} style={{ padding: 12, background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 6 }}>
                         <div style={{ fontSize: 12, color: '#344054', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                             {renderIcon(assignment.activityType?.icon, assignment.activityType?.color)}
@@ -715,7 +715,7 @@ const settingsPageHelperStyle: React.CSSProperties = {
   lineHeight: 1.5,
   maxWidth: 'min(720px, 100%)',
 };
-const sectionStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, padding: 24 };
+const sectionStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, padding: 24 };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 18, fontWeight: 600, marginBottom: 20, color: '#111827' };
 const warningBoxStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 6, fontSize: 13, color: '#92400E', marginBottom: 20 };
 const fieldStyle: React.CSSProperties = { marginBottom: 20 };
@@ -724,10 +724,10 @@ const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWe
 const helpTextStyle: React.CSSProperties = { fontSize: 12, color: '#667085', marginTop: 4 };
 const readOnlyValueStyle: React.CSSProperties = { padding: '8px 12px', background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, color: '#111827', fontWeight: 500 };
 const detailsBoxStyle: React.CSSProperties = { marginTop: 12, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 6 };
-const typeBadgeStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 4, fontSize: 12 };
+const typeBadgeStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 8px', background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 4, fontSize: 12 };
 
 const emptyStateStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 8,
   padding: 60,

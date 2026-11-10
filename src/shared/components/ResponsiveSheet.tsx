@@ -66,11 +66,14 @@ export default function ResponsiveSheet({
     placement === 'drawer'
       ? {
           ...basePanelStyle,
+          // Match desktop user/settings nav (NG-756-PX)
+          background: 'var(--ng-shell-sidebar, var(--ng-surface-chrome, #fff))',
+          color: 'var(--ng-shell-fg, var(--ng-fg, #1D2939))',
           left: 0,
           top: 0,
           bottom: 0,
           width: 'min(88vw, 360px)',
-          borderRight: '1px solid #EAECF0',
+          borderRight: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
         }
       : placement === 'bottom'
         ? {
@@ -174,8 +177,8 @@ const basePanelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
-  background: '#FFFFFF',
-  color: '#1D2939',
+  background: 'var(--ng-surface-panel, #fff)',
+  color: 'var(--ng-fg, #1D2939)',
   boxShadow: '0 20px 48px rgba(16, 24, 40, 0.2)',
   paddingTop: 'env(safe-area-inset-top)',
   paddingBottom: 'env(safe-area-inset-bottom)',
@@ -204,8 +207,10 @@ const headerStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 12,
   padding: '8px 12px 8px 16px',
-  borderBottom: '1px solid #EAECF0',
+  borderBottom: '1px solid var(--ng-border, #EAECF0)',
   flexShrink: 0,
+  background: 'inherit',
+  color: 'inherit',
 };
 
 const titleStyle: CSSProperties = {
@@ -213,7 +218,8 @@ const titleStyle: CSSProperties = {
   fontSize: 16,
   lineHeight: 1.4,
   fontWeight: 700,
-  color: '#101828',
+  // NG-756-PX6 mobile: inherit panel colour (drawer = --ng-shell-fg on dark sidebar)
+  color: 'inherit',
 };
 
 const closeButtonStyle: CSSProperties = {
@@ -222,7 +228,8 @@ const closeButtonStyle: CSSProperties = {
   border: 0,
   borderRadius: 8,
   background: 'transparent',
-  color: '#475467',
+  color: 'inherit',
+  opacity: 0.72,
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -237,7 +244,7 @@ const bodyStyle: CSSProperties = {
 };
 
 const footerStyle: CSSProperties = {
-  borderTop: '1px solid #EAECF0',
+  borderTop: '1px solid var(--ng-border, #EAECF0)',
   padding: '12px 16px',
   flexShrink: 0,
 };

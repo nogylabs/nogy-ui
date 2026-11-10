@@ -21,6 +21,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, MoreVertical, Trash2, ChevronRight, ChevronDown } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import { showNotice } from './notice';
 
 const MAX_DEPTH = 5;
 const INDENT_SIZE = 24;
@@ -123,13 +124,13 @@ export default function HierarchyEditor({ nodes, onChange, onRemove }: Hierarchy
 
     // Check if previous sibling can have children
     if (!prevSibling.type?.isSubtaskCapable) {
-      alert(`Cannot add child to ${prevSibling.type?.name} (not subtask capable)`);
+      showNotice({ variant: 'warning', message: `Cannot add child to ${prevSibling.type?.name} (not subtask capable)` });
       return;
     }
 
     // Check max depth
     if (node.depth >= MAX_DEPTH) {
-      alert(`Maximum nesting depth is ${MAX_DEPTH} levels`);
+      showNotice({ variant: 'warning', message: `Maximum nesting depth is ${MAX_DEPTH} levels` });
       return;
     }
 
@@ -393,7 +394,7 @@ const treeContainerStyle: React.CSSProperties = {
   borderRadius: 8,
   padding: 8,
   minHeight: 400,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const emptyStateStyle: React.CSSProperties = {
@@ -412,7 +413,7 @@ const nodeStyle: React.CSSProperties = {
   marginBottom: 4,
   borderRadius: 6,
   border: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   transition: 'all 0.2s',
 };
 

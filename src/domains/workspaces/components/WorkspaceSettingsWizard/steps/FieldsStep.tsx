@@ -194,7 +194,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: 6,
   fontSize: 14,
   outline: 'none',
-  background: '#fff'
+  background: 'var(--ng-surface-panel, #fff)'
 };
 
 const fieldsContainerStyle: React.CSSProperties = {

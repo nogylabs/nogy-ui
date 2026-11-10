@@ -6,6 +6,7 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
 import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
+import { showNotice } from '../../../shared/components/notice';
 
 type AccessRequest = {
   id: string;
@@ -124,7 +125,7 @@ export default function AccessRequests() {
 
       if (!response.ok) {
         const data = await response.json();
-        alert(data.message || 'Failed to update request');
+        showNotice({ variant: 'warning', message: data.message || 'Failed to update request' });
         return;
       }
 
@@ -144,7 +145,7 @@ export default function AccessRequests() {
       setDecisionRole('USER');
     } catch (error) {
       console.error('Failed to update request:', error);
-      alert('Failed to update request');
+      showNotice({ variant: 'warning', message: 'Failed to update request' });
     } finally {
       setActionLoading(null);
     }
@@ -167,7 +168,7 @@ export default function AccessRequests() {
 
       if (!response.ok) {
         const data = await response.json();
-        alert(data.message || 'Failed to delete request');
+        showNotice({ variant: 'warning', message: data.message || 'Failed to delete request' });
         return;
       }
 
@@ -175,7 +176,7 @@ export default function AccessRequests() {
       setDeleteRequest(null);
     } catch (error) {
       console.error('Failed to delete request:', error);
-      alert('Failed to delete request');
+      showNotice({ variant: 'warning', message: 'Failed to delete request' });
     } finally {
       setActionLoading(null);
     }

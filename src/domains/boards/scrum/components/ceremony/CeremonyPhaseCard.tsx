@@ -29,7 +29,7 @@ const cardStyle: CSSProperties = {
   padding: 16,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
   transition: 'background 0.15s',
 };

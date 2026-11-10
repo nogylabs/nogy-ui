@@ -51,7 +51,7 @@ const dateInputStyle: React.CSSProperties = {
   padding: '8px 10px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 13,
   fontFamily: 'inherit',
@@ -77,7 +77,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: 6, 
   fontSize: 14, 
   outline: 'none', 
-  background: '#fff' 
+  background: 'var(--ng-surface-panel, #fff)' 
 };
 
 export default function ActivityFieldRenderer({

@@ -241,7 +241,7 @@ function RetroDraggableCard({ card, overlay }: { card: RetroCard; overlay?: bool
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: card.id });
   const style: CSSProperties = {
     padding: 12,
-    background: '#fff',
+    background: 'var(--ng-surface-panel, #fff)',
     border: '1px solid #EAECF0',
     borderRadius: 8,
     boxShadow: overlay ? '0 8px 24px rgba(16,24,40,0.12)' : '0 1px 2px rgba(16,24,40,0.06)',

@@ -321,8 +321,8 @@ const createBtnStyle: React.CSSProperties = {
   gap: 6,
   padding: '10px 16px',
   borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
   fontSize: 14,
   fontWeight: 500,
   border: 'none',
@@ -332,7 +332,7 @@ const createBtnStyle: React.CSSProperties = {
 const headerStyle: React.CSSProperties = {
   padding: 20,
   borderBottom: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const searchInputStyle: React.CSSProperties = {
@@ -356,5 +356,5 @@ const emptyWrapStyle: React.CSSProperties = {
   color: '#667085',
   border: '1px dashed #D0D5DD',
   borderRadius: 12,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };

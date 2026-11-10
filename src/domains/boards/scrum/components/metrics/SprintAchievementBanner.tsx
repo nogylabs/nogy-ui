@@ -37,7 +37,7 @@ export default function SprintAchievementBanner({ sprint, performance }: Props) 
             {velocityPct < 60 && " There's room for improvement. Let's discuss in the retro."}
           </p>
           {sprint.goal && (
-            <div style={{ padding: 12, background: '#fff', borderRadius: 8, border: '1px solid #EAECF0' }}>
+            <div style={{ padding: 12, background: 'var(--ng-surface-panel, #fff)', borderRadius: 8, border: '1px solid #EAECF0' }}>
               <p style={{ margin: 0, fontSize: 13 }}>
                 <span style={{ fontWeight: 600 }}>Sprint Goal: </span>
                 <span style={{ color: '#667085' }}>{sprint.goal}</span>

@@ -74,14 +74,14 @@ const sizeStyles: Record<'sm' | 'md', React.CSSProperties> = {
 
 const colorStyles: Record<ActionButtonColor, React.CSSProperties> = {
   black: {
-    background: '#111827',
-    color: '#FFFFFF',
-    borderColor: '#111827',
+    background: 'var(--ng-primary, #111827)',
+    color: 'var(--ng-primary-fg, #FFFFFF)',
+    borderColor: 'var(--ng-primary, #111827)',
   },
   gray: {
-    background: '#FFFFFF',
-    color: '#344054',
-    borderColor: '#EAECF0',
+    background: 'var(--ng-surface-panel, #FFFFFF)',
+    color: 'var(--ng-fg, #344054)',
+    borderColor: 'var(--ng-border, #EAECF0)',
   },
   green: {
     background: '#059669',

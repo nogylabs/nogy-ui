@@ -134,11 +134,11 @@ export default function FlowMappingTable({
 }
 
 const mappingsContainerStyle: React.CSSProperties = { marginBottom: 32 };
-const tableContainerStyle: React.CSSProperties = { background: '#fff', border: '1px solid #EAECF0', borderRadius: 8, overflow: 'hidden' };
+const tableContainerStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, overflow: 'hidden' };
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse' };
 const theadRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
 const thStyle: React.CSSProperties = { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase', letterSpacing: '0.5px' };
 const tbodyRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0' };
 const tdStyle: React.CSSProperties = { padding: '16px', fontSize: 14, color: '#344054' };
-const selectStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const selectStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const iconBtnStyle: React.CSSProperties = { background: 'none', border: '1px solid #EAECF0', borderRadius: 6, padding: 8, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', color: '#667085' };

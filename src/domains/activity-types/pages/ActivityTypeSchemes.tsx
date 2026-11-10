@@ -18,6 +18,8 @@ import {
   settingsTableStyle as tableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 type ActivityType = {
   id: string;
@@ -124,7 +126,7 @@ export default function ActivityTypeSchemes() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to clone scheme');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to clone scheme' });
         return;
       }
 
@@ -132,7 +134,7 @@ export default function ActivityTypeSchemes() {
       navigate(`/settings/activity-schemes/${cloned.id}`);
     } catch (error) {
       console.error('Clone scheme error:', error);
-      alert('Failed to clone scheme');
+      showNotice({ variant: 'warning', message: 'Failed to clone scheme' });
     }
   };
 
@@ -149,7 +151,7 @@ export default function ActivityTypeSchemes() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to delete scheme');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to delete scheme' });
         return;
       }
 
@@ -158,7 +160,7 @@ export default function ActivityTypeSchemes() {
       fetchSchemes();
     } catch (error) {
       console.error('Delete error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     } finally {
       setDeleteLoading(false);
     }
@@ -304,12 +306,10 @@ export default function ActivityTypeSchemes() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all schemes"
                   />
                 </th>
@@ -329,11 +329,9 @@ export default function ActivityTypeSchemes() {
                       style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <input
-                        type="checkbox"
+                      <SettingsListCheckbox
                         checked={isSelected}
                         onChange={() => selection.toggleSelect(scheme.id)}
-                        style={{ cursor: 'pointer' }}
                         aria-label={`Select ${scheme.name}`}
                       />
                     </td>

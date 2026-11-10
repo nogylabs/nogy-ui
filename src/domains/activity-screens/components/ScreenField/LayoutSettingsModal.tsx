@@ -146,7 +146,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   width: '90%',
   maxWidth: 600,
@@ -225,7 +225,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: 6,
   fontSize: 14,
   outline: 'none',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const footerStyle: React.CSSProperties = {
@@ -240,7 +240,7 @@ const cancelButtonStyle: React.CSSProperties = {
   padding: '8px 16px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,

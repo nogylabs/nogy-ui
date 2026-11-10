@@ -19,6 +19,8 @@ import {
   settingsTableStyle as tableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 type ActivityFlowSchema = {
   id: string;
@@ -114,7 +116,7 @@ export default function ActivityFlowSchemes() {
       navigate(`/settings/activity-flow-schemes/${cloned.id}`);
     } catch (error) {
       console.error('Failed to clone flow schema:', error);
-      alert('Failed to clone flow schema');
+      showNotice({ variant: 'warning', message: 'Failed to clone flow schema' });
     }
   };
 
@@ -141,7 +143,7 @@ export default function ActivityFlowSchemes() {
       fetchSchemas();
     } catch (error: any) {
       console.error('Failed to delete flow schema:', error);
-      alert(error.message || 'Failed to delete flow schema');
+      showNotice({ variant: 'warning', message: error.message || 'Failed to delete flow schema' });
     } finally {
       setDeleteLoading(false);
     }
@@ -281,12 +283,10 @@ export default function ActivityFlowSchemes() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all flow schemes"
                   />
                 </th>
@@ -303,11 +303,9 @@ export default function ActivityFlowSchemes() {
                 return (
                 <tr key={schema.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
                   <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
+                    <SettingsListCheckbox
                       checked={isSelected}
                       onChange={() => selection.toggleSelect(schema.id)}
-                      style={{ cursor: 'pointer' }}
                       aria-label={`Select ${schema.name}`}
                     />
                   </td>

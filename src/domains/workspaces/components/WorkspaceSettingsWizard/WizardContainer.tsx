@@ -4,6 +4,7 @@ import ActivityTypesStep from './steps/ActivityTypesStep';
 import ActivityFlowsStep from './steps/ActivityFlowsStep';
 import FieldsStep from './steps/FieldsStep';
 import ScreensStep from './steps/ScreensStep';
+import { showNotice } from '../../../../shared/components/notice';
 
 const steps: WizardStep[] = [
   { id: 1, title: 'Activity Types', component: ActivityTypesStep },
@@ -117,7 +118,7 @@ export default function WizardContainer({ workspaceId, initialConfiguration, onC
           if (!response.ok) {
             const error = await response.json();
             console.error('Failed to save workspace configuration:', error);
-            alert('Failed to save workspace configuration. Please try again.');
+            showNotice({ variant: 'warning', message: 'Failed to save workspace configuration. Please try again.' });
             return;
           }
 
@@ -126,7 +127,7 @@ export default function WizardContainer({ workspaceId, initialConfiguration, onC
           onComplete();
         } catch (error) {
           console.error('Failed to save workspace configuration:', error);
-          alert('Failed to save workspace configuration. Please try again.');
+          showNotice({ variant: 'warning', message: 'Failed to save workspace configuration. Please try again.' });
         }
       };
       
@@ -232,7 +233,7 @@ const progressLineStyle: React.CSSProperties = {
 };
 
 const contentStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 8,
   padding: 24,

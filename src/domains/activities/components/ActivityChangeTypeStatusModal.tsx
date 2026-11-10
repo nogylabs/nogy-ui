@@ -73,7 +73,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: 'min(420px, 92vw)',
@@ -87,7 +87,7 @@ const cancelBtnStyle: React.CSSProperties = {
   padding: '8px 14px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   fontSize: 13,
   cursor: 'pointer',
 };

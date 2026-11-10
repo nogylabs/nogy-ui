@@ -17,6 +17,7 @@ import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import DraggableStatusChip from '../../../../shared/components/DraggableStatusChip';
 import { getToken } from '../../../../shared/lib/auth';
 import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
+import { showNotice } from '../../../../shared/components/notice';
 
 type BoardColumn = {
   id: string;
@@ -146,11 +147,11 @@ export default function ColumnConfigModal({
         onColumnUpdated();
       } else {
         const error = await response.json();
-        alert(error.error || 'Failed to update column');
+        showNotice({ variant: 'warning', message: error.error || 'Failed to update column' });
       }
     } catch (error) {
       console.error('Failed to update column:', error);
-      alert('Failed to update column');
+      showNotice({ variant: 'warning', message: 'Failed to update column' });
     } finally {
       setSaving(false);
     }
@@ -171,7 +172,7 @@ export default function ColumnConfigModal({
     >
       <div
         style={{
-          background: '#fff',
+          background: 'var(--ng-surface-panel, #fff)',
           borderRadius: 12,
           padding: 24,
           maxWidth: 560,
@@ -272,7 +273,7 @@ export default function ColumnConfigModal({
                   padding: '8px 12px',
                   borderRadius: 8,
                   border: '1px solid #2563EB',
-                  background: '#fff',
+                  background: 'var(--ng-surface-panel, #fff)',
                   boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
                   fontSize: 13,
                 }}

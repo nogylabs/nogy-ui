@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Edit, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import SMTPConfigModal from './SMTPConfigModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import { showNotice, showConfirm } from '../../../shared/components/notice';
 
 export type SmtpSettingsSnapshot = {
   smtpEnabled: boolean;
@@ -20,14 +21,14 @@ type Props = {
   onRefresh: () => void | Promise<void>;
 };
 
-const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
+const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: 'var(--ng-surface-panel, #fff)' };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 16, color: '#344054' };
 const smtpCardStyle: React.CSSProperties = { background: '#F9FAFB', padding: 16, borderRadius: 8, display: 'grid', gap: 12 };
 const smtpRowStyle: React.CSSProperties = { display: 'flex', gap: 12, fontSize: 14 };
 const smtpLabelStyle: React.CSSProperties = { fontWeight: 600, color: '#667085', minWidth: 120 };
 const badgeStyle: React.CSSProperties = { padding: '6px 12px', borderRadius: 6, fontSize: 13, fontWeight: 500, width: 'fit-content' };
 const emptyStateStyle: React.CSSProperties = { padding: 32, textAlign: 'center', color: '#667085', background: '#F9FAFB', borderRadius: 8, display: 'grid', gap: 16, justifyItems: 'center' };
-const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
+const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: 'var(--ng-primary, #111827)', color: 'var(--ng-primary-fg, #fff)', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
 const toggleRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 12 };
 
 function authHeaders(): HeadersInit {
@@ -56,7 +57,10 @@ export default function SmtpConfigurationCard({ settings, isReadOnly, onRefresh 
   const deliveryOn = Boolean(settings?.smtpEnabled);
 
   const handleDeleteSMTP = async () => {
-    if (!confirm('Are you sure you want to delete SMTP configuration?')) return;
+    {
+      const __ok = await showConfirm({ variant: 'danger', title: 'Please confirm', message: 'Are you sure you want to delete SMTP configuration?' });
+      if (!__ok) return;
+    }
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const response = await fetch(`${base}/api/system/settings/smtp`, {
@@ -65,13 +69,13 @@ export default function SmtpConfigurationCard({ settings, isReadOnly, onRefresh 
         credentials: 'include',
       });
       if (!response.ok) {
-        alert('Failed to delete SMTP configuration');
+        showNotice({ variant: 'warning', message: 'Failed to delete SMTP configuration' });
         return;
       }
       await onRefresh();
     } catch (e) {
       console.error(e);
-      alert('Network error');
+      showNotice({ variant: 'warning', message: 'Network error' });
     }
   };
 
@@ -88,13 +92,13 @@ export default function SmtpConfigurationCard({ settings, isReadOnly, onRefresh 
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        alert(typeof j?.message === 'string' ? j.message : 'Failed to update email delivery');
+        showNotice({ variant: 'warning', message: typeof j?.message === 'string' ? j.message : 'Failed to update email delivery' });
         return;
       }
       await onRefresh();
     } catch (e) {
       console.error(e);
-      alert('Network error');
+      showNotice({ variant: 'warning', message: 'Network error' });
     } finally {
       setToggling(false);
     }

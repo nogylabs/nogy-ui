@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Save, X, ChevronRight, Plus, Minus } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import LevelBasedHierarchyEditor, { LevelData } from '../../../shared/components/LevelBasedHierarchyEditor';
+import { showNotice, showConfirm } from '../../../shared/components/notice';
 
 // Helper to render Lucide icon dynamically
 const renderIcon = (iconName?: string, size = 18, color?: string) => {
@@ -73,12 +74,12 @@ export default function SchemeBuilderLevels() {
 
   const handleSave = async () => {
     if (!schemeName) {
-      alert('Scheme name is required');
+      showNotice({ variant: 'warning', message: 'Scheme name is required' });
       return;
     }
 
     if (levels.length === 0 || levels.every(l => l.types.length === 0)) {
-      alert('Please add at least one activity type to the scheme');
+      showNotice({ variant: 'warning', message: 'Please add at least one activity type to the scheme' });
       return;
     }
 
@@ -103,7 +104,7 @@ export default function SchemeBuilderLevels() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to save scheme');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to save scheme' });
         return;
       }
 
@@ -128,7 +129,7 @@ export default function SchemeBuilderLevels() {
       navigate('/settings/activity-schemes');
     } catch (error) {
       console.error('Save error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -163,16 +164,20 @@ export default function SchemeBuilderLevels() {
     setLevels(newLevels);
   };
 
-  const adjustMaxLevels = (delta: number) => {
+  const adjustMaxLevels = async (delta: number) => {
     const newMax = maxLevels + delta;
     if (newMax < 1 || newMax > 5) return;
     
     // If decreasing and there are types in levels >= newMax, warn
     const hasTypesInHigherLevels = levels.some(l => l.level >= newMax && l.types.length > 0);
     if (delta < 0 && hasTypesInHigherLevels) {
-      if (!confirm(`This will remove types from Level ${newMax} and above. Continue?`)) {
-        return;
-      }
+      const ok = await showConfirm({
+        variant: 'danger',
+        title: 'Remove higher levels?',
+        message: `This will remove types from Level ${newMax} and above. Continue?`,
+        confirmLabel: 'Continue',
+      });
+      if (!ok) return;
       // Remove types from levels >= newMax
       const filtered = levels.filter(l => l.level < newMax);
       setLevels(filtered);
@@ -310,7 +315,7 @@ export default function SchemeBuilderLevels() {
 
 // Styles
 const sectionStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 12,
   padding: 20,
@@ -362,7 +367,7 @@ const cancelBtnStyle: React.CSSProperties = {
   padding: '10px 16px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,
@@ -391,7 +396,7 @@ const levelBtnStyle: React.CSSProperties = {
   height: 32,
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
   transition: 'all 0.2s',
 };

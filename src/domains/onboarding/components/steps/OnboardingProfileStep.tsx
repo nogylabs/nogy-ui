@@ -60,7 +60,7 @@ export default function OnboardingProfileStep({ profile, onChange }: Props) {
               placeholder={placeholder}
               style={{
                 width: '100%',
-                background: '#fff',
+                background: 'var(--ng-surface-panel, #fff)',
                 border: '1px solid #E5E7EB',
                 borderRadius: 8,
                 padding: '10px 14px',

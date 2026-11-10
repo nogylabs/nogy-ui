@@ -37,7 +37,7 @@ const item: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 8,
   padding: '10px 12px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14
 };

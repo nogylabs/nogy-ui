@@ -62,7 +62,7 @@ const typesColumnStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 8,
   padding: 16,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   maxHeight: 600,
   overflowY: 'auto',
 };

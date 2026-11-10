@@ -67,7 +67,7 @@ export default function SprintReviewModal({
     padding: 16,
   };
   const panel: CSSProperties = {
-    background: '#fff',
+    background: 'var(--ng-surface-panel, #fff)',
     borderRadius: 10,
     width: phase === 'intro' || phase === 'done' ? 'min(560px, 96vw)' : 'min(960px, 96vw)',
     maxHeight: '90vh',

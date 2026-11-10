@@ -271,9 +271,10 @@ const controlStyle: React.CSSProperties = {
   width: '100%',
   minHeight: 38,
   padding: '8px 10px',
-  border: '1px solid #EAECF0',
+  border: '1px solid var(--ng-border, #EAECF0)',
   borderRadius: 8,
-  background: '#FFFFFF',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #111827)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -284,7 +285,7 @@ const controlStyle: React.CSSProperties = {
 const disabledControlStyle: React.CSSProperties = {
   opacity: 0.6,
   cursor: 'not-allowed',
-  background: '#F9FAFB',
+  background: 'var(--ng-hover, #F9FAFB)',
 };
 
 const singleValueWrapStyle: React.CSSProperties = {
@@ -309,11 +310,11 @@ const chipStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 6,
   borderRadius: 999,
-  border: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  border: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
   padding: '3px 8px',
   fontSize: 12,
-  color: '#344054',
+  color: 'var(--ng-fg, #344054)',
   whiteSpace: 'nowrap',
 };
 
@@ -328,13 +329,13 @@ const iconTileStyle: React.CSSProperties = {
   width: 22,
   height: 22,
   borderRadius: 8,
-  border: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  border: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  color: '#344054',
+  color: 'var(--ng-fg, #344054)',
 };
 
 const valueTextStyle: React.CSSProperties = {
@@ -369,9 +370,10 @@ const dropdownStyle: React.CSSProperties = {
   top: 'calc(100% + 4px)',
   left: 0,
   right: 0,
-  border: '1px solid #EAECF0',
+  border: '1px solid var(--ng-border, #EAECF0)',
   borderRadius: 8,
-  background: '#FFFFFF',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #111827)',
   boxShadow: '0 8px 20px rgba(16, 24, 40, 0.08)',
   zIndex: 20,
 };
@@ -379,10 +381,12 @@ const dropdownStyle: React.CSSProperties = {
 const searchStyle: React.CSSProperties = {
   width: '100%',
   border: 'none',
-  borderBottom: '1px solid #EAECF0',
+  borderBottom: '1px solid var(--ng-border, #EAECF0)',
   outline: 'none',
   fontSize: 13,
   padding: '10px 12px',
+  background: 'transparent',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const listStyle: React.CSSProperties = {
@@ -393,11 +397,13 @@ const listStyle: React.CSSProperties = {
 const sheetSearchStyle: React.CSSProperties = {
   width: 'calc(100% - 32px)',
   margin: 16,
-  border: '1px solid #D0D5DD',
+  border: '1px solid var(--ng-border, #D0D5DD)',
   borderRadius: 8,
   outline: 'none',
   fontSize: 16,
   padding: '12px 14px',
+  background: 'var(--ng-surface-panel, #fff)',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const sheetListStyle: React.CSSProperties = {
@@ -409,8 +415,9 @@ const itemStyle: React.CSSProperties = {
   width: '100%',
   textAlign: 'left',
   border: 'none',
-  borderBottom: '1px solid #F2F4F7',
-  background: '#FFFFFF',
+  borderBottom: '1px solid var(--ng-border, #F2F4F7)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #111827)',
   cursor: 'pointer',
   padding: '8px 12px',
   display: 'flex',
@@ -420,21 +427,21 @@ const itemStyle: React.CSSProperties = {
 
 const sheetItemStyle: React.CSSProperties = {
   minHeight: 52,
-  border: '1px solid #EAECF0',
+  border: '1px solid var(--ng-border, #EAECF0)',
   borderRadius: 8,
   marginBottom: 8,
 };
 
 const selectedItemStyle: React.CSSProperties = {
-  background: '#F9FAFB',
+  background: 'var(--ng-hover, #F9FAFB)',
 };
 
 const itemIconStyle: React.CSSProperties = {
   width: 28,
   height: 28,
   borderRadius: 8,
-  border: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  border: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',

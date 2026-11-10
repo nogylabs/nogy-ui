@@ -374,7 +374,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                             top: 'calc(100% + 6px)',
                             left: 0,
                             right: 0,
-                            background: '#fff',
+                            background: 'var(--ng-surface-panel, #fff)',
                             border: '1px solid #EAECF0',
                             borderRadius: 8,
                             boxShadow: '0 12px 24px rgba(16, 24, 40, 0.12)',
@@ -408,7 +408,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                                     textAlign: 'left',
                                     padding: '10px 12px',
                                     border: 'none',
-                                    background: '#fff',
+                                    background: 'var(--ng-surface-panel, #fff)',
                                     cursor: 'pointer',
                                   }}
                                 >
@@ -468,7 +468,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
 
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
 const mobileOverlayStyle: React.CSSProperties = { alignItems: 'stretch', justifyContent: 'stretch' };
-const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, width: '90%', maxWidth: 600, maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' };
+const modalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, width: '90%', maxWidth: 600, maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' };
 const mobileModalStyle: React.CSSProperties = { width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', borderRadius: 0 };
 const modalHeaderStyle: React.CSSProperties = { padding: '20px 24px', borderBottom: '1px solid #EAECF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
 const modalBodyStyle: React.CSSProperties = { padding: '24px', overflowY: 'auto', flex: 1 };
@@ -478,7 +478,7 @@ const fieldStyle: React.CSSProperties = { marginBottom: 16 };
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 6 };
 const inputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
 const textareaStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'vertical' };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const dividerStyle: React.CSSProperties = { height: 1, background: '#EAECF0', margin: '20px 0' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', fontSize: 14, cursor: 'pointer' };
+const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', fontSize: 14, cursor: 'pointer' };
 const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

@@ -9,7 +9,7 @@ function CardShell({ children }: { children: ReactNode }) {
     <div
       style={{
         border: '1px solid #EAECF0',
-        background: '#fff',
+        background: 'var(--ng-surface-panel, #fff)',
         borderRadius: 10,
         boxShadow: '0 1px 0 rgba(0,0,0,0.02)',
       }}

@@ -1006,7 +1006,7 @@ const searchToolbarMetaStyle: React.CSSProperties = {
 /** Chevron pager — same chrome as workspace `ActivitiesList` pagination buttons. */
 const searchPagerBtnStyle: React.CSSProperties = {
   padding: '6px 8px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   display: 'flex',
@@ -1039,7 +1039,7 @@ const splitRightStyle: React.CSSProperties = {
   borderLeft: '1px solid #EAECF0',
   minWidth: 0,
   overflow: 'auto',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const pagingRowStyle: React.CSSProperties = {
@@ -1055,7 +1055,7 @@ const pageSizeSelectStyle: React.CSSProperties = {
   borderRadius: 10,
   padding: '8px 10px',
   fontSize: 13,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
 };
 

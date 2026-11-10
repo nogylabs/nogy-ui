@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getToken } from '../../../shared/lib/auth';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
+import { showNotice } from '../../../shared/components/notice';
 
 type Props = {
   boardId: string;
@@ -15,7 +16,7 @@ export default function BoardShareModal({ boardId, boardName, users, onClose }: 
 
   const handleShare = async () => {
     if (!selectedUserId) {
-      alert('Please select a user');
+      showNotice({ variant: 'warning', message: 'Please select a user' });
       return;
     }
 
@@ -30,15 +31,15 @@ export default function BoardShareModal({ boardId, boardName, users, onClose }: 
       });
 
       if (response.ok) {
-        alert('Board shared successfully!');
+        showNotice({ variant: 'info', message: 'Board shared successfully!' });
         onClose();
       } else {
         const error = await response.json();
-        alert(error.error || 'Failed to share board');
+        showNotice({ variant: 'warning', message: error.error || 'Failed to share board' });
       }
     } catch (error) {
       console.error('Failed to share board:', error);
-      alert('Failed to share board');
+      showNotice({ variant: 'warning', message: 'Failed to share board' });
     } finally {
       setSharing(false);
     }
@@ -61,7 +62,7 @@ export default function BoardShareModal({ boardId, boardName, users, onClose }: 
       onClick={onClose}
     >
       <div
-        style={{ background: '#fff', borderRadius: 8, padding: 24, maxWidth: 500, width: '90%' }}
+        style={{ background: 'var(--ng-surface-panel, #fff)', borderRadius: 8, padding: 24, maxWidth: 500, width: '90%' }}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 style={{ marginTop: 0, fontSize: 20, fontWeight: 600, color: '#111827' }}>Share Board</h2>
@@ -97,7 +98,7 @@ export default function BoardShareModal({ boardId, boardName, users, onClose }: 
               padding: '8px 16px',
               border: '1px solid #EAECF0',
               borderRadius: 6,
-              background: '#fff',
+              background: 'var(--ng-surface-panel, #fff)',
               cursor: 'pointer',
             }}
           >

@@ -24,6 +24,7 @@ import {
 } from '../lib/wiki-tree-dnd';
 import { findWikiTreeNode } from '../utils/wiki-tree';
 import WikiTreeNodeRow from './WikiTreeNode';
+import { showNotice } from '../../../shared/components/notice';
 
 type Props = {
   nodes: WikiTreeNodeDto[];
@@ -128,7 +129,7 @@ export default function WikiTree({
       if (!validation.ok) {
         const message = wikiTreeDnDRejectMessage(validation.reason);
         if (onRejectMessage) onRejectMessage(message);
-        else alert(message);
+        else showNotice({ variant: 'warning', message: message });
         return;
       }
       plan = buildInsertBeforeMovePlan(nodes, draggedId, insertBeforeId);
@@ -142,7 +143,7 @@ export default function WikiTree({
       if (!validation.ok) {
         const message = wikiTreeDnDRejectMessage(validation.reason);
         if (onRejectMessage) onRejectMessage(message);
-        else alert(message);
+        else showNotice({ variant: 'warning', message: message });
         return;
       }
       plan = buildNestUnderMovePlan(nodes, draggedId, nestTargetId);

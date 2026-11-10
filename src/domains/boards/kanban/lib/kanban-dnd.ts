@@ -1,6 +1,7 @@
 import { DragStartEvent, DragEndEvent, DragOverEvent } from '@dnd-kit/core';
 import { getToken } from '../../../../shared/lib/auth';
 import { showToast } from '../../../../shared/components/toast';
+import { showNotice } from '../../../../shared/components/notice';
 
 type ActivityStatus = {
   id: string;
@@ -363,11 +364,11 @@ export function createDndHandlers(deps: {
       } else {
         let error: any = null;
         try { error = await response.json(); } catch {}
-        alert((error && error.error) || 'Failed to move activity');
+        showNotice({ variant: 'warning', message: (error && error.error) || 'Failed to move activity' });
       }
     } catch (error) {
       console.error('[KANBAN][DRAG] network error', error);
-      alert('Failed to move activity');
+      showNotice({ variant: 'warning', message: 'Failed to move activity' });
     }
   };
 

@@ -91,7 +91,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  backgroundColor: '#fff',
+  backgroundColor: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   width: '90%',
   maxWidth: 1000,
@@ -128,7 +128,7 @@ const closeButtonStyle: React.CSSProperties = {
 };
 
 const completionModalStyle: React.CSSProperties = {
-  backgroundColor: '#fff',
+  backgroundColor: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   width: 400,
   padding: 32,

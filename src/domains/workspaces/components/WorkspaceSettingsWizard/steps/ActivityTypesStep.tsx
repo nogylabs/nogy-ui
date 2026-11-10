@@ -189,7 +189,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: 6,
   fontSize: 14,
   outline: 'none',
-  background: '#fff'
+  background: 'var(--ng-surface-panel, #fff)'
 };
 
 const hierarchyStyle: React.CSSProperties = {
@@ -227,7 +227,7 @@ const typeTagStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 6,
   padding: '4px 8px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 4,
   fontSize: 12,

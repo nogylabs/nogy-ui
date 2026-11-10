@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
 import { pickDefaultActivityTypeId } from '../lib/pick-default-activity-type';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
+import { showNotice } from '../../../shared/components/notice';
 
 export type ActivityType = {
   id: string;
@@ -265,7 +266,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
 
   const handleSave = async () => {
     if (!selectedWorkspaceId || !selectedTypeId || !summary.trim()) {
-      alert('Please fill in all required fields');
+      showNotice({ variant: 'warning', message: 'Please fill in all required fields' });
       return;
     }
 
@@ -274,14 +275,14 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         const fieldKey = sf.field.key;
         
         if (fieldKey === 'SUMMARY' && !summary.trim()) {
-          alert('Summary is required');
+          showNotice({ variant: 'warning', message: 'Summary is required' });
           return;
         }
         
         if (!sf.field.isSystem) {
           const value = customFieldValues[sf.fieldId];
           if (!value || (typeof value === 'string' && !value.trim())) {
-            alert(`${sf.field.name} is required`);
+            showNotice({ variant: 'warning', message: `${sf.field.name} is required` });
             return;
           }
         }
@@ -418,7 +419,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       onClose();
     } catch (error: any) {
       console.error('Failed to create activity:', error);
-      alert(error.message);
+      showNotice({ variant: 'warning', message: error.message });
     } finally {
       setSaving(false);
     }

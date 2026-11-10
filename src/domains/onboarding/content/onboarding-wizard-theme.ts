@@ -1,7 +1,7 @@
-/** Example wizard palette (NG-608) — scoped to onboarding domain only. */
+/** Onboarding wizard palette — CTAs use primary; step accent keeps brand green (NG-756-PX8). */
 export const WIZARD_GREEN = '#16A34A';
 export const WIZARD_GREEN_LIGHT = '#DCFCE7';
-export const WIZARD_BLACK = '#0A0A0A';
+export const WIZARD_BLACK = 'var(--ng-primary, #0A0A0A)';
 
 export const wizardOverlayStyle: React.CSSProperties = {
   position: 'fixed',
@@ -30,7 +30,8 @@ export const wizardShellStyle: React.CSSProperties = {
 export const wizardLeftPanelStyle: React.CSSProperties = {
   width: 250,
   flexShrink: 0,
-  background: WIZARD_BLACK,
+  background: 'var(--ng-shell-sidebar, var(--ng-primary, #0A0A0A))',
+  color: 'var(--ng-shell-fg, #fff)',
   borderRadius: '20px 0 0 20px',
   display: 'flex',
   flexDirection: 'column',
@@ -43,11 +44,12 @@ export const wizardRightPanelStyle: React.CSSProperties = {
   minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   position: 'relative',
 };
 
 export const wizardPrimaryButtonStyle: React.CSSProperties = {
-  background: WIZARD_BLACK,
-  borderColor: WIZARD_BLACK,
+  background: 'var(--ng-primary, #111827)',
+  borderColor: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
 };

@@ -18,6 +18,8 @@ import {
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
 import WorkflowModal from '../components/WorkflowModal';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 type ActivityFlow = {
   id: string;
@@ -120,7 +122,7 @@ export default function ActivityFlows() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to create flow');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to create flow' });
         return;
       }
 
@@ -128,7 +130,7 @@ export default function ActivityFlows() {
       navigate(`/settings/activity-flows/${newFlow.id}`);
     } catch (error) {
       console.error('Create flow error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -151,7 +153,7 @@ export default function ActivityFlows() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to clone flow');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to clone flow' });
         return;
       }
 
@@ -159,13 +161,13 @@ export default function ActivityFlows() {
       navigate(`/settings/activity-flows/${cloned.id}`);
     } catch (error) {
       console.error('Clone flow error:', error);
-      alert('Failed to clone flow');
+      showNotice({ variant: 'warning', message: 'Failed to clone flow' });
     }
   };
 
   const handlePreviewPublished = async (flow: ActivityFlow) => {
     if (!flow.latestPublishedVersionNumber || flow.latestPublishedVersionNumber < 1) {
-      window.alert('Publish this workflow first to preview the published version.');
+      showNotice({ variant: 'warning', message: 'Publish this workflow first to preview the published version.' });
       return;
     }
     const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
@@ -180,7 +182,7 @@ export default function ActivityFlows() {
       );
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        window.alert(data?.message || 'Failed to load published workflow');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to load published workflow' });
         return;
       }
       const data = await response.json();
@@ -193,7 +195,7 @@ export default function ActivityFlows() {
       });
     } catch (e) {
       console.error(e);
-      window.alert('Failed to load workflow preview');
+      showNotice({ variant: 'warning', message: 'Failed to load workflow preview' });
     } finally {
       setPreviewLoadingId(null);
     }
@@ -247,7 +249,7 @@ export default function ActivityFlows() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to delete flow');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to delete flow' });
         return;
       }
 
@@ -257,7 +259,7 @@ export default function ActivityFlows() {
       fetchFlows();
     } catch (error) {
       console.error('Delete error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     } finally {
       setDeleteLoading(false);
     }
@@ -379,12 +381,10 @@ export default function ActivityFlows() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all flows"
                   />
                 </th>
@@ -403,11 +403,9 @@ export default function ActivityFlows() {
                 return (
                 <tr key={flow.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
                   <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
+                    <SettingsListCheckbox
                       checked={isSelected}
                       onChange={() => selection.toggleSelect(flow.id)}
-                      style={{ cursor: 'pointer' }}
                       aria-label={`Select ${flow.name}`}
                     />
                   </td>

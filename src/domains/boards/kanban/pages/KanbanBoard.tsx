@@ -43,6 +43,7 @@ import { intersectActivitiesByIds } from '../../shared/lib/intersectActivitiesBy
 import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 import { useBoardActivityToolbarActions } from '../../hooks/useBoardActivityToolbarActions';
+import { showNotice } from '../../../../shared/components/notice';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -565,7 +566,7 @@ function ShareModal({
 
   const handleShare = async () => {
     if (!selectedUserId) {
-      alert('Please select a user');
+      showNotice({ variant: 'warning', message: 'Please select a user' });
       return;
     }
 
@@ -580,15 +581,15 @@ function ShareModal({
       });
 
       if (response.ok) {
-        alert('Board shared successfully!');
+        showNotice({ variant: 'info', message: 'Board shared successfully!' });
         onClose();
       } else {
         const error = await response.json();
-        alert(error.error || 'Failed to share board');
+        showNotice({ variant: 'warning', message: error.error || 'Failed to share board' });
       }
     } catch (error) {
       console.error('Failed to share board:', error);
-      alert('Failed to share board');
+      showNotice({ variant: 'warning', message: 'Failed to share board' });
     } finally {
       setSharing(false);
     }
@@ -600,7 +601,7 @@ function ShareModal({
       onClick={onClose}
     >
       <div
-        style={{ background: '#fff', borderRadius: '8px', padding: '24px', maxWidth: '500px', width: '90%' }}
+        style={{ background: 'var(--ng-surface-panel, #fff)', borderRadius: '8px', padding: '24px', maxWidth: '500px', width: '90%' }}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 style={{ marginTop: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>Share Board</h2>
@@ -619,7 +620,7 @@ function ShareModal({
           </select>
         </div>
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', background: '#fff', border: '1px solid #EAECF0', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', color: '#344054' }}>Cancel</button>
+          <button onClick={onClose} style={{ padding: '8px 16px', background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', color: '#344054' }}>Cancel</button>
           <button
             onClick={handleShare}
             disabled={sharing || !selectedUserId}

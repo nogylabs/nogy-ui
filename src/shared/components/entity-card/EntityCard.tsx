@@ -168,9 +168,10 @@ export default function EntityCard({
 }
 
 const cardStyle: React.CSSProperties = {
-  border: '1px solid #EAECF0',
+  border: '1px solid var(--ng-border, #EAECF0)',
   borderRadius: 12,
-  background: '#FFFFFF',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #111827)',
   cursor: 'pointer',
   boxShadow: '0 1px 2px rgba(16, 24, 40, 0.06)',
   transition: 'all 0.15s ease',
@@ -183,15 +184,15 @@ const iconTileStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: '#F2F4F7',
-  color: '#344054',
+  background: 'var(--ng-hover, #F2F4F7)',
+  color: 'var(--ng-fg, #344054)',
   flexShrink: 0,
 };
 
 const titleStyle: React.CSSProperties = {
   fontSize: 16,
   fontWeight: 800,
-  color: '#111827',
+  color: 'var(--ng-fg, #111827)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -199,7 +200,7 @@ const titleStyle: React.CSSProperties = {
 
 const updatedStyle: React.CSSProperties = {
   fontSize: 12,
-  color: '#667085',
+  color: 'var(--ng-fg-muted, #667085)',
   marginTop: 2,
 };
 
@@ -208,7 +209,7 @@ const statsRowStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 14,
   marginTop: 12,
-  color: '#667085',
+  color: 'var(--ng-fg-muted, #667085)',
   fontSize: 13,
 };
 
@@ -219,8 +220,8 @@ const iconBtnStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   borderRadius: 8,
-  border: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  border: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
 };
 
 const menuStyle: React.CSSProperties = {
@@ -228,7 +229,7 @@ const menuStyle: React.CSSProperties = {
   top: 36,
   right: 0,
   minWidth: 180,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 10,
   boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)',

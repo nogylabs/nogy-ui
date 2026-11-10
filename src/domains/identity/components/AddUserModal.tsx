@@ -144,7 +144,7 @@ export default function AddUserModal({ isOpen, onClose, onCreated }: AddUserModa
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as any)}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' }}
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' }}
             >
               <option value="USER">User</option>
               <option value="ADMIN">Admin</option>
@@ -225,7 +225,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: '90%',
@@ -303,7 +303,7 @@ const cancelBtnStyle: React.CSSProperties = {
   padding: '10px 20px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,

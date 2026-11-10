@@ -31,7 +31,8 @@ const mainStyle: CSSProperties = {
   minWidth: 0,
   minHeight: 0,
   overflow: 'auto',
-  background: '#FFFFFF',
+  background: 'var(--ng-surface-canvas, var(--ng-shell-bg, #fff))',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const mobileMainStyle: CSSProperties = {
@@ -46,6 +47,6 @@ const toolbarStyle: CSSProperties = {
   position: 'sticky',
   top: 0,
   zIndex: 10,
-  borderBottom: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  borderBottom: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-panel, var(--ng-shell-header, #fff))',
 };

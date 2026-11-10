@@ -225,7 +225,7 @@ export default function GlobalSearchQuickFind() {
               left: anchor.left,
               width: anchor.width,
               zIndex: 1100,
-              background: '#fff',
+              background: 'var(--ng-surface-panel, #fff)',
               border: '1px solid #EAECF0',
               borderRadius: 8,
               boxShadow: '0 12px 24px rgba(16, 24, 40, 0.12)',
@@ -301,7 +301,7 @@ const searchWrapStyle: React.CSSProperties = {
   padding: '6px 12px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const searchInputStyle: React.CSSProperties = {

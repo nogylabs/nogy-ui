@@ -41,7 +41,7 @@ export default function BrandingSection({
                 border: '1px solid #EAECF0',
                 borderRadius: 8,
                 padding: 8,
-                background: '#fff',
+                background: 'var(--ng-surface-panel, #fff)',
               }}
             />
             <div style={{ flex: 1 }}>
@@ -102,6 +102,6 @@ export default function BrandingSection({
   );
 }
 
-const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' };
+const sectionStyle: React.CSSProperties = { marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: 'var(--ng-surface-panel, #fff)' };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 16, color: '#344054' };
-const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };
+const primaryBtnStyle: React.CSSProperties = { padding: '10px 20px', borderRadius: 8, background: 'var(--ng-primary, #111827)', color: 'var(--ng-primary-fg, #fff)', fontSize: 14, fontWeight: 500, border: 'none', cursor: 'pointer' };

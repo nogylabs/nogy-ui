@@ -25,6 +25,7 @@ import SettingsListControls from '../../../shared/components/settings/SettingsLi
 import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 
 const getWorkspaceIcon = (type: string) => {
   switch (type) {
@@ -463,12 +464,10 @@ export default function ManageWorkspaces() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all workspaces"
                   />
                 </th>
@@ -497,11 +496,9 @@ export default function ManageWorkspaces() {
                       style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <input
-                        type="checkbox"
+                      <SettingsListCheckbox
                         checked={isSelected}
                         onChange={() => selection.toggleSelect(workspace.id)}
-                        style={{ cursor: 'pointer' }}
                         aria-label={`Select ${workspace.name}`}
                       />
                     </td>

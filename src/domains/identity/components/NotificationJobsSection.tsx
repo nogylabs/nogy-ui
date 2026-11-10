@@ -14,6 +14,8 @@ import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
 import { SETTINGS_PAGE_SIZE_OPTIONS } from '../../../shared/components/settings/useClientTablePage';
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 import {
   settingsBadgeStyle,
   settingsCellStyle,
@@ -147,13 +149,13 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(typeof data?.error === 'string' ? data.error : 'Retry failed');
+        showNotice({ variant: 'warning', message: typeof data?.error === 'string' ? data.error : 'Retry failed' });
         return;
       }
       await fetchJobs(page, pageSize, statusTab);
     } catch (e) {
       console.error(e);
-      alert('Network error');
+      showNotice({ variant: 'warning', message: 'Network error' });
     } finally {
       setBusy(false);
     }
@@ -249,7 +251,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
         };
 
   return (
-    <div style={{ marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: '#fff' }}>
+    <div style={{ marginBottom: 32, padding: 20, border: '1px solid #EAECF0', borderRadius: 12, background: 'var(--ng-surface-panel, #fff)' }}>
       <ConfirmActionModal
         open={deleteJob !== null}
         title="Delete this delivery?"
@@ -383,13 +385,11 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
               <tr style={settingsHeaderRowStyle}>
                 <th style={{ ...settingsHeaderCellStyle, width: 44 }}>
                   {!isReadOnly ? (
-                    <input
-                      ref={selection.headerCheckboxRef}
-                      type="checkbox"
+                    <SettingsListCheckbox
                       checked={selection.allSelectableSelected}
+                      indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
                       disabled={busy || jobs.length === 0}
-                      onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                      style={{ cursor: 'pointer' }}
+                      onChange={(v) => selection.toggleSelectAll(v)}
                       aria-label="Select all jobs on this page"
                     />
                   ) : null}
@@ -415,13 +415,11 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
                   >
                     <td style={settingsCellStyle}>
                       {!isReadOnly ? (
-                        <input
-                          type="checkbox"
+                        <SettingsListCheckbox
                           checked={isSelected}
                           disabled={busy}
                           aria-label={`Select job ${j.domainEventType || j.id}`}
                           onChange={() => selection.toggleSelect(j.id)}
-                          style={{ cursor: 'pointer' }}
                         />
                       ) : null}
                     </td>

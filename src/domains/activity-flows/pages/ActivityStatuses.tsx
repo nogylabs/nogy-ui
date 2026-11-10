@@ -19,6 +19,8 @@ import {
   settingsTableStyle as tableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 type ActivityStatus = {
   id: string;
@@ -214,7 +216,7 @@ export default function ActivityStatuses() {
       });
 
       if (!response.ok) {
-        alert('Failed to check status usage');
+        showNotice({ variant: 'warning', message: 'Failed to check status usage' });
         return;
       }
 
@@ -222,7 +224,7 @@ export default function ActivityStatuses() {
       setDeleteModal({ status, flows: flows || [] });
     } catch (error) {
       console.error('Error checking status usage:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -243,7 +245,7 @@ export default function ActivityStatuses() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data?.message || 'Failed to delete status');
+        showNotice({ variant: 'warning', message: data?.message || 'Failed to delete status' });
         return;
       }
 
@@ -251,7 +253,7 @@ export default function ActivityStatuses() {
       fetchStatuses();
     } catch (error) {
       console.error('Delete error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -360,12 +362,10 @@ export default function ActivityStatuses() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all statuses"
                   />
                 </th>
@@ -382,11 +382,9 @@ export default function ActivityStatuses() {
                 return (
                 <tr key={status.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
                   <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
+                    <SettingsListCheckbox
                       checked={isSelected}
                       onChange={() => selection.toggleSelect(status.id)}
-                      style={{ cursor: 'pointer' }}
                       aria-label={`Select ${status.name}`}
                     />
                   </td>

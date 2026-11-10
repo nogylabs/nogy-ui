@@ -133,7 +133,7 @@ export default function WorkspaceCollapsedMenu({
             width: 260,
             maxHeight: 'calc(100vh - 140px)',
             overflowY: 'auto',
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             border: '1px solid #EAECF0',
             borderRadius: 8,
             boxShadow: '0 8px 24px rgba(16, 24, 40, 0.12)',

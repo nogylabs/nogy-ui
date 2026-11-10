@@ -171,6 +171,6 @@ const pillStyle: CSSProperties = {
 
 const pillOutline: CSSProperties = {
   ...pillStyle,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
 };

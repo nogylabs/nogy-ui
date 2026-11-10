@@ -44,7 +44,7 @@ export default function AccountSidebar({
   return (
     <aside
       style={mobile ? { background: 'transparent', padding: '8px 16px 4px' } : {
-        background: '#fff',
+        background: 'var(--ng-surface-panel, #fff)',
         border: '1px solid #EAECF0',
         borderRadius: 10,
         padding: 24,
@@ -80,7 +80,7 @@ export default function AccountSidebar({
                 height: mobile ? 32 : 40,
                 borderRadius: 999,
                 border: '1px solid #EAECF0',
-                background: '#fff',
+                background: 'var(--ng-surface-panel, #fff)',
                 cursor: 'pointer',
                 boxShadow: '0 4px 12px rgba(15, 23, 42, 0.1)',
                 display: 'flex',
