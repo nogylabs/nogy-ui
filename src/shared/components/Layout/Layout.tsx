@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, LayoutPanelLeft, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -511,7 +511,6 @@ export default function Layout() {
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
               <NavLink to="/home/filters" style={({ isActive }) => linkStyle(isActive)}><Filter size={16} /> Filters</NavLink>
               <NavLink to="/home/boards" style={({ isActive }) => linkStyle(isActive)}><PanelsTopLeft size={16} /> Boards</NavLink>
-              <NavLink to="/home/configure-layout" style={({ isActive }) => linkStyle(isActive)}><LayoutPanelLeft size={16} /> Configure layout</NavLink>
             </Section>
 
             <Section title="Workspaces">
@@ -622,7 +621,6 @@ export default function Layout() {
             <NavLink to="/home/favorites" style={({ isActive }) => iconOnlyStyle(isActive)}><Star size={20} /></NavLink>
             <NavLink to="/home/filters" style={({ isActive }) => iconOnlyStyle(isActive)}><Filter size={20} /></NavLink>
             <NavLink to="/home/boards" style={({ isActive }) => iconOnlyStyle(isActive)}><PanelsTopLeft size={20} /></NavLink>
-            <NavLink to="/home/configure-layout" style={({ isActive }) => iconOnlyStyle(isActive)} title="Configure layout"><LayoutPanelLeft size={20} /></NavLink>
             {effectiveSelected && (
               <>
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />

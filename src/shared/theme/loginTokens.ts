@@ -19,4 +19,5 @@ export const LOGIN_TOKENS = {
 
 export type AppearancePreset = 'LIGHT' | 'STANDARD' | 'CUSTOM';
 
-export type AppearanceMode = 'FOLLOW_ORG' | 'LIGHT' | 'DARK' | 'MATCH_DEVICE';
+/** FOLLOW_ORG = enterprise org shell; CUSTOM = personal layout.configure; LIGHT/DARK/MATCH_DEVICE retained for prefs. */
+export type AppearanceMode = 'FOLLOW_ORG' | 'CUSTOM' | 'LIGHT' | 'DARK' | 'MATCH_DEVICE';

@@ -50,7 +50,7 @@ async function fetchOrgAppearance(): Promise<OrgAppearance> {
 
 function resolvePersonalTone(mode: AppearanceMode | undefined): 'light' | 'dark' | 'follow' {
   const m = mode || 'FOLLOW_ORG';
-  if (m === 'FOLLOW_ORG') return 'follow';
+  if (m === 'FOLLOW_ORG' || m === 'CUSTOM') return 'follow';
   if (m === 'LIGHT') return 'light';
   if (m === 'DARK') return 'dark';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -65,7 +65,8 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     if (syncState === 'loading') return;
     let cancelled = false;
     const apply = async () => {
-      if (configure?.mode) {
+      // Personal shell only when Account Appearance is Custom (NG-756-PX11).
+      if (mode === 'CUSTOM' && configure?.mode) {
         applyConfigureLayoutShell(configure);
         return;
       }
@@ -93,7 +94,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
 
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onMq = () => {
-      if (configure?.mode) return;
+      if (mode === 'CUSTOM' && configure?.mode) return;
       if ((mode || 'FOLLOW_ORG') === 'MATCH_DEVICE') void apply();
     };
     mq.addEventListener?.('change', onMq);

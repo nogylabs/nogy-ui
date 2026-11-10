@@ -2,7 +2,7 @@ export type UiPreferencesV1 = {
   version: 1;
   appearance?: {
     version: 1;
-    mode: 'FOLLOW_ORG' | 'LIGHT' | 'DARK' | 'MATCH_DEVICE';
+    mode: 'FOLLOW_ORG' | 'CUSTOM' | 'LIGHT' | 'DARK' | 'MATCH_DEVICE';
   };
   layout?: {
     version: 1;

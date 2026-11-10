@@ -17,6 +17,7 @@ import WorkspaceMembershipTable from '../components/account/WorkspaceMembershipT
 import PersonalAccessTokensSection from '../components/account/PersonalAccessTokensSection';
 import type { AccountWorkspaceRow } from '../types/account-workspaces';
 import { usePreferences } from '../../../shared/lib/usePreferences';
+import { invalidateOrgAppearanceCache } from '../../../shared/theme/ThemeProvider';
 import type { AppearanceMode } from '../../../shared/theme/loginTokens';
 
 const LAYOUT_BREAKPOINT_PX = 1024;
@@ -689,37 +690,83 @@ function IdentityCard({
   );
 }
 
-const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
-  FOLLOW_ORG: 'Follow organisation',
-  LIGHT: 'Light',
-  DARK: 'Dark',
-  MATCH_DEVICE: 'Match device',
+type AccountAppearanceChoice = 'FOLLOW_ORG' | 'CUSTOM';
+
+const ACCOUNT_APPEARANCE_LABELS: Record<AccountAppearanceChoice, string> = {
+  FOLLOW_ORG: 'Follow enterprise',
+  CUSTOM: 'Custom',
 };
 
 function AppearancePreferenceCard({ readonly }: { readonly: boolean }) {
+  const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
   const mode = ((preferences as any)?.appearance?.mode as AppearanceMode | undefined) || 'FOLLOW_ORG';
+  const hasConfigure = Boolean((preferences as any)?.layout?.configure?.mode);
+
+  // One-shot legacy migrate: personal layout saved under FOLLOW_ORG → CUSTOM.
+  useEffect(() => {
+    const cfg = (preferences as any)?.layout?.configure?.mode;
+    const m = (preferences as any)?.appearance?.mode as AppearanceMode | undefined;
+    if (cfg && (!m || m === 'FOLLOW_ORG')) {
+      void setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only migrate
+  }, []);
+
+  const resolved: AccountAppearanceChoice = mode === 'CUSTOM' || hasConfigure ? 'CUSTOM' : 'FOLLOW_ORG';
+
+  const onSelect = async (next: AccountAppearanceChoice) => {
+    if (next === 'FOLLOW_ORG') {
+      await setNamespace(
+        'layout',
+        {
+          version: 1,
+          sidebarCollapsed: (preferences as any)?.layout?.sidebarCollapsed ?? false,
+        },
+        { source: 'user' },
+      );
+      await setNamespace('appearance', { version: 1, mode: 'FOLLOW_ORG' }, { source: 'user' });
+      invalidateOrgAppearanceCache();
+      return;
+    }
+    await setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
+  };
+
   return (
     <div style={identityCardStyle}>
       <div style={{ fontWeight: 700, color: '#111827', fontSize: 14 }}>Appearance</div>
-      <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>Personal theme preference</div>
+      <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>
+        Follow the organisation shell, or customise a personal layout
+      </div>
       {readonly ? (
-        <div style={{ marginTop: 18, fontWeight: 700, color: '#111827' }}>{APPEARANCE_LABELS[mode]}</div>
+        <div style={{ marginTop: 18, fontWeight: 700, color: '#111827' }}>
+          {ACCOUNT_APPEARANCE_LABELS[resolved]}
+        </div>
       ) : (
-        <select
-          value={mode}
-          onChange={(e) => {
-            const next = e.target.value as AppearanceMode;
-            void setNamespace('appearance', { version: 1, mode: next }, { source: 'user' });
-          }}
-          style={{ marginTop: 14, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid #D0D5DD', padding: '8px 10px' }}
-        >
-          {(Object.keys(APPEARANCE_LABELS) as AppearanceMode[]).map((k) => (
-            <option key={k} value={k}>
-              {APPEARANCE_LABELS[k]}
-            </option>
-          ))}
-        </select>
+        <>
+          <select
+            value={resolved}
+            onChange={(e) => {
+              void onSelect(e.target.value as AccountAppearanceChoice);
+            }}
+            style={{ marginTop: 14, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid #D0D5DD', padding: '8px 10px' }}
+            aria-label="Appearance"
+          >
+            {(Object.keys(ACCOUNT_APPEARANCE_LABELS) as AccountAppearanceChoice[]).map((k) => (
+              <option key={k} value={k}>
+                {ACCOUNT_APPEARANCE_LABELS[k]}
+              </option>
+            ))}
+          </select>
+          <div style={{ marginTop: 12 }}>
+            <ActionButton
+              text="Customize"
+              color="gray"
+              enabled={resolved === 'CUSTOM'}
+              onClick={() => navigate('/account/configure-layout')}
+            />
+          </div>
+        </>
       )}
     </div>
   );

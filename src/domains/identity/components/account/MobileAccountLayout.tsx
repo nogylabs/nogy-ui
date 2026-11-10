@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Clock3, Globe2, KeyRound, LockKeyhole, Palette, Trash2, X } from 'lucide-react';
 import AccountSidebar from './AccountSidebar';
 import AccountInformationDisclosure from './AccountInformationDisclosure';
@@ -8,6 +9,7 @@ import SettingsSection from './SettingsSection';
 import WorkspaceMembershipTable from './WorkspaceMembershipTable';
 import type { AccountWorkspaceRow } from '../../types/account-workspaces';
 import { usePreferences } from '../../../../shared/lib/usePreferences';
+import { invalidateOrgAppearanceCache } from '../../../../shared/theme/ThemeProvider';
 import type { AppearanceMode } from '../../../../shared/theme/loginTokens';
 
 type Props = {
@@ -34,18 +36,38 @@ type Props = {
   readonlyView?: boolean;
 };
 
-const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
-  FOLLOW_ORG: 'Follow organisation',
-  LIGHT: 'Light',
-  DARK: 'Dark',
-  MATCH_DEVICE: 'Match device',
+type AccountAppearanceChoice = 'FOLLOW_ORG' | 'CUSTOM';
+
+const ACCOUNT_APPEARANCE_LABELS: Record<AccountAppearanceChoice, string> = {
+  FOLLOW_ORG: 'Follow enterprise',
+  CUSTOM: 'Custom',
 };
 
 export default function MobileAccountLayout(props: Props) {
+  const navigate = useNavigate();
   const [tokensOpen, setTokensOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { preferences, setNamespace } = usePreferences();
   const mode = ((preferences as any)?.appearance?.mode as AppearanceMode | undefined) || 'FOLLOW_ORG';
+  const hasConfigure = Boolean((preferences as any)?.layout?.configure?.mode);
+  const resolved: AccountAppearanceChoice = mode === 'CUSTOM' || hasConfigure ? 'CUSTOM' : 'FOLLOW_ORG';
+
+  const selectAppearance = async (next: AccountAppearanceChoice) => {
+    if (next === 'FOLLOW_ORG') {
+      await setNamespace(
+        'layout',
+        {
+          version: 1,
+          sidebarCollapsed: (preferences as any)?.layout?.sidebarCollapsed ?? false,
+        },
+        { source: 'user' },
+      );
+      await setNamespace('appearance', { version: 1, mode: 'FOLLOW_ORG' }, { source: 'user' });
+      invalidateOrgAppearanceCache();
+      return;
+    }
+    await setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
+  };
 
   if (appearanceOpen && !props.readonlyView) {
     return (
@@ -61,17 +83,16 @@ export default function MobileAccountLayout(props: Props) {
         </header>
         <div style={{ padding: 16, display: 'grid', gap: 8 }}>
           <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--ng-fg-muted, #667085)' }}>
-            Personal theme preference (same options as desktop)
+            Follow the organisation shell, or customise a personal layout
           </p>
-          {(Object.keys(APPEARANCE_LABELS) as AppearanceMode[]).map((key) => {
-            const active = mode === key;
+          {(Object.keys(ACCOUNT_APPEARANCE_LABELS) as AccountAppearanceChoice[]).map((key) => {
+            const active = resolved === key;
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => {
-                  void setNamespace('appearance', { version: 1, mode: key }, { source: 'user' });
-                  setAppearanceOpen(false);
+                  void selectAppearance(key).then(() => setAppearanceOpen(false));
                 }}
                 style={{
                   ...choiceStyle,
@@ -80,10 +101,23 @@ export default function MobileAccountLayout(props: Props) {
                   fontWeight: active ? 700 : 500,
                 }}
               >
-                {APPEARANCE_LABELS[key]}
+                {ACCOUNT_APPEARANCE_LABELS[key]}
               </button>
             );
           })}
+          <button
+            type="button"
+            disabled={resolved !== 'CUSTOM'}
+            onClick={() => navigate('/account/configure-layout')}
+            style={{
+              ...choiceStyle,
+              marginTop: 8,
+              opacity: resolved === 'CUSTOM' ? 1 : 0.5,
+              cursor: resolved === 'CUSTOM' ? 'pointer' : 'not-allowed',
+            }}
+          >
+            Customize layout
+          </button>
         </div>
       </div>
     );
@@ -136,7 +170,7 @@ export default function MobileAccountLayout(props: Props) {
             <SettingsRow
               icon={<Palette size={20} />}
               label="Appearance"
-              value={APPEARANCE_LABELS[mode]}
+              value={ACCOUNT_APPEARANCE_LABELS[resolved]}
               onClick={props.readonlyView ? undefined : () => setAppearanceOpen(true)}
               disabled={props.readonlyView}
               hideChevron={props.readonlyView}

@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Check, LayoutPanelLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check } from 'lucide-react';
+import ActionButton from '../../../shared/components/ActionButton';
 import { usePreferences } from '../../../shared/lib/usePreferences';
 import {
   applyConfigureLayoutShell,
@@ -41,6 +43,7 @@ function toPalette(prefs: ConfigureLayoutShell): AppearanceShellPalette {
 }
 
 export default function ConfigureLayout() {
+  const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
   const [layoutPrefs, setLayoutPrefs] = useState<ConfigureLayoutShell>(() => readInitial(preferences));
 
@@ -48,6 +51,16 @@ export default function ConfigureLayout() {
     const cfg = (preferences as any)?.layout?.configure as ConfigureLayoutShell | undefined;
     if (cfg?.mode) setLayoutPrefs({ ...DEFAULT_CONFIGURE_LAYOUT, ...cfg });
   }, [preferences]);
+
+  // Visiting this page means personal Custom appearance (NG-756-PX11).
+  useEffect(() => {
+    const mode = (preferences as any)?.appearance?.mode;
+    if (mode !== 'CUSTOM') {
+      void setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
+    }
+    // Only on mount / when appearance flips away from CUSTOM.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const apply = (next: ConfigureLayoutShell) => {
     setLayoutPrefs(next);
@@ -61,6 +74,7 @@ export default function ConfigureLayout() {
       },
       { source: 'user' },
     );
+    void setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
   };
 
   const selectMode = (mode: AppearanceModeId) => {
@@ -74,15 +88,19 @@ export default function ConfigureLayout() {
   return (
     <div style={pageStyle}>
       <div style={innerStyle}>
-        <header style={{ marginBottom: 32 }}>
-          <div style={eyebrowStyle}>
-            <LayoutPanelLeft size={14} />
-            Personal settings
+        <header style={headerStyle}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={titleStyle}>Configure layout</h1>
+            <p style={subtitleStyle}>
+              Personal layout for your account. Changes apply immediately and save to your preferences.
+            </p>
           </div>
-          <h1 style={titleStyle}>Configure layout</h1>
-          <p style={subtitleStyle}>
-            Choose how NoGira looks for you. Changes are applied immediately and saved to your preferences.
-          </p>
+          <ActionButton
+            text="Back"
+            icon={ArrowLeft}
+            color="gray"
+            onClick={() => navigate('/account')}
+          />
         </header>
 
         <section>
@@ -126,16 +144,12 @@ const innerStyle: CSSProperties = {
   padding: '32px 24px 48px',
 };
 
-const eyebrowStyle: CSSProperties = {
+const headerStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  marginBottom: 12,
-  fontSize: 12,
-  fontWeight: 600,
-  letterSpacing: '0.14em',
-  textTransform: 'uppercase',
-  color: '#717182',
+  alignItems: 'flex-start',
+  justifyContent: 'space-between',
+  gap: 16,
+  marginBottom: 32,
 };
 
 const titleStyle: CSSProperties = {

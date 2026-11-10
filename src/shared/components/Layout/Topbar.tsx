@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket } from 'lucide-react';
+import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket, LayoutPanelLeft } from 'lucide-react';
 import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
@@ -213,7 +213,10 @@ export default function Topbar({
                   <ListChecks size={16} /> Onboarding tasks
                 </div>
               ) : null}
-              {onLaunchOnboarding || onOpenOnboardingTasks ? <div style={menuDivider} /> : null}
+              <div style={menuItem} onClick={() => handleProfileClick('/account/configure-layout')}>
+                <LayoutPanelLeft size={16} /> Configure layout
+              </div>
+              <div style={menuDivider} />
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out
               </div>
