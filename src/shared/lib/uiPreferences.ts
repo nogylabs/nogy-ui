@@ -31,6 +31,24 @@ export type UiPreferencesV1 = {
         }
       >
     >;
+    columns?: {
+      recentlyCompletedFilter?: 'all' | 'assigned' | 'reported';
+      order?: string[];
+      visibility?: Record<string, boolean>;
+      cardFieldKeys?: string[];
+      labels?: Partial<
+        Record<
+          'needsAttention' | 'readyToStart' | 'activeWork' | 'waiting' | 'recentlyCompleted',
+          string
+        >
+      >;
+      colors?: Partial<
+        Record<
+          'needsAttention' | 'readyToStart' | 'activeWork' | 'waiting' | 'recentlyCompleted',
+          string
+        >
+      >;
+    };
   };
   favorites?: {
     version: 1;

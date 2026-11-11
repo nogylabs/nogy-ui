@@ -1,4 +1,5 @@
-import ActionToggleButton from '../../../../../shared/components/ActionToggleButton';
+import { Hash, ListTodo } from 'lucide-react';
+import SegmentedTabs from '../../../../../shared/components/SegmentedTabs';
 import type { MetricsDisplayUnit } from '../../lib/scrum-metrics-unit';
 
 type Props = {
@@ -8,17 +9,15 @@ type Props = {
 
 export default function MetricsUnitSelector({ value, onChange }: Props) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} role="group" aria-label="Metrics display unit">
-      <ActionToggleButton
-        text="Activities"
-        selected={value === 'activities'}
-        onClick={() => onChange('activities')}
-      />
-      <ActionToggleButton
-        text="Story Points"
-        selected={value === 'storyPoints'}
-        onClick={() => onChange('storyPoints')}
-      />
-    </div>
+    <SegmentedTabs<MetricsDisplayUnit>
+      aria-label="Metrics display unit"
+      value={value}
+      onChange={onChange}
+      showCounts={false}
+      items={[
+        { value: 'activities', label: 'Activities', icon: ListTodo },
+        { value: 'storyPoints', label: 'Story Points', icon: Hash },
+      ]}
+    />
   );
 }

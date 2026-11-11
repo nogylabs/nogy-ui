@@ -1,0 +1,208 @@
+import { getToken } from '../../../shared/lib/auth';
+import { showToast } from '../../../shared/components/toast';
+import type { MyWorkColumnKey } from './myWorkColumns';
+import type { MyWorkColumnCard } from './myWorkColumns';
+import {
+  resolveEffectiveStatusKeys,
+  type QuadrantPrefs,
+  type StatusCatalogEntry,
+} from './myWorkQuadrants';
+
+export type ActivityValidStatus = {
+  id: string;
+  key: string;
+  name: string;
+  category: string;
+  color?: string;
+};
+
+export type MyWorkDropUiAction =
+  | { kind: 'noop' }
+  | { kind: 'auto'; statusId: string; statusKey: string }
+  | { kind: 'status-picker'; candidates: ActivityValidStatus[]; targetColumn: MyWorkColumnKey }
+  | { kind: 'waiting-modal'; optionalStatus: boolean }
+  | { kind: 'needs-attention-modal' }
+  | { kind: 'denied'; message: string };
+
+function apiBase() {
+  return (window as any)._env_?.REACT_APP_API_BASE_URL as string;
+}
+
+function authHeaders(extra?: Record<string, string>) {
+  const token = getToken();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+}
+
+export async function fetchValidTransitions(activityId: string): Promise<ActivityValidStatus[]> {
+  const res = await fetch(`${apiBase()}/api/activities/${activityId}/valid-transitions`, {
+    credentials: 'include',
+    headers: authHeaders(),
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { validStatuses?: ActivityValidStatus[] };
+  return Array.isArray(data.validStatuses) ? data.validStatuses : [];
+}
+
+export async function moveActivityToStatus(activityId: string, statusId: string): Promise<boolean> {
+  const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: authHeaders(),
+    body: JSON.stringify({ statusId }),
+  });
+  if (!res.ok) {
+    let message = 'Status change failed';
+    try {
+      const body = (await res.json()) as { error?: string; message?: string };
+      if (body?.error) message = body.error;
+      else if (body?.message) message = body.message;
+    } catch {
+      /* ignore */
+    }
+    showToast({ variant: 'red', message });
+    return false;
+  }
+  return true;
+}
+
+export async function patchActivity(activityId: string, body: Record<string, unknown>): Promise<boolean> {
+  const res = await fetch(`${apiBase()}/api/activities/${activityId}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    showToast({ variant: 'red', message: 'Update failed' });
+    return false;
+  }
+  return true;
+}
+
+function targetStatusKeys(
+  columnKey: MyWorkColumnKey,
+  quadrants: Record<string, QuadrantPrefs>,
+  catalog: StatusCatalogEntry[],
+): string[] {
+  if (columnKey === 'recentlyCompleted') {
+    return catalog.filter((s) => s.category === 'DONE').map((s) => s.key);
+  }
+  if (columnKey === 'waiting') {
+    const blocked = new Set(catalog.filter((s) => s.category === 'BLOCKED').map((s) => s.key));
+    return resolveEffectiveStatusKeys(quadrants.waiting, catalog).filter((k) => !blocked.has(k));
+  }
+  if (columnKey === 'needsAttention') {
+    const mapped = resolveEffectiveStatusKeys(quadrants.needsAttention, catalog);
+    const blocked = catalog.filter((s) => s.category === 'BLOCKED').map((s) => s.key);
+    return [...new Set([...mapped, ...blocked])];
+  }
+  if (columnKey === 'activeWork') return resolveEffectiveStatusKeys(quadrants.activeWork, catalog);
+  if (columnKey === 'readyToStart') return resolveEffectiveStatusKeys(quadrants.readyToStart, catalog);
+  return [];
+}
+
+export function transitionsForColumn(
+  valid: ActivityValidStatus[],
+  columnKey: MyWorkColumnKey,
+  quadrants: Record<string, QuadrantPrefs>,
+  catalog: StatusCatalogEntry[],
+): ActivityValidStatus[] {
+  const keys = new Set(targetStatusKeys(columnKey, quadrants, catalog).map((k) => k.toUpperCase()));
+  if (columnKey === 'recentlyCompleted') {
+    return valid.filter((s) => s.category === 'DONE');
+  }
+  if (keys.size === 0) return valid;
+  return valid.filter((s) => keys.has(s.key.toUpperCase()));
+}
+
+/** Drag-session preview: which columns accept this card and which statuses to show (NG-757-P8). */
+export function previewMyWorkColumnDrop(args: {
+  fromColumn: MyWorkColumnKey;
+  toColumn: MyWorkColumnKey;
+  valid: ActivityValidStatus[];
+  quadrants: Record<string, QuadrantPrefs>;
+  catalog: StatusCatalogEntry[];
+}): { canDrop: boolean; statuses: ActivityValidStatus[]; mode: 'noop' | 'modal' | 'status' } {
+  const { fromColumn, toColumn, valid, quadrants, catalog } = args;
+  if (fromColumn === toColumn) {
+    return { canDrop: false, statuses: [], mode: 'noop' };
+  }
+  if (toColumn === 'waiting') {
+    return {
+      canDrop: true,
+      statuses: transitionsForColumn(valid, 'waiting', quadrants, catalog),
+      mode: 'modal',
+    };
+  }
+  if (toColumn === 'needsAttention') {
+    return {
+      canDrop: true,
+      statuses: transitionsForColumn(valid, 'needsAttention', quadrants, catalog),
+      mode: 'modal',
+    };
+  }
+  const statuses = transitionsForColumn(valid, toColumn, quadrants, catalog);
+  return {
+    canDrop: statuses.length > 0,
+    statuses,
+    mode: 'status',
+  };
+}
+
+export function resolveMyWorkDropAction(args: {
+  fromColumn: MyWorkColumnKey;
+  toColumn: MyWorkColumnKey;
+  card: MyWorkColumnCard;
+  quadrants: Record<string, QuadrantPrefs>;
+  catalog: StatusCatalogEntry[];
+}): MyWorkDropUiAction {
+  const { fromColumn, toColumn, card } = args;
+  if (fromColumn === toColumn) return { kind: 'noop' };
+
+  if (toColumn === 'waiting') {
+    const optionalStatus = card.waitingReason === 'delegated' || fromColumn === 'waiting';
+    return { kind: 'waiting-modal', optionalStatus };
+  }
+
+  if (toColumn === 'needsAttention') {
+    return { kind: 'needs-attention-modal' };
+  }
+
+  if (fromColumn === 'recentlyCompleted' || toColumn === 'recentlyCompleted') {
+    return { kind: 'status-picker', candidates: [], targetColumn: toColumn };
+  }
+
+  const pair =
+    (fromColumn === 'readyToStart' && toColumn === 'activeWork') ||
+    (fromColumn === 'activeWork' && toColumn === 'readyToStart');
+  if (pair) {
+    return { kind: 'status-picker', candidates: [], targetColumn: toColumn };
+  }
+
+  return { kind: 'status-picker', candidates: [], targetColumn: toColumn };
+}
+
+export async function applyAutoOrPickerDrop(args: {
+  action: Extract<MyWorkDropUiAction, { kind: 'status-picker' }>;
+  card: MyWorkColumnCard;
+  quadrants: Record<string, QuadrantPrefs>;
+  catalog: StatusCatalogEntry[];
+}): Promise<MyWorkDropUiAction> {
+  const valid = await fetchValidTransitions(args.card.id);
+  const candidates = transitionsForColumn(valid, args.action.targetColumn, args.quadrants, args.catalog);
+  if (candidates.length === 0) {
+    return { kind: 'denied', message: 'No valid transition for this column' };
+  }
+  if (candidates.length === 1) {
+    return { kind: 'auto', statusId: candidates[0].id, statusKey: candidates[0].key };
+  }
+  return { kind: 'status-picker', candidates, targetColumn: args.action.targetColumn };
+}
+
+export async function executeAutoTransition(card: MyWorkColumnCard, statusId: string): Promise<boolean> {
+  return moveActivityToStatus(card.id, statusId);
+}

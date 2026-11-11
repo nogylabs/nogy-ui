@@ -20,7 +20,7 @@ export const MY_WORK_QUADRANT_IDS: MyWorkQuadrantId[] = [
 ];
 
 export const DEFAULT_MY_WORK_QUADRANTS: Record<MyWorkQuadrantId, QuadrantPrefs> = {
-  needsAttention: { statusKeys: ['BLOCKED', 'WAITING', 'ON_HOLD'] },
+  needsAttention: { statusKeys: ['BLOCKED', 'ON_HOLD'] },
   activeWork: { statusCategory: ['IN_PROGRESS'], statusKeys: ['IN_PROGRESS', 'REOPENED'] },
   readyToStart: { statusCategory: ['TODO'], statusKeys: ['TODO', 'OPEN'] },
   waiting: { statusKeys: ['WAITING', 'IN_REVIEW'] },

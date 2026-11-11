@@ -26,7 +26,7 @@ export default function ReviewActivityCard({ task, checked, onToggle }: Props) {
       <input type="checkbox" checked={checked} onChange={onToggle} style={{ marginTop: 4 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-          <span style={tagStyle}>{task.id}</span>
+          <span style={tagStyle}>{task.key}</span>
           <span style={tagStyle}>{task.storyPoints} pts</span>
           <span style={tagStyle}>{task.type}</span>
           {alreadyDone && <span style={{ ...tagStyle, color: '#027A48', borderColor: '#A6F4C5' }}>Done</span>}

@@ -15,6 +15,15 @@ import {
   isColumnExceeded,
   type RankDropIndicator,
 } from '../../kanban/lib/kanban-dnd';
+import {
+  KANBAN_DRAG_INVALID_BG,
+  KANBAN_DRAG_VALID_BG,
+  KANBAN_DRAG_VALID_BORDER,
+  KANBAN_DRAG_ZONE_BG,
+  KANBAN_DRAG_ZONE_BORDER,
+  KANBAN_DRAG_ZONE_OVER_BG,
+  KANBAN_DRAG_ZONE_OVER_BORDER,
+} from '../../../../shared/components/kanban';
 
 type ActivityStatus = {
   id: string;
@@ -166,11 +175,27 @@ function KanbanColumn({
     data: { type: 'column', columnId: column.id },
     disabled: Boolean(draggedActivity) && !canDrop,
   });
+  const columnStatuses = workspaceStatuses.filter((s) => column.statusMapping.includes(s.id));
+  const isDragging = Boolean(draggedActivity);
+  const isDragFromThisColumn = Boolean(
+    draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id),
+  );
+  const showDropTargets = isDragging && canDrop && !isDragFromThisColumn;
+  const showInvalidEmpty = isDragging && !canDrop && !isDragFromThisColumn;
+  const validBorder = showDropTargets || (isOver && canDrop);
+  const columnBg = showDropTargets
+    ? KANBAN_DRAG_VALID_BG
+    : showInvalidEmpty
+      ? KANBAN_DRAG_INVALID_BG
+      : background;
+  const zonesToShow = showDropTargets
+    ? columnStatuses.filter((status) =>
+        (validStatuses[draggedActivity!.id] || []).some((s) => s.id === status.id),
+      )
+    : [];
   const doneOnly =
-    column.statusMapping.length > 0 &&
-    workspaceStatuses
-      .filter((s) => column.statusMapping.includes(s.id))
-      .every((s) => (s.category || '').toUpperCase() === 'DONE');
+    columnStatuses.length > 0 &&
+    columnStatuses.every((s) => (s.category || '').toUpperCase() === 'DONE');
 
   return (
     <div
@@ -178,49 +203,114 @@ function KanbanColumn({
       style={{
         width: 280,
         minWidth: 280,
-        background,
+        background: columnBg,
         borderRadius: 8,
         display: 'flex',
         flexDirection: 'column',
-        opacity: isOver && canDrop ? 0.8 : 1,
+        opacity: showInvalidEmpty ? 0.55 : 1,
         borderTop: (() => {
           const c = resolveBoardColumnColor(column);
           return c ? `4px solid ${c}` : '1px solid #EAECF0';
         })(),
-        borderRight: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
-        borderBottom: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
-        borderLeft: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderRight: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
+        borderBottom: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
+        borderLeft: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
         boxSizing: 'border-box',
+        transition: 'background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease',
       }}
     >
       <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0' }}>
         <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{column.name}</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 12, color: '#667085' }}>{activities.length} items</p>
+        <p style={{ margin: '4px 0 0', fontSize: 12, color: '#667085' }}>
+          {showDropTargets
+            ? `${zonesToShow.length} status target${zonesToShow.length === 1 ? '' : 's'}`
+            : `${activities.length} items`}
+        </p>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
-        <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
-          {activities.length === 0 ? (
-            <p style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', padding: 16 }}>No activities</p>
+        {showDropTargets ? (
+          zonesToShow.length === 0 ? (
+            <p style={{ fontSize: 13, color: '#667085', textAlign: 'center', padding: 16 }}>
+              No mapped status for this transition
+            </p>
           ) : (
-            activities.map((activity) => (
-              <div key={activity.id} style={{ marginBottom: 8 }}>
-                <ActivityCard
-                  activity={activity}
-                  onClick={() => onActivityClick(activity.id)}
-                  isSelected={selectedActivityId === activity.id}
-                  doneColumnTint={doneOnly}
-                  showCheckbox={showCardCheckboxes}
-                  checked={isCardSelected?.(activity.id)}
-                  onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
-                  rankDropPosition={
-                    rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
-                  }
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 6 }}>
+              {zonesToShow.map((status) => (
+                <ScrumStatusZone
+                  key={status.id}
+                  zoneId={`${column.id}-${status.id}`}
+                  columnId={column.id}
+                  status={status}
                 />
-              </div>
-            ))
-          )}
-        </SortableContext>
+              ))}
+            </div>
+          )
+        ) : showInvalidEmpty ? (
+          <p style={{ fontSize: 13, color: '#98A2B3', textAlign: 'center', padding: 16 }}>Not available</p>
+        ) : (
+          <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+            {activities.length === 0 ? (
+              <p style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', padding: 16 }}>No activities</p>
+            ) : (
+              activities.map((activity) => (
+                <div key={activity.id} style={{ marginBottom: 8 }}>
+                  <ActivityCard
+                    activity={activity}
+                    onClick={() => onActivityClick(activity.id)}
+                    isSelected={selectedActivityId === activity.id}
+                    doneColumnTint={doneOnly}
+                    showCheckbox={showCardCheckboxes}
+                    checked={isCardSelected?.(activity.id)}
+                    onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
+                    rankDropPosition={
+                      rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
+                    }
+                  />
+                </div>
+              ))
+            )}
+          </SortableContext>
+        )}
       </div>
+    </div>
+  );
+}
+
+function ScrumStatusZone({
+  zoneId,
+  columnId,
+  status,
+}: {
+  zoneId: string;
+  columnId: string;
+  status: ActivityStatus;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: zoneId,
+    data: { type: 'zone', columnId, statusId: status.id },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        flex: 1,
+        minHeight: 72,
+        background: isOver ? KANBAN_DRAG_ZONE_OVER_BG : KANBAN_DRAG_ZONE_BG,
+        border: isOver ? KANBAN_DRAG_ZONE_OVER_BORDER : KANBAN_DRAG_ZONE_BORDER,
+        borderRadius: 6,
+        padding: 8,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        transition: 'all 0.15s',
+      }}
+    >
+      <div style={{ fontSize: 13, fontWeight: 600, color: isOver ? '#1D4ED8' : '#344054', textAlign: 'center' }}>
+        {status.name}
+      </div>
+      <div style={{ fontSize: 12, color: isOver ? '#2563EB' : '#9CA3AF' }}>Drop here</div>
     </div>
   );
 }

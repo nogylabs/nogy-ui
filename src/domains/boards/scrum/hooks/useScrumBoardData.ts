@@ -314,17 +314,34 @@ export function useScrumBoardData(
   );
 
   const createPlannedSprint = useCallback(
-    async (data: { name: string; goal: string; startDate: string; endDate: string }) => {
-      await createBoardSprint(boardId, {
+    async (
+      data: { name: string; goal: string; startDate: string; endDate: string },
+      activityIds?: string[],
+    ) => {
+      const created = await createBoardSprint(boardId, {
         name: data.name,
         goal: data.goal,
         startDate: data.startDate,
         endDate: data.endDate,
       });
+      if (activityIds?.length) {
+        const idSet = new Set(activityIds);
+        setBacklogPage((p) => ({
+          ...p,
+          items: p.items.filter((a) => !idSet.has(a.id)),
+          total: Math.max(0, p.total - activityIds.length),
+        }));
+        const added = await addActivitiesToSprint(created.id, activityIds);
+        setSprintPage((p) => ({
+          ...p,
+          items: dedupeAppend(p.items, added),
+          total: p.total + added.length,
+        }));
+      }
       await refreshMeta();
-      loadSprintFirst(focusSprintApi?.id);
+      loadSprintFirst(created.id);
     },
-    [boardId, refreshMeta, focusSprintApi?.id, loadSprintFirst],
+    [boardId, refreshMeta, loadSprintFirst],
   );
 
   const startSprint = useCallback(
