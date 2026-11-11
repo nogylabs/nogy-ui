@@ -81,9 +81,10 @@ export default function PriorityRemovalRemapModal({
                 options={selectorOptions.filter((o) => o.id !== row.id)}
                 disabled={saving || selectorOptions.length <= 1}
                 placeholder="Select replacement"
-                onChange={(nextId) =>
-                  setTargetsByRemoval((prev) => ({ ...prev, [row.id]: nextId }))
-                }
+                onChange={(nextId) => {
+                  if (!nextId) return;
+                  setTargetsByRemoval((prev) => ({ ...prev, [row.id]: nextId }));
+                }}
               />
             </div>
           ))}

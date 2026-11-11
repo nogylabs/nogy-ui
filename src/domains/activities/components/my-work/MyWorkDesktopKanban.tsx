@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import {
+  DndContext,
+  DragOverlay,
+  closestCorners,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
 import { AlertTriangle, Ban, CalendarClock, Filter, Settings2 } from 'lucide-react';
 
 import ActionButton from '../../../../shared/components/ActionButton';
@@ -22,6 +32,7 @@ import MyWorkCustomizeModal from './MyWorkCustomizeModal';
 import MyWorkStatusTransitionModal from './MyWorkStatusTransitionModal';
 import MyWorkMoveToWaitingModal from './MyWorkMoveToWaitingModal';
 import MyWorkNeedsAttentionModal from './MyWorkNeedsAttentionModal';
+import MyWorkLeaveNeedsAttentionModal from './MyWorkLeaveNeedsAttentionModal';
 import { buildMyWorkHeaderSearchUrl } from '../../lib/myWorkSearchUrl';
 import { mergeMyWorkUiConfig, parseColumnDroppableId, type MyWorkColumnCard, type MyWorkColumnKey } from '../../lib/myWorkColumns';
 import {
@@ -38,12 +49,14 @@ import {
   patchActivity,
   previewMyWorkColumnDrop,
   resolveMyWorkDropAction,
+  transitionsForColumn,
   type ActivityValidStatus,
   type MyWorkDropUiAction,
 } from '../../lib/myWorkDropResolver';
 import type { KanbanDragSessionChrome } from '../../../../shared/components/kanban';
 import type { WaitingModalResult } from './MyWorkMoveToWaitingModal';
 import type { NeedsAttentionModalResult } from './MyWorkNeedsAttentionModal';
+import type { LeaveNeedsAttentionModalResult } from './MyWorkLeaveNeedsAttentionModal';
 import { useMyWorkQuickFilterCounts } from '../../hooks/useMyWorkQuickFilterCounts';
 
 type StatusMeta = StatusCatalogEntry & { name: string };
@@ -56,6 +69,20 @@ type PendingDrop = {
 };
 
 type PriorityOptionRow = { id: string; key?: string; name: string; color?: string | null };
+
+/** Prefer My Work column droppables under the pointer (NG-757-P10) — default collision often keeps `over` on the source sortable. */
+const myWorkCollisionDetection: CollisionDetection = (args) => {
+  const isColumn = (id: string | number) => String(id).startsWith('my-work-col:');
+  const pointerHits = pointerWithin(args);
+  const pointerCols = pointerHits.filter((c) => isColumn(c.id));
+  if (pointerCols.length > 0) return pointerCols;
+  const rectHits = rectIntersection(args);
+  const rectCols = rectHits.filter((c) => isColumn(c.id));
+  if (rectCols.length > 0) return rectCols;
+  if (pointerHits.length > 0) return pointerHits;
+  if (rectHits.length > 0) return rectHits;
+  return closestCorners(args);
+};
 
 export default function MyWorkDesktopKanban() {
   const navigate = useNavigate();
@@ -87,13 +114,17 @@ export default function MyWorkDesktopKanban() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [activeDragCard, setActiveDragCard] = useState<MyWorkColumnCard | null>(null);
-  const [dragValidStatuses, setDragValidStatuses] = useState<ActivityValidStatus[]>([]);
+  /** null = transitions still loading (NG-757-P10); [] = loaded empty */
+  const [dragValidStatuses, setDragValidStatuses] = useState<ActivityValidStatus[] | null>(null);
   const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
   const [dropSaving, setDropSaving] = useState(false);
   const [waitingStatuses, setWaitingStatuses] = useState<ActivityValidStatus[]>([]);
   const [attentionStatuses, setAttentionStatuses] = useState<ActivityValidStatus[]>([]);
+  const [leaveStatuses, setLeaveStatuses] = useState<ActivityValidStatus[]>([]);
 
   const refreshers = useRef<Partial<Record<MyWorkColumnKey, () => void>>>({});
+  /** Last non-source column under pointer during drag — fallback when event.over is wrong/null (NG-757-P10). */
+  const hoverDropColumnRef = useRef<MyWorkColumnKey | null>(null);
   const registerRefresh = useCallback((columnKey: MyWorkColumnKey, refresh: () => void) => {
     refreshers.current[columnKey] = refresh;
   }, []);
@@ -177,16 +208,33 @@ export default function MyWorkDesktopKanban() {
   const onDragStart = (event: DragStartEvent) => {
     const data = event.active.data.current as { card?: MyWorkColumnCard } | undefined;
     if (!data?.card) return;
+    hoverDropColumnRef.current = null;
     setActiveDragCard(data.card);
-    setDragValidStatuses([]);
+    setDragValidStatuses(null);
     void fetchValidTransitions(data.card.id).then((valid) => {
       setDragValidStatuses(valid);
     });
   };
 
+  const onDragOver = (event: DragOverEvent) => {
+    const sourceColumn = (event.active.data.current as { card?: MyWorkColumnCard } | undefined)?.card?.columnKey;
+    const collisions = event.collisions ?? [];
+    for (const hit of collisions) {
+      const col = parseColumnDroppableId(String(hit.id));
+      if (col && col !== sourceColumn) {
+        hoverDropColumnRef.current = col;
+        return;
+      }
+    }
+    const overId = event.over?.id;
+    if (typeof overId !== 'string') return;
+    const col = parseColumnDroppableId(overId);
+    if (col) hoverDropColumnRef.current = col;
+  };
+
   const clearDragSession = () => {
     setActiveDragCard(null);
-    setDragValidStatuses([]);
+    setDragValidStatuses(null);
   };
 
   const dragSessionForColumn = useCallback(
@@ -202,7 +250,14 @@ export default function MyWorkDesktopKanban() {
       });
       const isSource = fromColumn === columnKey;
       let hintNote: string | undefined;
-      if (preview.mode === 'modal' && columnKey === 'waiting') {
+      if (
+        fromColumn === 'needsAttention' &&
+        !isSource &&
+        preview.canDrop &&
+        (columnKey === 'readyToStart' || columnKey === 'activeWork' || columnKey === 'waiting')
+      ) {
+        hintNote = 'Opens leave Needs Attention flow';
+      } else if (preview.mode === 'modal' && columnKey === 'waiting') {
         hintNote = 'Opens Waiting flow';
       } else if (preview.mode === 'modal' && columnKey === 'needsAttention') {
         hintNote = 'Opens Needs attention flow';
@@ -219,13 +274,21 @@ export default function MyWorkDesktopKanban() {
   );
 
   const onDragEnd = async (event: DragEndEvent) => {
-    clearDragSession();
-    const card = (event.active.data.current as { card?: MyWorkColumnCard } | undefined)?.card;
-    if (!card) return;
-
+    // Cards unmount while dragging (KanbanColumnShell hideCards) — sortable active data can lose `card`.
+    // Prefer event payload, fall back to session card captured on drag start (NG-757-P10).
+    const card =
+      (event.active.data.current as { card?: MyWorkColumnCard } | undefined)?.card ?? activeDragCard;
     const overId = event.over?.id;
-    if (typeof overId !== 'string') return;
-    const toColumn = parseColumnDroppableId(overId);
+    const hovered = hoverDropColumnRef.current;
+    hoverDropColumnRef.current = null;
+
+    let toColumn = typeof overId === 'string' ? parseColumnDroppableId(overId) : null;
+    // Prefer last hovered target column when over is missing, non-column, or stuck on source (P10).
+    if ((!toColumn || (card && toColumn === card.columnKey)) && hovered && (!card || hovered !== card.columnKey)) {
+      toColumn = hovered;
+    }
+    clearDragSession();
+    if (!card) return;
     if (!toColumn) return;
 
     const fromColumn = card.columnKey;
@@ -253,6 +316,18 @@ export default function MyWorkDesktopKanban() {
     if (action.kind === 'needs-attention-modal') {
       const valid = await fetchValidTransitions(card.id);
       setAttentionStatuses(valid);
+      setPendingDrop({ card, fromColumn, toColumn, action });
+      return;
+    }
+
+    if (action.kind === 'leave-needs-attention-modal') {
+      const valid = await fetchValidTransitions(card.id);
+      const candidates = transitionsForColumn(valid, action.targetColumn, uiConfig.quadrants, statusCatalog);
+      if (candidates.length === 0) {
+        showToast({ variant: 'red', message: 'No valid transition for this column' });
+        return;
+      }
+      setLeaveStatuses(candidates);
       setPendingDrop({ card, fromColumn, toColumn, action });
       return;
     }
@@ -336,6 +411,28 @@ export default function MyWorkDesktopKanban() {
       refreshAll();
     } catch {
       showToast({ variant: 'red', message: 'Could not update card' });
+    } finally {
+      setDropSaving(false);
+    }
+  };
+
+  const handleLeaveNeedsAttentionSave = async (result: LeaveNeedsAttentionModalResult) => {
+    if (!pendingDrop) return;
+    setDropSaving(true);
+    try {
+      const body: Record<string, unknown> = {
+        dueDate: result.dueDateIso,
+      };
+      if (result.clearPriority) body.priorityOptionId = null;
+      else if (result.priorityOptionId) body.priorityOptionId = result.priorityOptionId;
+      const okPatch = await patchActivity(pendingDrop.card.id, body);
+      if (!okPatch) throw new Error('patch failed');
+      const okMove = await moveActivityToStatus(pendingDrop.card.id, result.statusId);
+      if (!okMove) throw new Error('status failed');
+      closePending();
+      refreshAll();
+    } catch {
+      showToast({ variant: 'red', message: 'Could not leave Needs Attention' });
     } finally {
       setDropSaving(false);
     }
@@ -453,9 +550,14 @@ export default function MyWorkDesktopKanban() {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', paddingBottom: 8, display: 'flex', flexDirection: 'column' }}>
           <DndContext
             sensors={sensors}
+            collisionDetection={myWorkCollisionDetection}
             onDragStart={onDragStart}
+            onDragOver={onDragOver}
             onDragEnd={(e) => void onDragEnd(e)}
-            onDragCancel={clearDragSession}
+            onDragCancel={() => {
+              hoverDropColumnRef.current = null;
+              clearDragSession();
+            }}
           >
             <div
               style={{
@@ -558,6 +660,17 @@ export default function MyWorkDesktopKanban() {
           statusOptions={attentionStatuses}
           onClose={closePending}
           onSave={handleAttentionSave}
+          saving={dropSaving}
+        />
+      ) : null}
+
+      {pendingDrop?.action.kind === 'leave-needs-attention-modal' ? (
+        <MyWorkLeaveNeedsAttentionModal
+          card={pendingDrop.card}
+          targetColumn={pendingDrop.action.targetColumn}
+          statusOptions={leaveStatuses}
+          onClose={closePending}
+          onSave={handleLeaveNeedsAttentionSave}
           saving={dropSaving}
         />
       ) : null}

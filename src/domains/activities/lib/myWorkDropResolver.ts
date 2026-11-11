@@ -22,6 +22,8 @@ export type MyWorkDropUiAction =
   | { kind: 'status-picker'; candidates: ActivityValidStatus[]; targetColumn: MyWorkColumnKey }
   | { kind: 'waiting-modal'; optionalStatus: boolean }
   | { kind: 'needs-attention-modal' }
+  /** Leave Needs Attention → Ready / Active / Waiting: clear/change due+priority + pick status (NG-757-P11). */
+  | { kind: 'leave-needs-attention-modal'; targetColumn: MyWorkColumnKey }
   | { kind: 'denied'; message: string };
 
 function apiBase() {
@@ -119,11 +121,12 @@ export function transitionsForColumn(
   return valid.filter((s) => keys.has(s.key.toUpperCase()));
 }
 
-/** Drag-session preview: which columns accept this card and which statuses to show (NG-757-P8). */
+/** Drag-session preview: which columns accept this card and which statuses to show (NG-757-P8 / P10).
+ * Pass `valid: null` while transitions are still loading — status columns stay droppable (optimistic). */
 export function previewMyWorkColumnDrop(args: {
   fromColumn: MyWorkColumnKey;
   toColumn: MyWorkColumnKey;
-  valid: ActivityValidStatus[];
+  valid: ActivityValidStatus[] | null;
   quadrants: Record<string, QuadrantPrefs>;
   catalog: StatusCatalogEntry[];
 }): { canDrop: boolean; statuses: ActivityValidStatus[]; mode: 'noop' | 'modal' | 'status' } {
@@ -134,16 +137,20 @@ export function previewMyWorkColumnDrop(args: {
   if (toColumn === 'waiting') {
     return {
       canDrop: true,
-      statuses: transitionsForColumn(valid, 'waiting', quadrants, catalog),
+      statuses: valid ? transitionsForColumn(valid, 'waiting', quadrants, catalog) : [],
       mode: 'modal',
     };
   }
   if (toColumn === 'needsAttention') {
     return {
       canDrop: true,
-      statuses: transitionsForColumn(valid, 'needsAttention', quadrants, catalog),
+      statuses: valid ? transitionsForColumn(valid, 'needsAttention', quadrants, catalog) : [],
       mode: 'modal',
     };
+  }
+  // NG-757-P10: do not disable droppables before valid-transitions return (empty [] looked like "no drop").
+  if (valid === null) {
+    return { canDrop: true, statuses: [], mode: 'status' };
   }
   const statuses = transitionsForColumn(valid, toColumn, quadrants, catalog);
   return {
@@ -162,6 +169,14 @@ export function resolveMyWorkDropAction(args: {
 }): MyWorkDropUiAction {
   const { fromColumn, toColumn, card } = args;
   if (fromColumn === toColumn) return { kind: 'noop' };
+
+  // Leaving Needs Attention: always offer due/priority cleanup before destination status (NG-757-P11).
+  if (
+    fromColumn === 'needsAttention' &&
+    (toColumn === 'readyToStart' || toColumn === 'activeWork' || toColumn === 'waiting')
+  ) {
+    return { kind: 'leave-needs-attention-modal', targetColumn: toColumn };
+  }
 
   if (toColumn === 'waiting') {
     const optionalStatus = card.waitingReason === 'delegated' || fromColumn === 'waiting';

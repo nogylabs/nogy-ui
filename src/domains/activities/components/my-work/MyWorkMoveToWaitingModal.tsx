@@ -70,11 +70,19 @@ export default function MyWorkMoveToWaitingModal({
   }, [card.workspaceId]);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (!modalRef.current?.contains(e.target as Node)) onClose();
+    // Defer outside-click so the drop gesture that opened the modal does not close it (NG-757-P10).
+    let remove: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      const onDown = (e: MouseEvent) => {
+        if (!modalRef.current?.contains(e.target as Node)) onClose();
+      };
+      document.addEventListener('mousedown', onDown);
+      remove = () => document.removeEventListener('mousedown', onDown);
+    }, 150);
+    return () => {
+      window.clearTimeout(timer);
+      remove?.();
     };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
   }, [onClose]);
 
   return (
@@ -150,7 +158,7 @@ const overlayStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   padding: 18,
-  zIndex: 60,
+  zIndex: 1100,
 };
 
 const modalStyle: React.CSSProperties = {
