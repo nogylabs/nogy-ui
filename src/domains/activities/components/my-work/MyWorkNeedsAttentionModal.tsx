@@ -5,6 +5,10 @@ import PriorityOptionSelector, { type PriorityOption } from '../../../../shared/
 import StatusSelector from '../../../../shared/components/StatusSelector';
 import type { ActivityValidStatus } from '../../lib/myWorkDropResolver';
 import type { MyWorkColumnCard } from '../../lib/myWorkColumns';
+import {
+  fetchWorkspacePriorityOptions,
+  type MyWorkPriorityOptionRow,
+} from '../../lib/myWorkPriorityOptions';
 
 export type NeedsAttentionModalResult = {
   statusId?: string | null;
@@ -13,7 +17,7 @@ export type NeedsAttentionModalResult = {
   markBlocked?: boolean;
 };
 
-type PriorityCatalogRow = { id: string; key?: string; name: string; color?: string | null };
+type PriorityCatalogRow = MyWorkPriorityOptionRow;
 
 type Props = {
   card: MyWorkColumnCard;
@@ -60,14 +64,12 @@ export default function MyWorkNeedsAttentionModal({ card, statusOptions, onClose
 
   useEffect(() => {
     let cancelled = false;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string;
-    void fetch(`${base}/api/search/options`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { priorities?: PriorityCatalogRow[] } | null) => {
-        if (cancelled || !data?.priorities?.length) return;
-        setPriorityCatalog(data.priorities);
+    void fetchWorkspacePriorityOptions(card.workspaceId)
+      .then((options) => {
+        if (cancelled || !options.length) return;
+        setPriorityCatalog(options);
         const byKey = card.priorityKey
-          ? data.priorities.find((p) => (p.key || '').toUpperCase() === card.priorityKey!.toUpperCase())
+          ? options.find((p) => (p.key || '').toUpperCase() === card.priorityKey!.toUpperCase())
           : null;
         setPriorityOptionId(byKey?.id ?? null);
       })
@@ -75,7 +77,7 @@ export default function MyWorkNeedsAttentionModal({ card, statusOptions, onClose
     return () => {
       cancelled = true;
     };
-  }, [card.priorityKey]);
+  }, [card.workspaceId, card.priorityKey]);
 
   useEffect(() => {
     // Defer outside-click so the drop gesture that opened the modal does not close it (NG-757-P10).

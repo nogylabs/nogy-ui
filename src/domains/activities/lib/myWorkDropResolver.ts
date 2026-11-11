@@ -148,6 +148,17 @@ export function previewMyWorkColumnDrop(args: {
       mode: 'modal',
     };
   }
+  // Leaving Needs Attention always opens the leave modal (priority/due) even if status already fits Active/Ready.
+  if (
+    fromColumn === 'needsAttention' &&
+    (toColumn === 'readyToStart' || toColumn === 'activeWork')
+  ) {
+    return {
+      canDrop: true,
+      statuses: valid ? transitionsForColumn(valid, toColumn, quadrants, catalog) : [],
+      mode: 'modal',
+    };
+  }
   // NG-757-P10: do not disable droppables before valid-transitions return (empty [] looked like "no drop").
   if (valid === null) {
     return { canDrop: true, statuses: [], mode: 'status' };

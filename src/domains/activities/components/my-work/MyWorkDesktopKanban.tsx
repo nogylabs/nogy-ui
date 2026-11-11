@@ -322,11 +322,8 @@ export default function MyWorkDesktopKanban() {
 
     if (action.kind === 'leave-needs-attention-modal') {
       const valid = await fetchValidTransitions(card.id);
+      // May be empty when already In Progress → Active Work; modal still opens for due/priority (status optional).
       const candidates = transitionsForColumn(valid, action.targetColumn, uiConfig.quadrants, statusCatalog);
-      if (candidates.length === 0) {
-        showToast({ variant: 'red', message: 'No valid transition for this column' });
-        return;
-      }
       setLeaveStatuses(candidates);
       setPendingDrop({ card, fromColumn, toColumn, action });
       return;
@@ -427,8 +424,10 @@ export default function MyWorkDesktopKanban() {
       else if (result.priorityOptionId) body.priorityOptionId = result.priorityOptionId;
       const okPatch = await patchActivity(pendingDrop.card.id, body);
       if (!okPatch) throw new Error('patch failed');
-      const okMove = await moveActivityToStatus(pendingDrop.card.id, result.statusId);
-      if (!okMove) throw new Error('status failed');
+      if (result.statusId) {
+        const okMove = await moveActivityToStatus(pendingDrop.card.id, result.statusId);
+        if (!okMove) throw new Error('status failed');
+      }
       closePending();
       refreshAll();
     } catch {

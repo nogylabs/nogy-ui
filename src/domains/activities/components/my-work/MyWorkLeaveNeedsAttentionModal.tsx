@@ -6,15 +6,20 @@ import StatusLabel from '../../../../shared/components/StatusLabel';
 import type { ActivityValidStatus } from '../../lib/myWorkDropResolver';
 import type { MyWorkColumnCard } from '../../lib/myWorkColumns';
 import { MY_WORK_COLUMN_LABELS, type MyWorkColumnKey } from '../../lib/myWorkColumns';
+import {
+  fetchWorkspacePriorityOptions,
+  type MyWorkPriorityOptionRow,
+} from '../../lib/myWorkPriorityOptions';
 
 export type LeaveNeedsAttentionModalResult = {
   priorityOptionId: string | null;
   clearPriority: boolean;
   dueDateIso: string | null;
-  statusId: string;
+  /** Optional when current status already fits the destination column (e.g. In Progress → Active Work). */
+  statusId: string | null;
 };
 
-type PriorityCatalogRow = { id: string; key?: string; name: string; color?: string | null };
+type PriorityCatalogRow = MyWorkPriorityOptionRow;
 
 type Props = {
   card: MyWorkColumnCard;
@@ -56,14 +61,12 @@ export default function MyWorkLeaveNeedsAttentionModal({
 
   useEffect(() => {
     let cancelled = false;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string;
-    void fetch(`${base}/api/search/options`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { priorities?: PriorityCatalogRow[] } | null) => {
-        if (cancelled || !data?.priorities?.length) return;
-        setPriorityCatalog(data.priorities);
+    void fetchWorkspacePriorityOptions(card.workspaceId)
+      .then((options) => {
+        if (cancelled || !options.length) return;
+        setPriorityCatalog(options);
         const byKey = card.priorityKey
-          ? data.priorities.find((p) => (p.key || '').toUpperCase() === card.priorityKey!.toUpperCase())
+          ? options.find((p) => (p.key || '').toUpperCase() === card.priorityKey!.toUpperCase())
           : null;
         setPriorityOptionId(byKey?.id ?? null);
       })
@@ -71,7 +74,7 @@ export default function MyWorkLeaveNeedsAttentionModal({
     return () => {
       cancelled = true;
     };
-  }, [card.priorityKey]);
+  }, [card.workspaceId, card.priorityKey]);
 
   useEffect(() => {
     let remove: (() => void) | undefined;
@@ -88,7 +91,8 @@ export default function MyWorkLeaveNeedsAttentionModal({
     };
   }, [onClose]);
 
-  const canSave = Boolean(statusId) && statusOptions.length > 0;
+  // Status required only when valid transitions exist; otherwise keep current (already fits column).
+  const canSave = statusOptions.length === 0 || Boolean(statusId);
 
   return (
     <div style={overlayStyle} data-testid="my-work-leave-needs-attention-modal">
@@ -138,7 +142,10 @@ export default function MyWorkLeaveNeedsAttentionModal({
           <section>
             <div style={labelStyle}>Destination status</div>
             {statusOptions.length === 0 ? (
-              <div style={{ fontSize: 13, color: '#667085' }}>No valid transitions for this column.</div>
+              <div style={{ fontSize: 13, color: '#667085' }}>
+                Keep current status (<strong>{card.statusName}</strong>) — already valid for this column. Update due date
+                / priority above, then Save.
+              </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
                 {statusOptions.map((s) => (
@@ -172,7 +179,7 @@ export default function MyWorkLeaveNeedsAttentionModal({
                 priorityOptionId,
                 clearPriority: priorityOptionId === null,
                 dueDateIso: dueDate ? new Date(`${dueDate}T12:00:00.000Z`).toISOString() : null,
-                statusId,
+                statusId: statusOptions.length === 0 ? null : statusId || null,
               })
             }
           />
