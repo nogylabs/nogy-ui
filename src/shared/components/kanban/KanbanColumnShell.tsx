@@ -88,12 +88,13 @@ export default function KanbanColumnShell({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        minWidth: 0,
+        /* Fixed 280px — parity with workspace Kanban / Active Scrum (NG-757-P12). */
+        width: 280,
+        minWidth: 280,
+        flexShrink: 0,
         /* Bound height to parent flex row so body can scroll (NG-757-P7). */
         height: '100%',
         minHeight: 0,
-        flex: '1 1 220px',
-        maxWidth: 320,
         overflow: 'hidden',
         opacity: showInvalid ? 0.55 : 1,
         transition: 'opacity 0.15s ease',

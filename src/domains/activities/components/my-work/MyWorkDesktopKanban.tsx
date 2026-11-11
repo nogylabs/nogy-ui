@@ -561,7 +561,7 @@ export default function MyWorkDesktopKanban() {
             <div
               style={{
                 display: 'flex',
-                gap: 12,
+                gap: 16,
                 alignItems: 'stretch',
                 flex: 1,
                 minHeight: 0,
