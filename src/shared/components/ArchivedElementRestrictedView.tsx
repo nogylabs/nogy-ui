@@ -205,7 +205,7 @@ const primaryButtonStyle: React.CSSProperties = {
 
 const secondaryButtonStyle: React.CSSProperties = {
   ...primaryButtonStyle,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   border: '1px solid #D0D5DD',
 };

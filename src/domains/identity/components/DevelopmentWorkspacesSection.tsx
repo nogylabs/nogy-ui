@@ -12,7 +12,7 @@ const sectionStyle: React.CSSProperties = {
   padding: 20,
   border: '1px solid #EAECF0',
   borderRadius: 12,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const sectionTitleStyle: React.CSSProperties = {

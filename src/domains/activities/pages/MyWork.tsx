@@ -474,7 +474,7 @@ const modalOverlayStyle: React.CSSProperties = {
 
 const modalStyle: React.CSSProperties = {
   width: 'min(860px, 100%)',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   border: '1px solid #EAECF0',
   boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
@@ -495,7 +495,7 @@ const iconCloseStyle: React.CSSProperties = {
   height: 34,
   borderRadius: 10,
   border: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
   display: 'inline-flex',
   alignItems: 'center',
@@ -517,6 +517,6 @@ const modalListItemStyle: React.CSSProperties = {
   padding: 10,
   border: 'none',
   borderTop: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
 };

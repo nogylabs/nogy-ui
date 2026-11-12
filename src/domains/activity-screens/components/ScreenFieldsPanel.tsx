@@ -81,8 +81,8 @@ export default function ScreenFieldsPanel({
   );
 }
 
-const columnStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 16, background: '#fff' };
+const columnStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 16, background: 'var(--ng-surface-panel, #fff)' };
 const columnHeaderStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 12, color: '#111827' };
 const fieldListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 900, overflowY: 'auto' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

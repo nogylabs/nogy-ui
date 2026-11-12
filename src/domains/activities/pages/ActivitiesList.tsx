@@ -1424,6 +1424,6 @@ const splitRightStyle: React.CSSProperties = {
 const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0, padding: 24, borderBottom: '1px solid #EAECF0' };
 const tableWrapStyle: React.CSSProperties = { padding: 0, overflow: 'auto', minHeight: 0 };
 const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 16 };
-const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: '#fff', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
+const paginationBtnStyle: React.CSSProperties = { padding: '6px 8px', background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center' };
 const emptyStateStyle: React.CSSProperties = { textAlign: 'center', padding: 60, display: 'flex', flexDirection: 'column', alignItems: 'center' };
 const configureBtnStyle: React.CSSProperties = { padding: '10px 20px', background: '#111827', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 500, cursor: 'pointer' };

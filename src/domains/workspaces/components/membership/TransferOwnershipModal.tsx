@@ -134,7 +134,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   minWidth: 360,

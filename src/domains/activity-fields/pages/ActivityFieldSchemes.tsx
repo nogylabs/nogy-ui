@@ -18,6 +18,8 @@ import {
   settingsTableStyle as tableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
 import { showToast } from '../../../shared/components/toast';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { showNotice } from '../../../shared/components/notice';
 
 type FieldScheme = {
   id: string;
@@ -114,7 +116,7 @@ export default function ActivityFieldSchemes() {
       fetchSchemes();
     } catch (error: any) {
       console.error('Failed to delete scheme:', error);
-      alert(error.message);
+      showNotice({ variant: 'warning', message: error.message });
     } finally {
       setDeleteLoading(false);
     }
@@ -241,12 +243,10 @@ export default function ActivityFieldSchemes() {
             <thead>
               <tr style={headerRowStyle}>
                 <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all field schemes"
                   />
                 </th>
@@ -263,12 +263,10 @@ export default function ActivityFieldSchemes() {
                 return (
                 <tr key={scheme.id} style={{ ...rowStyle, background: isSelected ? '#EFF6FF' : undefined }}>
                   <td style={{ ...cellStyle, width: 40, padding: '10px 8px' }} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
+                    <SettingsListCheckbox
                       checked={isSelected}
                       disabled={!canSelect}
-                      onChange={() => canSelect && selection.toggleSelect(scheme.id)}
-                      style={{ cursor: canSelect ? 'pointer' : 'not-allowed' }}
+                      onChange={() => selection.toggleSelect(scheme.id)}
                       aria-label={`Select ${scheme.name}`}
                     />
                   </td>

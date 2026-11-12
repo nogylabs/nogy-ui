@@ -86,7 +86,7 @@ const chipStyle: CSSProperties = {
   padding: '6px 10px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const avatarFallback: CSSProperties = {

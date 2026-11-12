@@ -75,7 +75,7 @@ const overlay: CSSProperties = {
 };
 
 const panel: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 10,
   padding: 24,
   width: 'min(440px, 92vw)',

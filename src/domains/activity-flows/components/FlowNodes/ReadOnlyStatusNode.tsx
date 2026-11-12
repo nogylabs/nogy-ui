@@ -91,7 +91,7 @@ ReadOnlyStatusNode.displayName = 'ReadOnlyStatusNode';
 export default ReadOnlyStatusNode;
 
 const nodeContainerStyle: CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '2px solid #EAECF0',
   borderRadius: 8,
   minWidth: 200,

@@ -62,7 +62,16 @@ export function InstanceBrand({ size = 24 }: { size?: number }) {
   const { logo, applicationName, loading } = usePublicBrand();
   const name = loading ? '' : applicationName;
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0, color: '#111827' }}>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        minWidth: 0,
+        // NG-756-PX6 — inherit parent (sidebar shell-fg / mobile header-fg); never hardcode black
+        color: 'inherit',
+      }}
+    >
       {logo?.data ? (
         <img src={logo.data} alt="" style={{ width: size, height: size, objectFit: 'contain', borderRadius: 6, flexShrink: 0 }} />
       ) : (

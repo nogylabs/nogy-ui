@@ -41,7 +41,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: '90%',
@@ -93,7 +93,7 @@ export const settingsModalCancelBtnStyle: React.CSSProperties = {
   padding: '10px 20px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,
@@ -104,8 +104,8 @@ export const settingsModalSubmitBtnStyle: React.CSSProperties = {
   padding: '10px 20px',
   border: 'none',
   borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
   fontSize: 14,
   fontWeight: 500,
   cursor: 'pointer',

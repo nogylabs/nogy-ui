@@ -15,6 +15,6 @@ const hostStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   overflow: 'hidden',
 };

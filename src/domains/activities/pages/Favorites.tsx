@@ -367,7 +367,7 @@ export default function Favorites() {
 const headerStyle: React.CSSProperties = {
   padding: 20,
   borderBottom: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const searchInputStyle: React.CSSProperties = {
@@ -391,5 +391,5 @@ const emptyWrapStyle: React.CSSProperties = {
   color: '#667085',
   border: '1px dashed #D0D5DD',
   borderRadius: 12,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };

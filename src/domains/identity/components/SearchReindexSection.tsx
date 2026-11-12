@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Database } from 'lucide-react';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 
 type WorkspaceOption = {
   id: string;
@@ -152,17 +153,22 @@ export default function SearchReindexSection({ disabled, embedded = false }: Pro
             {!loadingList && !running && (
               <>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13 }}>
-                  <input
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={workspaces.length > 0 && selected.size === workspaces.length}
-                    onChange={toggleAll}
+                    indeterminate={selected.size > 0 && selected.size < workspaces.length}
+                    onChange={() => toggleAll()}
+                    aria-label="Select all workspaces"
                   />
                   Select all
                 </label>
                 <div style={listStyle}>
                   {workspaces.map((w) => (
                     <label key={w.id} style={rowStyle}>
-                      <input type="checkbox" checked={selected.has(w.id)} onChange={() => toggle(w.id)} />
+                      <SettingsListCheckbox
+                        checked={selected.has(w.id)}
+                        onChange={() => toggle(w.id)}
+                        aria-label={`Select ${w.name}`}
+                      />
                       <span style={{ fontWeight: 500 }}>{w.name}</span>
                       <span style={{ color: '#667085', fontSize: 12 }}>{w.slug}</span>
                     </label>
@@ -215,7 +221,7 @@ const sectionStyle: React.CSSProperties = {
   padding: 20,
   border: '1px solid #EAECF0',
   borderRadius: 12,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const sectionTitleStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 16, color: '#344054' };
@@ -225,8 +231,8 @@ const btnStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '8px 14px',
-  background: '#111827',
-  color: '#fff',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
   border: 'none',
   borderRadius: 8,
   fontSize: 14,
@@ -236,7 +242,7 @@ const btnStyle: React.CSSProperties = {
 
 const secondaryBtnStyle: React.CSSProperties = {
   padding: '8px 14px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   border: '1px solid #EAECF0',
   borderRadius: 8,
@@ -255,7 +261,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderRadius: 12,
   padding: 24,
   width: 'min(480px, 92vw)',
@@ -289,6 +295,6 @@ const barTrackStyle: React.CSSProperties = {
 
 const barFillStyle: React.CSSProperties = {
   height: '100%',
-  background: '#111827',
+  background: 'var(--ng-primary, #111827)',
   transition: 'width 0.2s ease',
 };

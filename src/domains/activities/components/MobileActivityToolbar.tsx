@@ -90,8 +90,9 @@ const toolbarStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   padding: 12,
-  borderBottom: '1px solid #EAECF0',
-  background: '#FFFFFF',
+  borderBottom: '1px solid var(--ng-border, #EAECF0)',
+  background: 'var(--ng-surface-chrome, var(--ng-shell-header, #fff))',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const searchRowStyle: CSSProperties = {
@@ -104,11 +105,13 @@ const searchRowStyle: CSSProperties = {
 const searchStyle: CSSProperties = {
   minWidth: 0,
   flex: 1,
-  border: '1px solid #D0D5DD',
+  border: '1px solid var(--ng-border, #D0D5DD)',
   borderRadius: 8,
   padding: '8px 10px',
   fontSize: 13,
   outline: 'none',
+  background: 'var(--ng-surface-panel, #fff)',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const filterButtonStyle: CSSProperties = {
@@ -119,10 +122,10 @@ const filterButtonStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  border: '1px solid #D0D5DD',
+  border: '1px solid var(--ng-border, #D0D5DD)',
   borderRadius: 8,
-  background: '#FFFFFF',
-  color: '#344054',
+  background: 'var(--ng-surface-panel, #fff)',
+  color: 'var(--ng-fg, #344054)',
   cursor: 'pointer',
 };
 

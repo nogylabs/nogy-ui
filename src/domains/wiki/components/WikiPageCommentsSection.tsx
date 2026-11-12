@@ -198,7 +198,7 @@ const commentBubbleStyle: React.CSSProperties = {
   padding: 12,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 const commentHeaderStyle: React.CSSProperties = {
   display: 'flex',
@@ -245,7 +245,7 @@ const primaryButtonStyle: React.CSSProperties = {
 };
 const secondaryButtonStyle: React.CSSProperties = {
   ...primaryButtonStyle,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #D0D5DD',
   color: '#344054',
 };
@@ -258,7 +258,7 @@ const loadMoreButtonStyle: React.CSSProperties = {
   padding: '8px 12px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   cursor: 'pointer',
   fontSize: 13,

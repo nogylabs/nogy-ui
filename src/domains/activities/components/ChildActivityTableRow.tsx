@@ -229,7 +229,7 @@ export default function ChildActivityTableRow({
           onRequestClose={() => setActiveMenu(null)}
           style={{
             position: 'relative',
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             border: '1px solid #EAECF0',
             borderRadius: 10,
             boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
@@ -245,7 +245,7 @@ export default function ChildActivityTableRow({
       >
         <div
           style={{
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             border: '1px solid #EAECF0',
             borderRadius: 10,
             boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
@@ -275,7 +275,7 @@ export default function ChildActivityTableRow({
       >
         <div
           style={{
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             border: '1px solid #EAECF0',
             borderRadius: 10,
             boxShadow: '0 10px 25px rgba(0,0,0,0.12)',

@@ -211,7 +211,7 @@ const rowStyle: React.CSSProperties = {
   padding: 12,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const rowMainStyle: React.CSSProperties = {
@@ -306,5 +306,5 @@ const previewFrameStyle: React.CSSProperties = {
   minHeight: 420,
   border: 'none',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };

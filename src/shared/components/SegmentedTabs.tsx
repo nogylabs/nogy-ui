@@ -109,7 +109,7 @@ const triggerStyle: CSSProperties = {
 };
 
 const triggerSelectedStyle: CSSProperties = {
-  background: '#ffffff',
+  background: 'var(--ng-surface-panel, #ffffff)',
   color: '#111827',
   boxShadow: '0 1px 2px rgba(16, 24, 40, 0.06)',
 };

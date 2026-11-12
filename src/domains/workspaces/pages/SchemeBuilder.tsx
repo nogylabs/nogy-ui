@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Save, X, ChevronRight } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import HierarchyEditor, { HierarchyNode } from '../../../shared/components/HierarchyEditor';
+import { showNotice } from '../../../shared/components/notice';
 
 // Helper to render Lucide icon dynamically
 const renderIcon = (iconName?: string, size = 18, color?: string) => {
@@ -79,12 +80,12 @@ export default function SchemeBuilder() {
 
   const handleSave = async () => {
     if (!schemeName) {
-      alert('Scheme name is required');
+      showNotice({ variant: 'warning', message: 'Scheme name is required' });
       return;
     }
 
     if (hierarchyNodes.length === 0) {
-      alert('Please add at least one activity type to the scheme');
+      showNotice({ variant: 'warning', message: 'Please add at least one activity type to the scheme' });
       return;
     }
 
@@ -107,7 +108,7 @@ export default function SchemeBuilder() {
       });
 
       if (!response.ok) {
-        alert('Failed to save scheme');
+        showNotice({ variant: 'warning', message: 'Failed to save scheme' });
         return;
       }
 
@@ -131,7 +132,7 @@ export default function SchemeBuilder() {
       navigate('/settings/activity-schemes');
     } catch (error) {
       console.error('Save error:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -250,7 +251,7 @@ export default function SchemeBuilder() {
 
 // Styles
 const sectionStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 12,
   padding: 20,
@@ -303,7 +304,7 @@ const cancelBtnStyle: React.CSSProperties = {
   padding: '10px 16px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   fontSize: 14,
   fontWeight: 500,
@@ -328,7 +329,7 @@ const tableContainerStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 12,
   overflow: 'hidden',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const tableStyle: React.CSSProperties = {

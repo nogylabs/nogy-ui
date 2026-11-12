@@ -3,6 +3,7 @@ import NotificationRecipientMatrixTable, {
   type NotificationRecipientMatrixRow,
 } from '../../../../shared/components/matrix/NotificationRecipientMatrixTable';
 import ActionButton from '../../../../shared/components/ActionButton';
+import { showConfirm } from '../../../../shared/components/notice';
 
 type Mode = 'DEFAULTS' | 'CUSTOM';
 
@@ -123,7 +124,10 @@ export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: P
 
   const reset = async () => {
     if (!base || readOnly) return;
-    if (!window.confirm('Reset this workspace to system default notification settings?')) return;
+    {
+      const __ok = await showConfirm({ variant: 'danger', title: 'Please confirm', message: 'Reset this workspace to system default notification settings?' });
+      if (!__ok) return;
+    }
     setSaving(true);
     setError('');
     try {

@@ -137,10 +137,10 @@ const actionsStyle: CSSProperties = {
 const clearButtonStyle: CSSProperties = {
   flex: 1,
   height: 44,
-  border: '1px solid #D0D5DD',
+  border: '1px solid var(--ng-border, #D0D5DD)',
   borderRadius: 8,
-  background: '#FFFFFF',
-  color: '#475467',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg-muted, #475467)',
   fontSize: 14,
   fontWeight: 600,
   cursor: 'pointer',

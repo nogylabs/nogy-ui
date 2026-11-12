@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Clock3, Globe2, KeyRound, LockKeyhole, Palette, Trash2, X } from 'lucide-react';
 import AccountSidebar from './AccountSidebar';
 import AccountInformationDisclosure from './AccountInformationDisclosure';
@@ -7,6 +8,9 @@ import SettingsRow from './SettingsRow';
 import SettingsSection from './SettingsSection';
 import WorkspaceMembershipTable from './WorkspaceMembershipTable';
 import type { AccountWorkspaceRow } from '../../types/account-workspaces';
+import { usePreferences } from '../../../../shared/lib/usePreferences';
+import { invalidateOrgAppearanceCache } from '../../../../shared/theme/ThemeProvider';
+import type { AppearanceMode } from '../../../../shared/theme/loginTokens';
 
 type Props = {
   fullName: string;
@@ -32,16 +36,100 @@ type Props = {
   readonlyView?: boolean;
 };
 
+type AccountAppearanceChoice = 'FOLLOW_ORG' | 'CUSTOM';
+
+const ACCOUNT_APPEARANCE_LABELS: Record<AccountAppearanceChoice, string> = {
+  FOLLOW_ORG: 'Follow enterprise',
+  CUSTOM: 'Custom',
+};
+
 export default function MobileAccountLayout(props: Props) {
+  const navigate = useNavigate();
   const [tokensOpen, setTokensOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { preferences, setNamespace } = usePreferences();
+  const mode = ((preferences as any)?.appearance?.mode as AppearanceMode | undefined) || 'FOLLOW_ORG';
+  const hasConfigure = Boolean((preferences as any)?.layout?.configure?.mode);
+  const resolved: AccountAppearanceChoice = mode === 'CUSTOM' || hasConfigure ? 'CUSTOM' : 'FOLLOW_ORG';
+
+  const selectAppearance = async (next: AccountAppearanceChoice) => {
+    if (next === 'FOLLOW_ORG') {
+      await setNamespace(
+        'layout',
+        {
+          version: 1,
+          sidebarCollapsed: (preferences as any)?.layout?.sidebarCollapsed ?? false,
+        },
+        { source: 'user' },
+      );
+      await setNamespace('appearance', { version: 1, mode: 'FOLLOW_ORG' }, { source: 'user' });
+      invalidateOrgAppearanceCache();
+      return;
+    }
+    await setNamespace('appearance', { version: 1, mode: 'CUSTOM' }, { source: 'user' });
+  };
+
+  if (appearanceOpen && !props.readonlyView) {
+    return (
+      <div style={{ minHeight: '100%', paddingBottom: 32, background: 'var(--ng-surface-canvas, #f6f7f9)', color: 'var(--ng-fg, #111827)' }}>
+        <header style={barStyle}>
+          <button type="button" aria-label="Back" onClick={() => setAppearanceOpen(false)} style={iconButtonStyle}>
+            <ChevronLeft size={22} />
+          </button>
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 700 }}>Appearance</div>
+          <button type="button" aria-label="Close" onClick={props.onClose} style={iconButtonStyle}>
+            <X size={20} />
+          </button>
+        </header>
+        <div style={{ padding: 16, display: 'grid', gap: 8 }}>
+          <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--ng-fg-muted, #667085)' }}>
+            Follow the organisation shell, or customise a personal layout
+          </p>
+          {(Object.keys(ACCOUNT_APPEARANCE_LABELS) as AccountAppearanceChoice[]).map((key) => {
+            const active = resolved === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  void selectAppearance(key).then(() => setAppearanceOpen(false));
+                }}
+                style={{
+                  ...choiceStyle,
+                  borderColor: active ? 'var(--ng-focus, #98a2b3)' : 'var(--ng-border, #EAECF0)',
+                  background: active ? 'var(--ng-selected, #F2F4F7)' : 'var(--ng-surface-panel, #fff)',
+                  fontWeight: active ? 700 : 500,
+                }}
+              >
+                {ACCOUNT_APPEARANCE_LABELS[key]}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={resolved !== 'CUSTOM'}
+            onClick={() => navigate('/account/configure-layout')}
+            style={{
+              ...choiceStyle,
+              marginTop: 8,
+              opacity: resolved === 'CUSTOM' ? 1 : 0.5,
+              cursor: resolved === 'CUSTOM' ? 'pointer' : 'not-allowed',
+            }}
+          >
+            Customize layout
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ minHeight: '100%', paddingBottom: 32 }}>
+    <div style={{ minHeight: '100%', paddingBottom: 32, background: 'var(--ng-surface-canvas, #f6f7f9)', color: 'var(--ng-fg, #111827)' }}>
       <header style={barStyle}>
         <button type="button" aria-label="Back" onClick={tokensOpen ? () => setTokensOpen(false) : props.onBack} style={iconButtonStyle}>
           <ChevronLeft size={22} />
         </button>
-        <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: '#101828' }}>
+        <div style={{ flex: 1, fontSize: 16, fontWeight: 700 }}>
           {tokensOpen ? 'Personal access tokens' : props.readonlyView ? 'User account' : 'Manage Account'}
         </div>
         <button type="button" aria-label="Close" onClick={props.onClose} style={iconButtonStyle}>
@@ -79,7 +167,14 @@ export default function MobileAccountLayout(props: Props) {
               hideChevron={props.readonlyView}
             />
             <SettingsRow icon={<Globe2 size={20} />} label="Language" value="English (US) · Coming soon" disabled hideChevron />
-            <SettingsRow icon={<Palette size={20} />} label="Theme" value="System · Coming soon" disabled hideChevron />
+            <SettingsRow
+              icon={<Palette size={20} />}
+              label="Appearance"
+              value={ACCOUNT_APPEARANCE_LABELS[resolved]}
+              onClick={props.readonlyView ? undefined : () => setAppearanceOpen(true)}
+              disabled={props.readonlyView}
+              hideChevron={props.readonlyView}
+            />
           </SettingsSection>
 
           {props.readonlyView ? null : (
@@ -126,8 +221,9 @@ const barStyle: CSSProperties = {
   gap: 8,
   minHeight: 56,
   padding: '4px 8px',
-  background: '#FFFFFF',
-  borderBottom: '1px solid #EAECF0',
+  background: 'var(--ng-shell-header, var(--ng-surface-chrome, #fff))',
+  borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+  color: 'var(--ng-shell-header-fg, var(--ng-fg, #101828))',
   position: 'sticky',
   top: 0,
   zIndex: 2,
@@ -139,9 +235,21 @@ const iconButtonStyle: CSSProperties = {
   border: 0,
   borderRadius: 8,
   background: 'transparent',
-  color: '#101828',
+  color: 'inherit',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
+  cursor: 'pointer',
+};
+
+const choiceStyle: CSSProperties = {
+  width: '100%',
+  minHeight: 48,
+  borderRadius: 10,
+  border: '1px solid',
+  padding: '12px 14px',
+  textAlign: 'left',
+  fontSize: 15,
+  color: 'var(--ng-fg, #111827)',
   cursor: 'pointer',
 };

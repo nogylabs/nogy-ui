@@ -38,9 +38,11 @@ const headerStyle: CSSProperties = {
   alignItems: 'center',
   gap: 4,
   padding: 'env(safe-area-inset-top) 8px 0',
-  borderBottom: '1px solid #EAECF0',
-  background: '#FFFFFF',
-  color: '#101828',
+  borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+  // Prefer surface-chrome so personal Dark header tracks theme; org Custom still sets --ng-shell-header first when FOLLOW_ORG
+  background: 'var(--ng-shell-header, var(--ng-surface-chrome, #fff))',
+  // NG-756-PX6 mobile: never fall back to content --ng-fg (can be inverted for dark page while header stays wash)
+  color: 'var(--ng-shell-header-fg, #667085)',
   zIndex: 20,
 };
 
@@ -50,7 +52,7 @@ const iconButtonStyle: CSSProperties = {
   border: 0,
   borderRadius: 8,
   background: 'transparent',
-  color: '#344054',
+  color: 'inherit',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -71,6 +73,7 @@ const titleStyle: CSSProperties = {
   whiteSpace: 'nowrap',
   fontSize: 15,
   fontWeight: 700,
+  color: 'inherit',
 };
 
 const actionStyle: CSSProperties = {

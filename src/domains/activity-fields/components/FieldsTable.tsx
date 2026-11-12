@@ -1,6 +1,7 @@
 import { Pencil, Settings, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import type { FieldDefinition } from './FieldFormModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 import {
   settingsCellStyle as cellStyle,
   settingsHeaderCellStyle as headerCellStyle,
@@ -11,8 +12,9 @@ import {
 } from '../../../shared/components/settings/settingsTableStyles';
 
 export interface FieldsTableSelection {
-  headerCheckboxRef: React.RefObject<HTMLInputElement | null>;
+  headerCheckboxRef?: React.RefObject<HTMLInputElement | null>;
   allSelectableSelected: boolean;
+  someSelectableSelected?: boolean;
   toggleSelectAll: (checked: boolean) => void;
   selectedIds: Set<string>;
   toggleSelect: (id: string) => void;
@@ -46,14 +48,12 @@ export default function FieldsTable({
         <thead>
           <tr style={headerRowStyle}>
             <th style={{ ...headerCellStyle, width: 40, padding: '10px 8px' }}>
-              <input
-                ref={selection.headerCheckboxRef}
-                type="checkbox"
-                checked={selection.allSelectableSelected}
-                onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                style={{ cursor: 'pointer' }}
-                aria-label="Select all fields"
-              />
+              <SettingsListCheckbox
+                    checked={selection.allSelectableSelected}
+                    indeterminate={Boolean(selection.someSelectableSelected) && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
+                    aria-label="Select all fields"
+                  />
             </th>
             <th style={headerCellStyle}>Name</th>
             <th style={headerCellStyle}>Key</th>
@@ -78,12 +78,10 @@ export default function FieldsTable({
                   style={{ ...cellStyle, width: 40, padding: '10px 8px' }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <input
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={isSelected}
                     disabled={!canSelect}
                     onChange={() => selection.toggleSelect(field.id)}
-                    style={{ cursor: canSelect ? 'pointer' : 'not-allowed' }}
                     aria-label={`Select ${field.name}`}
                   />
                 </td>

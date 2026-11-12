@@ -32,18 +32,18 @@ export default function SettingsRow({
         opacity: disabled ? 0.55 : 1,
       }}
     >
-      <span style={{ color: danger ? '#B42318' : '#667085', display: 'inline-flex' }}>{icon}</span>
+      <span style={{ color: danger ? '#B42318' : 'var(--ng-fg-muted, #667085)', display: 'inline-flex' }}>{icon}</span>
       <span style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-        <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: danger ? '#B42318' : '#101828' }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: danger ? '#B42318' : 'var(--ng-fg, #101828)' }}>
           {label}
         </span>
         {value ? (
-          <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: '#667085', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: 'var(--ng-fg-muted, #667085)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {value}
           </span>
         ) : null}
       </span>
-      {hideChevron || disabled ? null : <ChevronRight size={18} color="#98A2B3" />}
+      {hideChevron || disabled ? null : <ChevronRight size={18} color="var(--ng-focus, #98A2B3)" />}
     </button>
   );
 }
@@ -56,7 +56,7 @@ const rowStyle: CSSProperties = {
   gap: 12,
   padding: '10px 16px',
   border: 0,
-  borderBottom: '1px solid #F2F4F7',
-  background: '#FFFFFF',
-  color: '#101828',
+  borderBottom: '1px solid var(--ng-border, #F2F4F7)',
+  background: 'var(--ng-surface-panel, #FFFFFF)',
+  color: 'var(--ng-fg, #101828)',
 };

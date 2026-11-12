@@ -37,6 +37,7 @@ import {
   type BoardCardExtraFieldsV1,
 } from '../../shared/lib/board-card-extra-fields';
 import type { BoardDataSourceV1 } from '../../shared/lib/board-data-source';
+import { showNotice } from '../../../../shared/components/notice';
 
 type Board = {
   id: string;
@@ -176,7 +177,7 @@ function SortableColumnCard({
     border: '1px solid #EAECF0',
     borderRadius: 10,
     overflow: 'hidden',
-    background: '#fff',
+    background: 'var(--ng-surface-panel, #fff)',
     boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
   };
 
@@ -441,7 +442,7 @@ export default function BoardSettingsModal({
   const handleSave = async () => {
     const dsErr = validateBoardDataSourceForSubmit(dataSource);
     if (dsErr) {
-      alert(dsErr);
+      showNotice({ variant: 'warning', message: dsErr });
       return;
     }
     setSaving(true);
@@ -531,7 +532,7 @@ export default function BoardSettingsModal({
       onBoardUpdated();
     } catch (error) {
       console.error('Failed to update board settings:', error);
-      alert('Failed to update board settings');
+      showNotice({ variant: 'warning', message: 'Failed to update board settings' });
     } finally {
       setSaving(false);
     }
@@ -552,7 +553,7 @@ export default function BoardSettingsModal({
     >
       <div
         style={{
-          background: '#fff',
+          background: 'var(--ng-surface-panel, #fff)',
           borderRadius: 12,
           maxWidth: 'min(1100px, 98vw)',
           width: '96%',
@@ -704,7 +705,7 @@ export default function BoardSettingsModal({
                     padding: '8px 12px',
                     borderRadius: 8,
                     border: '1px solid #3B82F6',
-                    background: '#fff',
+                    background: 'var(--ng-surface-panel, #fff)',
                     boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
                     fontSize: 13,
                     fontWeight: 500,

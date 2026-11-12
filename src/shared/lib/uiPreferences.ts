@@ -1,8 +1,24 @@
 export type UiPreferencesV1 = {
   version: 1;
+  appearance?: {
+    version: 1;
+    mode: 'FOLLOW_ORG' | 'CUSTOM' | 'LIGHT' | 'DARK' | 'MATCH_DEVICE';
+  };
   layout?: {
     version: 1;
     sidebarCollapsed?: boolean;
+    /** Sample-aligned Configure layout shell (NG-756-PX3). */
+    configure?: {
+      mode: 'light' | 'standard' | 'custom';
+      sidebarBackground: string;
+      sidebarText: string;
+      accentColor: string;
+      accentText: string;
+      pageBackground: string;
+      density: 'comfortable' | 'compact';
+      primaryButton?: string;
+      primaryButtonText?: string;
+    };
   };
   myWork?: {
     version: 1;

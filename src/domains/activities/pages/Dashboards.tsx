@@ -124,7 +124,7 @@ const heroIconStyle: React.CSSProperties = {
 const dashedCardStyle: React.CSSProperties = {
   border: '2px dashed #D0D5DD',
   borderRadius: 12,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const dashedCardInnerStyle: React.CSSProperties = {

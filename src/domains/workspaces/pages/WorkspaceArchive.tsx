@@ -367,7 +367,7 @@ const tdStyle: React.CSSProperties = {
 const pagerBtnStyle: React.CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   padding: '8px 10px',
   cursor: 'pointer',
 };

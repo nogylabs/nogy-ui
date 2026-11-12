@@ -102,7 +102,7 @@ export default function KanbanToolbar({
   const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
 
   return (
-    <div style={{ background: '#fff', borderBottom: '1px solid #EAECF0', padding: '16px 24px' }}>
+    <div style={{ background: 'var(--ng-surface-panel, #fff)', borderBottom: '1px solid #EAECF0', padding: '16px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <button
@@ -145,7 +145,7 @@ export default function KanbanToolbar({
                 alignItems: 'center',
                 gap: '8px',
                 padding: '8px 12px',
-                background: '#fff',
+                background: 'var(--ng-surface-panel, #fff)',
                 border: '1px solid #EAECF0',
                 borderRadius: '6px',
                 cursor: 'pointer',
@@ -169,7 +169,7 @@ export default function KanbanToolbar({
                     top: '100%',
                     right: 0,
                     marginTop: '8px',
-                    background: '#fff',
+                    background: 'var(--ng-surface-panel, #fff)',
                     border: '1px solid #EAECF0',
                     borderRadius: '6px',
                     boxShadow: '0 4px 6px rgba(0,0,0,0.1)',

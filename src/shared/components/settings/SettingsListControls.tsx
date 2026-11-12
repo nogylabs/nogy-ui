@@ -202,7 +202,7 @@ const pageSizeSelectStyle: CSSProperties = {
   borderRadius: 10,
   padding: '8px 10px',
   fontSize: 13,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
 };
 
@@ -211,7 +211,7 @@ const pagerBtnStyle: CSSProperties = {
   height: 36,
   borderRadius: 10,
   border: '1px solid #D0D5DD',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',

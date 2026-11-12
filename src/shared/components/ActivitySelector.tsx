@@ -178,7 +178,7 @@ const controlStyle: React.CSSProperties = {
   padding: '8px 10px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   minHeight: 38,
 };
 const singleValueWrapStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 };
@@ -213,7 +213,7 @@ const dropdownStyle: React.CSSProperties = {
   top: 'calc(100% + 6px)',
   left: 0,
   right: 0,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 8,
   boxShadow: '0 12px 24px rgba(16, 24, 40, 0.12)',
@@ -239,7 +239,7 @@ const optionStyle: React.CSSProperties = {
   textAlign: 'left',
   padding: '10px 12px',
   border: 'none',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',

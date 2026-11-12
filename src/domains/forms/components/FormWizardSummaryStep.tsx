@@ -59,6 +59,6 @@ function ConfigValue({ label, value }: { label: string; value: string }) {
 
 const titleStyle: React.CSSProperties = { fontSize: 20, fontWeight: 600, margin: '0 0 16px', color: '#111827' };
 const bannerStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, color: '#fff', borderRadius: 12, padding: 16, marginBottom: 6 };
-const logoStyle: React.CSSProperties = { width: 48, height: 48, objectFit: 'contain', borderRadius: 8, background: '#fff' };
+const logoStyle: React.CSSProperties = { width: 48, height: 48, objectFit: 'contain', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)' };
 const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#344054', marginBottom: 0 };
 const valueStyle: React.CSSProperties = { marginTop: 10, padding: '10px 12px', borderRadius: 8, background: 'rgb(249, 250, 251)', color: 'rgb(152, 162, 179)', fontSize: 13, whiteSpace: 'pre-wrap' };

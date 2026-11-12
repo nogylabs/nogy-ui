@@ -33,6 +33,7 @@ import CreateChallengeModal from '../components/admin/CreateChallengeModal';
 import { authHeaders, getApiBase } from '../api/challenges.api';
 import { deleteChallenge } from '../lib/challenge-lifecycle.api';
 import { ChallengeStatusBadge } from '../lib/challenge-status-badge';
+import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 
 type ChallengeRow = {
   id: string;
@@ -262,12 +263,10 @@ export default function ChallengeAdminListPage() {
             <thead>
               <tr style={settingsHeaderRowStyle}>
                 <th style={{ ...settingsHeaderCellStyle, width: 40, padding: '10px 8px' }}>
-                  <input
-                    ref={selection.headerCheckboxRef}
-                    type="checkbox"
+                  <SettingsListCheckbox
                     checked={selection.allSelectableSelected}
-                    onChange={(e) => selection.toggleSelectAll(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
+                    indeterminate={selection.someSelectableSelected && !selection.allSelectableSelected}
+                    onChange={(v) => selection.toggleSelectAll(v)}
                     aria-label="Select all draft challenges"
                   />
                 </th>
@@ -289,12 +288,10 @@ export default function ChallengeAdminListPage() {
                       style={{ ...settingsCellStyle, width: 40, padding: '10px 8px' }}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <input
-                        type="checkbox"
+                      <SettingsListCheckbox
                         checked={isSelected}
                         disabled={!canDelete}
-                        onChange={() => canDelete && selection.toggleSelect(c.id)}
-                        style={{ cursor: canDelete ? 'pointer' : 'not-allowed' }}
+                        onChange={() => selection.toggleSelect(c.id)}
                         aria-label={`Select ${c.name}`}
                       />
                     </td>

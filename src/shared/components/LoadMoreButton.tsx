@@ -63,7 +63,7 @@ const buttonStyle: CSSProperties = {
   padding: '8px 12px',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   color: '#344054',
   cursor: 'pointer',
   fontSize: 13,

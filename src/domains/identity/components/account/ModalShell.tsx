@@ -33,7 +33,7 @@ export default function ModalShell({
         aria-modal="true"
         aria-labelledby="account-modal-title"
         style={{
-          background: '#fff',
+          background: 'var(--ng-surface-panel, #fff)',
           borderRadius: 12,
           width: 'min(480px, 92vw)',
           maxHeight: '90vh',

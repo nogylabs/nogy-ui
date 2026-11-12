@@ -101,7 +101,7 @@ const searchWrapStyle: React.CSSProperties = {
   padding: '6px 10px',
   border: '1px solid #EAECF0',
   borderRadius: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const searchInputStyle: React.CSSProperties = {

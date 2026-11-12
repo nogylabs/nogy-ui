@@ -7,6 +7,7 @@ import type { FieldDefinition, ScreenField, FieldConfiguration } from '../compon
 import AvailableFieldsPanel from '../components/AvailableFieldsPanel';
 import ScreenFieldsPanel from '../components/ScreenFieldsPanel';
 import FieldConfigurationModal from '../components/ScreenField/FieldConfigurationModal';
+import { showNotice } from '../../../shared/components/notice';
 
 export default function ScreenEditor() {
   const { id } = useParams<{ id: string }>();
@@ -197,7 +198,7 @@ export default function ScreenEditor() {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      alert('Please enter name');
+      showNotice({ variant: 'warning', message: 'Please enter name' });
       return;
     }
 
@@ -288,7 +289,7 @@ export default function ScreenEditor() {
       navigate('/settings/activity-screens');
     } catch (error: any) {
       console.error('Failed to save screen:', error);
-      alert(error.message || 'Failed to save screen');
+      showNotice({ variant: 'warning', message: error.message || 'Failed to save screen' });
     } finally {
       setSaving(false);
     }
@@ -311,7 +312,7 @@ export default function ScreenEditor() {
   const removeField = (fieldId: string) => {
     const field = screenFields.find(f => f.fieldId === fieldId);
     if (field?.isLocked) {
-      alert('Locked fields cannot be removed');
+      showNotice({ variant: 'warning', message: 'Locked fields cannot be removed' });
       return;
     }
 
@@ -518,11 +519,11 @@ const sectionStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns
 const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 };
 const labelStyle: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const columnsContainerStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 24, marginBottom: 32 };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, padding: 24, width: '90%', maxWidth: 600, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
+const modalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, padding: 24, width: '90%', maxWidth: 600, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 };
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085', display: 'flex', alignItems: 'center' };

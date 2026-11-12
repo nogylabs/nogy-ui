@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ModalShell from '../account/ModalShell';
+import { showNotice, showConfirm } from '../../../../shared/components/notice';
 
 type LogoUploadModalProps = {
   open: boolean;
@@ -31,11 +32,11 @@ export default function LogoUploadModal({
     if (!file) return;
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
-      alert('Invalid file type. Supported formats: PNG, JPG, SVG');
+      showNotice({ variant: 'warning', message: 'Invalid file type. Supported formats: PNG, JPG, SVG' });
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      alert('File size must be less than 2MB');
+      showNotice({ variant: 'warning', message: 'File size must be less than 2MB' });
       return;
     }
     setDraftFile(file);
@@ -58,7 +59,13 @@ export default function LogoUploadModal({
           color="gray"
           enabled={!busy}
           onClick={async () => {
-            if (!confirm('Remove the instance logo?')) return;
+            const ok = await showConfirm({
+              variant: 'danger',
+              title: 'Remove logo?',
+              message: 'Remove the instance logo from login and registration pages?',
+              confirmLabel: 'Remove logo',
+            });
+            if (!ok) return;
             setBusy(true);
             try {
               await onDelete();
@@ -102,7 +109,7 @@ export default function LogoUploadModal({
             padding: 12,
             border: '1px solid #EAECF0',
             borderRadius: 8,
-            background: '#fff',
+            background: 'var(--ng-surface-panel, #fff)',
             display: 'flex',
             justifyContent: 'center',
           }}

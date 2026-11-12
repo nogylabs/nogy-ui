@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import InstanceSettingsCard from '../components/InstanceSettingsCard';
+import AppearanceSettingsCard, { type AppearanceSnapshot } from '../components/AppearanceSettingsCard';
+import { invalidateOrgAppearanceCache } from '../../../shared/theme/ThemeProvider';
+import { applyOrgShellVars } from '../../../shared/theme/shellVars';
+import type { AppearancePreset } from '../../../shared/theme/loginTokens';
 import RegistrationLifecycleSettingsCard, {
   type GeneralToggleField,
 } from '../components/RegistrationLifecycleSettingsCard';
 import WorkspaceSettingsCard from '../components/WorkspaceSettingsCard';
 import { getCurrentUser } from '../../../shared/lib/auth';
+import { showNotice } from '../../../shared/components/notice';
 
 type InstanceSettings = {
   id: string;
@@ -32,6 +37,19 @@ export default function SystemSettings() {
   const [editingTimezone, setEditingTimezone] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logo, setLogo] = useState<string | null>(null);
+  const [appearance, setAppearance] = useState<AppearanceSnapshot>({
+    appearancePreset: 'LIGHT',
+    appearanceCustomSidebar: null,
+    appearanceCustomHeader: null,
+    appearanceCustomBackground: null,
+    appearanceCustomSidebarFg: null,
+    appearanceCustomSelected: null,
+    appearanceCustomSelectedFg: null,
+    appearanceCustomPrimary: null,
+    appearanceCustomPrimaryFg: null,
+    appearanceDensity: null,
+    updatedAt: null,
+  });
   const [selfRegistrationEnabled, setSelfRegistrationEnabled] = useState(false);
   const [expirationDays, setExpirationDays] = useState(30);
   const [userDevWorkspaceCreateEnabled, setUserDevWorkspaceCreateEnabled] = useState(true);
@@ -66,6 +84,52 @@ export default function SystemSettings() {
       setAllowUserArchiving(data?.allowUserArchiving ?? true);
       setAllowUserAnonymization(data?.allowUserAnonymization ?? true);
       setEnableOnboardingWizard(data?.enableOnboardingWizard ?? true);
+      try {
+        const appRes = await fetch(`${apiBase()}/api/system/settings/appearance`, { credentials: 'include' });
+        if (appRes.ok) {
+          const app = await appRes.json();
+          const snap: AppearanceSnapshot = {
+            appearancePreset: (app.appearancePreset || 'LIGHT') as AppearancePreset,
+            appearanceCustomSidebar: app.appearanceCustomSidebar || null,
+            appearanceCustomHeader: app.appearanceCustomHeader || null,
+            appearanceCustomBackground: app.appearanceCustomBackground || null,
+            appearanceCustomSidebarFg: app.appearanceCustomSidebarFg || null,
+            appearanceCustomSelected: app.appearanceCustomSelected || null,
+            appearanceCustomSelectedFg: app.appearanceCustomSelectedFg || null,
+            appearanceCustomPrimary: app.appearanceCustomPrimary || null,
+            appearanceCustomPrimaryFg: app.appearanceCustomPrimaryFg || null,
+            appearanceDensity:
+              app.appearanceDensity === 'compact'
+                ? 'compact'
+                : app.appearanceDensity === 'comfortable'
+                  ? 'comfortable'
+                  : null,
+            updatedAt: app.updatedAt || null,
+          };
+          setAppearance(snap);
+          applyOrgShellVars(
+            snap.appearancePreset,
+            snap.appearanceCustomSidebar
+              ? {
+                  sidebar: snap.appearanceCustomSidebar,
+                  header: snap.appearanceCustomHeader || '#ffffff',
+                  background: snap.appearanceCustomBackground || '#ffffff',
+                  sidebarFg: snap.appearanceCustomSidebarFg || undefined,
+                  selected: snap.appearanceCustomSelected || undefined,
+                  selectedFg: snap.appearanceCustomSelectedFg || undefined,
+                  primary: snap.appearanceCustomPrimary || undefined,
+                  primaryFg: snap.appearanceCustomPrimaryFg || undefined,
+                }
+              : null,
+          );
+          document.documentElement.setAttribute(
+            'data-layout-density',
+            snap.appearanceDensity === 'compact' ? 'compact' : 'comfortable',
+          );
+        }
+      } catch {
+        /* appearance optional on older cores */
+      }
     } catch (error) {
       console.error('Failed to fetch settings:', error);
     } finally {
@@ -76,7 +140,7 @@ export default function SystemSettings() {
   const handleSaveAppName = async () => {
     const name = applicationName.trim();
     if (!name) {
-      alert('Application name is required');
+      showNotice({ variant: 'warning', message: 'Application name is required' });
       return;
     }
     try {
@@ -87,7 +151,7 @@ export default function SystemSettings() {
         body: JSON.stringify({ applicationName: name }),
       });
       if (!response.ok) {
-        alert('Failed to update application name');
+        showNotice({ variant: 'warning', message: 'Failed to update application name' });
         return;
       }
       setApplicationName(name);
@@ -95,7 +159,7 @@ export default function SystemSettings() {
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update application name:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -108,14 +172,14 @@ export default function SystemSettings() {
         body: JSON.stringify({ passwordTokenTTLHours: tokenTTL }),
       });
       if (!response.ok) {
-        alert('Failed to update token duration');
+        showNotice({ variant: 'warning', message: 'Failed to update token duration' });
         return;
       }
       setEditingTokenTTL(false);
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update token duration:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -128,25 +192,25 @@ export default function SystemSettings() {
         body: JSON.stringify({ defaultTimezone }),
       });
       if (!response.ok) {
-        alert('Failed to update default timezone');
+        showNotice({ variant: 'warning', message: 'Failed to update default timezone' });
         return;
       }
       setEditingTimezone(false);
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update default timezone:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
   const uploadLogoFile = async (file: File) => {
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
-      alert('Invalid file type. Supported formats: PNG, JPG, SVG');
+      showNotice({ variant: 'warning', message: 'Invalid file type. Supported formats: PNG, JPG, SVG' });
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      alert('File size must be less than 2MB');
+      showNotice({ variant: 'warning', message: 'File size must be less than 2MB' });
       return;
     }
 
@@ -170,7 +234,7 @@ export default function SystemSettings() {
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      alert((data as { message?: string }).message || 'Failed to upload logo');
+      showNotice({ variant: 'warning', message: (data as { message?: string }).message || 'Failed to upload logo' });
       return;
     }
 
@@ -183,7 +247,7 @@ export default function SystemSettings() {
       credentials: 'include',
     });
     if (!response.ok) {
-      alert('Failed to remove logo');
+      showNotice({ variant: 'warning', message: 'Failed to remove logo' });
       return;
     }
     await fetchSettings();
@@ -198,14 +262,14 @@ export default function SystemSettings() {
         body: JSON.stringify({ selfRegistrationEnabled: newValue }),
       });
       if (!response.ok) {
-        alert('Failed to update registration settings');
+        showNotice({ variant: 'warning', message: 'Failed to update registration settings' });
         return;
       }
       setSelfRegistrationEnabled(newValue);
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update registration settings:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -234,14 +298,14 @@ export default function SystemSettings() {
       });
       if (!response.ok) {
         setters[field](prev[field]);
-        alert('Failed to update lifecycle settings');
+        showNotice({ variant: 'warning', message: 'Failed to update lifecycle settings' });
         return;
       }
       await fetchSettings();
     } catch (error) {
       setters[field](prev[field]);
       console.error('Failed to update general settings:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -255,14 +319,14 @@ export default function SystemSettings() {
         body: JSON.stringify({ allowLoggedInUserDevelopmentWorkspaceCreate: newValue }),
       });
       if (!response.ok) {
-        alert('Failed to update workspace creation settings');
+        showNotice({ variant: 'warning', message: 'Failed to update workspace creation settings' });
         return;
       }
       setUserDevWorkspaceCreateEnabled(newValue);
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update workspace creation settings:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
     }
   };
 
@@ -276,14 +340,14 @@ export default function SystemSettings() {
         body: JSON.stringify({ accessRequestExpirationDays: expirationDays }),
       });
       if (!response.ok) {
-        alert('Failed to update expiration days');
+        showNotice({ variant: 'warning', message: 'Failed to update expiration days' });
         await fetchSettings();
         return;
       }
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update expiration days:', error);
-      alert('Network error. Please try again.');
+      showNotice({ variant: 'warning', message: 'Network error. Please try again.' });
       await fetchSettings();
     }
   };
@@ -330,6 +394,18 @@ export default function SystemSettings() {
         onLogoUpload={uploadLogoFile}
         onDeleteLogo={handleDeleteLogo}
       />
+
+      <div style={{ marginTop: 16 }}>
+        <AppearanceSettingsCard
+          key={`${appearance.appearancePreset}-${appearance.updatedAt || 'x'}`}
+          initial={appearance}
+          isReadOnly={isReadOnly}
+          onSaved={(next) => {
+            setAppearance(next);
+            invalidateOrgAppearanceCache();
+          }}
+        />
+      </div>
 
       <RegistrationLifecycleSettingsCard
         selfRegistrationEnabled={selfRegistrationEnabled}

@@ -57,7 +57,7 @@ const panelShellStyle: React.CSSProperties = {
   width: '100%',
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderLeft: '1px solid #EAECF0',
 };
 
@@ -65,7 +65,7 @@ const pageShellStyle: React.CSSProperties = {
   minHeight: '100%',
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const headerStyle: React.CSSProperties = {
@@ -108,7 +108,7 @@ const mobileShellStyle: React.CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   overflow: 'hidden',
 };
 
@@ -118,7 +118,7 @@ const mobileHeaderStyle: React.CSSProperties = {
   padding: 12,
   paddingTop: 'max(12px, env(safe-area-inset-top))',
   borderBottom: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const mobileContentStyle: React.CSSProperties = {

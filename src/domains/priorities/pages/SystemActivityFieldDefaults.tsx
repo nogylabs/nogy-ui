@@ -26,7 +26,7 @@ const sectionStyle: React.CSSProperties = {
   padding: 20,
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 export default function SystemActivityFieldDefaults() {

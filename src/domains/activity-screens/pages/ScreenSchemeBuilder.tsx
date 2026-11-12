@@ -7,6 +7,7 @@ import type { ScreenField, FieldConfiguration } from '../components/ScreenField/
 import FieldConfigurationModal from '../components/ScreenField/FieldConfigurationModal';
 import TypeSelectionPanel from '../components/TypeSelectionPanel';
 import ScreenConfigPanel from '../components/ScreenConfigPanel';
+import { showNotice } from '../../../shared/components/notice';
 
 type ScreenAssignment = {
   activityTypeId: string;
@@ -252,11 +253,11 @@ export default function ScreenSchemeBuilder() {
 
   const handleSave = async () => {
     if (!name.trim() || !selectedTypeSchemeId || !selectedFieldSchemeId) {
-      alert('Please fill all required fields');
+      showNotice({ variant: 'warning', message: 'Please fill all required fields' });
       return;
     }
     if (assignments.length !== activityTypes.length) {
-      alert('All types must be mapped to a screen');
+      showNotice({ variant: 'warning', message: 'All types must be mapped to a screen' });
       return;
     }
 
@@ -322,7 +323,7 @@ export default function ScreenSchemeBuilder() {
       navigate('/settings/activity-screen-schemes');
     } catch (error: any) {
       console.error('Save error:', error);
-      alert(error.message || 'Failed to save scheme');
+      showNotice({ variant: 'warning', message: error.message || 'Failed to save scheme' });
     } finally {
       setSaving(false);
     }
@@ -445,7 +446,7 @@ export default function ScreenSchemeBuilder() {
       }
     } catch (error) {
       console.error('Failed to create screen');
-      alert('Failed to create screen');
+      showNotice({ variant: 'warning', message: 'Failed to create screen' });
     }
   };
 
@@ -648,16 +649,16 @@ const sectionStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns
 const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 };
 const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 500, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: '#fff' };
+const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const workspaceStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '250px 1fr', gap: 24, marginBottom: 32 };
 const saveBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const textareaStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', resize: 'vertical', fontFamily: 'inherit' };
 const modalOverlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalContentStyle: React.CSSProperties = { background: '#fff', borderRadius: 12, width: '90%', maxWidth: 400, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
+const modalContentStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, width: '90%', maxWidth: 400, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #EAECF0' };
 const modalTitleStyle: React.CSSProperties = { fontSize: 18, fontWeight: 600, color: '#111827', margin: 0 };
 const modalCloseButtonStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085', fontSize: 20 };
 const modalBodyStyle: React.CSSProperties = { padding: '20px 24px' };
 const modalFooterStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid #EAECF0' };
-const modalCancelButtonStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#fff', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
+const modalCancelButtonStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
 const modalConfirmButtonStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#10B981', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

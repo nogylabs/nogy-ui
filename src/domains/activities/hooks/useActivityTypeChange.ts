@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { TargetFlowStatus } from '../components/ActivityChangeTypeStatusModal';
+import { showNotice } from '../../../shared/components/notice';
 
 type PreviewResponse = {
   sameFlow: boolean;
@@ -65,7 +66,7 @@ export function useActivityTypeChange(params: {
         setStatusModalOpen(true);
       } catch (e) {
         console.error(e);
-        alert(e instanceof Error ? e.message : 'Failed to change activity type');
+        showNotice({ variant: 'warning', message: e instanceof Error ? e.message : 'Failed to change activity type' });
       } finally {
         setSaving(false);
       }
@@ -83,7 +84,7 @@ export function useActivityTypeChange(params: {
         setPendingTypeId(null);
       } catch (e) {
         console.error(e);
-        alert(e instanceof Error ? e.message : 'Failed to change activity type');
+        showNotice({ variant: 'warning', message: e instanceof Error ? e.message : 'Failed to change activity type' });
       } finally {
         setSaving(false);
       }

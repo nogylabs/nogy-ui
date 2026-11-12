@@ -27,8 +27,10 @@ export default function SettingsLayout() {
     margin: '0 8px',
     borderRadius: 6,
     fontSize: 13,
-    color: isActive ? '#111827' : '#667085',
-    background: isActive ? '#F2F4F7' : 'transparent',
+    color: isActive
+      ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+      : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
+    background: isActive ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
     textDecoration: 'none',
     fontWeight: isActive ? 500 : 400,
     transition: 'all 0.2s',
@@ -41,20 +43,22 @@ export default function SettingsLayout() {
     padding: '12px',
     margin: '0 8px',
     fontSize: 14,
-    color: isActive ? '#111827' : '#667085',
-    background: isActive ? '#F2F4F7' : 'transparent',
+    color: isActive
+      ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+      : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
+    background: isActive ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
     borderRadius: 6,
     textDecoration: 'none',
     transition: 'all 0.2s',
   });
 
   return (
-    <div style={{ display: 'flex', height: '100dvh', minWidth: 0 }}>
+    <div style={{ display: 'flex', height: '100dvh', minWidth: 0, overflow: 'hidden' }}>
       {/* Settings Sidebar */}
       {!isMobileShell ? (
-      <aside style={{ ...sidebarStyle, width: collapsed ? 64 : 260 }}>
+      <aside className="ng-shell-aside" style={{ ...sidebarStyle, width: collapsed ? 64 : 260, minHeight: 0 }}>
         {/* Header with collapse button and branding */}
-        <div style={{ padding: 12, borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ padding: 12, borderBottom: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))', display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             onClick={() => setCollapsed(!collapsed)}
             style={{
@@ -64,12 +68,12 @@ export default function SettingsLayout() {
               padding: 4,
             }}
           >
-            <Menu size={20} />
+            <Menu size={20} color="var(--ng-shell-fg, var(--ng-fg, #111827))" />
           </button>
           {!collapsed && (
             <NavLink
               to="/home/workspaces"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0, fontSize: 14, textDecoration: 'none', color: '#111827' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0, fontSize: 14, textDecoration: 'none', color: 'var(--ng-shell-fg, var(--ng-fg, #111827))' }}
             >
               <InstanceBrand size={24} />
             </NavLink>
@@ -225,8 +229,11 @@ export default function SettingsLayout() {
 }
 
 const sidebarStyle: React.CSSProperties = {
-  borderRight: '1px solid #EAECF0',
-  overflow: 'auto',
+  borderRight: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
+  overflowX: 'hidden',
+  overflowY: 'auto',
+  background: 'var(--ng-shell-sidebar, var(--ng-surface-chrome, #fff))',
+  color: 'var(--ng-shell-fg, var(--ng-fg, #111827))',
 };
 
 const sectionStyle: React.CSSProperties = {
@@ -236,7 +243,7 @@ const sectionStyle: React.CSSProperties = {
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
-  color: '#667085',
+  color: 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
   textTransform: 'uppercase',
   letterSpacing: '0.5px',
   padding: '8px 12px',
@@ -245,12 +252,14 @@ const sectionTitleStyle: React.CSSProperties = {
 const mainStyle: React.CSSProperties = {
   minWidth: 0,
   overflow: 'auto',
-  background: '#fff',
+  // Content pane uses shell bg / surface canvas — never --ng-shell-sidebar (NG-756-PX)
+  background: 'var(--ng-shell-bg, var(--ng-surface-canvas, #f6f7f9))',
+  color: 'var(--ng-fg, #111827)',
 };
 
 const separatorStyle: React.CSSProperties = {
   height: 1,
-  background: '#EAECF0',
+  background: 'var(--ng-shell-border, var(--ng-border, #EAECF0))',
   margin: '12px 12px',
 };
 

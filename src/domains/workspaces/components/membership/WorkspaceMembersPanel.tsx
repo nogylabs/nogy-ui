@@ -7,6 +7,7 @@ import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal
 import TransferOwnershipModal from './TransferOwnershipModal';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import { showNotice } from '../../../../shared/components/notice';
 
 type WorkspaceMembershipRole = 'GUEST' | 'MEMBER' | 'MANAGER';
 
@@ -166,7 +167,7 @@ export default function WorkspaceMembersPanel({
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        alert(typeof j?.message === 'string' ? j.message : 'Update failed');
+        showNotice({ variant: 'warning', message: typeof j?.message === 'string' ? j.message : 'Update failed' });
         return;
       }
       await load();
@@ -222,7 +223,7 @@ export default function WorkspaceMembersPanel({
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        alert(typeof j?.message === 'string' ? j.message : 'Remove failed');
+        showNotice({ variant: 'warning', message: typeof j?.message === 'string' ? j.message : 'Remove failed' });
         return;
       }
       closeRemoveMemberModal();
@@ -246,7 +247,7 @@ export default function WorkspaceMembersPanel({
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(typeof j?.message === 'string' ? j.message : 'Add failed');
+        showNotice({ variant: 'warning', message: typeof j?.message === 'string' ? j.message : 'Add failed' });
         return;
       }
       setAddSelectedIds([]);
@@ -488,12 +489,12 @@ const selectWide: CSSProperties = {
   borderRadius: 8,
   border: '1px solid #EAECF0',
   fontSize: 14,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 const selectCompact: CSSProperties = {
   padding: '6px 8px',
   borderRadius: 6,
   border: '1px solid #EAECF0',
   fontSize: 13,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };

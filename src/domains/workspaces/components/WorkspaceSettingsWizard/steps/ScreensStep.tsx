@@ -237,7 +237,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: 6,
   fontSize: 14,
   outline: 'none',
-  background: '#fff'
+  background: 'var(--ng-surface-panel, #fff)'
 };
 
 const mappingsContainerStyle: React.CSSProperties = {
@@ -261,7 +261,7 @@ const mappingsListStyle: React.CSSProperties = {
 };
 
 const mappingItemStyle: React.CSSProperties = {
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   padding: 12

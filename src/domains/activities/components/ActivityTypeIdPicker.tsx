@@ -228,7 +228,7 @@ const listStyle: React.CSSProperties = { maxHeight: 260, overflow: 'auto' };
 const itemStyle: React.CSSProperties = {
   width: '100%',
   border: 'none',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   padding: '10px 12px',
   display: 'flex',
   alignItems: 'center',

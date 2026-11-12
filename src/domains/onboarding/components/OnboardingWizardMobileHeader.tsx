@@ -35,7 +35,7 @@ export default function OnboardingWizardMobileHeader({ step }: Props) {
             justifyContent: 'center',
           }}
         >
-          <Zap size={14} style={{ color: '#fff' }} />
+          <Zap size={14} style={{ color: 'var(--ng-primary-fg, #fff)' }} />
         </div>
         <span style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>NoGira</span>
       </div>

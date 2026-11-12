@@ -249,7 +249,7 @@ const expandBtnStyle: CSSProperties = {
   fontSize: 13,
   fontWeight: 500,
   color: '#344054',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #D0D5DD',
   borderRadius: 8,
   cursor: 'pointer',

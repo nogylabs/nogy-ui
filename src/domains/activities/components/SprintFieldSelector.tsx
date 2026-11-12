@@ -212,7 +212,7 @@ export default function SprintFieldSelector({ value, disabled = false, onChange 
                 top: 'calc(100% + 4px)',
                 left: 0,
                 right: 0,
-                background: '#fff',
+                background: 'var(--ng-surface-panel, #fff)',
                 border: '1px solid #EAECF0',
                 borderRadius: 8,
                 boxShadow: '0 8px 20px rgba(0,0,0,0.08)',
@@ -229,7 +229,7 @@ export default function SprintFieldSelector({ value, disabled = false, onChange 
                   style={{
                     width: '100%',
                     border: 'none',
-                    background: '#fff',
+                    background: 'var(--ng-surface-panel, #fff)',
                     padding: '10px 12px',
                     textAlign: 'left',
                     cursor: 'pointer',

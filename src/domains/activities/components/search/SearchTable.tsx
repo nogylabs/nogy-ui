@@ -379,7 +379,7 @@ const tableCellStyle: React.CSSProperties = {
   padding: '10px 12px',
   borderBottom: '1px solid #EAECF0',
   verticalAlign: 'middle',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const kebabStyle: React.CSSProperties = {
@@ -396,7 +396,7 @@ const menuStubStyle: React.CSSProperties = {
   right: 0,
   top: '100%',
   marginTop: 6,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 10,
   padding: 4,

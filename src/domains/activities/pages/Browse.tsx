@@ -14,6 +14,7 @@ import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
 import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
 import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
+import { showConfirm } from '../../../shared/components/notice';
 
 interface ActivityDetails {
   id: string;
@@ -465,8 +466,18 @@ export default function Browse() {
     );
   }
 
-  const leaveDetail = () => {
-    if (descriptionDirty && !window.confirm('Discard unsaved description changes?')) return;
+  const leaveDetail = async () => {
+    if (
+      descriptionDirty &&
+      !(await showConfirm({
+        variant: 'warning',
+        title: 'Discard changes?',
+        message: 'Discard unsaved description changes?',
+        confirmLabel: 'Discard',
+      }))
+    ) {
+      return;
+    }
     if (window.history.length <= 1) {
       navigate(activity.workspaceId ? `/workspaces/${activity.workspaceId}/activities` : '/home/search');
       return;
@@ -577,7 +588,7 @@ export default function Browse() {
 
 const containerStyle: React.CSSProperties = {
   minHeight: 'calc(100vh - 56px)',
-  background: '#fff'
+  background: 'var(--ng-surface-panel, #fff)'
 };
 
 const backButtonStyle: React.CSSProperties = {
@@ -585,7 +596,7 @@ const backButtonStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '8px 16px',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   border: '1px solid #EAECF0',
   borderRadius: 6,
   fontSize: 14,

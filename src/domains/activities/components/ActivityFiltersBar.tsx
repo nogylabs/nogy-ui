@@ -334,7 +334,7 @@ export default function ActivityFiltersBar({
 const filtersRowStyle: CSSProperties = {
   padding: '12px 12px',
   borderBottom: '1px solid #EAECF0',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const filtersBarWithMoreStyle: CSSProperties = {
@@ -365,7 +365,7 @@ const sheetRowStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 12,
   padding: 16,
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const categoryNoticeStyle: CSSProperties = {

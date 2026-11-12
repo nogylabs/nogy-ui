@@ -684,7 +684,7 @@ const panelShellStyle: React.CSSProperties = {
   width: '100%',
   display: 'flex',
   flexDirection: 'column',
-  background: '#fff',
+  background: 'var(--ng-surface-panel, #fff)',
   borderLeft: '1px solid #EAECF0',
 };
 

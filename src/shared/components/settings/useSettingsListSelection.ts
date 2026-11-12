@@ -57,6 +57,7 @@ export function useSettingsListSelection<T extends { id: string }>(
     setActionsOpen,
     headerCheckboxRef,
     allSelectableSelected,
+    someSelectableSelected,
     toggleSelect,
     toggleSelectAll,
     clearSelection,

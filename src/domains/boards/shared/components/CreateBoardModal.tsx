@@ -111,7 +111,7 @@ export default function CreateBoardModal({
     >
       <div
         style={{
-          background: '#fff',
+          background: 'var(--ng-surface-panel, #fff)',
           borderRadius: 8,
           width: '92%',
           maxWidth: 720,
@@ -214,7 +214,7 @@ export default function CreateBoardModal({
               padding: '8px 16px',
               border: '1px solid #D0D5DD',
               borderRadius: 6,
-              background: '#fff',
+              background: 'var(--ng-surface-panel, #fff)',
               fontSize: 13,
               cursor: 'pointer',
             }}
