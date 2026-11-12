@@ -380,16 +380,17 @@ export default function ActivityTable({
                       );
                       break;
                     case 'Updated':
+                    case 'Last activity':
                       cellContent = (
                         <span style={{ fontSize: 12, color: '#667085' }}>
                           {formatDate(activity.updatedAt)}
                         </span>
                       );
                       break;
-                    case 'Last activity':
+                    case 'Created':
                       cellContent = (
                         <span style={{ fontSize: 12, color: '#667085' }}>
-                          {formatDate((activity as { lastActivityAt?: string | null }).lastActivityAt || activity.updatedAt)}
+                          {formatDate((activity as { createdAt?: string }).createdAt || activity.updatedAt)}
                         </span>
                       );
                       break;

@@ -31,6 +31,16 @@ export default function FormWizardSummaryStep({
       {draft.access === 'PUBLIC' ? (
         <ConfigValue label="Registration" value={draft.allowRegistration ? 'Allowed' : 'Off'} />
       ) : null}
+      {draft.access === 'PUBLIC' ? (
+        <ConfigValue
+          label="Third-party sharing"
+          value={
+            draft.thirdPartySharingEnabled
+              ? `Optional consent — ${draft.thirdPartySharingParties || 'parties TBD'}; ${draft.thirdPartySharingPurpose || 'purpose TBD'}`
+              : 'Off'
+          }
+        />
+      ) : null}
       <ConfigValue label="Success message" value={draft.successMessage || 'We received your request.'} />
       <ConfigValue label="Unavailable message" value={draft.unavailableMessage || 'This form is unavailable'} />
       <ConfigValue label="Confirmation body" value={draft.confirmationBody || 'We received your request {{activityKey}}.'} />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Ban, Copy, Edit, FilePenLine, FileText, Filter, Link2, Plus, Search, Trash2 } from 'lucide-react';
+import { Ban, Copy, Edit, FilePenLine, FileText, Filter, Link2, Plus, Search, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
@@ -19,6 +19,7 @@ import {
   deleteForm,
   disableForm,
   duplicateForm,
+  enableForm,
   getForm,
   listForms,
 } from '../api/forms.api';
@@ -236,12 +237,25 @@ export default function FormsAdminTable({
                           }
                         />
                       ) : null}
-                      {!readOnly ? (
+                      {!readOnly && form.status === 'PUBLISHED' ? (
                         <ActionIconButton
-                          icon={Ban}
+                          icon={ToggleRight}
                           title="Disable"
+                          color="#10B981"
                           onClick={() =>
                             void disableForm(form.id)
+                              .then(() => reload())
+                              .catch((err) => setError(err.message))
+                          }
+                        />
+                      ) : null}
+                      {!readOnly && form.status === 'DISABLED' ? (
+                        <ActionIconButton
+                          icon={ToggleLeft}
+                          title="Enable"
+                          color="#98A2B3"
+                          onClick={() =>
+                            void enableForm(form.id)
                               .then(() => reload())
                               .catch((err) => setError(err.message))
                           }

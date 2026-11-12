@@ -18,6 +18,7 @@ type FormPayload = {
   requiresAuth?: boolean;
   privacyRequired?: boolean;
   allowRegistration?: boolean;
+  thirdPartySharing?: { parties: string; purpose: string } | null;
   successMessage?: string | null;
   viewerEmail?: string | null;
   unavailable?: boolean;
@@ -35,12 +36,11 @@ export default function PublicFormPage() {
   const [missing, setMissing] = useState(false);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [email, setEmail] = useState('');
-  const [privacy, setPrivacy] = useState(false);
+  const [thirdPartySharing, setThirdPartySharing] = useState(false);
   const [registerAccount, setRegisterAccount] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [emailError, setEmailError] = useState('');
-  const [privacyError, setPrivacyError] = useState('');
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
@@ -79,10 +79,9 @@ export default function PublicFormPage() {
     };
   }, [form?.hasLogo, code, preview]);
 
-  function validate(next?: { privacy?: boolean; email?: string; values?: Record<string, unknown> }) {
+  function validate(next?: { email?: string; values?: Record<string, unknown> }) {
     const currentValues = next?.values ?? values;
     const currentEmail = next?.email ?? email;
-    const currentPrivacy = next?.privacy ?? privacy;
     const nextFieldErrors: Record<string, string> = {};
     for (const field of form?.fields ?? []) {
       if (!field.required) continue;
@@ -91,9 +90,7 @@ export default function PublicFormPage() {
     let nextEmailError = '';
     if (!currentEmail.trim()) nextEmailError = 'Email is required.';
     else if (!EMAIL_PATTERN.test(currentEmail.trim())) nextEmailError = 'Please enter a valid email address.';
-    let nextPrivacyError = '';
-    if (form?.privacyRequired && !currentPrivacy) nextPrivacyError = 'You must accept the privacy policy to submit.';
-    return { fieldErrors: nextFieldErrors, emailError: nextEmailError, privacyError: nextPrivacyError };
+    return { fieldErrors: nextFieldErrors, emailError: nextEmailError };
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -102,8 +99,7 @@ export default function PublicFormPage() {
     const result = validate();
     setFieldErrors(result.fieldErrors);
     setEmailError(result.emailError);
-    setPrivacyError(result.privacyError);
-    if (Object.keys(result.fieldErrors).length || result.emailError || result.privacyError) {
+    if (Object.keys(result.fieldErrors).length || result.emailError) {
       window.requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] textarea, [data-invalid="true"] select')?.focus();
       });
@@ -123,7 +119,8 @@ export default function PublicFormPage() {
           previewToken: preview || undefined,
           summary,
           externalEmail: email.trim(),
-          privacyAccepted: privacy,
+          privacyAccepted: false,
+          thirdPartySharingAccepted: thirdPartySharing,
           registerAccount,
           values,
           idempotencyKey: crypto.randomUUID(),
@@ -145,11 +142,10 @@ export default function PublicFormPage() {
     setDone('');
     setDoneEmail('');
     setValues({});
-    setPrivacy(false);
+    setThirdPartySharing(false);
     setRegisterAccount(false);
     setFieldErrors({});
     setEmailError('');
-    setPrivacyError('');
     setServerError('');
     setEmail(form?.viewerEmail || '');
   }
@@ -261,31 +257,32 @@ export default function PublicFormPage() {
                 />
                 {emailError ? <p className="ng-public-form__error"><AlertCircle size={14} /> {emailError}</p> : null}
               </div>
-              {form.privacyRequired ? (
-                <div className={`ng-public-form__box${privacyError ? ' ng-public-form__box--invalid' : ''}`} data-invalid={privacyError ? 'true' : undefined}>
+              {form.access === 'PUBLIC' ? (
+                <div className="ng-public-form__box">
+                  {form.thirdPartySharing ? (
+                    <p className="ng-public-form__sharing-disclosure">
+                      Sponsors and partners for this form: <strong>{form.thirdPartySharing.parties}</strong>
+                      {' '}— purpose: <strong>{form.thirdPartySharing.purpose}</strong>.
+                    </p>
+                  ) : null}
                   <label className="ng-public-form__consent">
                     <input
                       className="ng-public-form__sr"
                       type="checkbox"
-                      checked={privacy}
-                      onChange={(event) => {
-                        const nextPrivacy = event.target.checked;
-                        setPrivacy(nextPrivacy);
-                        setPrivacyError(validate({ privacy: nextPrivacy }).privacyError);
-                      }}
+                      checked={thirdPartySharing}
+                      onChange={(event) => setThirdPartySharing(event.target.checked)}
                     />
-                    <span className={`ng-public-form__check${privacy ? ' ng-public-form__check--on' : ''}${privacyError ? ' ng-public-form__check--invalid' : ''}`}>
-                      {privacy ? <CheckMark /> : null}
+                    <span className={`ng-public-form__check${thirdPartySharing ? ' ng-public-form__check--on' : ''}`}>
+                      {thirdPartySharing ? <CheckMark /> : null}
                     </span>
                     <span>
-                      I have read and agree to the{' '}
+                      I agree that NoGira may share my contact information with the sponsors and partners identified in the{' '}
                       <button type="button" className="ng-public-form__policy-link" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShowPolicy(true); }}>
                         Privacy Policy
                       </button>
-                      . I consent to NoGira processing my personal data to handle this request, in accordance with GDPR. <span className="ng-public-form__req">*</span>
+                      {' '}or this form for purposes related to my submission or participation. I understand I can withdraw my consent at any time. (Optional)
                     </span>
                   </label>
-                  {privacyError ? <p className="ng-public-form__error"><AlertCircle size={14} /> {privacyError}</p> : null}
                 </div>
               ) : null}
               {form.allowRegistration ? (

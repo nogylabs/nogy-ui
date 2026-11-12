@@ -27,7 +27,7 @@ export default function PrivacyPolicyModal({
             <div className="ng-public-form__shield"><Shield size={16} /></div>
             <div>
               <h2 id="privacy-title" className="ng-public-form__dialog-title">Privacy Policy</h2>
-              <p className="ng-public-form__dialog-meta">Last updated: October 2026</p>
+              <p className="ng-public-form__dialog-meta">Last updated: November 2026</p>
             </div>
           </div>
           <button type="button" className="ng-public-form__dialog-close" aria-label="Close privacy policy" onClick={onClose}>
@@ -45,13 +45,13 @@ export default function PrivacyPolicyModal({
             <li>Metadata such as submission timestamp and IP address</li>
           </ul>
           <h3>3. Legal Basis for Processing</h3>
-          <p>We process your personal data on the basis of your <strong>explicit consent</strong> (Art. 6(1)(a) GDPR), which you provide by ticking the consent checkbox on this form. You may withdraw your consent at any time by contacting us at the address below.</p>
+          <p>We process your personal data based on your consent (Art. 6(1)(a) GDPR), provided through the consent checkbox on this form. Where applicable, you may separately consent to sharing relevant personal information with designated third parties for purposes directly related to your submission. You may withdraw your consent at any time.</p>
           <h3>4. Purpose of Processing</h3>
-          <p>Your data is used solely to process and respond to your submitted request, to communicate with you regarding its status, and to improve our services based on the feedback received.</p>
+          <p>Your data is used to process submissions, respond to requests, communicate relevant information, facilitate participation in activities or initiatives, and improve our services. Where separately authorised, limited information may be shared with relevant third parties for purposes directly associated with your submission.</p>
           <h3>5. Data Retention</h3>
           <p>We retain your personal data for as long as necessary to fulfil the purpose for which it was collected, or for a maximum of <strong>24 months</strong> from the date of submission, unless a longer retention period is required by law.</p>
           <h3>6. Data Sharing</h3>
-          <p>We do not sell, rent, or share your personal data with third parties for marketing purposes. Data may be shared with trusted service providers acting as data processors under a Data Processing Agreement, solely to operate our platform.</p>
+          <p>We do not sell or rent personal data. With your separate consent, limited information may be shared with designated sponsors, partners, or collaborators solely for purposes related to your submission or participation. Data will not be shared for unrelated marketing campaigns without an appropriate legal basis. Trusted service providers may process data under appropriate data protection agreements.</p>
           <h3>7. Your Rights</h3>
           <p>Under the GDPR, you have the right to:</p>
           <ul>
