@@ -495,6 +495,10 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       toolbarExtra={scrumToolbarExtra}
       scrumViewMode={viewMode}
       onScrumViewModeChange={setScrumViewMode}
+      showCompleteSprint={Boolean(scrum.activeSprint)}
+      onCompleteSprint={() => {
+        if (scrum.activeSprint) setReviewSprint(scrum.activeSprint);
+      }}
       hasActiveFilters={hasActiveFilters}
       onClearFilters={clearBoardFilters}
       onOpenInSearch={() => {
@@ -526,7 +530,17 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
             planningSprint={scrum.planningSprint}
             onAddToSprint={scrum.addToSprint}
             onRemoveFromSprint={scrum.removeFromSprint}
-            onCreatePlannedSprint={scrum.createPlannedSprint}
+            onCreatePlannedSprint={(data, activityIds) =>
+              scrum.createPlannedSprint(
+                {
+                  name: data.name,
+                  goal: data.goal,
+                  startDate: data.startDate,
+                  endDate: data.endDate,
+                },
+                activityIds,
+              )
+            }
             onStartSprint={async (data) => {
               await scrum.startSprint(data);
               setScrumViewMode('activeSprint');

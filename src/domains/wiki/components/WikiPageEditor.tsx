@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
-import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
+import { useWikiExportPdfModal } from '../hooks/useWikiExportPdfModal';
+import WikiExportPdfModal from './WikiExportPdfModal';
 import WikiPageHeader from './WikiPageHeader';
 import WikiPageMeta from './WikiPageMeta';
 import LazyWikiBlockEditor from './LazyWikiBlockEditor';
@@ -221,8 +222,16 @@ export default function WikiPageEditor({
   const [editorInitialMarkdown, setEditorInitialMarkdown] = useState(page.contentMarkdown);
   const [editSession, setEditSession] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const {
+    open: pdfModalOpen,
+    phase: pdfModalPhase,
+    errorMessage: pdfErrorMessage,
+    exporting: exportingPdf,
+    startExport: startPdfExport,
+    download: downloadPdf,
+    close: closePdfModal,
+  } = useWikiExportPdfModal({ pageId: page.id, pageTitle: page.title });
   const [versionConflict, setVersionConflict] = useState(false);
   const [tableModalOpen, setTableModalOpen] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
@@ -503,20 +512,10 @@ export default function WikiPageEditor({
 
   const isArchived = Boolean(page.archivedAt);
 
-  const handleExportPdf = useCallback(async () => {
+  const handleExportPdf = useCallback(() => {
     if (!canView || exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      await downloadWikiPagePdf(page.id, page.title);
-    } catch (e: unknown) {
-      showToast({
-        variant: 'red',
-        message: (e as Error)?.message || 'Could not export this page to PDF.',
-      });
-    } finally {
-      setExportingPdf(false);
-    }
-  }, [canView, exportingPdf, page.id, page.title]);
+    startPdfExport();
+  }, [canView, exportingPdf, startPdfExport]);
 
   const editor = (
     <>
@@ -559,7 +558,7 @@ export default function WikiPageEditor({
         onSave={() => void handleSave()}
         onCancel={handleCancel}
         onDeletePage={onDeletePage}
-        onExportPdf={canView ? () => void handleExportPdf() : undefined}
+        onExportPdf={canView ? handleExportPdf : undefined}
         onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
         onChangeParent={onChangeParent}
         onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
@@ -858,6 +857,14 @@ export default function WikiPageEditor({
           }}
         />
       )}
+      <WikiExportPdfModal
+        open={pdfModalOpen}
+        phase={pdfModalPhase}
+        pageTitle={page.title}
+        errorMessage={pdfErrorMessage}
+        onDownload={downloadPdf}
+        onClose={closePdfModal}
+      />
     </>
   );
 

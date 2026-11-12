@@ -44,6 +44,15 @@ import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 import { useBoardActivityToolbarActions } from '../../hooks/useBoardActivityToolbarActions';
 import { showNotice } from '../../../../shared/components/notice';
+import {
+  KANBAN_DRAG_INVALID_BG,
+  KANBAN_DRAG_VALID_BG,
+  KANBAN_DRAG_VALID_BORDER,
+  KANBAN_DRAG_ZONE_BG,
+  KANBAN_DRAG_ZONE_BORDER,
+  KANBAN_DRAG_ZONE_OVER_BG,
+  KANBAN_DRAG_ZONE_OVER_BORDER,
+} from '../../../../shared/components/kanban';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -673,12 +682,29 @@ function Column({
   });
 
   const columnStatuses = workspaceStatuses.filter((status) => column.statusMapping.includes(status.id));
-  const hasMultipleStatuses = column.statusMapping.length > 1;
-  const isDragFromThisColumn = draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id);
-  const shouldShowZones = hasMultipleStatuses && draggedActivity && !isDragFromThisColumn;
+  const isDragging = Boolean(draggedActivity);
+  const isDragFromThisColumn = Boolean(
+    draggedActivity && column.statusMapping.includes(draggedActivity.currentStatus.id),
+  );
+  /** Jira-like: hide cards + show status targets on accessible non-source columns (NG-757-P8). */
+  const showDropTargets = isDragging && canDrop && !isDragFromThisColumn;
+  const showInvalidEmpty = isDragging && !canDrop && !isDragFromThisColumn;
   const doneOnlyColumn =
     columnStatuses.length > 0 &&
     columnStatuses.every((s) => (s.category || '').trim().toUpperCase() === 'DONE');
+
+  const validBorder = showDropTargets || (isOver && canDrop);
+  const columnBg = showDropTargets
+    ? KANBAN_DRAG_VALID_BG
+    : showInvalidEmpty
+      ? KANBAN_DRAG_INVALID_BG
+      : background;
+
+  const zonesToShow = showDropTargets
+    ? columnStatuses.filter((status) =>
+        (validStatuses[draggedActivity!.id] || []).some((s) => s.id === status.id),
+      )
+    : [];
 
   return (
     <div
@@ -686,60 +712,66 @@ function Column({
       style={{
         width: '280px',
         minWidth: '280px',
-        background,
+        background: columnBg,
         borderRadius: '8px',
         display: 'flex',
         flexDirection: 'column',
-        opacity: isOver && canDrop ? 0.8 : 1,
+        opacity: showInvalidEmpty ? 0.55 : 1,
         borderTop: (() => {
           const c = resolveBoardColumnColor(column);
           return c ? `4px solid ${c}` : '1px solid #EAECF0';
         })(),
-        borderRight: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
-        borderBottom: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
-        borderLeft: isOver && canDrop ? '1px solid #3B82F6' : '1px solid #EAECF0',
+        borderRight: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
+        borderBottom: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
+        borderLeft: validBorder ? `1px solid ${KANBAN_DRAG_VALID_BORDER}` : '1px solid #EAECF0',
         boxSizing: 'border-box',
+        transition: 'background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease',
       }}
     >
       <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ flex: 1 }}>
           <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#111827' }}>{column.name}</h3>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#667085' }}>
-            {activities.length} {activities.length === 1 ? 'item' : 'items'}
-            {column.wipLimit && ` / ${column.wipLimit} WIP`}
+            {showDropTargets
+              ? `${zonesToShow.length} status target${zonesToShow.length === 1 ? '' : 's'}`
+              : `${activities.length} ${activities.length === 1 ? 'item' : 'items'}${column.wipLimit ? ` / ${column.wipLimit} WIP` : ''}`}
           </p>
         </div>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px', position: 'relative' }}>
-        {shouldShowZones ? (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '2px' }}>
-            {columnStatuses.slice(0, 3).map((status) => {
-              const zoneId = `${column.id}-${status.id}`;
-              const zoneActivities = activities.filter((a) => a.currentStatus.key === status.key);
-              const canDropInZone = draggedActivity
-                ? (validStatuses[draggedActivity.id] || []).some((s) => s.id === status.id)
-                : false;
-              return (
+        {showDropTargets ? (
+          zonesToShow.length === 0 ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>
+              No mapped status for this transition
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '6px' }}>
+              {zonesToShow.map((status) => (
                 <StatusZone
                   key={status.id}
-                  zoneId={zoneId}
+                  zoneId={`${column.id}-${status.id}`}
                   columnId={column.id}
                   status={status}
-                  activities={zoneActivities}
-                  canDrop={canDropInZone}
-                  dragging={Boolean(draggedActivity)}
+                  activities={[]}
+                  canDrop
+                  dragging
+                  hideCards
                   onActivityClick={onActivityClick}
                   selectedActivityId={selectedActivityId}
-                  height={`${100 / Math.min(columnStatuses.length, 3)}%`}
+                  height={`${100 / Math.max(zonesToShow.length, 1)}%`}
                   doneStatusTint={(status.category || '').trim().toUpperCase() === 'DONE'}
                   showCardCheckboxes={showCardCheckboxes}
                   isCardSelected={isCardSelected}
                   onCardSelectionChange={onCardSelectionChange}
                   rankDropIndicator={rankDropIndicator}
                 />
-              );
-            })}
+              ))}
+            </div>
+          )
+        ) : showInvalidEmpty ? (
+          <div style={{ padding: '24px', textAlign: 'center', color: '#98A2B3', fontSize: '13px' }}>
+            Not available
           </div>
         ) : activities.length === 0 ? (
           <div
@@ -784,6 +816,7 @@ function StatusZone({
   activities,
   canDrop,
   dragging,
+  hideCards,
   onActivityClick,
   selectedActivityId,
   height,
@@ -799,6 +832,7 @@ function StatusZone({
   activities: Activity[];
   canDrop: boolean;
   dragging: boolean;
+  hideCards?: boolean;
   onActivityClick: (activityId: string) => void;
   selectedActivityId: string | null;
   height: string;
@@ -813,46 +847,62 @@ function StatusZone({
     data: { type: 'zone', columnId, statusId: status.id },
     disabled: dragging && !canDrop,
   });
+  const active = isOver && canDrop;
   return (
     <div
       ref={setNodeRef}
       style={{
         flex: `0 0 ${height}`,
-        minHeight: '100px',
-        background: isOver && canDrop ? '#EFF6FF' : '#F9FAFB',
-        border: isOver && canDrop ? '2px solid #3B82F6' : '1px dashed #D1D5DB',
-        borderRadius: '4px',
+        minHeight: hideCards ? '72px' : '100px',
+        background: active ? KANBAN_DRAG_ZONE_OVER_BG : hideCards ? KANBAN_DRAG_ZONE_BG : '#F9FAFB',
+        border: active ? KANBAN_DRAG_ZONE_OVER_BORDER : hideCards ? KANBAN_DRAG_ZONE_BORDER : '1px dashed #D1D5DB',
+        borderRadius: '6px',
         padding: '8px',
         overflowY: 'auto',
-        transition: 'all 0.2s',
+        transition: 'all 0.15s',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: hideCards ? 'center' : 'flex-start',
       }}
     >
-      <div style={{ fontSize: '12px', fontWeight: 500, color: '#667085', marginBottom: '8px', paddingBottom: '4px', borderBottom: '1px solid #EAECF0' }}>
+      <div
+        style={{
+          fontSize: hideCards ? '13px' : '12px',
+          fontWeight: hideCards ? 600 : 500,
+          color: active ? '#1D4ED8' : '#344054',
+          marginBottom: hideCards ? 0 : '8px',
+          paddingBottom: hideCards ? 0 : '4px',
+          borderBottom: hideCards ? 'none' : '1px solid #EAECF0',
+          textAlign: hideCards ? 'center' : 'left',
+        }}
+      >
         {status.name}
       </div>
-      <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
-        {activities.map((activity) => (
-          <div key={activity.id} style={{ marginBottom: '8px' }}>
-            <ActivityCard
-              activity={activity}
-              onClick={() => onActivityClick(activity.id)}
-              isSelected={selectedActivityId === activity.id}
-              doneColumnTint={doneStatusTint}
-              showCheckbox={showCardCheckboxes}
-              checked={isCardSelected?.(activity.id)}
-              onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
-              rankDropPosition={
-                rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
-              }
-            />
-          </div>
-        ))}
-      </SortableContext>
-      {activities.length === 0 && (
-        <div style={{ padding: '16px', textAlign: 'center', color: '#9CA3AF', fontSize: '12px' }}>
+      {!hideCards ? (
+        <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+          {activities.map((activity) => (
+            <div key={activity.id} style={{ marginBottom: '8px' }}>
+              <ActivityCard
+                activity={activity}
+                onClick={() => onActivityClick(activity.id)}
+                isSelected={selectedActivityId === activity.id}
+                doneColumnTint={doneStatusTint}
+                showCheckbox={showCardCheckboxes}
+                checked={isCardSelected?.(activity.id)}
+                onCheckboxChange={() => onCardSelectionChange?.(activity.id)}
+                rankDropPosition={
+                  rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
+                }
+              />
+            </div>
+          ))}
+        </SortableContext>
+      ) : null}
+      {hideCards || activities.length === 0 ? (
+        <div style={{ padding: hideCards ? '4px 0 0' : '16px', textAlign: 'center', color: active ? '#2563EB' : '#9CA3AF', fontSize: '12px' }}>
           Drop here
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

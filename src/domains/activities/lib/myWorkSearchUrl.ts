@@ -5,6 +5,7 @@ import {
   resolveEffectiveStatusKeys,
   isWaitingQuadrant,
 } from './myWorkQuadrants';
+import type { RecentlyCompletedFilter } from './myWorkColumns';
 
 export function buildMyWorkSearchUrl(
   quadrantId: MyWorkQuadrantId,
@@ -29,6 +30,19 @@ export function buildMyWorkSearchUrl(
 /** Header "View all" — all work assigned to me (Q602.5 → A). */
 export function buildMyWorkHeaderSearchUrl(): string {
   return '/home/search?assigneeIds=currentUser';
+}
+
+/** Recently completed deeplink (NG-757-P2 / Q757.4). */
+export function buildMyWorkRecentlyCompletedSearchUrl(filter: RecentlyCompletedFilter = 'all'): string {
+  const params = new URLSearchParams();
+  params.set('statusCategories', 'DONE');
+  if (filter === 'assigned') params.set('assigneeIds', 'currentUser');
+  else if (filter === 'reported') params.set('reporterIds', 'currentUser');
+  else {
+    params.set('assigneeIds', 'currentUser');
+    params.set('reporterIds', 'currentUser');
+  }
+  return `/home/search?${params.toString()}`;
 }
 
 export type MyWorkQuickFilterPreset = 'dueToday' | 'overdue' | 'blocked' | 'waitingOnMe';

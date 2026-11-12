@@ -1,7 +1,7 @@
-import { ArrowLeft, Settings, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Settings2, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink, ListTodo, Columns3, BarChart3 } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
-import ActionToggleButton from '../../../../shared/components/ActionToggleButton';
+import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
 import type { ScrumViewMode } from '../../scrum/lib/scrum-types';
 import UserSelector, { type UserSelectorOption } from '../../../../shared/components/UserSelector';
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
@@ -51,9 +51,12 @@ export interface KanbanToolbarProps {
   /** NG-099 Ph2b: pinned “Myself” on assignee/reporter filters only. */
   showMyselfFilterOption?: boolean;
   onOpenInSearch: () => void;
-  /** NG-500: Scrum board view toggles (same row as Sort). */
+  /** NG-500 / NG-757-P8: Scrum board view tabs (SegmentedTabs like /home workspaces). */
   scrumViewMode?: ScrumViewMode;
   onScrumViewModeChange?: (mode: ScrumViewMode) => void;
+  /** Shown to the right of the Scrum tab island when an active sprint exists. */
+  onCompleteSprint?: () => void;
+  showCompleteSprint?: boolean;
   /** Hide Sort when Active Sprint uses Kanban canvas only — still show for backlog/metrics filtering context. */
   hideSortControl?: boolean;
   toolbarExtra?: ReactNode;
@@ -89,16 +92,13 @@ export default function KanbanToolbar({
   onOpenInSearch,
   scrumViewMode,
   onScrumViewModeChange,
+  onCompleteSprint,
+  showCompleteSprint = false,
   hideSortControl = false,
   toolbarExtra,
   hasActiveFilters = false,
   onClearFilters,
 }: KanbanToolbarProps) {
-  const scrumModes: { key: ScrumViewMode; label: string }[] = [
-    { key: 'backlog', label: 'Backlog' },
-    { key: 'activeSprint', label: 'Active Sprint' },
-    { key: 'metrics', label: 'Metrics' },
-  ];
   const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
 
   return (
@@ -124,15 +124,21 @@ export default function KanbanToolbar({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {scrumViewMode != null && onScrumViewModeChange && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {scrumModes.map(({ key, label }) => (
-                <ActionToggleButton
-                  key={key}
-                  text={label}
-                  selected={scrumViewMode === key}
-                  onClick={() => onScrumViewModeChange(key)}
-                />
-              ))}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <SegmentedTabs<ScrumViewMode>
+                aria-label="Scrum board views"
+                value={scrumViewMode}
+                onChange={onScrumViewModeChange}
+                showCounts={false}
+                items={[
+                  { value: 'backlog', label: 'Backlog', icon: ListTodo },
+                  { value: 'activeSprint', label: 'Active Sprint', icon: Columns3 },
+                  { value: 'metrics', label: 'Metrics', icon: BarChart3 },
+                ]}
+              />
+              {showCompleteSprint && onCompleteSprint ? (
+                <ActionButton text="Complete Sprint" color="black" onClick={onCompleteSprint} />
+              ) : null}
             </div>
           )}
           {toolbarExtra}
@@ -207,7 +213,7 @@ export default function KanbanToolbar({
             onClick={onSettings}
             style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
           >
-            <Settings size={20} />
+            <Settings2 size={20} />
           </button>
           <button
             onClick={onShare}

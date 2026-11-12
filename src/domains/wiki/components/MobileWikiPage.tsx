@@ -28,7 +28,8 @@ import WikiImageLightbox from './WikiImageLightbox';
 import WikiPageMeta from './WikiPageMeta';
 import WikiPageEditor from './WikiPageEditor';
 import MobileWikiChildList from './MobileWikiChildList';
-import { downloadWikiPagePdf } from '../utils/download-wiki-pdf';
+import { useWikiExportPdfModal } from '../hooks/useWikiExportPdfModal';
+import WikiExportPdfModal from './WikiExportPdfModal';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
 import { isWikiHomeNode, WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import { wikiPagePath } from '../utils/wiki-page-path';
@@ -61,7 +62,15 @@ export default function MobileWikiPage() {
   const [error, setError] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const {
+    open: pdfModalOpen,
+    phase: pdfModalPhase,
+    errorMessage: pdfErrorMessage,
+    exporting: exportingPdf,
+    startExport: startPdfExport,
+    download: downloadPdf,
+    close: closePdfModal,
+  } = useWikiExportPdfModal({ pageId: page?.id, pageTitle: page?.title ?? '' });
   const { attachments, downloadAttachment } = useWikiAttachments(page?.id);
 
   const home = useMemo(
@@ -222,20 +231,10 @@ export default function MobileWikiPage() {
     setChildren(childBranch.items.map(branchItemToTreeNode));
   };
 
-  const handleExportPdf = useCallback(async () => {
+  const handleExportPdf = useCallback(() => {
     if (!page || exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      await downloadWikiPagePdf(page.id, page.title);
-    } catch (e: unknown) {
-      showToast({
-        variant: 'red',
-        message: e instanceof Error ? e.message : 'Could not export this page to PDF.',
-      });
-    } finally {
-      setExportingPdf(false);
-    }
-  }, [page, exportingPdf]);
+    startPdfExport();
+  }, [page, exportingPdf, startPdfExport]);
 
   if (editing && page && workspaceId) {
     return (
@@ -303,7 +302,7 @@ export default function MobileWikiPage() {
                     onClick={() => {
                       if (exportingPdf) return;
                       setMenuOpen(false);
-                      void handleExportPdf();
+                      handleExportPdf();
                     }}
                   >
                     <FileDown size={16} />
@@ -379,6 +378,14 @@ export default function MobileWikiPage() {
       {lightboxSrc ? (
         <WikiImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc(null)} />
       ) : null}
+      <WikiExportPdfModal
+        open={pdfModalOpen}
+        phase={pdfModalPhase}
+        pageTitle={page?.title ?? ''}
+        errorMessage={pdfErrorMessage}
+        onDownload={downloadPdf}
+        onClose={closePdfModal}
+      />
     </div>
   );
 }

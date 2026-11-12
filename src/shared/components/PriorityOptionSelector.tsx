@@ -13,7 +13,9 @@ type Props = {
   options: PriorityOption[];
   disabled?: boolean;
   placeholder?: string;
-  onChange: (optionId: string) => void;
+  /** When true, list includes a Clear row that calls onChange(null). */
+  allowClear?: boolean;
+  onChange: (optionId: string | null) => void;
 };
 
 export default function PriorityOptionSelector({
@@ -21,6 +23,7 @@ export default function PriorityOptionSelector({
   options,
   disabled = false,
   placeholder = 'Select priority',
+  allowClear = false,
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -90,6 +93,29 @@ export default function PriorityOptionSelector({
             overflowY: 'auto',
           }}
         >
+          {allowClear ? (
+            <button
+              type="button"
+              role="option"
+              aria-selected={!value}
+              onClick={() => {
+                setOpen(false);
+                onChange(null);
+              }}
+              style={{
+                width: '100%',
+                border: 'none',
+                background: !value ? '#F9FAFB' : '#fff',
+                padding: '10px 12px',
+                textAlign: 'left',
+                fontSize: 13,
+                color: '#667085',
+                cursor: 'pointer',
+              }}
+            >
+              Clear priority
+            </button>
+          ) : null}
           {options.map((option) => {
             const selected = option.id === value;
             return (

@@ -40,13 +40,16 @@ type Props = {
   activeSprint?: ScrumSprint;
   onAddToSprint: (activityIds: string[]) => Promise<void>;
   onRemoveFromSprint: (activityIds: string[]) => Promise<void>;
-  onCreatePlannedSprint: (data: {
-    name: string;
-    durationWeeks: number;
-    goal: string;
-    startDate: string;
-    endDate: string;
-  }) => Promise<void>;
+  onCreatePlannedSprint: (
+    data: {
+      name: string;
+      durationWeeks: number;
+      goal: string;
+      startDate: string;
+      endDate: string;
+    },
+    activityIds?: string[],
+  ) => Promise<void>;
   onStartSprint: (data: {
     name: string;
     durationWeeks: number;
@@ -112,6 +115,8 @@ export default function ScrumBacklogView({
 }: Props) {
   const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
+  /** Activity ids to add after New Sprint confirm (drag onto empty sprint column). */
+  const [pendingAddAfterCreate, setPendingAddAfterCreate] = useState<string[] | null>(null);
   const defaultNewName = useMemo(
     () => buildNextSprintName(boardName, sprints.map((s) => s.name)),
     [boardName, sprints],
@@ -162,8 +167,13 @@ export default function ScrumBacklogView({
         ? Array.from(selectedBacklog)
         : [task.id];
 
-    if (over.id === SPRINT_DROP && !inSprint && (activeSprint || planningSprint)) {
-      void moveTasks(selectedIds, true);
+    if (over.id === SPRINT_DROP && !inSprint) {
+      if (activeSprint || planningSprint) {
+        void moveTasks(selectedIds, true);
+      } else {
+        setPendingAddAfterCreate(selectedIds);
+        setShowNewSprint(true);
+      }
     } else if (over.id === BACKLOG_DROP && inSprint) {
       void moveTasks(selectedIds, false);
     }
@@ -191,8 +201,11 @@ export default function ScrumBacklogView({
     startDate: string;
     endDate: string;
   }) => {
-    await onCreatePlannedSprint(data);
+    const ids = pendingAddAfterCreate ?? undefined;
+    await onCreatePlannedSprint(data, ids);
+    setPendingAddAfterCreate(null);
     setShowNewSprint(false);
+    if (ids?.length) onClearTaskSelection();
   };
 
   const handleStartSprint = async (data: {
@@ -283,7 +296,10 @@ export default function ScrumBacklogView({
           mode="new"
           defaultName={defaultNewName}
           defaultGoal=""
-          onClose={() => setShowNewSprint(false)}
+          onClose={() => {
+            setPendingAddAfterCreate(null);
+            setShowNewSprint(false);
+          }}
           onStart={handleCreateSprint}
         />
       )}

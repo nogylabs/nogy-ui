@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings2 } from 'lucide-react';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
@@ -1178,7 +1178,7 @@ export default function ActivitiesList() {
             cloneDisabled={selectedActivities.size !== 1}
             cloneDisabledTitle="Select exactly one activity to clone"
           />
-          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
+          <ActionIconButton icon={Settings2} onClick={() => setShowSettingsModal(true)} title="Configure columns and fields" />
         </div>
       </div>
 
