@@ -4,7 +4,9 @@ import { X } from 'lucide-react';
 
 type ResponsiveSheetProps = {
   open: boolean;
-  title: string;
+  title: ReactNode;
+  /** Plain label for aria when `title` is not a string (NG-726-P15 drawer brand). */
+  titleLabel?: string;
   onClose: () => void;
   children: ReactNode;
   placement?: 'drawer' | 'full-height' | 'bottom';
@@ -29,6 +31,7 @@ let originalBodyOverflow = '';
 export default function ResponsiveSheet({
   open,
   title,
+  titleLabel,
   onClose,
   children,
   placement = 'full-height',
@@ -38,6 +41,7 @@ export default function ResponsiveSheet({
 }: ResponsiveSheetProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const closeLabel = titleLabel || (typeof title === 'string' ? title : 'panel');
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +127,7 @@ export default function ResponsiveSheet({
     <div style={{ ...overlayStyle, zIndex }} aria-hidden={false}>
       <button
         type="button"
-        aria-label={`Close ${title}`}
+        aria-label={`Close ${closeLabel}`}
         style={{ ...backdropStyle, background: placement === 'bottom' ? 'rgba(0, 0, 0, 0.4)' : backdropStyle.background }}
         onClick={onClose}
       />
@@ -145,7 +149,7 @@ export default function ResponsiveSheet({
           <h2 id={titleId} style={titleStyle}>
             {title}
           </h2>
-          <button type="button" aria-label={`Close ${title}`} onClick={onClose} style={closeButtonStyle}>
+          <button type="button" aria-label={`Close ${closeLabel}`} onClick={onClose} style={closeButtonStyle}>
             <X size={20} />
           </button>
         </div>
@@ -215,6 +219,10 @@ const headerStyle: CSSProperties = {
 
 const titleStyle: CSSProperties = {
   margin: 0,
+  minWidth: 0,
+  flex: 1,
+  display: 'flex',
+  alignItems: 'center',
   fontSize: 16,
   lineHeight: 1.4,
   fontWeight: 700,

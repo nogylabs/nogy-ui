@@ -545,6 +545,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
               await scrum.startSprint(data);
               setScrumViewMode('activeSprint');
             }}
+            onDeletePlannedSprint={() => scrum.deletePlannedSprint()}
             onCloseWithReview={(s) => setReviewSprint(s)}
             workspaceId={workspaceId}
             storyPointsFieldId={scrum.storyPointsFieldId}

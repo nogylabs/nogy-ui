@@ -5,7 +5,7 @@ import PriorityOptionSelector from '../../../shared/components/PriorityOptionSel
 import PriorityOptionLabel from '../../../shared/components/PriorityOptionLabel';
 import ColoredOptionSelector from '../../../shared/components/ColoredOptionSelector';
 import LabelsSelector from '../../../shared/components/LabelsSelector';
-import ComingSoonField from '../../../shared/components/ComingSoonField';
+import CatalogueFieldSelector from '../../catalogue/components/CatalogueFieldSelector';
 import SprintFieldSelector, {
   type SprintFieldChangePayload,
   type SprintFieldValue,
@@ -94,8 +94,38 @@ export default function ActivityFieldRenderer({
   const value = editValue !== null ? editValue : field.value || '';
   const displayValue = formatDisplayValue(field, users);
 
-  if (field.fieldKey === 'FIX_VERSION' || field.fieldKey === 'COMPONENT') {
-    return <ComingSoonField />;
+  const catalogueKey =
+    field.fieldKey === 'FIX_VERSION' ? 'VERSION' : field.fieldKey;
+  if (
+    catalogueKey === 'PRODUCT' ||
+    catalogueKey === 'SERVICE' ||
+    catalogueKey === 'COMPONENT' ||
+    catalogueKey === 'VERSION' ||
+    field.settings?.catalogueField
+  ) {
+    const workspaceId = String(field.settings?.workspaceId || '');
+    const source =
+      catalogueKey === 'PRODUCT'
+        ? 'product'
+        : catalogueKey === 'SERVICE'
+          ? 'service'
+          : catalogueKey === 'COMPONENT'
+            ? 'component'
+            : 'productVersion';
+    const raw = isEditing ? value : field.value;
+    const ids = Array.isArray(raw) ? raw.map(String) : [];
+    return (
+      <CatalogueFieldSelector
+        workspaceId={workspaceId}
+        source={source}
+        value={ids}
+        disabled={!field.isEditable || !workspaceId}
+        onChange={(next) => {
+          onChange(next);
+          onCommit(next);
+        }}
+      />
+    );
   }
 
   if (field.fieldKey === 'SPRINT') {

@@ -375,7 +375,8 @@ const dropdownStyle: React.CSSProperties = {
   background: 'var(--ng-surface-panel, #FFFFFF)',
   color: 'var(--ng-fg, #111827)',
   boxShadow: '0 8px 20px rgba(16, 24, 40, 0.08)',
-  zIndex: 20,
+  // Above modal field stacks (Create Activity / catalogue create).
+  zIndex: 50,
 };
 
 const searchStyle: React.CSSProperties = {

@@ -18,6 +18,7 @@ import {
 } from '../lib/scrum-assignee-filters';
 import LoadMoreButton from '../../../../shared/components/LoadMoreButton';
 import ActionButton from '../../../../shared/components/ActionButton';
+import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal';
 import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
 import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
@@ -57,6 +58,7 @@ type Props = {
     startDate: string;
     endDate: string;
   }) => Promise<void>;
+  onDeletePlannedSprint: () => Promise<void>;
   onCloseWithReview: (sprint: ScrumSprint) => void;
   workspaceId: string;
   storyPointsFieldId: string | null;
@@ -97,6 +99,7 @@ export default function ScrumBacklogView({
   onRemoveFromSprint,
   onCreatePlannedSprint,
   onStartSprint,
+  onDeletePlannedSprint,
   onCloseWithReview,
   workspaceId,
   storyPointsFieldId,
@@ -115,6 +118,8 @@ export default function ScrumBacklogView({
 }: Props) {
   const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletingSprint, setDeletingSprint] = useState(false);
   /** Activity ids to add after New Sprint confirm (drag onto empty sprint column). */
   const [pendingAddAfterCreate, setPendingAddAfterCreate] = useState<string[] | null>(null);
   const defaultNewName = useMemo(
@@ -266,8 +271,10 @@ export default function ScrumBacklogView({
           onCreateSprint={() => setShowNewSprint(true)}
           onStart={() => setShowStart(true)}
           onCompleteReview={() => activeSprint && onCloseWithReview(activeSprint)}
-          onRemove={() => moveTasks(Array.from(selectedSprint), false)}
-          removeDisabled={selectedSprint.size === 0}
+          onRemove={() => {
+            if (planningSprint) setShowDeleteConfirm(true);
+          }}
+          removeDisabled={!planningSprint || Boolean(activeSprint)}
           workspaceId={workspaceId}
           storyPointsFieldId={storyPointsFieldId}
           assigneePickerUsers={assigneePickerUsers}
@@ -312,6 +319,29 @@ export default function ScrumBacklogView({
           onStart={handleStartSprint}
         />
       )}
+      <ConfirmActionModal
+        open={showDeleteConfirm}
+        title="Delete sprint?"
+        message={
+          planningSprint
+            ? `Delete planned sprint “${planningSprint.name}”? Activities return to the backlog.`
+            : 'Delete this planned sprint?'
+        }
+        confirmLabel="Delete sprint"
+        loading={deletingSprint}
+        onCancel={() => !deletingSprint && setShowDeleteConfirm(false)}
+        onConfirm={() => {
+          void (async () => {
+            setDeletingSprint(true);
+            try {
+              await onDeletePlannedSprint();
+              setShowDeleteConfirm(false);
+            } finally {
+              setDeletingSprint(false);
+            }
+          })();
+        }}
+      />
     </DndContext>
   );
 }
@@ -475,7 +505,7 @@ function SprintColumn({
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <div style={{ padding: '16px 16px 0', borderBottom: '1px solid #EAECF0', background: 'var(--ng-surface-panel, #fff)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
@@ -499,13 +529,20 @@ function SprintColumn({
               <span style={{ fontSize: 13, color: '#667085' }}>{dateRangeLabel}</span>
             )}
           </div>
-          <ActionButton
-            text="Remove"
-            icon={X}
-            color="gray"
-            onClick={onRemove}
-            enabled={!removeDisabled}
-          />
+          {columnSprint ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <ActionButton
+                text="Remove"
+                icon={X}
+                color="gray"
+                onClick={onRemove}
+                enabled={!removeDisabled}
+              />
+              {planningSprint && !activeSprint ? (
+                <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} />
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <ColumnHeader
           title=""
@@ -556,13 +593,11 @@ function SprintColumn({
           </div>
         )}
       </div>
-      <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: 'var(--ng-surface-panel, #fff)' }}>
-        {activeSprint ? (
+      {activeSprint ? (
+        <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: 'var(--ng-surface-panel, #fff)' }}>
           <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
-        ) : (
-          <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} enabled={!!planningSprint} />
-        )}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

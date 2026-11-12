@@ -1329,7 +1329,7 @@ export default function ActivitiesList() {
         open={moveActivityIds.length > 0}
         activityIds={moveActivityIds}
         hierarchy={moveHierarchy}
-        excludeWorkspaceIds={workspaceId ? [workspaceId] : []}
+        preferredWorkspaceId={workspaceId || null}
         onClose={() => {
           setMoveActivityIds([]);
           setMoveHierarchy(null);

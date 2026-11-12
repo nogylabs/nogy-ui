@@ -32,6 +32,7 @@ import { ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS } from '../lib/activityTableLayout';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
+import useMobilePullToRefresh from '../../../shared/hooks/useMobilePullToRefresh';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
@@ -78,7 +79,7 @@ export default function Search() {
   const [cloneSummary, setCloneSummary] = useState('');
   const [cloneDescription, setCloneDescription] = useState('');
   const [moveActivityIds, setMoveActivityIds] = useState<string[]>([]);
-  const [moveExcludeWorkspaceIds, setMoveExcludeWorkspaceIds] = useState<string[]>([]);
+  const [movePreferredWorkspaceId, setMovePreferredWorkspaceId] = useState<string | null>(null);
   const [moveHierarchy, setMoveHierarchy] = useState<{ hasParent: boolean; childCount: number } | null>(null);
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -394,9 +395,11 @@ export default function Search() {
     const pool = [...items, ...feedItems];
     const source = pool.filter((a) => unique.includes(a.id));
     setMoveActivityIds(unique);
-    setMoveExcludeWorkspaceIds([
-      ...new Set(source.map((a) => a.workspace?.id).filter((id): id is string => Boolean(id))),
-    ]);
+    const preferred =
+      source.find((a) => a.workspace?.id)?.workspace?.id ||
+      source.map((a) => a.workspace?.id).find(Boolean) ||
+      null;
+    setMovePreferredWorkspaceId(preferred || null);
     setMoveHierarchy({
       hasParent: source.some((a) => Boolean(a.parent?.key || a.parent?.id)),
       childCount: 0,
@@ -571,6 +574,21 @@ export default function Search() {
     priorityOption: activity.priorityOption,
   }));
   const hasMobileFilters = Boolean(q || activeFilterCount);
+  const mobileListScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const refreshMobileSearch = useCallback(() => {
+    setNewActivityAvailable(false);
+    appendFeedRef.current = false;
+    setFeedCursor(null);
+    fetchItems(true);
+  }, []);
+
+  const { indicatorStyle: pullIndicatorStyle, indicatorLabel: pullIndicatorLabel } = useMobilePullToRefresh({
+    enabled: isMobileShell,
+    refreshing: loading,
+    onRefresh: refreshMobileSearch,
+    scrollRef: mobileListScrollRef,
+  });
 
   if (isMobileShell) {
     return (
@@ -582,60 +600,62 @@ export default function Search() {
           resultTotal={totalCount}
           onUpdate={updateUrl}
           onOpenFilters={() => setFiltersOpen(true)}
+          onRefresh={refreshMobileSearch}
+          refreshing={loading}
         />
-        <MobileActivityList
-          items={mobileCards}
-          loading={loading}
-          error={error}
-          emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
-          emptyMessage={hasMobileFilters ? 'Try adjusting filters or clear the search query.' : 'Create an activity to get started.'}
-          showWorkspace
-          selecting={selecting}
-          selectedIds={selectedIds}
-          revealedId={revealedId}
-          newActivityAvailable={newActivityAvailable}
-          canLoadMore={Boolean(nextCursor)}
-          onLoadMore={() => {
-            if (!nextCursor) return;
-            appendFeedRef.current = true;
-            setFeedCursor(nextCursor);
-          }}
-          onRefreshLatest={() => {
-            setNewActivityAvailable(false);
-            appendFeedRef.current = false;
-            setFeedCursor(null);
-            fetchItems(true);
-          }}
-          onOpen={(activity) => {
-            if (selecting) {
+        <div ref={mobileListScrollRef} style={mobileListScrollStyle}>
+          <div style={pullIndicatorStyle} aria-live="polite">
+            {pullIndicatorLabel}
+          </div>
+          <MobileActivityList
+            items={mobileCards}
+            loading={loading}
+            error={error}
+            emptyTitle={hasMobileFilters ? 'No matching activities' : 'No activities yet'}
+            emptyMessage={hasMobileFilters ? 'Try adjusting filters or clear the search query.' : 'Create an activity to get started.'}
+            showWorkspace
+            selecting={selecting}
+            selectedIds={selectedIds}
+            revealedId={revealedId}
+            newActivityAvailable={newActivityAvailable}
+            canLoadMore={Boolean(nextCursor)}
+            onLoadMore={() => {
+              if (!nextCursor) return;
+              appendFeedRef.current = true;
+              setFeedCursor(nextCursor);
+            }}
+            onRefreshLatest={refreshMobileSearch}
+            onOpen={(activity) => {
+              if (selecting) {
+                setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
+                return;
+              }
+              if (!activity.workspace?.id) return;
+              navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
+            }}
+            onToggleSelect={(activity) => {
               setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
-              return;
-            }
-            if (!activity.workspace?.id) return;
-            navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
-          }}
-          onToggleSelect={(activity) => {
-            setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
-          }}
-          onLongPress={(activity) => {
-            setSelecting(true);
-            setSelectedIds((prev) => prev.includes(activity.id) ? prev : [...prev, activity.id]);
-          }}
-          onActions={(activity) => {
-            setRevealedId(null);
-            setActionActivity(activity);
-          }}
-          onSelectAll={() => setSelectedIds(mobileCards.map((item) => item.id))}
-          onClearSelection={() => {
-            setSelectedIds([]);
-            setSelecting(false);
-          }}
-          onArchiveSelected={() => {
-            if (selectedIds.length === 0) return;
-            setArchiveRowId(null);
-            setArchiveModalOpen(true);
-          }}
-        />
+            }}
+            onLongPress={(activity) => {
+              setSelecting(true);
+              setSelectedIds((prev) => prev.includes(activity.id) ? prev : [...prev, activity.id]);
+            }}
+            onActions={(activity) => {
+              setRevealedId(null);
+              setActionActivity(activity);
+            }}
+            onSelectAll={() => setSelectedIds(mobileCards.map((item) => item.id))}
+            onClearSelection={() => {
+              setSelectedIds([]);
+              setSelecting(false);
+            }}
+            onArchiveSelected={() => {
+              if (selectedIds.length === 0) return;
+              setArchiveRowId(null);
+              setArchiveModalOpen(true);
+            }}
+          />
+        </div>
         <MobileActivityActionsSheet
           activity={actionActivity}
           users={users}
@@ -646,7 +666,7 @@ export default function Search() {
             fetchItems(true);
           }}
         />
-        <MobileActivityCreateFab onClick={() => setCreateOpen(true)} />
+        <MobileActivityCreateFab label="Create activity" onClick={() => setCreateOpen(true)} />
         <MobileActivityFilterSheet
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
@@ -908,11 +928,11 @@ export default function Search() {
         open={moveActivityIds.length > 0}
         activityIds={moveActivityIds}
         hierarchy={moveHierarchy}
-        excludeWorkspaceIds={moveExcludeWorkspaceIds}
+        preferredWorkspaceId={movePreferredWorkspaceId}
         onClose={() => {
           setMoveActivityIds([]);
           setMoveHierarchy(null);
-          setMoveExcludeWorkspaceIds([]);
+          setMovePreferredWorkspaceId(null);
         }}
         onMoved={() => {
           setSelectedIds([]);
@@ -969,8 +989,18 @@ type Activity = {
 
 const mobilePageStyle: React.CSSProperties = {
   minWidth: 0,
+  minHeight: 0,
+  flex: 1,
   display: 'flex',
   flexDirection: 'column',
+  overflow: 'hidden',
+};
+
+const mobileListScrollStyle: React.CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  WebkitOverflowScrolling: 'touch',
 };
 
 const pageStyle: React.CSSProperties = {

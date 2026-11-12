@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, FileText } from 'lucide-react';
+import { ChevronRight, FilePlus2, FileText } from 'lucide-react';
 import MobileCursorFeed, { formatFeedTime } from '../../../shared/components/MobileCursorFeed';
 import { useCursorInfiniteFeed } from '../../../shared/hooks/useCursorInfiniteFeed';
 import { showToast } from '../../../shared/components/toast';
@@ -146,7 +146,12 @@ export default function MobileWikiFeedPage() {
         </button>
       ))}
     </MobileCursorFeed>
-    <MobileActivityCreateFab label="Create wiki page" onClick={openCreate} />
+    <MobileActivityCreateFab
+      label="Create wiki page"
+      text="Create"
+      icon={FilePlus2}
+      onClick={openCreate}
+    />
     <WikiCreatePageModal
       open={createOpen}
       onClose={() => setCreateOpen(false)}

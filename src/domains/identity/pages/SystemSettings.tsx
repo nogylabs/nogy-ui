@@ -8,6 +8,7 @@ import RegistrationLifecycleSettingsCard, {
   type GeneralToggleField,
 } from '../components/RegistrationLifecycleSettingsCard';
 import WorkspaceSettingsCard from '../components/WorkspaceSettingsCard';
+import CatalogueManagersSettingsCard from '../../catalogue/components/CatalogueManagersSettingsCard';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { showNotice } from '../../../shared/components/notice';
 
@@ -427,6 +428,10 @@ export default function SystemSettings() {
         isReadOnly={isReadOnly}
         showSearchReindex={isSystemAdmin}
         onToggleUserDevWorkspaceCreate={(v) => void handleToggleUserDevWorkspaceCreate(v)}
+      />
+
+      <CatalogueManagersSettingsCard
+        isReadOnly={!(isSystemAdmin || currentUser?.globalRole === 'ADMIN')}
       />
     </div>
   );

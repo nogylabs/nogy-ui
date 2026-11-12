@@ -156,6 +156,15 @@ export async function startSprintApi(
   return parseJson(res);
 }
 
+/** Delete a PLANNED sprint (NG-760). */
+export async function deleteSprintApi(sprintId: string): Promise<void> {
+  const res = await fetch(`${apiBase()}/api/sprints/${sprintId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await parseJson(res);
+}
+
 export async function addActivitiesToSprint(sprintId: string, activityIds: string[]): Promise<ScrumActivityDto[]> {
   const res = await fetch(`${apiBase()}/api/sprints/${sprintId}/activities`, {
     method: 'POST',

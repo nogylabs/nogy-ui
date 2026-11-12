@@ -1,19 +1,24 @@
 import type { CSSProperties } from 'react';
-import { Filter } from 'lucide-react';
+import { Filter, RefreshCw } from 'lucide-react';
+import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../../shared/lib/statusCategory';
-import { mobilePillChipStyle } from '../../../shared/lib/mobilePillChip';
 import type { SearchUrlState } from './search/searchUrlState';
 
 const CATEGORIES: OperationalStatusCategory[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'WAITING', 'DONE'];
+
+type CategoryTab = 'ALL' | OperationalStatusCategory;
 
 type MobileActivityToolbarProps = {
   q: string;
   statusCategories: string;
   activeFilterCount: number;
-  /** Total matching activities for the current filters (NGB-065). */
+  /** Matching total for the current filters — shown only on the active category tab (NG-726-P16). */
   resultTotal?: number | null;
   onUpdate: (updates: Partial<Record<keyof SearchUrlState, string | null>>) => void;
   onOpenFilters: () => void;
+  /** Optional refresh control (left of filter) — used on mobile `/home/search` (NG-726-P17). */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 };
 
 function selectedCategories(raw: string): string[] {
@@ -30,17 +35,15 @@ export default function MobileActivityToolbar({
   resultTotal = null,
   onUpdate,
   onOpenFilters,
+  onRefresh,
+  refreshing = false,
 }: MobileActivityToolbarProps) {
   const selected = selectedCategories(statusCategories);
-
-  const toggleCategory = (category: OperationalStatusCategory) => {
-    const active = selected.length === 1 && selected[0] === category;
-    onUpdate({
-      statusCategories: active ? null : category,
-      statusKeys: null,
-      cursor: null,
-    });
-  };
+  const tabValue: CategoryTab =
+    selected.length === 1 && CATEGORIES.includes(selected[0] as OperationalStatusCategory)
+      ? (selected[0] as OperationalStatusCategory)
+      : 'ALL';
+  const activeCount = typeof resultTotal === 'number' ? resultTotal : undefined;
 
   return (
     <div style={toolbarStyle}>
@@ -52,32 +55,49 @@ export default function MobileActivityToolbar({
           aria-label="Search activities"
           style={searchStyle}
         />
-        <button type="button" onClick={onOpenFilters} aria-label="Open filters" style={filterButtonStyle}>
+        {onRefresh ? (
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            aria-label="Refresh results"
+            style={{
+              ...iconButtonStyle,
+              opacity: refreshing ? 0.6 : 1,
+              cursor: refreshing ? 'wait' : 'pointer',
+            }}
+          >
+            <RefreshCw size={14} aria-hidden style={refreshing ? { animation: 'nogira-spin 0.8s linear infinite' } : undefined} />
+          </button>
+        ) : null}
+        <button type="button" onClick={onOpenFilters} aria-label="Open filters" style={iconButtonStyle}>
           <Filter size={14} />
           {activeFilterCount > 0 ? <span style={countStyle}>{activeFilterCount}</span> : null}
         </button>
       </div>
-      <div style={chipRowStyle}>
-        {CATEGORIES.map((category) => {
-          const active = selected.length === 1 && selected[0] === category;
-          return (
-            <button
-              key={category}
-              type="button"
-              onClick={() => toggleCategory(category)}
-              style={mobilePillChipStyle(active)}
-              aria-pressed={active}
-            >
-              {STATUS_CATEGORY_META[category].label.toUpperCase()}
-            </button>
-          );
-        })}
-        {typeof resultTotal === 'number' ? (
-          <span style={totalStyle} aria-label={`${resultTotal} results`}>
-            {resultTotal.toLocaleString()}
-          </span>
-        ) : null}
-      </div>
+      <SegmentedTabs<CategoryTab>
+        aria-label="Status category"
+        showIcons={false}
+        showCounts
+        value={tabValue}
+        onChange={(next) => {
+          onUpdate({
+            statusCategories: next === 'ALL' ? null : next,
+            statusKeys: null,
+            cursor: null,
+          });
+        }}
+        items={[
+          { value: 'ALL', label: 'All', count: tabValue === 'ALL' ? activeCount : undefined },
+          ...CATEGORIES.map((category) => ({
+            value: category,
+            label: STATUS_CATEGORY_META[category].label,
+            count: tabValue === category ? activeCount : undefined,
+          })),
+        ]}
+        style={{ width: '100%', overflowX: 'auto' }}
+      />
+      <style>{`@keyframes nogira-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }
@@ -114,7 +134,7 @@ const searchStyle: CSSProperties = {
   color: 'var(--ng-fg, #111827)',
 };
 
-const filterButtonStyle: CSSProperties = {
+const iconButtonStyle: CSSProperties = {
   position: 'relative',
   width: 35,
   height: 35,
@@ -136,26 +156,9 @@ const countStyle: CSSProperties = {
   minWidth: 14,
   height: 14,
   borderRadius: 999,
-  background: '#111827',
-  color: '#FFFFFF',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #FFFFFF)',
   fontSize: 9,
   lineHeight: '14px',
   textAlign: 'center',
-};
-
-const chipRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  overflowX: 'auto',
-  paddingBottom: 2,
-};
-
-const totalStyle: CSSProperties = {
-  flexShrink: 0,
-  marginLeft: 4,
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#98A2B3',
-  whiteSpace: 'nowrap',
 };

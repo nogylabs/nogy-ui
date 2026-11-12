@@ -23,6 +23,7 @@ import WikiLegacyPagesPathRedirect from '../../domains/wiki/components/WikiLegac
 import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
 import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
+import ProductsServicesPage from '../../domains/catalogue/pages/ProductsServicesPage';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
@@ -145,6 +146,7 @@ export default function AppRoutes() {
           <Route path="/home/whiteboards" element={<MobileWhiteboardFeedPage />} />
           <Route path="/home/filters" element={<Filters />} />
           <Route path="/home/boards" element={<HomeBoards />} />
+          <Route path="/home/products-services" element={<ProductsServicesPage />} />
           <Route path="/home/configure-layout" element={<Navigate to="/account/configure-layout" replace />} />
           <Route path="/workspaces" element={<Navigate to="/home" replace />} />
           <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
