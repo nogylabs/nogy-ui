@@ -49,6 +49,7 @@ export default function MobileWhiteboardFeedPage() {
         nextParams.set('sort', `${next}:desc`);
         setParams(nextParams, { replace: true });
       }}
+      totalCount={feed.totalCount}
       loading={feed.loading}
       loadingMore={feed.loadingMore}
       error={feed.error}

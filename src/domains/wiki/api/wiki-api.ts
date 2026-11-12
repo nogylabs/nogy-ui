@@ -225,6 +225,22 @@ export async function duplicateWikiPage(pageId: string): Promise<WikiPage> {
   return data.page;
 }
 
+/** NG-726-P19 — move page (+ descendants) to a parent in the same or another workspace. */
+export async function moveWikiPage(
+  pageId: string,
+  body: { targetWorkspaceId: string; parentPageId?: string | null },
+): Promise<WikiPage> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/move`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to move page');
+  const data = await res.json();
+  return data.page;
+}
+
 export async function archiveWikiPage(pageId: string): Promise<void> {
   const res = await fetch(`${base()}/api/wiki/pages/${pageId}/archive`, {
     method: 'POST',

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import ActionButton from '../../../shared/components/ActionButton';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 
 type Props = {
@@ -25,20 +26,44 @@ export default function MobileActivityQuickCommentSheet({ open, sending, error, 
 
   return (
     <ResponsiveSheet open={open} placement="bottom" title="Comment" onClose={onClose}>
-      <textarea
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        placeholder="Add a comment..."
-        aria-label="Comment"
-        style={textareaStyle}
-      />
-      {error ? <p style={errorStyle}>{error}</p> : null}
-      <button type="button" style={sendStyle} disabled={sending || !draft.trim()} onClick={() => void send()}>
-        {sending ? 'Sending…' : 'Send'}
-      </button>
+      <div style={panelStyle}>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Add a comment..."
+          aria-label="Comment"
+          style={textareaStyle}
+        />
+        {error ? <p style={errorStyle}>{error}</p> : null}
+        <div style={actionsStyle}>
+          <ActionButton
+            text="Cancel"
+            color="gray"
+            size="md"
+            onClick={onClose}
+            enabled={!sending}
+            style={{ flex: 1 }}
+          />
+          <ActionButton
+            text={sending ? 'Sending…' : 'Comment'}
+            color="black"
+            size="md"
+            onClick={() => void send()}
+            enabled={!sending && Boolean(draft.trim())}
+            style={{ flex: 1 }}
+          />
+        </div>
+      </div>
     </ResponsiveSheet>
   );
 }
+
+const panelStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  padding: '4px 0 4px',
+};
 
 const textareaStyle: CSSProperties = {
   width: '100%',
@@ -50,14 +75,10 @@ const textareaStyle: CSSProperties = {
   font: 'inherit',
   resize: 'vertical',
 };
-const sendStyle: CSSProperties = {
-  marginTop: 12,
-  minHeight: 44,
-  width: '100%',
-  border: 0,
-  borderRadius: 10,
-  background: '#111827',
-  color: '#fff',
-  fontWeight: 600,
+
+const actionsStyle: CSSProperties = {
+  display: 'flex',
+  gap: 8,
 };
-const errorStyle: CSSProperties = { margin: '8px 0 0', color: '#B42318', fontSize: 13 };
+
+const errorStyle: CSSProperties = { margin: 0, color: '#B42318', fontSize: 13 };

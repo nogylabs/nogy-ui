@@ -125,21 +125,35 @@ export default function CreateWorkspaceModal({
         setUsers([]);
       }
       
-      fetch(`${base}/api/workspaces/parent-candidates?type=DEVELOPMENT`, {
-        credentials: 'include',
-        headers,
-      })
-        .then((r) => {
-          if (!r.ok) throw new Error('Failed to fetch parent candidates');
-          return r.json();
-        })
-        .then((data) => setWorkspaces(Array.isArray(data) ? data : []))
-        .catch((err) => {
-          console.error('Failed to fetch parent candidates:', err);
-          setWorkspaces([]);
-        });
+      // Parent candidates loaded in a separate effect by workspace type
     }
   }, [isOpen, showOwnerPicker]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (type !== 'DEVELOPMENT' && type !== 'CUSTOM') {
+      setWorkspaces([]);
+      return;
+    }
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    fetch(`${base}/api/workspaces/parent-candidates?type=${type}`, {
+      credentials: 'include',
+      headers,
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to fetch parent candidates');
+        return r.json();
+      })
+      .then((data) => setWorkspaces(Array.isArray(data) ? data : []))
+      .catch((err) => {
+        console.error('Failed to fetch parent candidates:', err);
+        setWorkspaces([]);
+      });
+  }, [isOpen, type]);
 
   // Auto-generate key from name (uppercase, no spaces, max 12 chars)
   useEffect(() => {
@@ -152,15 +166,14 @@ export default function CreateWorkspaceModal({
     }
   }, [name]);
 
-  const availableParents = workspaces.filter(w => {
-    if (type === 'DEVELOPMENT') {
-      return w.type === 'PORTFOLIO';
-    }
+  const availableParents = workspaces.filter((w) => {
+    if (type === 'DEVELOPMENT') return w.type === 'PORTFOLIO';
+    if (type === 'CUSTOM') return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
     return false;
   });
 
   useEffect(() => {
-    if (type !== 'DEVELOPMENT' && parentId) setParentId('');
+    if (type !== 'DEVELOPMENT' && type !== 'CUSTOM' && parentId) setParentId('');
   }, [type, parentId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -210,7 +223,7 @@ export default function CreateWorkspaceModal({
         payload.ownerId = ownerId;
       }
       
-      if (type === 'DEVELOPMENT' && parentId) {
+      if ((type === 'DEVELOPMENT' || type === 'CUSTOM') && parentId) {
         payload.parentId = parentId;
       }
       if (isPrivateWorkspace) {

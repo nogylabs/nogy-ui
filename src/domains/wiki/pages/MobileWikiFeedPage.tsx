@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, FilePlus2, FileText } from 'lucide-react';
-import MobileCursorFeed, { formatFeedTime } from '../../../shared/components/MobileCursorFeed';
+import { FilePlus2 } from 'lucide-react';
+import MobileCursorFeed from '../../../shared/components/MobileCursorFeed';
 import { useCursorInfiniteFeed } from '../../../shared/hooks/useCursorInfiniteFeed';
 import { showToast } from '../../../shared/components/toast';
 import MobileActivityCreateFab from '../../activities/components/MobileActivityCreateFab';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
+import MobileWikiFeedRow from '../components/MobileWikiFeedRow';
+import MobileWikiActionsSheet from '../components/MobileWikiActionsSheet';
 import { createWikiPage, fetchWikiBranch } from '../api/wiki-api';
 import { WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import { wikiPagePath } from '../utils/wiki-page-path';
@@ -45,6 +47,7 @@ export default function MobileWikiFeedPage() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [actionsItem, setActionsItem] = useState<FeedRow | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const singleWorkspaceId = workspaceId && !workspaceId.includes(',') ? workspaceId : null;
   const selectedWorkspaceId = (() => {
@@ -104,61 +107,61 @@ export default function MobileWikiFeedPage() {
 
   return (
     <>
-    <MobileCursorFeed
-      rootRef={feed.rootRef}
-      sentinelRef={feed.sentinelRef}
-      title="Wiki"
-      draft={draft}
-      onDraft={setDraft}
-      hint={draft.trim().length === 1 ? 'Type at least 2 characters to search.' : null}
-      sort={sortBy}
-      onSort={(next) => {
-        const nextParams = new URLSearchParams(params);
-        nextParams.set('sort', `${next}:desc`);
-        setParams(nextParams, { replace: true });
-      }}
-      loading={feed.loading}
-      loadingMore={feed.loadingMore}
-      error={feed.error}
-      empty={feed.items.length === 0}
-      emptyTitle={appliedQ ? 'No matching pages' : 'No wiki pages yet'}
-      emptyMessage={appliedQ ? 'Try a different search.' : 'Pages you can view will show up here.'}
-      canLoadMore={Boolean(feed.nextCursor)}
-      onRetry={feed.refresh}
-      skeletonLayout="wiki-search-mobile"
-    >
-      {feed.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => navigate(wikiPagePath(item.workspace.id, item.pageId), { state: { wikiNav: true } })}
-          style={rowStyle}
-        >
-          <FileText size={18} color="#344054" style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={itemTitleStyle}>{item.title}</span>
-            <span style={metaStyle}>
-              {item.workspace.name} · {sortBy === 'createdAt' ? 'Created' : 'Updated'} {formatFeedTime(sortBy === 'createdAt' ? item.createdAt : item.updatedAt)}
-            </span>
-            {item.snippet ? <span style={snippetStyle}>{item.snippet}</span> : null}
-          </span>
-          <ChevronRight size={16} color="#98A2B3" />
-        </button>
-      ))}
-    </MobileCursorFeed>
-    <MobileActivityCreateFab
-      label="Create wiki page"
-      text="Create"
-      icon={FilePlus2}
-      onClick={openCreate}
-    />
-    <WikiCreatePageModal
-      open={createOpen}
-      onClose={() => setCreateOpen(false)}
-      workspaces={workspaces}
-      initialWorkspaceId={selectedWorkspaceId}
-      onCreate={(title, workspace) => void handleCreate(title, workspace)}
-    />
+      <MobileCursorFeed
+        rootRef={feed.rootRef}
+        sentinelRef={feed.sentinelRef}
+        title="Wiki"
+        draft={draft}
+        onDraft={setDraft}
+        hint={draft.trim().length === 1 ? 'Type at least 2 characters to search.' : null}
+        sort={sortBy}
+        onSort={(next) => {
+          const nextParams = new URLSearchParams(params);
+          nextParams.set('sort', `${next}:desc`);
+          setParams(nextParams, { replace: true });
+        }}
+        totalCount={feed.totalCount}
+        onRefresh={feed.refresh}
+        refreshing={feed.loading}
+        loading={feed.loading}
+        loadingMore={feed.loadingMore}
+        error={feed.error}
+        empty={feed.items.length === 0}
+        emptyTitle={appliedQ ? 'No matching pages' : 'No wiki pages yet'}
+        emptyMessage={appliedQ ? 'Try a different search.' : 'Pages you can view will show up here.'}
+        canLoadMore={Boolean(feed.nextCursor)}
+        onRetry={feed.refresh}
+        skeletonLayout="wiki-search-mobile"
+      >
+        {feed.items.map((item) => (
+          <MobileWikiFeedRow
+            key={item.id}
+            item={item}
+            sortBy={sortBy}
+            onOpen={() => navigate(wikiPagePath(item.workspace.id, item.pageId), { state: { wikiNav: true } })}
+            onActions={() => setActionsItem(item)}
+          />
+        ))}
+      </MobileCursorFeed>
+      <MobileActivityCreateFab
+        label="Create wiki page"
+        text="Create"
+        icon={FilePlus2}
+        onClick={openCreate}
+      />
+      <WikiCreatePageModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        workspaces={workspaces}
+        initialWorkspaceId={selectedWorkspaceId}
+        onCreate={(title, workspace) => void handleCreate(title, workspace)}
+      />
+      <MobileWikiActionsSheet
+        item={actionsItem}
+        workspaces={workspaces}
+        onClose={() => setActionsItem(null)}
+        onChanged={feed.refresh}
+      />
     </>
   );
 }
@@ -173,19 +176,3 @@ function useRetainedQuery(draft: string) {
   }, [draft]);
   return applied;
 }
-
-const rowStyle: CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  padding: '12px 0',
-  border: 0,
-  borderBottom: '1px solid #EAECF0',
-  background: 'transparent',
-  textAlign: 'left',
-  cursor: 'pointer',
-};
-const itemTitleStyle: CSSProperties = { display: 'block', fontSize: 15, fontWeight: 600, color: '#101828' };
-const metaStyle: CSSProperties = { display: 'block', marginTop: 2, fontSize: 12, color: '#667085' };
-const snippetStyle: CSSProperties = { display: 'block', marginTop: 4, fontSize: 13, color: '#344054' };
