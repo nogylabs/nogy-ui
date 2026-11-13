@@ -422,6 +422,11 @@ export default function KanbanBoard() {
           }}
           showMyselfFilterOption
           toolbarExtra={boardActions.toolbarExtra}
+          onRefresh={() => {
+            void fetchBoard();
+            void fetchActivities();
+          }}
+          refreshing={loading}
           onOpenInSearch={() => {
             const params = new URLSearchParams();
             if (workspaceId) params.set('workspaceIds', workspaceId);

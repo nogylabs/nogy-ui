@@ -11,9 +11,13 @@ type Props = {
   pageId?: string;
   /** When provided, avoids a second fetch (PageContextSidebar owns the hook). */
   commentsState?: CommentsState;
+  /**
+   * When set (mobile), tapping the composer opens the shared Comment sheet instead of inline typing (NG-726-P20).
+   */
+  onRequestCompose?: () => void;
 };
 
-export default function WikiPageCommentsSection({ pageId, commentsState }: Props) {
+export default function WikiPageCommentsSection({ pageId, commentsState, onRequestCompose }: Props) {
   const internalState = useWikiPageComments(commentsState ? undefined : pageId);
   const { comments, loading, mutating, error, hasMore, loadMore, createComment, updateComment, deleteComment } =
     commentsState ?? internalState;
@@ -65,22 +69,43 @@ export default function WikiPageCommentsSection({ pageId, commentsState }: Props
           <User size={15} />
         </div>
         <div style={{ flex: 1 }}>
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Add a comment..."
-            style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-            disabled={!pageId}
-          />
-          <div style={composerActionsStyle}>
-            <ActionButton
-              text="Add Comment"
-              icon={Send}
-              color="gray"
-              enabled={!disabled && Boolean(draft.trim())}
-              onClick={handleCreate}
-            />
-          </div>
+          {onRequestCompose ? (
+            <button
+              type="button"
+              onClick={onRequestCompose}
+              disabled={!pageId}
+              style={{
+                ...textareaStyle,
+                minHeight: 80,
+                marginBottom: 8,
+                textAlign: 'left',
+                color: '#98A2B3',
+                cursor: pageId ? 'pointer' : 'not-allowed',
+              }}
+              aria-label="Add a comment"
+            >
+              Add a comment...
+            </button>
+          ) : (
+            <>
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Add a comment..."
+                style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                disabled={!pageId}
+              />
+              <div style={composerActionsStyle}>
+                <ActionButton
+                  text="Add Comment"
+                  icon={Send}
+                  color="gray"
+                  enabled={!disabled && Boolean(draft.trim())}
+                  onClick={handleCreate}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

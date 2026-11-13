@@ -501,6 +501,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       }}
       hasActiveFilters={hasActiveFilters}
       onClearFilters={clearBoardFilters}
+      onRefresh={() => {
+        void refreshSprintBoard();
+      }}
       onOpenInSearch={() => {
         const params = new URLSearchParams();
         params.set('workspaceIds', workspaceId);

@@ -1056,6 +1056,7 @@ export default function ActivityDetailExperience({
         submitLabel={presentation === 'mobile' ? 'Send' : 'Add Comment'}
         controller={sharedComments}
         highlightId={highlightedCommentId}
+        onRequestCompose={presentation === 'mobile' ? () => setQuickCommentOpen(true) : undefined}
       />
     </section>
   );

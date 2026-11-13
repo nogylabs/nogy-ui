@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 
@@ -8,10 +8,24 @@ type Props = {
   error?: string | null;
   onClose: () => void;
   onSend: (body: string) => Promise<void>;
+  /** Optional seed when opening from an inline composer draft. */
+  initialBody?: string;
 };
 
-export default function MobileActivityQuickCommentSheet({ open, sending, error, onClose, onSend }: Props) {
-  const [draft, setDraft] = useState('');
+/** Shared mobile Comment bottom sheet — activity detail, wiki rail, wiki swipe (NG-726-P19/P20). */
+export default function MobileActivityQuickCommentSheet({
+  open,
+  sending,
+  error,
+  onClose,
+  onSend,
+  initialBody = '',
+}: Props) {
+  const [draft, setDraft] = useState(initialBody);
+
+  useEffect(() => {
+    if (open) setDraft(initialBody || '');
+  }, [open, initialBody]);
 
   const send = async () => {
     const value = draft.trim();
@@ -33,6 +47,7 @@ export default function MobileActivityQuickCommentSheet({ open, sending, error, 
           placeholder="Add a comment..."
           aria-label="Comment"
           style={textareaStyle}
+          autoFocus
         />
         {error ? <p style={errorStyle}>{error}</p> : null}
         <div style={actionsStyle}>
@@ -62,7 +77,8 @@ const panelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
-  padding: '4px 0 4px',
+  padding: '8px 16px 16px',
+  boxSizing: 'border-box',
 };
 
 const textareaStyle: CSSProperties = {
@@ -73,6 +89,7 @@ const textareaStyle: CSSProperties = {
   border: '1px solid #EAECF0',
   borderRadius: 10,
   font: 'inherit',
+  fontSize: 16,
   resize: 'vertical',
 };
 

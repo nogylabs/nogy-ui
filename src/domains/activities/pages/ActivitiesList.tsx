@@ -274,6 +274,8 @@ export default function ActivitiesList() {
 
   const debounceActivitiesRef = useRef<number | null>(null);
   const prevWorkspaceForFetch = useRef<string | undefined>(undefined);
+  /** Always latest fetch — avoids NGB-103 stale closure dropping portfolioRollup after parent save. */
+  const fetchActivitiesRef = useRef<(opts?: { silent?: boolean }) => Promise<void>>(async () => {});
 
   const lazyChildrenRef = useRef(lazyChildrenByParentId);
   lazyChildrenRef.current = lazyChildrenByParentId;
@@ -484,6 +486,7 @@ export default function ActivitiesList() {
       setFetchAttempted(true);
     }
   };
+  fetchActivitiesRef.current = fetchActivities;
 
   const refreshLazyChildrenForParents = useCallback(
     async (parentIds: Iterable<string>, expandedSnapshot: Set<string>) => {
@@ -524,13 +527,14 @@ export default function ActivitiesList() {
     [workspaceId, hierarchyDisabled, workspaceType, baseApi],
   );
 
+  // NG-765 / NGB-103: call via ref so silent refresh always sees current workspaceType (PORTFOLIO → portfolioRollup).
   const refreshFromDetailPanel = useCallback(() => {
     if (isMobileShell) {
       setNewActivityAvailable(true);
       return;
     }
-    void fetchActivities({ silent: true });
-  }, [workspaceId, q, assigneeIds, reporterIds, typeKeys, statusKeys, offset, searchParams, isMobileShell]);
+    void fetchActivitiesRef.current({ silent: true });
+  }, [isMobileShell]);
 
   useActivityUpdatedSync(refreshFromDetailPanel);
 
@@ -980,6 +984,13 @@ export default function ActivitiesList() {
         resultTotal={total}
         onUpdate={updateFilterUrl}
         onOpenFilters={() => setFiltersOpen(true)}
+        onRefresh={() => {
+          setNewActivityAvailable(false);
+          appendFeedRef.current = false;
+          setFeedCursor(null);
+          void fetchActivities();
+        }}
+        refreshing={listLoading}
       />
       <MobileActivityList
           items={mobileCards}

@@ -1,4 +1,4 @@
-import { ArrowLeft, Settings2, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink, ListTodo, Columns3, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Settings2, Share2, ChevronDown, ArrowUpDown, Search, ExternalLink, ListTodo, Columns3, BarChart3, RefreshCw } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
 import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
@@ -7,6 +7,8 @@ import UserSelector, { type UserSelectorOption } from '../../../../shared/compon
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import StatusTagSelector, { type StatusTagOption } from '../../../../shared/components/StatusTagSelector';
 import { SortOption, SORT_LABELS } from '../lib/kanban-dnd';
+import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
 
 const searchInputStyle: CSSProperties = {
   width: '100%',
@@ -62,6 +64,9 @@ export interface KanbanToolbarProps {
   toolbarExtra?: ReactNode;
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
+  /** Mobile sync control — same RefreshCw pattern as wiki/search (NG-726-P20). */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 export default function KanbanToolbar({
@@ -98,13 +103,17 @@ export default function KanbanToolbar({
   toolbarExtra,
   hasActiveFilters = false,
   onClearFilters,
+  onRefresh,
+  refreshing = false,
 }: KanbanToolbarProps) {
   const ph = (ready: string) => (optionsLoading ? 'Loading…' : ready);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const showRefresh = Boolean(onRefresh) && isMobileShell;
 
   return (
     <div style={{ background: 'var(--ng-surface-panel, #fff)', borderBottom: '1px solid #EAECF0', padding: '16px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: 1 }}>
           <button
             onClick={onBack}
             style={{
@@ -114,13 +123,42 @@ export default function KanbanToolbar({
               display: 'flex',
               alignItems: 'center',
               color: '#667085',
+              flexShrink: 0,
             }}
           >
             <ArrowLeft size={20} />
           </button>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>
+          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#111827', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {boardName}
           </h1>
+          {showRefresh ? (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-label="Refresh board"
+              style={{
+                width: 35,
+                height: 35,
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: '1px solid var(--ng-border, #D0D5DD)',
+                borderRadius: 8,
+                background: 'var(--ng-surface-panel, #fff)',
+                color: 'var(--ng-fg, #344054)',
+                cursor: refreshing ? 'wait' : 'pointer',
+                opacity: refreshing ? 0.6 : 1,
+              }}
+            >
+              <RefreshCw
+                size={14}
+                aria-hidden
+                style={refreshing ? { animation: 'nogira-spin 0.8s linear infinite' } : undefined}
+              />
+            </button>
+          ) : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {scrumViewMode != null && onScrumViewModeChange && (
@@ -319,6 +357,9 @@ export default function KanbanToolbar({
           />
         </div>
       </div>
+      {showRefresh ? (
+        <style>{`@keyframes nogira-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+      ) : null}
     </div>
   );
 }

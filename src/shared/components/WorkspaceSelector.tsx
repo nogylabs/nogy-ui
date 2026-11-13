@@ -23,6 +23,8 @@ type WorkspaceSelectorPropsSingle = {
   allowedTypes?: WorkspaceSelectorAllowedTypes;
   presentation?: 'dropdown' | 'sheet';
   sheetTitle?: string;
+  /** Sheet: top row that clears selection (e.g. All spaces) — NG-726-P20. */
+  allOptionLabel?: string | null;
 };
 
 type WorkspaceSelectorPropsMulti = {
@@ -37,6 +39,7 @@ type WorkspaceSelectorPropsMulti = {
   allowedTypes?: WorkspaceSelectorAllowedTypes;
   presentation?: 'dropdown' | 'sheet';
   sheetTitle?: string;
+  allOptionLabel?: string | null;
 };
 
 type WorkspaceSelectorProps = WorkspaceSelectorPropsSingle | WorkspaceSelectorPropsMulti;
@@ -70,6 +73,7 @@ export default function WorkspaceSelector({
   allowedTypes = 'ANY',
   presentation = 'dropdown',
   sheetTitle = 'Select workspace',
+  allOptionLabel = null,
 }: WorkspaceSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -135,6 +139,14 @@ export default function WorkspaceSelector({
 
   const labelFor = (w: WorkspaceSelectorOption) => w.name || w.slug || w.id;
 
+  const selectAllSpaces = () => {
+    if (disabled) return;
+    if (multiple) (onChange as WorkspaceSelectorPropsMulti['onChange'])([]);
+    else (onChange as WorkspaceSelectorPropsSingle['onChange'])(null);
+    setQuery('');
+    setOpen(false);
+  };
+
   const optionsContent = (
     <>
       <input
@@ -145,6 +157,25 @@ export default function WorkspaceSelector({
         autoFocus
       />
       <div style={presentation === 'sheet' ? sheetListStyle : listStyle}>
+        {allOptionLabel && !multiple && !query.trim() ? (
+          <button
+            type="button"
+            onClick={selectAllSpaces}
+            style={{
+              ...itemStyle,
+              ...(presentation === 'sheet' ? sheetItemStyle : null),
+              ...(!selectedSingleId ? selectedItemStyle : null),
+            }}
+          >
+            <span style={itemIconStyle}>
+              <Folders size={16} />
+            </span>
+            <div style={itemTextWrapStyle}>
+              <span style={{ fontSize: 13, color: '#111827', fontWeight: 600 }}>{allOptionLabel}</span>
+              <span style={{ fontSize: 12, color: '#667085' }}>Clear workspace filter</span>
+            </div>
+          </button>
+        ) : null}
         {filtered.map((w) => {
           const selected = multiple ? selectedIds.includes(w.id) : w.id === selectedSingleId;
           return (

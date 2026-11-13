@@ -708,7 +708,8 @@ export default function Layout() {
               allowClear
               maxResults={50}
               presentation="sheet"
-              sheetTitle="Select workspace"
+              sheetTitle="Select space"
+              allOptionLabel="All spaces"
             />
           </div>
         </div>

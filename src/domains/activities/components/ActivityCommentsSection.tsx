@@ -12,6 +12,10 @@ type CommentsProps = {
   submitLabel?: string;
   controller?: ActivityCommentsController;
   highlightId?: string | null;
+  /**
+   * When set (mobile), tapping the composer opens the shared Comment sheet instead of inline typing (NG-726-P20).
+   */
+  onRequestCompose?: () => void;
 };
 
 export default function ActivityCommentsSection({
@@ -19,6 +23,7 @@ export default function ActivityCommentsSection({
   submitLabel = 'Add Comment',
   controller,
   highlightId,
+  onRequestCompose,
 }: CommentsProps) {
   if (controller) {
     return (
@@ -27,19 +32,36 @@ export default function ActivityCommentsSection({
         submitLabel={submitLabel}
         state={controller}
         highlightId={highlightId}
+        onRequestCompose={onRequestCompose}
       />
     );
   }
-  return <CommentsWithState activityId={activityId} submitLabel={submitLabel} highlightId={highlightId} />;
+  return (
+    <CommentsWithState
+      activityId={activityId}
+      submitLabel={submitLabel}
+      highlightId={highlightId}
+      onRequestCompose={onRequestCompose}
+    />
+  );
 }
 
 function CommentsWithState({
   activityId,
   submitLabel,
   highlightId,
+  onRequestCompose,
 }: Omit<CommentsProps, 'controller'>) {
   const state = useActivityComments(activityId);
-  return <CommentsBody activityId={activityId} submitLabel={submitLabel} state={state} highlightId={highlightId} />;
+  return (
+    <CommentsBody
+      activityId={activityId}
+      submitLabel={submitLabel}
+      state={state}
+      highlightId={highlightId}
+      onRequestCompose={onRequestCompose}
+    />
+  );
 }
 
 function CommentsBody({
@@ -47,6 +69,7 @@ function CommentsBody({
   submitLabel = 'Add Comment',
   state,
   highlightId,
+  onRequestCompose,
 }: Omit<CommentsProps, 'controller'> & { state: ActivityCommentsController }) {
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || null;
@@ -100,22 +123,43 @@ function CommentsBody({
       <div style={commentRowStyle}>
         <div style={avatarStyle}><User size={15} /></div>
         <div style={{ flex: 1 }}>
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Add a comment..."
-            style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-            disabled={!activityId}
-          />
-          <div style={composerActionsStyle}>
-            <ActionButton
-              text={submitLabel}
-              icon={Send}
-              color="gray"
-              enabled={!disabled && Boolean(draft.trim())}
-              onClick={handleCreate}
-            />
-          </div>
+          {onRequestCompose ? (
+            <button
+              type="button"
+              onClick={onRequestCompose}
+              disabled={!activityId}
+              style={{
+                ...textareaStyle,
+                minHeight: 80,
+                marginBottom: 8,
+                textAlign: 'left',
+                color: '#98A2B3',
+                cursor: activityId ? 'pointer' : 'not-allowed',
+              }}
+              aria-label="Add a comment"
+            >
+              Add a comment...
+            </button>
+          ) : (
+            <>
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Add a comment..."
+                style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                disabled={!activityId}
+              />
+              <div style={composerActionsStyle}>
+                <ActionButton
+                  text={submitLabel}
+                  icon={Send}
+                  color="gray"
+                  enabled={!disabled && Boolean(draft.trim())}
+                  onClick={handleCreate}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

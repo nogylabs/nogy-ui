@@ -12,11 +12,14 @@ import WikiUsedByActivities from '../../domains/relationships/components/WikiUse
 import WikiAttachmentPanel from '../../domains/wiki/components/WikiAttachmentPanel';
 import WikiPageCommentsSection from '../../domains/wiki/components/WikiPageCommentsSection';
 import WikiPageHistorySection from '../../domains/wiki/components/WikiPageHistorySection';
+import MobileActivityQuickCommentSheet from '../../domains/activities/components/MobileActivityQuickCommentSheet';
 import { useWikiAttachments } from '../../domains/wiki/hooks/useWikiAttachments';
 import { useWikiPageComments } from '../../domains/wiki/comments/useWikiPageComments';
 import { useWikiPageHistory } from '../../domains/wiki/hooks/useWikiPageHistory';
 import { fetchWikiBacklinks } from '../../domains/relationships/api/relationships-api';
 import { extractHeadingsFromMarkdown } from '../../domains/wiki/utils/wiki-toc-from-headings';
+import useMediaQuery from '../hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../lib/viewportBreakpoints';
 
 export type PageContextTab = 'links' | 'attachments' | 'comments' | 'contents' | 'history';
 
@@ -34,6 +37,9 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
   const [collapsed, setCollapsed] = useState(true);
   const [activeTab, setActiveTab] = useState<PageContextTab>('links');
   const [backlinkCount, setBacklinkCount] = useState(0);
+  const [commentSheetOpen, setCommentSheetOpen] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   // NG-748: do not fetch sidebar data while rail is collapsed (was ×6 attachments + comments/history/backlinks on every open).
   const contextEnabled = !collapsed;
   const attachmentsState = useWikiAttachments(pageId, { enabled: contextEnabled });
@@ -41,6 +47,17 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
   const commentsState = useWikiPageComments(pageId, { enabled: contextEnabled });
   const commentCount = commentsState.totalCount;
   const historyState = useWikiPageHistory(pageId, { enabled: contextEnabled });
+
+  const sendWikiComment = async (body: string) => {
+    setCommentError(null);
+    try {
+      await commentsState.createComment(body);
+      setCommentSheetOpen(false);
+    } catch (err) {
+      setCommentError(err instanceof Error ? err.message : 'Failed to create comment');
+      throw err;
+    }
+  };
 
   useEffect(() => {
     setActiveTab('links');
@@ -81,7 +98,11 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
           ) : null}
           {activeTab === 'comments' ? (
             <section className="wiki-page-context-panel">
-              <WikiPageCommentsSection pageId={pageId} commentsState={commentsState} />
+              <WikiPageCommentsSection
+                pageId={pageId}
+                commentsState={commentsState}
+                onRequestCompose={isMobileShell ? () => setCommentSheetOpen(true) : undefined}
+              />
             </section>
           ) : null}
           {activeTab === 'contents' ? (
@@ -154,6 +175,16 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
           title="History"
         />
       </div>
+
+      {isMobileShell ? (
+        <MobileActivityQuickCommentSheet
+          open={commentSheetOpen}
+          sending={commentsState.mutating}
+          error={commentError}
+          onClose={() => setCommentSheetOpen(false)}
+          onSend={sendWikiComment}
+        />
+      ) : null}
     </div>
   );
 }
