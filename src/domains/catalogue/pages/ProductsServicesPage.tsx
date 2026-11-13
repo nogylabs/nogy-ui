@@ -106,6 +106,9 @@ export default function ProductsServicesPage() {
   }, [q]);
 
   useEffect(() => {
+    // Admin-only directory (GET /api/system/users). Non-admins get 403 — skip the call
+    // so owner/member can still open the catalogue (NG-766-P1).
+    if (!manageGlobal) return;
     let cancelled = false;
     (async () => {
       try {
@@ -129,7 +132,7 @@ export default function ProductsServicesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [manageGlobal]);
 
   const load = useCallback(async () => {
     setLoading(true);

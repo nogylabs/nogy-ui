@@ -31,7 +31,11 @@ type MembersResponse = {
   members: MemberRow[];
   guests: { everyone: boolean; named: MemberRow[] };
   visibility?: 'OPEN' | 'PRIVATE';
-  meta?: { canManageMembers?: boolean; canTransferOwnership?: boolean };
+  meta?: {
+    canManageMembers?: boolean;
+    canTransferOwnership?: boolean;
+    childWorkspaceCount?: number;
+  };
 };
 
 function authHeaders(): HeadersInit {
@@ -88,6 +92,10 @@ export default function WorkspaceMembersPanel({
   const [removeImpact, setRemoveImpact] = useState<{ assigned: number; reported: number } | null>(null);
   const [removeImpactLoading, setRemoveImpactLoading] = useState(false);
   const [removeSubmitting, setRemoveSubmitting] = useState(false);
+  const [removeAlsoFromChildren, setRemoveAlsoFromChildren] = useState(false);
+  const [addFanOutOpen, setAddFanOutOpen] = useState(false);
+  const [addAlsoToChildren, setAddAlsoToChildren] = useState(false);
+  const [addFanOutRole, setAddFanOutRole] = useState<WorkspaceMembershipRole>('MEMBER');
 
   const archived = lifecycleStatus === 'ARCHIVED';
 
@@ -181,10 +189,12 @@ export default function WorkspaceMembersPanel({
     setRemoveMemberTarget(null);
     setRemoveImpact(null);
     setRemoveImpactLoading(false);
+    setRemoveAlsoFromChildren(false);
   };
 
   const openRemoveMemberModal = (m: MemberRow) => {
     setRemoveMemberTarget(m);
+    setRemoveAlsoFromChildren(false);
     setRemoveImpact(null);
     setRemoveImpactLoading(true);
     void (async () => {
@@ -220,6 +230,7 @@ export default function WorkspaceMembersPanel({
         method: 'DELETE',
         headers: authHeaders(),
         credentials: 'include',
+        body: JSON.stringify({ alsoRemoveFromChildren: removeAlsoFromChildren }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -235,7 +246,7 @@ export default function WorkspaceMembersPanel({
     }
   };
 
-  const batchAdd = async () => {
+  const runBatchAdd = async (opts: { role: WorkspaceMembershipRole; alsoAddToChildren: boolean }) => {
     if (addSelectedIds.length === 0) return;
     setAddBusy(true);
     try {
@@ -243,7 +254,11 @@ export default function WorkspaceMembersPanel({
         method: 'POST',
         headers: authHeaders(),
         credentials: 'include',
-        body: JSON.stringify({ userIds: addSelectedIds, role: addRole }),
+        body: JSON.stringify({
+          userIds: addSelectedIds,
+          role: opts.role,
+          alsoAddToChildren: opts.alsoAddToChildren,
+        }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -251,11 +266,25 @@ export default function WorkspaceMembersPanel({
         return;
       }
       setAddSelectedIds([]);
+      setAddFanOutOpen(false);
+      setAddAlsoToChildren(false);
       await load();
       await loadDirectory();
     } finally {
       setAddBusy(false);
     }
+  };
+
+  const batchAdd = async () => {
+    if (addSelectedIds.length === 0) return;
+    const childCount = data?.meta?.childWorkspaceCount ?? 0;
+    if (childCount > 0) {
+      setAddFanOutRole(addRole);
+      setAddAlsoToChildren(false);
+      setAddFanOutOpen(true);
+      return;
+    }
+    await runBatchAdd({ role: addRole, alsoAddToChildren: false });
   };
 
   if (loading) {
@@ -267,6 +296,7 @@ export default function WorkspaceMembersPanel({
   if (!data) return null;
 
   const guests = data.guests ?? { everyone: false, named: [] };
+  const childWorkspaceCount = data.meta?.childWorkspaceCount ?? 0;
 
   const renderRow = (m: MemberRow) => (
     <li
@@ -351,11 +381,100 @@ export default function WorkspaceMembersPanel({
                 ]
               : []
         }
+        extraContent={
+          childWorkspaceCount > 0 ? (
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: '#344054', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={removeAlsoFromChildren}
+                disabled={removeSubmitting}
+                onChange={(e) => setRemoveAlsoFromChildren(e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                Also remove from all <strong>{childWorkspaceCount}</strong> sub-workspace
+                {childWorkspaceCount === 1 ? '' : 's'}
+              </span>
+            </label>
+          ) : null
+        }
         confirmLabel="Remove from workspace"
         loading={removeSubmitting}
         onCancel={closeRemoveMemberModal}
         onConfirm={() => void confirmRemoveMember()}
       />
+
+      {addFanOutOpen ? (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1100,
+          }}
+          onClick={() => !addBusy && setAddFanOutOpen(false)}
+        >
+          <div
+            style={{
+              background: 'var(--ng-surface-panel, #fff)',
+              borderRadius: 12,
+              padding: 20,
+              width: 'min(440px, 92vw)',
+              boxShadow: '0 20px 40px rgba(15,23,42,0.18)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 600, color: '#111827' }}>Add to workspace</h3>
+            <p style={{ margin: '0 0 14px', fontSize: 14, color: '#344054', lineHeight: 1.5 }}>
+              This workspace has <strong>{childWorkspaceCount}</strong> sub-workspace
+              {childWorkspaceCount === 1 ? '' : 's'}. Choose whether to add the selected user
+              {addSelectedIds.length === 1 ? '' : 's'} there as well.
+            </p>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: '#344054', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={addAlsoToChildren}
+                disabled={addBusy}
+                onChange={(e) => setAddAlsoToChildren(e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>Also add with the same role across all sub-workspaces</span>
+            </label>
+            {addAlsoToChildren ? (
+              <div style={{ marginTop: 14 }}>
+                <label style={miniLabel}>Role for parent and sub-workspaces</label>
+                <select
+                  value={addFanOutRole}
+                  onChange={(e) => setAddFanOutRole(e.target.value as WorkspaceMembershipRole)}
+                  style={selectWide}
+                  disabled={addBusy}
+                >
+                  <option value="GUEST">Guest</option>
+                  <option value="MEMBER">Member</option>
+                  <option value="MANAGER">Manager</option>
+                </select>
+              </div>
+            ) : null}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
+              <ActionButton text="Cancel" color="gray" enabled={!addBusy} onClick={() => setAddFanOutOpen(false)} />
+              <ActionButton
+                text={addBusy ? 'Adding…' : 'Confirm'}
+                color="black"
+                enabled={!addBusy}
+                onClick={() =>
+                  void runBatchAdd({
+                    role: addAlsoToChildren ? addFanOutRole : addRole,
+                    alsoAddToChildren: addAlsoToChildren,
+                  })
+                }
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {archived ? (
         <div style={{ padding: 12, background: '#FEF3C7', borderRadius: 8, fontSize: 14, color: '#92400E' }}>

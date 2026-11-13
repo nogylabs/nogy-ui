@@ -11,6 +11,8 @@ type ConfirmActionModalProps = {
   /** Shown below the main message (e.g. reassurance that the user account is not deleted). */
   subtitle?: ReactNode;
   warningBullets?: ConfirmActionWarningBullet[];
+  /** NG-763 — e.g. cascade checkbox under warnings */
+  extraContent?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   loading?: boolean;
@@ -24,6 +26,7 @@ export default function ConfirmActionModal({
   message,
   subtitle,
   warningBullets = [],
+  extraContent,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   loading = false,
@@ -65,6 +68,8 @@ export default function ConfirmActionModal({
             </ul>
           </div>
         ) : null}
+
+        {extraContent ? <div style={{ marginTop: 14 }}>{extraContent}</div> : null}
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <ActionButton text={cancelLabel} color="gray" enabled={!loading} onClick={onCancel} />

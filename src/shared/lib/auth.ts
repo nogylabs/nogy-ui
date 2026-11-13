@@ -78,19 +78,28 @@ export function setupAuthInterceptor() {
 
     const response = await originalFetch(input, nextInit);
 
-    // If unauthorized, logout; if forbidden on /api/auth/me, treat as session expiry
+    // If unauthorized, logout; if forbidden on /api/auth/me, treat as session expiry.
+    // NG-766-P1: only treat 401 as session expiry when this request actually sent a Bearer
+    // token. Anonymous 401s (e.g. preferences/appearance on /login) are expected and must
+    // not clear a token that login just wrote (in-flight race).
     const url = typeof input === 'string' ? input : input.toString();
     if (response.status === 401) {
-      if (!url.includes('/api/auth/login') && !url.includes('/api/auth/register') && !url.includes('/api/auth/activate')) {
+      if (
+        token &&
+        !url.includes('/api/auth/login') &&
+        !url.includes('/api/auth/register') &&
+        !url.includes('/api/auth/activate')
+      ) {
         console.log('Token expired or invalid, logging out...');
         redirectToLogin();
       }
     } else if (response.status === 403) {
+      // Session /me denial → logout. Do NOT hard-navigate on every API 403
+      // (NG-766-P1): optional calls like catalogue directory `/api/system/users`
+      // return 403 for non-admins and must not eject the whole SPA.
       if (isSessionMeEndpoint(url)) {
         console.log('Session validation denied, logging out...');
         redirectToLogin();
-      } else if (!window.location.pathname.startsWith('/forbidden')) {
-        window.location.href = '/forbidden';
       }
     }
 

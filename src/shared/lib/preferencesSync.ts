@@ -9,6 +9,8 @@ let preferences: UiPreferencesV1 = loadUiPreferences();
 let syncState: SyncState = 'loading';
 let serverEnabled = true;
 let initialized = false;
+/** Token identity used for the last init — re-run when login sets a session (NG-766-P1). */
+let initializedForToken: string | null | undefined = undefined;
 const listeners = new Set<Listener>();
 
 function emit() {
@@ -31,11 +33,25 @@ export function subscribePreferences(listener: Listener) {
 }
 
 export async function initPreferencesSync() {
-  if (initialized) return;
+  const token = localStorage.getItem('token');
+  if (initialized && initializedForToken === token) return;
   initialized = true;
+  initializedForToken = token;
 
   // Start from local cache/runtime
   preferences = loadUiPreferences();
+  emit();
+
+  // NG-766-P1: public routes (login) have no session — stay local-only until authenticated.
+  if (!token) {
+    serverEnabled = false;
+    syncState = 'local-only';
+    emit();
+    return;
+  }
+
+  serverEnabled = true;
+  syncState = 'loading';
   emit();
 
   try {
