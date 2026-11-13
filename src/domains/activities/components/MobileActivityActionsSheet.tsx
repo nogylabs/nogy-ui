@@ -233,7 +233,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
         ) : (
           <ActivityMovePanel
             activityIds={[activity.id]}
-            excludeWorkspaceIds={activity.workspace?.id ? [activity.workspace.id] : []}
+            preferredWorkspaceId={activity.workspace?.id || null}
             hierarchy={{
               hasParent: Boolean(activity.parent?.key || activity.parent?.id),
               childCount: activity.treeHasChildren ? 1 : 0,

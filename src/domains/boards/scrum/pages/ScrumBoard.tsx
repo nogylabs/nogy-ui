@@ -501,6 +501,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       }}
       hasActiveFilters={hasActiveFilters}
       onClearFilters={clearBoardFilters}
+      onRefresh={() => {
+        void refreshSprintBoard();
+      }}
       onOpenInSearch={() => {
         const params = new URLSearchParams();
         params.set('workspaceIds', workspaceId);
@@ -545,6 +548,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
               await scrum.startSprint(data);
               setScrumViewMode('activeSprint');
             }}
+            onDeletePlannedSprint={() => scrum.deletePlannedSprint()}
             onCloseWithReview={(s) => setReviewSprint(s)}
             workspaceId={workspaceId}
             storyPointsFieldId={scrum.storyPointsFieldId}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import ActionButton from '../../../shared/components/ActionButton';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
@@ -88,19 +89,23 @@ export default function MobileActivityFilterSheet({
       placement="bottom"
       footer={
         <div style={actionsStyle}>
-          <button type="button" onClick={() => setDraft(EMPTY_DRAFT)} style={clearButtonStyle}>
-            Clear
-          </button>
-          <button
-            type="button"
+          <ActionButton
+            text="Clear"
+            color="gray"
+            size="md"
+            onClick={() => setDraft(EMPTY_DRAFT)}
+            style={{ flex: 1 }}
+          />
+          <ActionButton
+            text={count > 0 ? `Apply (${count})` : 'Apply'}
+            color="black"
+            size="md"
             onClick={() => {
               onApply(draft);
               onClose();
             }}
-            style={applyButtonStyle}
-          >
-            Apply{count > 0 ? ` (${count})` : ''}
-          </button>
+            style={{ flex: 1 }}
+          />
         </div>
       }
     >
@@ -132,28 +137,4 @@ export default function MobileActivityFilterSheet({
 const actionsStyle: CSSProperties = {
   display: 'flex',
   gap: 12,
-};
-
-const clearButtonStyle: CSSProperties = {
-  flex: 1,
-  height: 44,
-  border: '1px solid var(--ng-border, #D0D5DD)',
-  borderRadius: 8,
-  background: 'var(--ng-surface-panel, #FFFFFF)',
-  color: 'var(--ng-fg-muted, #475467)',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const applyButtonStyle: CSSProperties = {
-  flex: 1,
-  height: 44,
-  border: 0,
-  borderRadius: 8,
-  background: '#111827',
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
 };

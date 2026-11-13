@@ -12,11 +12,14 @@ import WikiUsedByActivities from '../../domains/relationships/components/WikiUse
 import WikiAttachmentPanel from '../../domains/wiki/components/WikiAttachmentPanel';
 import WikiPageCommentsSection from '../../domains/wiki/components/WikiPageCommentsSection';
 import WikiPageHistorySection from '../../domains/wiki/components/WikiPageHistorySection';
+import MobileActivityQuickCommentSheet from '../../domains/activities/components/MobileActivityQuickCommentSheet';
 import { useWikiAttachments } from '../../domains/wiki/hooks/useWikiAttachments';
 import { useWikiPageComments } from '../../domains/wiki/comments/useWikiPageComments';
 import { useWikiPageHistory } from '../../domains/wiki/hooks/useWikiPageHistory';
-import { fetchWikiBacklinks } from '../../domains/relationships/api/relationships-api';
 import { extractHeadingsFromMarkdown } from '../../domains/wiki/utils/wiki-toc-from-headings';
+import useMediaQuery from '../hooks/useMediaQuery';
+import { MOBILE_SHELL_MEDIA_QUERY } from '../lib/viewportBreakpoints';
+import { useWikiPageContextCounts } from './useWikiPageContextCounts';
 
 export type PageContextTab = 'links' | 'attachments' | 'comments' | 'contents' | 'history';
 
@@ -33,35 +36,41 @@ type Props = {
 export default function PageContextSidebar({ pageId, markdown, canEdit }: Props) {
   const [collapsed, setCollapsed] = useState(true);
   const [activeTab, setActiveTab] = useState<PageContextTab>('links');
-  const [backlinkCount, setBacklinkCount] = useState(0);
-  // NG-748: do not fetch sidebar data while rail is collapsed (was ×6 attachments + comments/history/backlinks on every open).
+  const [commentSheetOpen, setCommentSheetOpen] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  // NG-769: badge counts load on page open; full panel bodies stay lazy (NG-748).
   const contextEnabled = !collapsed;
+  const {
+    linkCount,
+    attachmentCount,
+    commentCount: badgeCommentCount,
+    refresh: refreshCounts,
+  } = useWikiPageContextCounts(pageId);
   const attachmentsState = useWikiAttachments(pageId, { enabled: contextEnabled });
-  const { attachments } = attachmentsState;
-  const commentsState = useWikiPageComments(pageId, { enabled: contextEnabled });
-  const commentCount = commentsState.totalCount;
+  const commentsState = useWikiPageComments(pageId, { enabled: contextEnabled || commentSheetOpen });
   const historyState = useWikiPageHistory(pageId, { enabled: contextEnabled });
+  const commentCount = contextEnabled ? commentsState.totalCount || badgeCommentCount : badgeCommentCount;
+  const attachmentBadgeCount = contextEnabled
+    ? attachmentsState.attachments.length || attachmentCount
+    : attachmentCount;
+
+  const sendWikiComment = async (body: string) => {
+    setCommentError(null);
+    try {
+      await commentsState.createComment(body);
+      void refreshCounts();
+      setCommentSheetOpen(false);
+    } catch (err) {
+      setCommentError(err instanceof Error ? err.message : 'Failed to create comment');
+      throw err;
+    }
+  };
 
   useEffect(() => {
     setActiveTab('links');
     setCollapsed(true);
-    setBacklinkCount(0);
   }, [pageId]);
-
-  useEffect(() => {
-    if (!contextEnabled) return;
-    let cancelled = false;
-    void fetchWikiBacklinks(pageId)
-      .then((items) => {
-        if (!cancelled) setBacklinkCount(items.length);
-      })
-      .catch(() => {
-        if (!cancelled) setBacklinkCount(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pageId, contextEnabled]);
 
   const headings = extractHeadingsFromMarkdown(markdown);
   const railOpen = !collapsed;
@@ -81,7 +90,11 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
           ) : null}
           {activeTab === 'comments' ? (
             <section className="wiki-page-context-panel">
-              <WikiPageCommentsSection pageId={pageId} commentsState={commentsState} />
+              <WikiPageCommentsSection
+                pageId={pageId}
+                commentsState={commentsState}
+                onRequestCompose={isMobileShell ? () => setCommentSheetOpen(true) : undefined}
+              />
             </section>
           ) : null}
           {activeTab === 'contents' ? (
@@ -122,14 +135,14 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
 
         <TabButton
           icon={<Link2 size={16} />}
-          count={backlinkCount}
+          count={linkCount}
           active={activeTab === 'links' && !collapsed}
           onClick={() => selectTab('links')}
           title="Links"
         />
         <TabButton
           icon={<Paperclip size={16} />}
-          count={attachments.length}
+          count={attachmentBadgeCount}
           active={activeTab === 'attachments' && !collapsed}
           onClick={() => selectTab('attachments')}
           title="Attachments"
@@ -154,6 +167,17 @@ export default function PageContextSidebar({ pageId, markdown, canEdit }: Props)
           title="History"
         />
       </div>
+
+      {isMobileShell ? (
+        <MobileActivityQuickCommentSheet
+          open={commentSheetOpen}
+          sending={commentsState.mutating}
+          error={commentError}
+          onClose={() => setCommentSheetOpen(false)}
+          onSend={sendWikiComment}
+          richHostId={pageId}
+        />
+      ) : null}
     </div>
   );
 }

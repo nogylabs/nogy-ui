@@ -154,8 +154,8 @@ export default function WorkspaceForm({
         </div>
       ) : null}
 
-      {/* Parent Workspace Selector for DEVELOPMENT */}
-      {type === 'DEVELOPMENT' && (
+      {/* Parent Workspace Selector — DEVELOPMENT / PROGRAM / CUSTOM (NG-761) */}
+      {(type === 'DEVELOPMENT' || type === 'PROGRAM' || type === 'CUSTOM') && (
         <div>
           <label style={labelStyle}>
             Parent Workspace (Optional)
@@ -164,13 +164,19 @@ export default function WorkspaceForm({
             workspaces={availableParents as WorkspaceSelectorOption[]}
             value={parentId || null}
             onChange={(workspaceId) => onParentIdChange(workspaceId || '')}
-            placeholder="Search Portfolio workspaces..."
-            allowedTypes="PORTFOLIO"
+            placeholder={
+              type === 'CUSTOM'
+                ? 'Search Portfolio or Program workspaces…'
+                : 'Search Portfolio workspaces…'
+            }
+            allowedTypes={type === 'CUSTOM' ? 'ANY' : 'PORTFOLIO'}
             disabled={loading}
             allowClear
           />
           <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-            Select a Portfolio workspace as parent
+            {type === 'CUSTOM'
+              ? 'Attach under a Portfolio or Program. Blocked when activity type schemes share type keys.'
+              : 'Select a Portfolio workspace as parent'}
           </div>
         </div>
       )}

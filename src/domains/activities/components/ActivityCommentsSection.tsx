@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 import { useActivityComments } from '../comments/useActivityComments';
 import ActionButton from '../../../shared/components/ActionButton';
+import ActivityMarkdownRenderer from './ActivityMarkdownRenderer';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from './ActivityRichTextComposer';
 
 export type ActivityCommentsController = ReturnType<typeof useActivityComments>;
 
@@ -12,6 +16,10 @@ type CommentsProps = {
   submitLabel?: string;
   controller?: ActivityCommentsController;
   highlightId?: string | null;
+  /**
+   * When set (mobile), tapping the composer opens the shared Comment sheet instead of inline typing (NG-726-P20).
+   */
+  onRequestCompose?: () => void;
 };
 
 export default function ActivityCommentsSection({
@@ -19,6 +27,7 @@ export default function ActivityCommentsSection({
   submitLabel = 'Add Comment',
   controller,
   highlightId,
+  onRequestCompose,
 }: CommentsProps) {
   if (controller) {
     return (
@@ -27,19 +36,36 @@ export default function ActivityCommentsSection({
         submitLabel={submitLabel}
         state={controller}
         highlightId={highlightId}
+        onRequestCompose={onRequestCompose}
       />
     );
   }
-  return <CommentsWithState activityId={activityId} submitLabel={submitLabel} highlightId={highlightId} />;
+  return (
+    <CommentsWithState
+      activityId={activityId}
+      submitLabel={submitLabel}
+      highlightId={highlightId}
+      onRequestCompose={onRequestCompose}
+    />
+  );
 }
 
 function CommentsWithState({
   activityId,
   submitLabel,
   highlightId,
+  onRequestCompose,
 }: Omit<CommentsProps, 'controller'>) {
   const state = useActivityComments(activityId);
-  return <CommentsBody activityId={activityId} submitLabel={submitLabel} state={state} highlightId={highlightId} />;
+  return (
+    <CommentsBody
+      activityId={activityId}
+      submitLabel={submitLabel}
+      state={state}
+      highlightId={highlightId}
+      onRequestCompose={onRequestCompose}
+    />
+  );
 }
 
 function CommentsBody({
@@ -47,6 +73,7 @@ function CommentsBody({
   submitLabel = 'Add Comment',
   state,
   highlightId,
+  onRequestCompose,
 }: Omit<CommentsProps, 'controller'> & { state: ActivityCommentsController }) {
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || null;
@@ -57,26 +84,30 @@ function CommentsBody({
     document.getElementById(`activity-comment-${highlightId}`)?.scrollIntoView({ block: 'nearest' });
   }, [highlightId, comments]);
   const [draft, setDraft] = useState('');
+  const [createSession, setCreateSession] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const createComposerRef = useRef<ActivityRichTextComposerHandle>(null);
+  const editComposerRef = useRef<ActivityRichTextComposerHandle>(null);
 
   const disabled = !activityId || loading || mutating;
 
   const emptyState = useMemo(() => !loading && comments.length === 0, [loading, comments.length]);
 
   const handleCreate = async () => {
-    const value = draft.trim();
+    const value = ((await createComposerRef.current?.flushMarkdown()) ?? draft).trim();
     if (!value || !activityId) return;
     try {
       await createComment(value);
       setDraft('');
+      setCreateSession((n) => n + 1);
     } catch (err) {
       console.error('Create comment failed:', err);
     }
   };
 
   const handleSaveEdit = async () => {
-    const value = editDraft.trim();
+    const value = ((await editComposerRef.current?.flushMarkdown()) ?? editDraft).trim();
     if (!editingId || !value) return;
     try {
       await updateComment(editingId, value);
@@ -100,22 +131,44 @@ function CommentsBody({
       <div style={commentRowStyle}>
         <div style={avatarStyle}><User size={15} /></div>
         <div style={{ flex: 1 }}>
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Add a comment..."
-            style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-            disabled={!activityId}
-          />
-          <div style={composerActionsStyle}>
-            <ActionButton
-              text={submitLabel}
-              icon={Send}
-              color="gray"
-              enabled={!disabled && Boolean(draft.trim())}
-              onClick={handleCreate}
-            />
-          </div>
+          {onRequestCompose ? (
+            <button
+              type="button"
+              onClick={onRequestCompose}
+              disabled={!activityId}
+              style={{
+                ...textareaStyle,
+                minHeight: 80,
+                marginBottom: 8,
+                textAlign: 'left',
+                color: '#98A2B3',
+                cursor: activityId ? 'pointer' : 'not-allowed',
+              }}
+              aria-label="Add a comment"
+            >
+              Add a comment...
+            </button>
+          ) : (
+            <>
+              <ActivityRichTextComposer
+                key={createSession}
+                ref={createComposerRef}
+                activityId={activityId}
+                initialMarkdown=""
+                onMarkdownChange={setDraft}
+                variant="comment"
+              />
+              <div style={composerActionsStyle}>
+                <ActionButton
+                  text={submitLabel}
+                  icon={Send}
+                  color="gray"
+                  enabled={!disabled && Boolean(draft.trim())}
+                  onClick={handleCreate}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -158,10 +211,13 @@ function CommentsBody({
 
                 {isEditing ? (
                   <div>
-                    <textarea
-                      value={editDraft}
-                      onChange={(event) => setEditDraft(event.target.value)}
-                      style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                    <ActivityRichTextComposer
+                      key={comment.id}
+                      ref={editComposerRef}
+                      activityId={activityId}
+                      initialMarkdown={comment.body}
+                      onMarkdownChange={setEditDraft}
+                      variant="comment"
                     />
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button style={primaryButtonStyle} type="button" onClick={handleSaveEdit} disabled={disabled || !editDraft.trim()}>
@@ -181,7 +237,17 @@ function CommentsBody({
                     </div>
                   </div>
                 ) : (
-                  <p style={commentTextStyle}>{comment.body}</p>
+                  activityId ? (
+                    <div style={commentTextStyle}>
+                      <ActivityMarkdownRenderer
+                        markdown={comment.body}
+                        activityId={activityId}
+                        className="activity-comment-markdown"
+                      />
+                    </div>
+                  ) : (
+                    <p style={commentTextStyle}>{comment.body}</p>
+                  )
                 )}
               </div>
               <p style={mutedSmallStyle}>

@@ -21,10 +21,11 @@ import type { RichDocumentEditorHandle } from '../../../shared/rich-document/edi
 
 type Props = {
   editorRef: React.RefObject<RichDocumentEditorHandle | null>;
-  onInsertTable: () => void;
+  onInsertTable?: () => void;
   onInsertLink: () => void;
-  onInsertImage: () => void;
-  onInsertMermaid: () => void;
+  onInsertImage?: () => void;
+  onInsertMermaid?: () => void;
+  variant?: 'full' | 'comment';
 };
 
 function ToolbarButton({
@@ -62,6 +63,7 @@ export default function ActivityFormatToolbar({
   onInsertLink,
   onInsertImage,
   onInsertMermaid,
+  variant = 'full',
 }: Props) {
   const run = (command: string, payload?: Record<string, unknown>) => {
     editorRef.current?.exec(command, payload);
@@ -69,23 +71,27 @@ export default function ActivityFormatToolbar({
   };
 
   return (
-    <div className="wiki-format-toolbar" role="toolbar" aria-label="Description formatting">
-      <ToolbarButton icon={Heading1} label="Heading 1" onClick={() => run('heading', { level: 1 })} />
-      <ToolbarButton icon={Heading2} label="Heading 2" onClick={() => run('heading', { level: 2 })} />
-      <ToolbarButton icon={Heading3} label="Heading 3" onClick={() => run('heading', { level: 3 })} />
-      <button
-        type="button"
-        className="wiki-format-toolbar-btn wiki-format-toolbar-text"
-        data-tooltip="Normal text"
-        aria-label="Normal text"
-        onMouseDown={(e) => {
-          e.preventDefault();
-          run('normalText');
-        }}
-      >
-        T
-      </button>
-      <Separator />
+    <div className="wiki-format-toolbar" role="toolbar" aria-label={variant === 'comment' ? 'Comment formatting' : 'Description formatting'}>
+      {variant === 'full' ? (
+        <>
+          <ToolbarButton icon={Heading1} label="Heading 1" onClick={() => run('heading', { level: 1 })} />
+          <ToolbarButton icon={Heading2} label="Heading 2" onClick={() => run('heading', { level: 2 })} />
+          <ToolbarButton icon={Heading3} label="Heading 3" onClick={() => run('heading', { level: 3 })} />
+          <button
+            type="button"
+            className="wiki-format-toolbar-btn wiki-format-toolbar-text"
+            data-tooltip="Normal text"
+            aria-label="Normal text"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              run('normalText');
+            }}
+          >
+            T
+          </button>
+          <Separator />
+        </>
+      ) : null}
       <ToolbarButton icon={Bold} label="Bold" onClick={() => run('bold')} />
       <ToolbarButton icon={Italic} label="Italic" onClick={() => run('italic')} />
       <ToolbarButton icon={Strikethrough} label="Strikethrough" onClick={() => run('strike')} />
@@ -95,12 +101,16 @@ export default function ActivityFormatToolbar({
       <ToolbarButton icon={ListOrdered} label="Numbered list" onClick={() => run('orderedList')} />
       <ToolbarButton icon={Quote} label="Blockquote" onClick={() => run('blockQuote')} />
       <ToolbarButton icon={AlignLeft} label="Code block" onClick={() => run('codeBlock')} />
-      <Separator />
-      <ToolbarButton icon={Minus} label="Horizontal rule" onClick={() => run('hr')} />
-      <ToolbarButton icon={Table} label="Insert table" onClick={onInsertTable} />
+      {variant === 'full' ? (
+        <>
+          <Separator />
+          <ToolbarButton icon={Minus} label="Horizontal rule" onClick={() => run('hr')} />
+          {onInsertTable ? <ToolbarButton icon={Table} label="Insert table" onClick={onInsertTable} /> : null}
+        </>
+      ) : null}
       <ToolbarButton icon={Link} label="Insert link" onClick={onInsertLink} />
-      <ToolbarButton icon={Image} label="Insert image" onClick={onInsertImage} />
-      <ToolbarButton icon={GitGraph} label="Insert Mermaid diagram" onClick={onInsertMermaid} />
+      {variant === 'full' && onInsertImage ? <ToolbarButton icon={Image} label="Insert image" onClick={onInsertImage} /> : null}
+      {variant === 'full' && onInsertMermaid ? <ToolbarButton icon={GitGraph} label="Insert Mermaid diagram" onClick={onInsertMermaid} /> : null}
     </div>
   );
 }

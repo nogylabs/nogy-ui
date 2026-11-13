@@ -71,7 +71,11 @@ export function useWikiTreeExpansion(
     for (const id of collapsed) next.delete(id);
     collapsedIdsRef.current = collapsed;
     setExpandedIds(next);
-  }, [workspaceId, tree, selectedPageId, preferences, validIds, lazy, ancestorPathIds]);
+    // NG-769 / Q769.3=A: restored + default-open branches must load children (not only on click).
+    if (onExpandRequest) {
+      for (const id of next) onExpandRequest(id);
+    }
+  }, [workspaceId, tree, selectedPageId, preferences, validIds, lazy, ancestorPathIds, onExpandRequest]);
 
   // Reveal the page path when the user navigates, even after manual toggles.
   useEffect(() => {
@@ -89,7 +93,10 @@ export function useWikiTreeExpansion(
       for (const id of path) next.add(id);
       return next;
     });
-  }, [selectedPageId, tree, ancestorPathIds]);
+    if (onExpandRequest) {
+      for (const id of path) onExpandRequest(id);
+    }
+  }, [selectedPageId, tree, ancestorPathIds, onExpandRequest]);
 
   const persist = useCallback(
     async (expanded: Set<string>, collapsed: Set<string>) => {

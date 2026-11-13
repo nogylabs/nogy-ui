@@ -144,20 +144,17 @@ export default function SprintFieldSelector({ value, disabled = false, onChange 
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 6,
-          padding: '4px 8px',
+          gap: 4,
+          padding: '2px 8px',
           borderRadius: 999,
           background: locked ? '#F2F4F7' : '#EFF8FF',
-          color: '#344054',
+          color: locked ? '#667085' : '#175CD3',
           fontSize: 12,
-          fontWeight: 500,
+          fontWeight: 600,
         }}
       >
         {locked ? <Lock size={12} color="#667085" /> : null}
-        <span>
-          {meta?.name ?? id}
-          {meta?.boardName ? ` · ${meta.boardName}` : ''}
-        </span>
+        <span>{meta?.name ?? id}</span>
         {!locked && !disabled ? (
           <button
             type="button"
@@ -172,7 +169,7 @@ export default function SprintFieldSelector({ value, disabled = false, onChange 
             }}
             aria-label={`Remove ${meta?.name ?? 'sprint'}`}
           >
-            <X size={14} color="#667085" />
+            <X size={12} color="#175CD3" />
           </button>
         ) : null}
       </span>

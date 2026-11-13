@@ -1,5 +1,8 @@
 import type { ActivityType } from '../hooks/useActivityForm';
 import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
+import WorkspaceSelector, {
+  type WorkspaceSelectorOption,
+} from '../../../shared/components/WorkspaceSelector';
 
 type ActivityTypeSelectorProps = {
   workspaces: any[];
@@ -10,6 +13,15 @@ type ActivityTypeSelectorProps = {
   onTypeChange: (id: string) => void;
 };
 
+function toWorkspaceOptions(workspaces: any[]): WorkspaceSelectorOption[] {
+  return (Array.isArray(workspaces) ? workspaces : []).map((w) => ({
+    id: String(w.id),
+    name: String(w.name || w.slug || w.id),
+    slug: String(w.slug || ''),
+    type: String(w.type || 'CUSTOM'),
+  }));
+}
+
 export default function ActivityTypeSelector({
   workspaces,
   selectedWorkspaceId,
@@ -18,25 +30,23 @@ export default function ActivityTypeSelector({
   selectedTypeId,
   onTypeChange,
 }: ActivityTypeSelectorProps) {
+  const workspaceOptions = toWorkspaceOptions(workspaces);
+
   return (
     <>
-      {/* Workspace Selector */}
+      {/* Shared WorkspaceSelector — same control as home/search */}
       <div style={fieldStyle}>
         <label style={labelStyle}>
           Workspace <span style={{ color: '#B42318' }}>*</span>
         </label>
-        <select
-          value={selectedWorkspaceId}
-          onChange={(e) => onWorkspaceChange(e.target.value)}
-          style={selectStyle}
-        >
-          <option value="">Select Workspace</option>
-          {workspaces.map(ws => (
-            <option key={ws.id} value={ws.id}>
-              {ws.name}
-            </option>
-          ))}
-        </select>
+        <WorkspaceSelector
+          workspaces={workspaceOptions}
+          value={selectedWorkspaceId || null}
+          onChange={(id) => onWorkspaceChange(id || '')}
+          placeholder="Select workspace…"
+          allowClear={false}
+          maxResults={50}
+        />
       </div>
 
       {/* Activity Type Selector */}
@@ -73,4 +83,3 @@ export default function ActivityTypeSelector({
 
 const fieldStyle: React.CSSProperties = { marginBottom: 16 };
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 6 };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };

@@ -3,6 +3,8 @@ import { saveLastActivity, getLastActivity } from '../lib/activity-history';
 import { pickDefaultActivityTypeId } from '../lib/pick-default-activity-type';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { showNotice } from '../../../shared/components/notice';
+import type { SprintFieldChangePayload, SprintFieldValue } from '../components/SprintFieldSelector';
+import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 
 export type ActivityType = {
   id: string;
@@ -78,6 +80,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
   const [reporterId, setReporterId] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, any>>({});
+  const [sprintFieldValue, setSprintFieldValue] = useState<SprintFieldValue | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -95,6 +98,24 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     void (async () => {
       const list = await fetchActivityPickerUsers(base, selectedWorkspaceId);
       if (!cancelled) setPickerUsers(list);
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${base}/api/workspaces/${selectedWorkspaceId}/sprint-field-context`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled) {
+          setSprintFieldValue(
+            res.ok && data?.value
+              ? (data.value as SprintFieldValue)
+              : { hasScrumBoard: false, memberships: [], addableSprints: [] },
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setSprintFieldValue({ hasScrumBoard: false, memberships: [], addableSprints: [] });
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -264,7 +285,35 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     }));
   };
 
-  const handleSave = async () => {
+  const handleSprintFieldChange = (payload: SprintFieldChangePayload) => {
+    setSprintFieldValue((prev) => {
+      const ctx = prev || { hasScrumBoard: false, memberships: [], addableSprints: [] };
+      const byId = new Map(
+        [...ctx.memberships, ...ctx.addableSprints.map((s) => ({ ...s, locked: false }))].map((m) => [
+          m.sprintId,
+          m,
+        ]),
+      );
+      const selected = new Set(ctx.memberships.map((m) => m.sprintId));
+      for (const id of payload.addSprintIds) selected.add(id);
+      for (const id of payload.removeSprintIds) selected.delete(id);
+      const memberships = [...selected].map((id) => {
+        const row = byId.get(id);
+        return {
+          sprintId: id,
+          sprintName: row?.sprintName ?? id,
+          sprintStatus: row?.sprintStatus ?? 'PLANNED',
+          boardId: row?.boardId ?? '',
+          boardName: row?.boardName ?? '',
+          locked: false,
+        };
+      });
+      const addableSprints = ctx.addableSprints.filter((s) => !selected.has(s.sprintId));
+      return { ...ctx, memberships, addableSprints };
+    });
+  };
+
+  const handleSave = async (descriptionOverride?: string) => {
     if (!selectedWorkspaceId || !selectedTypeId || !summary.trim()) {
       showNotice({ variant: 'warning', message: 'Please fill in all required fields' });
       return;
@@ -280,8 +329,16 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
         }
         
         if (!sf.field.isSystem) {
+          if (sf.field.key === 'SPRINT') {
+            if (!sprintFieldValue?.memberships?.length) {
+              showNotice({ variant: 'warning', message: `${sf.field.name} is required` });
+              return;
+            }
+            continue;
+          }
           const value = customFieldValues[sf.fieldId];
-          if (!value || (typeof value === 'string' && !value.trim())) {
+          const emptyArray = Array.isArray(value) && value.length === 0;
+          if (emptyArray || value == null || (typeof value === 'string' && !value.trim())) {
             showNotice({ variant: 'warning', message: `${sf.field.name} is required` });
             return;
           }
@@ -296,8 +353,15 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       const customFields = Object.entries(customFieldValues).map(([fieldId, value]) => {
         const field = screenFields.find(sf => sf.fieldId === fieldId)?.field;
         if (!field) return null;
+        // Sprint memberships are applied after create (NG-760).
+        if (field.key === 'SPRINT') return null;
 
         const payload: any = { fieldId };
+
+        // NG-759-P18 / P8 — catalogue MULTI_SELECT stores JSON UUID array in stringValue.
+        const catalogueKeys = new Set(['PRODUCT', 'SERVICE', 'COMPONENT', 'VERSION', 'FIX_VERSION']);
+        const isCatalogueMulti =
+          catalogueKeys.has(field.key) || Boolean(field.settings?.catalogueField);
 
         switch (field.type) {
           case 'TEXT':
@@ -324,7 +388,12 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
             payload.optionId = value;
             break;
           case 'MULTI_SELECT':
-            payload.multiOptionIds = Array.isArray(value) ? value : [value];
+            if (isCatalogueMulti) {
+              const ids = Array.isArray(value) ? value.map(String) : value ? [String(value)] : [];
+              payload.stringValue = JSON.stringify(ids);
+            } else {
+              payload.multiOptionIds = Array.isArray(value) ? value : [value];
+            }
             break;
           case 'USER_SINGLE':
             payload.userId = value;
@@ -347,7 +416,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
           workspaceId: selectedWorkspaceId,
           activityTypeId: selectedTypeId,
           summary,
-          description,
+          description: descriptionOverride ?? description,
           parentId,
           reporterId: reporterId || null,
           assigneeId: assigneeId || null,
@@ -373,6 +442,19 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       const act = createdData.activity;
       if (!act?.id || !act.key) {
         throw new Error('Invalid create response');
+      }
+
+      const sprintIds = sprintFieldValue?.memberships?.map((m) => m.sprintId).filter(Boolean) ?? [];
+      if (sprintIds.length) {
+        const sprintResult = await patchActivitySprintField(
+          base,
+          act.id,
+          { addSprintIds: sprintIds, removeSprintIds: [] },
+          token,
+        );
+        if (!sprintResult.ok) {
+          throw new Error(sprintResult.error || 'Failed to assign sprint');
+        }
       }
 
       const rep = act.reporter;
@@ -407,6 +489,23 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       setAssigneeId('');
       setSelectedTypeId('');
       setCustomFieldValues({});
+      setSprintFieldValue((prev) => {
+        if (!prev) return prev;
+        return {
+          hasScrumBoard: prev.hasScrumBoard,
+          memberships: [],
+          addableSprints: [
+            ...prev.addableSprints,
+            ...prev.memberships.map(({ sprintId, sprintName, sprintStatus, boardId, boardName }) => ({
+              sprintId,
+              sprintName,
+              sprintStatus,
+              boardId,
+              boardName,
+            })),
+          ],
+        };
+      });
 
       onSuccess({
         workspaceId: selectedWorkspaceId,
@@ -446,6 +545,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     setAssigneeId,
     customFieldValues,
     handleCustomFieldChange,
+    sprintFieldValue,
+    handleSprintFieldChange,
     loading,
     saving,
     currentUser,

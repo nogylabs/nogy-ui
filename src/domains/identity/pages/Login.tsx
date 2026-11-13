@@ -4,6 +4,7 @@ import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
 import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
 import { authFieldInput, authButton, authLink, authMutedLink } from '../components/auth/AuthStyles';
 import { authenticatedHomePath } from '../../../shared/lib/viewportBreakpoints';
+import { initPreferencesSync } from '../../../shared/lib/preferencesSync';
 
 const passwordWrapper: React.CSSProperties = {
   position: 'relative',
@@ -66,6 +67,8 @@ export default function Login() {
     const data = await res.json();
     if (data.token) {
       localStorage.setItem('token', data.token);
+      // NG-766-P1: re-hydrate prefs now that a session exists (login page skipped server sync).
+      void initPreferencesSync();
     }
     
     if (gameToken) {

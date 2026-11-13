@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import ActionButton from '../../../shared/components/ActionButton';
 import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
@@ -15,7 +16,10 @@ type StatusRow = StatusTagOption & { id: string };
 type Props = {
   activityIds: string[];
   hierarchy?: ActivityMoveHierarchyHint | null;
+  /** @deprecated Prefer preferredWorkspaceId — current workspace must stay selectable (NG-726-P15). */
   excludeWorkspaceIds?: string[];
+  /** Pre-select this workspace (usually the activity's current workspace) so type/status can change in place. */
+  preferredWorkspaceId?: string | null;
   onMoved: (result: { moved: Array<{ id: string; key: string; workspaceId: string }> }) => void;
   onCancel?: () => void;
   /** Label for the secondary action (mobile move step uses Back). */
@@ -32,7 +36,7 @@ function apiBase(): string {
 export default function ActivityMovePanel({
   activityIds,
   hierarchy,
-  excludeWorkspaceIds = [],
+  preferredWorkspaceId = null,
   onMoved,
   onCancel,
   cancelLabel = 'Cancel',
@@ -42,7 +46,7 @@ export default function ActivityMovePanel({
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const [types, setTypes] = useState<TypeRow[]>([]);
   const [statuses, setStatuses] = useState<StatusRow[]>([]);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(preferredWorkspaceId || null);
   const [typeKey, setTypeKey] = useState<string | null>(null);
   const [statusKey, setStatusKey] = useState<string | null>(null);
   const [loadingTargets, setLoadingTargets] = useState(true);
@@ -52,11 +56,7 @@ export default function ActivityMovePanel({
 
   const selectedType = useMemo(() => types.find((t) => t.key === typeKey) || null, [types, typeKey]);
   const selectedStatus = useMemo(() => statuses.find((s) => s.key === statusKey) || null, [statuses, statusKey]);
-  const exclude = useMemo(() => new Set(excludeWorkspaceIds.filter(Boolean)), [excludeWorkspaceIds]);
-  const targetWorkspaces = useMemo(
-    () => workspaces.filter((w) => !exclude.has(w.id)),
-    [workspaces, exclude],
-  );
+  const targetWorkspaces = workspaces;
 
   const warnHierarchy = Boolean(hierarchy && (hierarchy.hasParent || hierarchy.childCount > 0));
 
@@ -70,18 +70,20 @@ export default function ActivityMovePanel({
       .then(async (res) => (res.ok ? res.json() : null))
       .then((data) => {
         const rows = Array.isArray(data?.workspaces) ? data.workspaces : [];
-        setWorkspaces(
-          rows.map((w: WorkspaceSelectorOption) => ({
-            id: w.id,
-            name: w.name,
-            slug: w.slug,
-            type: w.type,
-          })),
-        );
+        const mapped = rows.map((w: WorkspaceSelectorOption) => ({
+          id: w.id,
+          name: w.name,
+          slug: w.slug,
+          type: w.type,
+        }));
+        setWorkspaces(mapped);
+        if (preferredWorkspaceId && mapped.some((w: WorkspaceSelectorOption) => w.id === preferredWorkspaceId)) {
+          setWorkspaceId(preferredWorkspaceId);
+        }
       })
       .catch(() => setWorkspaces([]))
       .finally(() => setLoadingTargets(false));
-  }, []);
+  }, [preferredWorkspaceId]);
 
   useEffect(() => {
     setTypeKey(null);
@@ -250,23 +252,23 @@ export default function ActivityMovePanel({
 
       <div style={sheetChrome ? sheetActionsRowStyle : actionsStyle}>
         {onCancel ? (
-          <button
-            type="button"
+          <ActionButton
+            text={cancelLabel}
+            color="gray"
+            size="md"
             onClick={onCancel}
-            style={sheetChrome ? { ...secondaryButtonStyle, flex: 1 } : secondaryButtonStyle}
-            disabled={busy}
-          >
-            {cancelLabel}
-          </button>
+            enabled={!busy}
+            style={sheetChrome ? { flex: 1 } : undefined}
+          />
         ) : null}
-        <button
-          type="button"
+        <ActionButton
+          text={busy ? 'Moving…' : 'Move'}
+          color="black"
+          size="md"
           onClick={() => void submit()}
-          style={sheetChrome ? { ...primaryButtonStyle, flex: 1 } : primaryButtonStyle}
-          disabled={!canSubmit}
-        >
-          {busy ? 'Moving…' : 'Move'}
-        </button>
+          enabled={canSubmit}
+          style={sheetChrome ? { flex: 1 } : undefined}
+        />
       </div>
     </div>
   );
@@ -349,24 +351,3 @@ const actionsStyle: CSSProperties = {
   marginTop: 4,
 };
 
-const secondaryButtonStyle: CSSProperties = {
-  height: 40,
-  padding: '0 14px',
-  borderRadius: 8,
-  border: '1px solid #D0D5DD',
-  background: '#FFFFFF',
-  color: '#344054',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const primaryButtonStyle: CSSProperties = {
-  height: 40,
-  padding: '0 14px',
-  borderRadius: 8,
-  border: 'none',
-  background: '#111827',
-  color: '#FFFFFF',
-  fontWeight: 600,
-  cursor: 'pointer',
-};

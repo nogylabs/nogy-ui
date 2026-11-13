@@ -136,3 +136,71 @@
 .activity-description-view .wiki-content {
   font-size: 14px;
 }
+
+/* NG-768 / NGB-104: activity shells are narrower than Wiki. Keep GFM tables
+   intact and scroll instead of collapsing cells to border/pipe lines. */
+.activity-description-view {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.activity-description-view table {
+  width: max-content !important;
+  min-width: min(100%, 480px);
+  max-width: none;
+  table-layout: auto;
+}
+
+.activity-description-view th,
+.activity-description-view td {
+  min-width: 112px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.activity-rich-composer {
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ng-surface-panel, #fff);
+}
+
+.activity-rich-composer-editor {
+  min-height: 140px;
+  border-top: 1px solid #eaecf0;
+}
+
+/* Create Activity description: grow with content — no forced desktop scrollbar (NG-770). */
+.activity-rich-composer-description .activity-rich-composer-editor {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.activity-rich-composer-comment .activity-rich-composer-editor {
+  min-height: 96px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded,
+.activity-rich-composer .toastui-editor-defaultUI,
+.activity-rich-composer .toastui-editor-main,
+.activity-rich-composer .toastui-editor-main-container,
+.activity-rich-composer .toastui-editor-ww-container {
+  height: auto !important;
+  min-height: inherit;
+}
+
+.activity-rich-composer .toastui-editor-ww-container {
+  overflow: visible !important;
+}
+
+.activity-rich-composer .ProseMirror {
+  min-height: 120px;
+  padding: 12px 14px;
+}
+
+.activity-rich-composer-comment .ProseMirror {
+  min-height: 76px;
+}

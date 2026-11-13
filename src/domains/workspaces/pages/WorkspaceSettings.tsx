@@ -7,10 +7,24 @@ import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPane
 import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
 import WorkspaceNotificationMatrix from '../components/notification-matrix/WorkspaceNotificationMatrix';
 import WorkspacePriorityDefaults from '../components/priority-defaults/WorkspacePriorityDefaults';
+import WorkspaceCatalogueSettingsPanel from '../components/WorkspaceCatalogueSettingsPanel';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ActionButton from '../../../shared/components/ActionButton';
-const VALID_SETTINGS_TABS = new Set(['access', 'permissions', 'schemes', 'notifications', 'defaults']);
-type SettingsTab = 'access' | 'permissions' | 'schemes' | 'notifications' | 'defaults';
+const VALID_SETTINGS_TABS = new Set([
+  'access',
+  'permissions',
+  'schemes',
+  'products-services',
+  'notifications',
+  'defaults',
+]);
+type SettingsTab =
+  | 'access'
+  | 'permissions'
+  | 'schemes'
+  | 'products-services'
+  | 'notifications'
+  | 'defaults';
 
 type WorkspaceSchemes = {
   screenScheme: any;
@@ -218,6 +232,7 @@ export default function WorkspaceSettings() {
               { value: 'access', label: 'Access' },
               { value: 'permissions', label: 'Permissions' },
               { value: 'schemes', label: 'Schemes' },
+              { value: 'products-services', label: 'Products & Services' },
               { value: 'notifications', label: 'Notifications' },
               { value: 'defaults', label: 'Defaults' },
             ]}
@@ -631,6 +646,13 @@ export default function WorkspaceSettings() {
           {workspaceId ? (
             <PermissionMatrix workspaceId={workspaceId} readOnly={settingsReadOnly} />
           ) : null}
+        </div>
+      ) : null}
+
+      {activeTab === 'products-services' && workspaceId ? (
+        <div style={sectionStyle}>
+          <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Products & Services</h3>
+          <WorkspaceCatalogueSettingsPanel workspaceId={workspaceId} readOnly={settingsReadOnly} />
         </div>
       ) : null}
 

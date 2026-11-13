@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import WorkspaceForm from './WorkspaceForm';
+import WorkspaceKeyChangeProgress from './WorkspaceKeyChangeProgress';
 import { type UserSelectorOption } from '../../../shared/components/UserSelector';
 
 type WorkspaceSummary = {
@@ -39,6 +40,7 @@ type WorkspaceDetail = {
 export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspace }: EditWorkspaceModalProps) {
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
+  const [originalKey, setOriginalKey] = useState('');
   const [type, setType] = useState<string>('DEVELOPMENT');
   const [description, setDescription] = useState('');
   const [ownerId, setOwnerId] = useState('');
@@ -51,6 +53,14 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
   const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceListItem[]>([]);
   const [isPrivateWorkspace, setIsPrivateWorkspace] = useState(false);
 
+  const [showKeyProgress, setShowKeyProgress] = useState(false);
+  const [keyProgressStage, setKeyProgressStage] = useState(0);
+  const [keyProgressComplete, setKeyProgressComplete] = useState(false);
+  const [rewrittenCount, setRewrittenCount] = useState<number | null>(null);
+  const [keyProgressError, setKeyProgressError] = useState<string | null>(null);
+  const [pendingOldKey, setPendingOldKey] = useState('');
+  const [pendingNewKey, setPendingNewKey] = useState('');
+
   useEffect(() => {
     if (!isOpen || !workspace?.id) return;
 
@@ -61,6 +71,9 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
 
     setDetailLoading(true);
     setError('');
+    setShowKeyProgress(false);
+    setKeyProgressError(null);
+    setRewrittenCount(null);
 
     fetch(`${base}/api/workspaces/${workspace.id}`, { credentials: 'include', headers })
       .then((r) => {
@@ -70,6 +83,7 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       .then((data: WorkspaceDetail) => {
         setName(data.name);
         setKey(data.slug);
+        setOriginalKey(data.slug);
         setType(data.type);
         setDescription(data.description || '');
         setParentId(data.parentId || '');
@@ -86,23 +100,53 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => setUsers(Array.isArray(data) ? data : []))
       .catch(() => setUsers([]));
+  }, [isOpen, workspace?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !workspace?.id) return;
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    if (type === 'CUSTOM') {
+      fetch(`${base}/api/workspaces/parent-candidates?type=CUSTOM`, { credentials: 'include', headers })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => setWorkspaceOptions(Array.isArray(data) ? data : []))
+        .catch(() => setWorkspaceOptions([]));
+      return;
+    }
+
+    if (type === 'DEVELOPMENT') {
+      fetch(`${base}/api/workspaces/parent-candidates?type=DEVELOPMENT`, { credentials: 'include', headers })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => setWorkspaceOptions(Array.isArray(data) ? data : []))
+        .catch(() => setWorkspaceOptions([]));
+      return;
+    }
 
     fetch(`${base}/api/workspaces`, { credentials: 'include', headers })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => setWorkspaceOptions(Array.isArray(data) ? data : []))
       .catch(() => setWorkspaceOptions([]));
-  }, [isOpen, workspace?.id]);
+  }, [isOpen, workspace?.id, type]);
 
   const availableParents = workspaceOptions.filter((w) => {
     if (w.id === workspace?.id) return false;
-    if (type === 'DEVELOPMENT') {
+    if (type === 'DEVELOPMENT' || type === 'PROGRAM') {
       return w.type === 'PORTFOLIO';
     }
-    if (type === 'PROGRAM') {
-      return w.type === 'PORTFOLIO';
+    if (type === 'CUSTOM') {
+      return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
     }
     return false;
   });
+
+  const finishAndClose = () => {
+    setShowKeyProgress(false);
+    onUpdated?.();
+    onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +166,18 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       return;
     }
 
+    const keyChanging = key !== originalKey;
     setLoading(true);
+    if (keyChanging) {
+      setPendingOldKey(originalKey);
+      setPendingNewKey(key);
+      setKeyProgressStage(0);
+      setKeyProgressComplete(false);
+      setRewrittenCount(null);
+      setKeyProgressError(null);
+      setShowKeyProgress(true);
+    }
+
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
       const token = localStorage.getItem('token');
@@ -136,8 +191,14 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
         ownerId,
         visibility: isPrivateWorkspace ? 'PRIVATE' : 'OPEN',
       };
-      if (type === 'DEVELOPMENT' || type === 'PROGRAM') {
+      if (type === 'DEVELOPMENT' || type === 'PROGRAM' || type === 'CUSTOM') {
         body.parentId = parentId || null;
+      }
+
+      if (keyChanging) {
+        setKeyProgressStage(1);
+        await new Promise((r) => setTimeout(r, 200));
+        setKeyProgressStage(2);
       }
 
       const response = await fetch(`${base}/api/workspaces/${workspace.id}`, {
@@ -147,9 +208,25 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
         body: JSON.stringify(body),
       });
 
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data?.message || 'Failed to update workspace');
+        const message = data?.message || 'Failed to update workspace';
+        if (keyChanging) {
+          setKeyProgressError(message);
+          setLoading(false);
+          return;
+        }
+        setError(message);
+        setLoading(false);
+        return;
+      }
+
+      if (keyChanging) {
+        setRewrittenCount(
+          typeof data?.activityKeysRewritten === 'number' ? data.activityKeysRewritten : 0,
+        );
+        setKeyProgressStage(3);
+        setKeyProgressComplete(true);
         setLoading(false);
         return;
       }
@@ -158,7 +235,12 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
       onUpdated?.();
       onClose();
     } catch {
-      setError('Network error. Please try again.');
+      const message = 'Network error. Please try again.';
+      if (keyChanging) {
+        setKeyProgressError(message);
+      } else {
+        setError(message);
+      }
       setLoading(false);
     }
   };
@@ -205,6 +287,25 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
           />
         )}
       </div>
+
+      {showKeyProgress ? (
+        <WorkspaceKeyChangeProgress
+          workspaceName={name}
+          oldKey={pendingOldKey}
+          newKey={pendingNewKey}
+          currentStage={keyProgressStage}
+          isComplete={keyProgressComplete}
+          rewrittenCount={rewrittenCount}
+          error={keyProgressError}
+          onClose={() => {
+            if (keyProgressError) {
+              setShowKeyProgress(false);
+              return;
+            }
+            finishAndClose();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

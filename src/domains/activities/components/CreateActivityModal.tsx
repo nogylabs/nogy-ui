@@ -5,8 +5,36 @@ import type { ScreenField } from '../hooks/useActivityForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
+import CatalogueFieldSelector from '../../catalogue/components/CatalogueFieldSelector';
 import ActivityTypeSelector from './ActivityTypeSelector';
+import SprintFieldSelector from './SprintFieldSelector';
+import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from './ActivityRichTextComposer';
+
+const CATALOGUE_FIELD_KEYS = new Set(['PRODUCT', 'SERVICE', 'COMPONENT', 'VERSION', 'FIX_VERSION']);
+
+function catalogueSourceForKey(key: string): 'product' | 'service' | 'component' | 'productVersion' {
+  if (key === 'PRODUCT') return 'product';
+  if (key === 'SERVICE') return 'service';
+  if (key === 'COMPONENT') return 'component';
+  return 'productVersion';
+}
+
+function asIdArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      return [value];
+    }
+  }
+  return [];
+}
 
 type CreateActivityModalProps = {
   open: boolean;
@@ -20,6 +48,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
   const token = localStorage.getItem('token');
   const parentWrapRef = useRef<HTMLDivElement | null>(null);
+  const descriptionEditorRef = useRef<ActivityRichTextComposerHandle>(null);
   const [parentOpen, setParentOpen] = useState(false);
   const [parentQuery, setParentQuery] = useState('');
   const [parentLoading, setParentLoading] = useState(false);
@@ -75,11 +104,61 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
     return <IconComponent size={16} style={{ color: color || 'currentColor' }} />;
   };
 
+  const catalogueSiblingIds = useMemo(() => {
+    const byKey = (key: string) => {
+      const sf = form.screenFields.find((row) => row.field.key === key);
+      if (!sf) return [] as string[];
+      return asIdArray(form.customFieldValues[sf.fieldId]);
+    };
+    return {
+      productIds: byKey('PRODUCT'),
+      serviceIds: byKey('SERVICE'),
+    };
+  }, [form.screenFields, form.customFieldValues]);
+
   const renderField = (sf: ScreenField) => {
     const field = sf.field;
     const value = form.customFieldValues[sf.fieldId] || '';
 
     if (field.isSystem) return null;
+
+    if (field.key === 'SPRINT') {
+      return (
+        <div key={sf.fieldId} style={fieldStyle}>
+          <label style={labelStyle}>
+            {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+          </label>
+          <SprintFieldSelector
+            value={form.sprintFieldValue}
+            disabled={!form.selectedWorkspaceId}
+            onChange={form.handleSprintFieldChange}
+          />
+        </div>
+      );
+    }
+
+    const catalogueKey = field.key === 'FIX_VERSION' ? 'VERSION' : field.key;
+    if (CATALOGUE_FIELD_KEYS.has(field.key) || field.settings?.catalogueField) {
+      const source = catalogueSourceForKey(catalogueKey);
+      const ids = asIdArray(value);
+      return (
+        <div key={sf.fieldId} style={fieldStyle}>
+          <label style={labelStyle}>
+            {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+          </label>
+          <CatalogueFieldSelector
+            workspaceId={form.selectedWorkspaceId}
+            source={source}
+            value={ids}
+            disabled={!form.selectedWorkspaceId}
+            productIds={source === 'product' ? undefined : catalogueSiblingIds.productIds}
+            serviceIds={source === 'service' || source === 'product' ? undefined : catalogueSiblingIds.serviceIds}
+            placeholder={`Select ${field.name.toLowerCase()}…`}
+            onChange={(next) => form.handleCustomFieldChange(sf.fieldId, next)}
+          />
+        </div>
+      );
+    }
 
     switch (field.type) {
       case 'TEXT':
@@ -313,12 +392,11 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                   {/* Description (System Field) */}
                   <div style={fieldStyle}>
                     <label style={labelStyle}>Description</label>
-                    <textarea
-                      value={form.description}
-                      onChange={(e) => form.setDescription(e.target.value)}
-                      placeholder="Detailed description (optional)"
-                      style={textareaStyle}
-                      rows={4}
+                    <ActivityRichTextComposer
+                      ref={descriptionEditorRef}
+                      initialMarkdown={form.description}
+                      onMarkdownChange={form.setDescription}
+                      variant="description"
                     />
                   </div>
 
@@ -446,20 +524,20 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
         </div>
 
         <div style={modalFooterStyle}>
-          <button onClick={onClose} style={cancelBtnStyle}>
-            Cancel
-          </button>
-          <button
-            onClick={form.handleSave}
-            disabled={form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()}
-            style={{
-              ...saveBtnStyle,
-              opacity: (form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()) ? 0.5 : 1,
-              cursor: (form.saving || !form.selectedWorkspaceId || !form.selectedTypeId || !form.summary.trim()) ? 'not-allowed' : 'pointer',
+          <ActionButton text="Cancel" color="gray" size="md" onClick={onClose} enabled={!form.saving} />
+          <ActionButton
+            text={form.saving ? 'Creating…' : 'Create Activity'}
+            color="black"
+            size="md"
+            onClick={() => {
+              void (async () => {
+                const description =
+                  (await descriptionEditorRef.current?.flushMarkdown()) ?? form.description;
+                await form.handleSave(description);
+              })();
             }}
-          >
-            {form.saving ? 'Creating...' : 'Create Activity'}
-          </button>
+            enabled={!form.saving && Boolean(form.selectedWorkspaceId && form.selectedTypeId && form.summary.trim())}
+          />
         </div>
       </div>
     </div>

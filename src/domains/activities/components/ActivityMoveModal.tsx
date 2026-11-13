@@ -6,7 +6,7 @@ type Props = {
   open: boolean;
   activityIds: string[];
   hierarchy?: ActivityMoveHierarchyHint | null;
-  excludeWorkspaceIds?: string[];
+  preferredWorkspaceId?: string | null;
   onClose: () => void;
   onMoved: (result: { moved: Array<{ id: string; key: string; workspaceId: string }> }) => void;
 };
@@ -15,7 +15,7 @@ export default function ActivityMoveModal({
   open,
   activityIds,
   hierarchy,
-  excludeWorkspaceIds,
+  preferredWorkspaceId = null,
   onClose,
   onMoved,
 }: Props) {
@@ -37,7 +37,7 @@ export default function ActivityMoveModal({
         <ActivityMovePanel
           activityIds={activityIds}
           hierarchy={hierarchy}
-          excludeWorkspaceIds={excludeWorkspaceIds}
+          preferredWorkspaceId={preferredWorkspaceId}
           onCancel={onClose}
           onMoved={(result) => {
             onMoved(result);

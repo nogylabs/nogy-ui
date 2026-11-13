@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2 } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -9,7 +9,7 @@ import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
-import { InstanceBrand } from '../LogoDisplay';
+import { InstanceBrand, usePublicBrand } from '../LogoDisplay';
 import PoweredByNoGira, { appVersionLabel } from '../PoweredByNoGira';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import WorkspaceSelector from '../WorkspaceSelector';
@@ -18,7 +18,7 @@ import { getCurrentUser, IDENTITY_USER_UPDATED_EVENT, logout, refreshCurrentUser
 import { resolveUserAvatarSrc } from '../../avatar/resolveUserAvatarSrc';
 import { useMeAvatarObjectUrl } from '../../avatar/useMeAvatarObjectUrl';
 import { dicebearIdenticonUrl } from '../../avatar/dicebearIdenticonUrl';
-import { STATUS_CATEGORY_BAR_FILL, STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
+import { STATUS_CATEGORY_META, type OperationalStatusCategory } from '../../lib/statusCategory';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../lib/viewportBreakpoints';
 import {
   applyMobileOwnWorkAssignee,
@@ -128,6 +128,7 @@ export default function Layout() {
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const { applicationName: publicAppName } = usePublicBrand();
   const [, setAccountAvatarTick] = useState(0);
   const sidebarPrefTouchedRef = useRef(false);
   const accountUser = getCurrentUser();
@@ -507,6 +508,7 @@ export default function Layout() {
               <NavLink to="/home/my-work" style={({ isActive }) => linkStyle(isActive)}><ClipboardList size={16} /> My work</NavLink>
               <NavLink to="/home/search" style={({ isActive }) => linkStyle(isActive)}><Search size={16} /> Search</NavLink>
               <NavLink to="/home/workspaces" style={({ isActive }) => linkStyle(isActive)}><Briefcase size={16} /> Workspaces</NavLink>
+              <NavLink to="/home/products-services" style={({ isActive }) => linkStyle(isActive)}><Package size={16} /> Products &amp; Services</NavLink>
               <NavLink to="/home/dashboards" style={({ isActive }) => linkStyle(isActive)}><LayoutDashboard size={16} /> Dashboards</NavLink>
               <NavLink to="/home/favorites" style={({ isActive }) => linkStyle(isActive)}><Star size={16} /> Favorites</NavLink>
               <NavLink to="/home/filters" style={({ isActive }) => linkStyle(isActive)}><Filter size={16} /> Filters</NavLink>
@@ -617,6 +619,7 @@ export default function Layout() {
             <NavLink to="/home/my-work" style={({ isActive }) => iconOnlyStyle(isActive)}><ClipboardList size={20} /></NavLink>
             <NavLink to="/home/search" style={({ isActive }) => iconOnlyStyle(isActive)}><Search size={20} /></NavLink>
             <NavLink to="/home/workspaces" style={({ isActive }) => iconOnlyStyle(isActive)}><Briefcase size={20} /></NavLink>
+            <NavLink to="/home/products-services" style={({ isActive }) => iconOnlyStyle(isActive)} title="Products & Services"><Package size={20} /></NavLink>
             <NavLink to="/home/dashboards" style={({ isActive }) => iconOnlyStyle(isActive)}><LayoutDashboard size={20} /></NavLink>
             <NavLink to="/home/favorites" style={({ isActive }) => iconOnlyStyle(isActive)}><Star size={20} /></NavLink>
             <NavLink to="/home/filters" style={({ isActive }) => iconOnlyStyle(isActive)}><Filter size={20} /></NavLink>
@@ -642,7 +645,7 @@ export default function Layout() {
       <div key="route-content" style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
         {isMobileShell ? (
           <MobileAppBar
-            title={effectiveSelected?.name || 'All Workspaces'}
+            title={`${publicAppName || 'NoGira'} • ${effectiveSelected?.name || 'All Workspaces'}`}
             onMenu={() => setMobileDrawerOpen(true)}
             action={
               <button
@@ -705,7 +708,8 @@ export default function Layout() {
               allowClear
               maxResults={50}
               presentation="sheet"
-              sheetTitle="Select workspace"
+              sheetTitle="Select space"
+              allOptionLabel="All spaces"
             />
           </div>
         </div>
@@ -728,7 +732,7 @@ export default function Layout() {
               onClick={() => navigateToActivityCategory(key)}
               style={mobileDrawerItemStyle(activeCategory === key)}
             >
-              <Icon size={18} color={STATUS_CATEGORY_BAR_FILL[key]} />
+              <Icon size={18} aria-hidden />
               <span>{STATUS_CATEGORY_META[key].label.toUpperCase()}</span>
             </button>
           ))}
@@ -976,7 +980,7 @@ function mobileDrawerItemStyle(active: boolean): React.CSSProperties {
     background: active ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
     color: active
       ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
-      : 'var(--ng-shell-fg, var(--ng-fg, #344054))',
+      : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
     fontSize: 14,
     fontWeight: active ? 700 : 500,
     textAlign: 'left',

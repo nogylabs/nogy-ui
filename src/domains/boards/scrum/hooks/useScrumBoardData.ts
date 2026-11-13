@@ -3,6 +3,7 @@ import {
   addActivitiesToSprint,
   completeSprintApi,
   createBoardSprint,
+  deleteSprintApi,
   fetchBacklogActivitiesPage,
   fetchBoardSprints,
   fetchSprintActivities,
@@ -356,6 +357,15 @@ export function useScrumBoardData(
     [planningSprintApi, refreshMeta, fetchBacklog, fetchSprint],
   );
 
+  const deletePlannedSprint = useCallback(async () => {
+    const target = planningSprintApi;
+    if (!target) return;
+    await deleteSprintApi(target.id);
+    setSprintPage(emptyPageState());
+    await refreshMeta();
+    void fetchBacklog(0, false);
+  }, [planningSprintApi, refreshMeta, fetchBacklog]);
+
   const completeSprint = useCallback(
     async (sprintId: string, rolloverTarget: RolloverTarget, withReview = false) => {
       await completeSprintApi(sprintId, { rolloverTarget }, withReview);
@@ -391,6 +401,7 @@ export function useScrumBoardData(
     removeFromSprint,
     createPlannedSprint,
     startSprint,
+    deletePlannedSprint,
     completeSprint,
     apiSprints: sprints,
     backlog: {

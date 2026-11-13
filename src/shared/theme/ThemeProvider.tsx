@@ -19,6 +19,10 @@ let cachedOrg: OrgAppearance | null = null;
 
 async function fetchOrgAppearance(): Promise<OrgAppearance> {
   const apiBase = (window as any)._env_?.REACT_APP_API_BASE_URL as string;
+  // NG-766-P1: avoid authenticated appearance call before login (anonymous 401 noise).
+  if (!localStorage.getItem('token')) {
+    return { appearancePreset: 'LIGHT', custom: null, density: null };
+  }
   const res = await fetch(`${apiBase}/api/system/settings/appearance`, { credentials: 'include' });
   if (!res.ok) {
     return { appearancePreset: 'LIGHT', custom: null, density: null };

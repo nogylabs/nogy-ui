@@ -116,6 +116,11 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
   const generationRef = useRef(0);
   const workspaceGenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  /** NG-769: dedupe restored-expansion child loads. */
+  const childrenInFlightRef = useRef(new Map<string, Promise<void>>());
+  const childrenActiveRef = useRef(0);
+  const childrenQueueRef = useRef<Array<() => void>>([]);
+  const CHILDREN_CONCURRENCY = 4;
 
   const rebuildTree = useCallback(() => {
     setTree(buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current));
@@ -302,7 +307,41 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) {
         return;
       }
-      await fetchBranch({ parentId: pageId });
+      const existing = childrenInFlightRef.current.get(pageId);
+      if (existing) {
+        await existing;
+        return;
+      }
+
+      const run = async () => {
+        await new Promise<void>((resolve) => {
+          const tryStart = () => {
+            if (childrenActiveRef.current < CHILDREN_CONCURRENCY) {
+              childrenActiveRef.current += 1;
+              resolve();
+              return;
+            }
+            childrenQueueRef.current.push(tryStart);
+          };
+          tryStart();
+        });
+        try {
+          if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) {
+            return;
+          }
+          await fetchBranch({ parentId: pageId });
+        } finally {
+          childrenActiveRef.current = Math.max(0, childrenActiveRef.current - 1);
+          const next = childrenQueueRef.current.shift();
+          if (next) next();
+        }
+      };
+
+      const promise = run().finally(() => {
+        childrenInFlightRef.current.delete(pageId);
+      });
+      childrenInFlightRef.current.set(pageId, promise);
+      await promise;
     },
     [workspaceId, fetchBranch]
   );

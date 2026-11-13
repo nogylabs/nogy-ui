@@ -119,7 +119,7 @@ const listStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   minWidth: 0,
-  padding: '12px 12px 88px',
+  padding: '12px 12px 96px',
   boxSizing: 'border-box',
 };
 const messageStyle: CSSProperties = { padding: '32px 12px', textAlign: 'center', color: '#667085', fontSize: 14 };
