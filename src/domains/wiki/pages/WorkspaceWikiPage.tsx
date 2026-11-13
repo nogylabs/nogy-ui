@@ -381,12 +381,17 @@ function DesktopWorkspaceWikiPage() {
           ]
         : [];
 
+  const onExpandRequest = useCallback(
+    (id: string) => {
+      void ensureChildrenLoaded(id);
+    },
+    [ensureChildrenLoaded],
+  );
+
   const { isExpanded, toggleExpanded } = useWikiTreeExpansion(workspaceId ?? '', tree, pageId, {
     lazy: true,
     ancestorPathIds,
-    onExpandRequest: (id) => {
-      void ensureChildrenLoaded(id);
-    },
+    onExpandRequest,
   });
 
   if (!workspaceId) {

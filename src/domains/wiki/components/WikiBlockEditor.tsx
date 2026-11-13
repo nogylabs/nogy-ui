@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type MutableRefObject } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import type { WikiTreeNode } from '../api/wiki-api';
@@ -26,6 +26,37 @@ import type { WikiBlockEditorHandle, WikiEditorHandle } from './wiki-block-edito
 import '../styles/wiki-block-editor.css';
 
 export type { WikiBlockEditorHandle } from './wiki-block-editor-types';
+
+/** NG-769 — freeze Toast seed at handoff so live block.markdown echoes cannot rehydrate caret. */
+function WikiToastTextBlock({
+  seedMarkdown,
+  editorRef,
+  onMarkdownChange,
+  onTableCellClick,
+  onImageClick,
+  onEditorInput,
+}: {
+  blockId: string;
+  seedMarkdown: string;
+  editorRef: MutableRefObject<WikiEditorHandle | null>;
+  onMarkdownChange: (markdown: string) => void;
+  onTableCellClick?: (cell: HTMLTableCellElement | null) => void;
+  onImageClick?: (img: HTMLImageElement | null) => void;
+  onEditorInput?: () => void;
+}) {
+  const [frozenSeed] = useState(seedMarkdown);
+  return (
+    <WikiEditor
+      ref={editorRef}
+      editorHeight="auto"
+      initialMarkdown={frozenSeed}
+      onMarkdownChange={onMarkdownChange}
+      onTableCellClick={onTableCellClick}
+      onImageClick={onImageClick}
+      onEditorInput={onEditorInput}
+    />
+  );
+}
 
 type Props = {
   initialMarkdown: string;
@@ -407,11 +438,11 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                   onEditorInput={onEditorInput}
                 />
               ) : isActive ? (
-                <WikiEditor
-                  key={block.id}
-                  ref={activeTextEditorRef}
-                  editorHeight="auto"
-                  initialMarkdown={block.markdown}
+                <WikiToastTextBlock
+                  key={`toast-${block.id}`}
+                  blockId={block.id}
+                  seedMarkdown={block.markdown}
+                  editorRef={activeTextEditorRef}
                   onMarkdownChange={(markdown) => {
                     const nextMarkdown = sanitizeTextMarkdown(markdown);
                     const next = blocksRef.current.map((item) =>

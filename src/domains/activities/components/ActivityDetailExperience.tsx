@@ -1115,6 +1115,7 @@ export default function ActivityDetailExperience({
           <MobileActivityQuickCommentFab onClick={() => setQuickCommentOpen(true)} />
           <MobileActivityQuickCommentSheet
             open={quickCommentOpen}
+            activityId={activity.id}
             sending={sharedComments.mutating}
             error={quickCommentError}
             onClose={() => setQuickCommentOpen(false)}

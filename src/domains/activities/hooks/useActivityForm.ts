@@ -313,7 +313,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     });
   };
 
-  const handleSave = async () => {
+  const handleSave = async (descriptionOverride?: string) => {
     if (!selectedWorkspaceId || !selectedTypeId || !summary.trim()) {
       showNotice({ variant: 'warning', message: 'Please fill in all required fields' });
       return;
@@ -416,7 +416,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
           workspaceId: selectedWorkspaceId,
           activityTypeId: selectedTypeId,
           summary,
-          description,
+          description: descriptionOverride ?? description,
           parentId,
           reporterId: reporterId || null,
           assigneeId: assigneeId || null,

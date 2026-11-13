@@ -10,6 +10,9 @@ import ActivityTypeSelector from './ActivityTypeSelector';
 import SprintFieldSelector from './SprintFieldSelector';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from './ActivityRichTextComposer';
 
 const CATALOGUE_FIELD_KEYS = new Set(['PRODUCT', 'SERVICE', 'COMPONENT', 'VERSION', 'FIX_VERSION']);
 
@@ -45,6 +48,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
   const token = localStorage.getItem('token');
   const parentWrapRef = useRef<HTMLDivElement | null>(null);
+  const descriptionEditorRef = useRef<ActivityRichTextComposerHandle>(null);
   const [parentOpen, setParentOpen] = useState(false);
   const [parentQuery, setParentQuery] = useState('');
   const [parentLoading, setParentLoading] = useState(false);
@@ -388,12 +392,11 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
                   {/* Description (System Field) */}
                   <div style={fieldStyle}>
                     <label style={labelStyle}>Description</label>
-                    <textarea
-                      value={form.description}
-                      onChange={(e) => form.setDescription(e.target.value)}
-                      placeholder="Detailed description (optional)"
-                      style={textareaStyle}
-                      rows={4}
+                    <ActivityRichTextComposer
+                      ref={descriptionEditorRef}
+                      initialMarkdown={form.description}
+                      onMarkdownChange={form.setDescription}
+                      variant="description"
                     />
                   </div>
 
@@ -526,7 +529,13 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
             text={form.saving ? 'Creating…' : 'Create Activity'}
             color="black"
             size="md"
-            onClick={() => void form.handleSave()}
+            onClick={() => {
+              void (async () => {
+                const description =
+                  (await descriptionEditorRef.current?.flushMarkdown()) ?? form.description;
+                await form.handleSave(description);
+              })();
+            }}
             enabled={!form.saving && Boolean(form.selectedWorkspaceId && form.selectedTypeId && form.summary.trim())}
           />
         </div>

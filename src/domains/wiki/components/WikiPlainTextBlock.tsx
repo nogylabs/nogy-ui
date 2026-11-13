@@ -42,6 +42,9 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
   };
 
   useEffect(() => {
+    // NG-769: while focused, ignore parent echoes so typing caret stays stable.
+    if (document.activeElement === textareaRef.current) return;
+    if (initialMarkdown === markdownRef.current) return;
     markdownRef.current = initialMarkdown;
     setMarkdownState(initialMarkdown);
   }, [initialMarkdown]);

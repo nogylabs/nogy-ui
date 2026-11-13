@@ -212,9 +212,11 @@ export default function ActivityDescriptionField({
         open={tableModalOpen}
         onClose={() => setTableModalOpen(false)}
         onInsert={(rows, cols) => {
+          // Toast UI expects `columnCount` (not `colCount`) — wrong key inserts a
+          // degenerate 1-col/empty table that view-mode shows as vertical `|` lines.
           editorHandleRef.current?.exec('addTable', {
             rowCount: rows,
-            colCount: cols,
+            columnCount: cols,
           });
           setTableModalOpen(false);
         }}

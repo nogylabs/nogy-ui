@@ -26,7 +26,7 @@ import type {
   RichDocumentSlashCommandSplit,
 } from './RichDocumentEditorHandle';
 import { splitMarkdownAtOffset } from './block-insert-split';
-import { stripToastTabChromeMarkdown } from './toast-tab-chrome';
+import { isToastTabChromeMarkdown, stripToastTabChromeMarkdown } from './toast-tab-chrome';
 
 export type { RichDocumentEditorHandle };
 
@@ -633,12 +633,60 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     return () => root.removeEventListener('click', onClick);
   }, [bridge, onTableCellClick, onImageClick]);
 
+  /** NG-770 — empty composers can surface Toast Write/Preview tab labels as WW paragraphs. */
+  const clearToastTabChromeIfNeeded = () => {
+    if (sanitizedInitial.trim()) return;
+    const inst = getInstance();
+    if (!inst) return;
+    const raw = inst.getMarkdown() ?? '';
+    const domText = (rootRef.current?.querySelector('.ProseMirror') as HTMLElement | null)?.innerText ?? '';
+    if (!isToastTabChromeMarkdown(raw) && !isToastTabChromeMarkdown(domText)) return;
+    runProgrammaticSync(() => {
+      inst.setMarkdown('');
+    });
+    syncMarkdownToParent('');
+  };
+
   const onEditorLoad = () => {
-    void bootstrapEditorContent(sanitizedInitial);
+    clearToastTabChromeIfNeeded();
+    const local = stripToastTabChromeMarkdown(getInstance()?.getMarkdown() ?? '');
+    // Prefer newer local WW text if the user typed during Toast boot (NG-769).
+    if (!(local && local.length > sanitizedInitial.length)) {
+      void bootstrapEditorContent(sanitizedInitial);
+    }
+    requestAnimationFrame(() => {
+      clearToastTabChromeIfNeeded();
+      try {
+        getInstance()?.moveCursorToEnd(true);
+      } catch {
+        /* Toast may not expose moveCursorToEnd in every build */
+      }
+    });
   };
 
   useEffect(() => {
+    // NG-769: parent often echoes onMarkdownChange back as initialMarkdown.
+    // Re-bootstrapping while focused resets the caret (xxxy → xxx|y).
+    const root = rootRef.current;
+    const focused = Boolean(root?.contains(document.activeElement));
+    const local = stripToastTabChromeMarkdown(getInstance()?.getMarkdown() ?? '');
+    if (
+      focused &&
+      (local === sanitizedInitial ||
+        lastCanonicalMdRef.current === sanitizedInitial ||
+        mentionTrustedRef.current === sanitizedInitial)
+    ) {
+      return;
+    }
+    if (focused && local.length > 0 && sanitizedInitial.length <= local.length) {
+      // Prefer newer local edits over a lagging seed.
+      if (local.startsWith(sanitizedInitial) || sanitizedInitial.startsWith(local.slice(0, Math.min(local.length, sanitizedInitial.length)))) {
+        return;
+      }
+    }
+
     programmaticSyncRef.current = true;
+    clearToastTabChromeIfNeeded();
     void bootstrapEditorContent(sanitizedInitial).finally(() => {
       endProgrammaticSync();
     });

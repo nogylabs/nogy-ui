@@ -202,6 +202,7 @@ export default function MobileWikiActionsSheet({ item, workspaces, onClose, onCh
         error={commentError}
         onClose={() => setCommentOpen(false)}
         onSend={sendComment}
+        richHostId={item?.id}
       />
 
       <ConfirmDeleteModal

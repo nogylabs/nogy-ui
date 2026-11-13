@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { formatLocalDateYmd } from '../lib/format-activity-date';
 import { useActivityComments } from '../comments/useActivityComments';
 import ActionButton from '../../../shared/components/ActionButton';
+import ActivityMarkdownRenderer from './ActivityMarkdownRenderer';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from './ActivityRichTextComposer';
 
 export type ActivityCommentsController = ReturnType<typeof useActivityComments>;
 
@@ -80,26 +84,30 @@ function CommentsBody({
     document.getElementById(`activity-comment-${highlightId}`)?.scrollIntoView({ block: 'nearest' });
   }, [highlightId, comments]);
   const [draft, setDraft] = useState('');
+  const [createSession, setCreateSession] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const createComposerRef = useRef<ActivityRichTextComposerHandle>(null);
+  const editComposerRef = useRef<ActivityRichTextComposerHandle>(null);
 
   const disabled = !activityId || loading || mutating;
 
   const emptyState = useMemo(() => !loading && comments.length === 0, [loading, comments.length]);
 
   const handleCreate = async () => {
-    const value = draft.trim();
+    const value = ((await createComposerRef.current?.flushMarkdown()) ?? draft).trim();
     if (!value || !activityId) return;
     try {
       await createComment(value);
       setDraft('');
+      setCreateSession((n) => n + 1);
     } catch (err) {
       console.error('Create comment failed:', err);
     }
   };
 
   const handleSaveEdit = async () => {
-    const value = editDraft.trim();
+    const value = ((await editComposerRef.current?.flushMarkdown()) ?? editDraft).trim();
     if (!editingId || !value) return;
     try {
       await updateComment(editingId, value);
@@ -142,12 +150,13 @@ function CommentsBody({
             </button>
           ) : (
             <>
-              <textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder="Add a comment..."
-                style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-                disabled={!activityId}
+              <ActivityRichTextComposer
+                key={createSession}
+                ref={createComposerRef}
+                activityId={activityId}
+                initialMarkdown=""
+                onMarkdownChange={setDraft}
+                variant="comment"
               />
               <div style={composerActionsStyle}>
                 <ActionButton
@@ -202,10 +211,13 @@ function CommentsBody({
 
                 {isEditing ? (
                   <div>
-                    <textarea
-                      value={editDraft}
-                      onChange={(event) => setEditDraft(event.target.value)}
-                      style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                    <ActivityRichTextComposer
+                      key={comment.id}
+                      ref={editComposerRef}
+                      activityId={activityId}
+                      initialMarkdown={comment.body}
+                      onMarkdownChange={setEditDraft}
+                      variant="comment"
                     />
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button style={primaryButtonStyle} type="button" onClick={handleSaveEdit} disabled={disabled || !editDraft.trim()}>
@@ -225,7 +237,17 @@ function CommentsBody({
                     </div>
                   </div>
                 ) : (
-                  <p style={commentTextStyle}>{comment.body}</p>
+                  activityId ? (
+                    <div style={commentTextStyle}>
+                      <ActivityMarkdownRenderer
+                        markdown={comment.body}
+                        activityId={activityId}
+                        className="activity-comment-markdown"
+                      />
+                    </div>
+                  ) : (
+                    <p style={commentTextStyle}>{comment.body}</p>
+                  )
                 )}
               </div>
               <p style={mutedSmallStyle}>

@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import { formatLocalDateYmd } from '../../activities/lib/format-activity-date';
-import { useWikiPageComments } from '../comments/useWikiPageComments';
 import ActionButton from '../../../shared/components/ActionButton';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from '../../activities/components/ActivityRichTextComposer';
+import { useWikiPageComments } from '../comments/useWikiPageComments';
+import WikiMarkdownRenderer from '../utils/WikiMarkdownRenderer';
 
 type CommentsState = ReturnType<typeof useWikiPageComments>;
 
@@ -24,26 +28,30 @@ export default function WikiPageCommentsSection({ pageId, commentsState, onReque
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || null;
   const [draft, setDraft] = useState('');
+  const [createSession, setCreateSession] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const createComposerRef = useRef<ActivityRichTextComposerHandle>(null);
+  const editComposerRef = useRef<ActivityRichTextComposerHandle>(null);
 
   const disabled = !pageId || loading || mutating;
 
   const emptyState = useMemo(() => !loading && comments.length === 0, [loading, comments.length]);
 
   const handleCreate = async () => {
-    const value = draft.trim();
+    const value = ((await createComposerRef.current?.flushMarkdown()) ?? draft).trim();
     if (!value || !pageId) return;
     try {
       await createComment(value);
       setDraft('');
+      setCreateSession((n) => n + 1);
     } catch (err) {
       console.error('Create comment failed:', err);
     }
   };
 
   const handleSaveEdit = async () => {
-    const value = editDraft.trim();
+    const value = ((await editComposerRef.current?.flushMarkdown()) ?? editDraft).trim();
     if (!editingId || !value) return;
     try {
       await updateComment(editingId, value);
@@ -88,12 +96,13 @@ export default function WikiPageCommentsSection({ pageId, commentsState, onReque
             </button>
           ) : (
             <>
-              <textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder="Add a comment..."
-                style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
-                disabled={!pageId}
+              <ActivityRichTextComposer
+                key={createSession}
+                ref={createComposerRef}
+                activityId={pageId || '__wiki_comment__'}
+                initialMarkdown=""
+                onMarkdownChange={setDraft}
+                variant="comment"
               />
               <div style={composerActionsStyle}>
                 <ActionButton
@@ -152,10 +161,13 @@ export default function WikiPageCommentsSection({ pageId, commentsState, onReque
 
                 {isEditing ? (
                   <div>
-                    <textarea
-                      value={editDraft}
-                      onChange={(event) => setEditDraft(event.target.value)}
-                      style={{ ...textareaStyle, minHeight: 80, marginBottom: 8 }}
+                    <ActivityRichTextComposer
+                      key={comment.id}
+                      ref={editComposerRef}
+                      activityId={pageId || '__wiki_comment__'}
+                      initialMarkdown={comment.body}
+                      onMarkdownChange={setEditDraft}
+                      variant="comment"
                     />
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button
@@ -180,7 +192,9 @@ export default function WikiPageCommentsSection({ pageId, commentsState, onReque
                     </div>
                   </div>
                 ) : (
-                  <p style={commentTextStyle}>{comment.body}</p>
+                  <div style={commentTextStyle} className="wiki-comment-markdown">
+                    <WikiMarkdownRenderer markdown={comment.body || '\u00a0'} />
+                  </div>
                 )}
               </div>
               <p style={mutedSmallStyle}>
@@ -205,7 +219,7 @@ export default function WikiPageCommentsSection({ pageId, commentsState, onReque
   );
 }
 
-const composerActionsStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end' };
+const composerActionsStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', marginTop: 8 };
 const commentListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16 };
 const commentRowStyle: React.CSSProperties = { display: 'flex', gap: 12 };
 const avatarStyle: React.CSSProperties = {
@@ -238,71 +252,56 @@ const commentTextStyle: React.CSSProperties = {
   fontSize: 14,
   color: '#344054',
   lineHeight: 1.5,
-  whiteSpace: 'pre-wrap',
+  wordBreak: 'break-word',
 };
-const mutedSmallStyle: React.CSSProperties = { margin: '6px 0 0', fontSize: 12, color: '#667085' };
+const mutedSmallStyle: React.CSSProperties = { margin: '6px 0 0', fontSize: 12, color: '#98A2B3' };
+const errorTextStyle: React.CSSProperties = { margin: 0, color: '#B42318', fontSize: 13 };
 const textareaStyle: React.CSSProperties = {
   width: '100%',
-  minHeight: 100,
+  boxSizing: 'border-box',
   padding: 12,
-  background: '#F9FAFB',
   border: '1px solid #EAECF0',
   borderRadius: 8,
-  fontSize: 14,
-  color: '#344054',
-  lineHeight: 1.6,
-  fontFamily: 'inherit',
-  resize: 'vertical',
-  whiteSpace: 'pre-wrap',
-};
-const primaryButtonStyle: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '8px 12px',
-  border: 'none',
-  borderRadius: 8,
-  background: '#111827',
-  color: '#fff',
-  cursor: 'pointer',
-  fontSize: 13,
-  fontWeight: 500,
-};
-const secondaryButtonStyle: React.CSSProperties = {
-  ...primaryButtonStyle,
-  background: 'var(--ng-surface-panel, #fff)',
-  border: '1px solid #D0D5DD',
-  color: '#344054',
-};
-const loadMoreButtonStyle: React.CSSProperties = {
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 8,
-  padding: '8px 12px',
-  border: '1px solid #EAECF0',
-  borderRadius: 8,
-  background: 'var(--ng-surface-panel, #fff)',
-  color: '#344054',
-  cursor: 'pointer',
-  fontSize: 13,
+  font: 'inherit',
+  background: '#fff',
 };
 const iconButtonStyle: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 28,
-  height: 28,
   border: 'none',
-  borderRadius: 6,
   background: 'transparent',
   color: '#667085',
   cursor: 'pointer',
+  padding: 4,
+  display: 'inline-flex',
+  alignItems: 'center',
+};
+const deleteIconButtonStyle: React.CSSProperties = { ...iconButtonStyle, color: '#B42318' };
+const primaryButtonStyle: React.CSSProperties = {
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: '1px solid #030213',
+  background: '#030213',
+  color: '#fff',
+  cursor: 'pointer',
+  fontSize: 13,
+};
+const secondaryButtonStyle: React.CSSProperties = {
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: '1px solid #D0D5DD',
+  background: '#fff',
+  color: '#344054',
+  cursor: 'pointer',
+  fontSize: 13,
+};
+const loadMoreButtonStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  border: 'none',
+  background: 'transparent',
+  color: '#667085',
+  cursor: 'pointer',
+  fontSize: 13,
   padding: 0,
+  alignSelf: 'flex-start',
 };
-const deleteIconButtonStyle: React.CSSProperties = {
-  ...iconButtonStyle,
-  color: '#B42318',
-};
-const errorTextStyle: React.CSSProperties = { margin: 0, color: '#b42318', fontSize: 12 };

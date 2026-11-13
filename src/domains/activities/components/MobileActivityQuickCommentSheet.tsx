@@ -1,6 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
+import ActivityRichTextComposer, {
+  type ActivityRichTextComposerHandle,
+} from './ActivityRichTextComposer';
 
 type Props = {
   open: boolean;
@@ -10,9 +13,15 @@ type Props = {
   onSend: (body: string) => Promise<void>;
   /** Optional seed when opening from an inline composer draft. */
   initialBody?: string;
+  /**
+   * When set, use the lightweight rich composer (activity or wiki host id).
+   * Legacy alias: `activityId`.
+   */
+  richHostId?: string;
+  activityId?: string;
 };
 
-/** Shared mobile Comment bottom sheet — activity detail, wiki rail, wiki swipe (NG-726-P19/P20). */
+/** Shared mobile Comment bottom sheet — activity detail, wiki rail, wiki swipe (NG-726-P19/P20 / NG-770). */
 export default function MobileActivityQuickCommentSheet({
   open,
   sending,
@@ -20,15 +29,19 @@ export default function MobileActivityQuickCommentSheet({
   onClose,
   onSend,
   initialBody = '',
+  richHostId,
+  activityId,
 }: Props) {
+  const hostId = richHostId ?? activityId;
   const [draft, setDraft] = useState(initialBody);
+  const composerRef = useRef<ActivityRichTextComposerHandle>(null);
 
   useEffect(() => {
     if (open) setDraft(initialBody || '');
   }, [open, initialBody]);
 
   const send = async () => {
-    const value = draft.trim();
+    const value = ((await composerRef.current?.flushMarkdown()) ?? draft).trim();
     if (!value || sending) return;
     try {
       await onSend(value);
@@ -41,14 +54,25 @@ export default function MobileActivityQuickCommentSheet({
   return (
     <ResponsiveSheet open={open} placement="bottom" title="Comment" onClose={onClose}>
       <div style={panelStyle}>
-        <textarea
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Add a comment..."
-          aria-label="Comment"
-          style={textareaStyle}
-          autoFocus
-        />
+        {hostId ? (
+          <ActivityRichTextComposer
+            key={`${open}-${initialBody}-${hostId}`}
+            ref={composerRef}
+            activityId={hostId}
+            initialMarkdown={initialBody}
+            onMarkdownChange={setDraft}
+            variant="comment"
+          />
+        ) : (
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Add a comment..."
+            aria-label="Comment"
+            style={textareaStyle}
+            autoFocus
+          />
+        )}
         {error ? <p style={errorStyle}>{error}</p> : null}
         <div style={actionsStyle}>
           <ActionButton
