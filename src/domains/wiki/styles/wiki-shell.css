@@ -1,5 +1,5 @@
 .wiki-shell {
-  --wiki-sidebar-width: 320px;
+  --wiki-sidebar-width: 300px;
   display: flex;
   height: calc(100vh - 56px);
   min-height: 0;
@@ -8,15 +8,47 @@
 }
 
 .wiki-sidebar {
+  position: relative;
   width: var(--wiki-sidebar-width);
+  min-width: var(--wiki-sidebar-width);
+  max-width: var(--wiki-sidebar-width);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: #fcfcfd;
   border-right: 1px solid #eaecf0;
+  overflow: hidden;
 }
 
 .wiki-shell.is-tree-collapsed .wiki-sidebar {
+  display: none;
+}
+
+/* NG-773-P7 — drag handle on the sidebar’s right edge */
+.wiki-sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  z-index: 6;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.wiki-sidebar-resize-handle:hover,
+.wiki-sidebar-resize-handle:focus-visible,
+.wiki-sidebar-resize-handle.is-dragging {
+  background: color-mix(in srgb, #1570ef 35%, transparent);
+  outline: none;
+}
+
+.wiki-sidebar-resize-handle:focus-visible {
+  box-shadow: inset 0 0 0 1px #1570ef;
+}
+
+.wiki-shell.is-tree-collapsed .wiki-sidebar-resize-handle {
   display: none;
 }
 
@@ -75,6 +107,12 @@
   padding: 12px;
   border-bottom: 1px solid #eaecf0;
   flex-shrink: 0;
+}
+
+.wiki-tree-refreshing {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #667085;
 }
 
 .wiki-sidebar-title-row {

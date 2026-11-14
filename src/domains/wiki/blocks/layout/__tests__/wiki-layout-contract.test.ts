@@ -11,6 +11,9 @@ import {
   parseLayoutRatio,
   wrapMarkdownInLayoutPayload,
 } from '../wiki-layout-contract';
+import { formatCanonicalImageBlock } from '../../../../../shared/rich-document/serializer/format-canonical-image-block';
+import { ensureFigureBlockSpacing } from '../../../../../shared/rich-document/serializer/image-markdown-helpers';
+import { normalizeWikiMarkdown } from '../../../utils/normalize-wiki-markdown';
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
 }
@@ -103,5 +106,42 @@ const filled = {
 };
 assert(layoutPayloadToMarkdown(filled) === 'Left\n\nRight', 'unwrap keeps column order');
 assert(layoutPayloadToMarkdown(emptyLayoutPayload('50/50')) === '', 'unwrap empty layout');
+
+// NG-773-P6 — figure inside column survives normalizeWikiMarkdown; corrupt body repairs
+{
+  const figure = formatCanonicalImageBlock({
+    src: '/api/wiki/attachments/x/download?variant=preview',
+    alt: 'img',
+    width: 700,
+    align: 'center',
+  });
+  const withImage = {
+    columns: [
+      { id: 'c1', blocks: markdownToColumnBlocks(`Sample Image${figure}`) },
+      { id: 'c2', blocks: markdownToColumnBlocks('Free text') },
+    ],
+  };
+  const page = `{{layout version="1" preset="50/50"}}\n${serializeLayoutMacroBody(withImage)}\n{{/layout}}\n`;
+  const normalized = normalizeWikiMarkdown(page);
+  const bodyMatch = normalized.match(/\{\{layout[^}]*\}\}([\s\S]*?)\{\{\/layout\}\}/);
+  assert(bodyMatch, 'layout still present after normalize');
+  const afterNorm = parseLayoutMacroBody({ version: '1', preset: '50/50' }, bodyMatch![1]);
+  assert(afterNorm.ok, 'layout+figure still valid after normalizeWikiMarkdown');
+
+  const corrupted = ensureFigureBlockSpacing(page);
+  const corruptMatch = corrupted.match(/\{\{layout[^}]*\}\}([\s\S]*?)\{\{\/layout\}\}/);
+  assert(corruptMatch, 'corrupt fixture still has layout');
+  const brokenDirect = (() => {
+    try {
+      JSON.parse(corruptMatch![1].trim());
+      return false;
+    } catch {
+      return true;
+    }
+  })();
+  assert(brokenDirect, 'ensureFigureBlockSpacing alone would break JSON');
+  const repaired = parseLayoutMacroBody({ version: '1', preset: '50/50' }, corruptMatch![1]);
+  assert(repaired.ok, 'parseLayoutMacroBody repairs raw newlines in JSON strings');
+}
 
 console.log('wiki-layout-contract: ok');

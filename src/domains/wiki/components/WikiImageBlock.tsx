@@ -1,4 +1,5 @@
-import { Settings, Trash2 } from 'lucide-react';
+import type { ClipboardEvent as ReactClipboardEvent } from 'react';
+import { Copy, Settings, Trash2 } from 'lucide-react';
 import {
   RICH_IMG_ALIGN_ATTR,
   RICH_IMG_ATTACHMENT_ID_ATTR,
@@ -10,6 +11,7 @@ import {
   applyCropStylesToElement,
 } from '../../../shared/rich-document/image/collect-image-hints';
 import type { RichImageCrop } from '../../../shared/rich-document/types';
+import { formatCanonicalImageBlock } from '../../../shared/rich-document/serializer/format-canonical-image-block';
 import { WIKI_IMG_BLOB_URL_ATTR, useWikiImageDisplaySrc } from '../hooks/useWikiImageDisplaySrc';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
 
@@ -25,6 +27,7 @@ type Props = {
   onClick?: (src: string) => void;
   onSelectImage?: (img: HTMLImageElement) => void;
   onReplace?: () => void;
+  onCopy?: () => void;
   onDelete?: () => void;
 };
 
@@ -38,15 +41,32 @@ export default function WikiImageBlock({
   onClick,
   onSelectImage,
   onReplace,
+  onCopy,
   onDelete,
 }: Props) {
   const { displaySrc, loading, isBlobUrl } = useWikiImageDisplaySrc(src);
   const attachmentId = parseWikiAttachmentIdFromSrc(src) ?? undefined;
   const widthPx = width ? `${width}px` : undefined;
-  const showControls = Boolean(onReplace || onDelete);
+  const showControls = Boolean(onReplace || onCopy || onDelete);
+
+  const writeCanonicalCopy = (event: ReactClipboardEvent) => {
+    const markup = formatCanonicalImageBlock({
+      src,
+      alt: alt ?? 'image',
+      width,
+      align,
+      crop,
+    });
+    event.clipboardData.setData('text/html', markup);
+    event.clipboardData.setData('text/plain', markup.trim());
+    event.preventDefault();
+  };
 
   return (
-    <figure className={`wiki-block wiki-image-block nogira-img-align-${align}`}>
+    <figure
+      className={`wiki-block wiki-image-block nogira-img-align-${align}`}
+      onCopy={writeCanonicalCopy}
+    >
       <span className="wiki-image-block-host">
         <button
           type="button"
@@ -115,6 +135,20 @@ export default function WikiImageBlock({
                 }}
               >
                 <Settings size={15} />
+              </button>
+            )}
+            {onCopy && (
+              <button
+                type="button"
+                className="wiki-macro-block-icon-btn"
+                title="Copy"
+                aria-label="Copy image"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCopy();
+                }}
+              >
+                <Copy size={15} />
               </button>
             )}
             {onDelete && (

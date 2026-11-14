@@ -104,8 +104,7 @@ export function useWikiSlashCommands({
       if (command.id === 'code') {
         closeSlash();
         editorRef.current?.removeSlashCommandAtCaret?.();
-        editorRef.current?.focus();
-        editorRef.current?.exec('codeBlock');
+        editorRef.current?.insertCodeBlock();
         return;
       }
       const snippet = wikiInsertMarkdownForCommand(command.id);

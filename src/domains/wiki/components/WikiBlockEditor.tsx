@@ -4,9 +4,11 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ClipboardEvent as ReactClipboardEvent,
   type MutableRefObject,
   type ReactNode,
 } from 'react';
+import { showToast } from '../../../shared/components/toast';
 import {
   DndContext,
   PointerSensor,
@@ -16,7 +18,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import type { WikiTreeNode } from '../api/wiki-api';
 import type { WikiAttachment } from '../api/wiki-attachments-api';
@@ -44,9 +46,22 @@ import {
 import { normalizeWikiMarkdown } from '../utils/normalize-wiki-markdown';
 import {
   deleteBlock as adapterDeleteBlock,
+  duplicateBlock as adapterDuplicateBlock,
   insertBlocks as adapterInsertBlocks,
   moveBlock as adapterMoveBlock,
 } from '../editor/wiki-editor-adapter';
+import {
+  collapseAdjacentEmptyTextBlocks,
+  isWhitespaceTextBlock,
+  stripWhitespaceTextFromInsertion,
+} from '../editor/wiki-block-insert-normalize';
+import {
+  cloneWikiMarkdown,
+  copyWikiBlocksToSystemClipboard,
+  extractInternalWikiBlocksMarkdown,
+  hasCollapsedDomSelection,
+  writeWikiBlocksToClipboardData,
+} from '../utils/wiki-internal-clipboard';
 import { moveBlockIndex } from '../lib/wiki-block-dnd';
 import type { WikiBlockEditorHandle, WikiEditorHandle } from './wiki-block-editor-types';
 import WikiLayoutPicker from './WikiLayoutPicker';
@@ -63,6 +78,10 @@ import {
   WikiLayoutEditContext,
   type WikiLayoutEditContextValue,
 } from '../blocks/layout/wiki-layout-nested-context';
+import { tableToMarkdown } from '../blocks/table/wiki-table-model';
+import { uploadWikiAttachment } from '../api/wiki-attachments-api';
+import { wikiAttachmentImageSrc } from '../utils/wiki-insert-markup';
+import { classifyWikiClipboard } from '../utils/wiki-external-clipboard';
 import '../styles/wiki-block-editor.css';
 
 export type { WikiBlockEditorHandle } from './wiki-block-editor-types';
@@ -148,8 +167,15 @@ function ensureBlocks(markdown: string): WikiBlock[] {
       ? { ...block, markdown: sanitizeTextMarkdown(block.markdown) }
       : block
   );
-  if (blocks.length > 0) return blocks;
-  return [{ id: 'wiki-block-empty', position: 0, type: 'text', markdown: '' }];
+  if (blocks.length === 0) {
+    return [{ id: 'wiki-block-empty', position: 0, type: 'text', markdown: '' }];
+  }
+  const last = blocks[blocks.length - 1];
+  if (last.type === 'text') return blocks;
+  return [
+    ...blocks,
+    { id: `wiki-block-tail-${blocks.length}`, position: blocks.length, type: 'text', markdown: '' },
+  ];
 }
 
 function renumberBlocks(blocks: WikiBlock[]): WikiBlock[] {
@@ -157,7 +183,17 @@ function renumberBlocks(blocks: WikiBlock[]): WikiBlock[] {
 }
 
 function isWhitespaceText(block: WikiBlock): block is TextBlock {
-  return block.type === 'text' && block.markdown.trim() === '';
+  return isWhitespaceTextBlock(block);
+}
+
+/** NG-772-P8A — keep a caret target after image/table/macro so the user can keep typing. */
+function ensureTrailingEditableText(blocks: WikiBlock[], nextId: () => string): WikiBlock[] {
+  if (blocks.length === 0) {
+    return [{ id: nextId(), position: 0, type: 'text', markdown: '' }];
+  }
+  const last = blocks[blocks.length - 1];
+  if (last.type === 'text') return blocks;
+  return [...blocks, { id: nextId(), position: blocks.length, type: 'text', markdown: '' }];
 }
 
 const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBlockEditorImpl(
@@ -188,6 +224,10 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     const first = ensureBlocks(initialMarkdown).find((block) => block.type === 'text');
     return first?.id ?? '';
   });
+  /** NG-772-P8B — last focused/clicked block for Ctrl/Cmd+C when DOM selection is collapsed. */
+  const [selectedBlockId, setSelectedBlockId] = useState<string>('');
+  const selectedBlockIdRef = useRef(selectedBlockId);
+  selectedBlockIdRef.current = selectedBlockId;
   const [columnsPicker, setColumnsPicker] = useState<ColumnsPickerState>(null);
   const nestedHandlesRef = useRef(new Map<string, WikiBlockEditorHandle>());
   const activeNestedKeyRef = useRef<string | null>(null);
@@ -200,7 +240,9 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
   const nextBlockId = () => `wiki-block-local-${Date.now()}-${blockIdCounterRef.current++}`;
 
   const emitBlocks = (nextBlocks: WikiBlock[]) => {
-    const renumbered = renumberBlocks(nextBlocks);
+    const collapsed = collapseAdjacentEmptyTextBlocks(nextBlocks);
+    const withTail = ensureTrailingEditableText(collapsed, nextBlockId);
+    const renumbered = renumberBlocks(withTail);
     blocksRef.current = renumbered;
     setBlocks(renumbered);
     onMarkdownChange(blocksToMarkdown(renumbered));
@@ -250,6 +292,16 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     onEditorInput?.();
   };
 
+  const updateCodeBlock = (blockId: string, nextCode: { lang: string; source: string }) => {
+    const next = blocksRef.current.map((block) =>
+      block.id === blockId && block.type === 'code'
+        ? { ...block, lang: nextCode.lang, source: nextCode.source, raw: undefined }
+        : block
+    );
+    emitBlocks(next);
+    onEditorInput?.();
+  };
+
   const replaceImageBlock = (
     blockId: string,
     params: { imageUrl: string; alt: string; width?: number }
@@ -290,6 +342,8 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
   };
 
   const insertBlocksAtActiveBoundary = (insertion: WikiBlock[]) => {
+    const cleaned = stripWhitespaceTextFromInsertion(insertion);
+    if (cleaned.length === 0) return;
     activeTextEditorRef.current?.saveMentionInsertSelection();
     const split = activeTextEditorRef.current?.splitMarkdownForBlockInsert();
     const synced = syncActiveTextBlock();
@@ -299,7 +353,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
         activeBlockId,
         baselineMarkdown: '',
       },
-      insertion,
+      cleaned,
       nextBlockId,
       {
         split: split
@@ -316,7 +370,12 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
       if (afterId) plainTextBlockIdsRef.current.add(afterId);
     }
     emitBlocks(result.snapshot.blocks);
-    if (result.snapshot.activeBlockId) setActiveBlockId(result.snapshot.activeBlockId);
+    if (result.snapshot.activeBlockId) {
+      setActiveBlockId(result.snapshot.activeBlockId);
+    } else {
+      const lastText = [...result.snapshot.blocks].reverse().find((b) => b.type === 'text');
+      if (lastText) setActiveBlockId(lastText.id);
+    }
     requestAnimationFrame(() => activeTextEditorRef.current?.focus());
   };
 
@@ -503,6 +562,19 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     insertBlocksAtActiveBoundary([{ id: nextBlockId(), position: 0, type: 'separator' }]);
   };
 
+  const insertCodeBlock = () => {
+    insertBlocksAtActiveBoundary([
+      {
+        id: nextBlockId(),
+        position: 0,
+        type: 'code',
+        lang: '',
+        source: '',
+      },
+    ]);
+    onEditorInput?.();
+  };
+
   useImperativeHandle(ref, () => {
     const self = buildSelfHandle();
     if (nested) return self;
@@ -557,6 +629,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
       setActiveBlockId(next.find((block) => block.type === 'text')?.id ?? '');
     },
     insertSeparatorBlock,
+    insertCodeBlock,
     insertAtCursor: (text: string) => activeTextEditorRef.current?.insertAtCursor(text),
     insertRichImage: (params: {
       imageUrl: string;
@@ -667,6 +740,40 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
 
   const currentMarkdown = blocksToMarkdown(blocks);
 
+  const copyBlockToClipboard = (blockId: string) => {
+    const block = blocksRef.current.find((item) => item.id === blockId);
+    if (!block) return;
+    setSelectedBlockId(blockId);
+    void (async () => {
+      const ok = await copyWikiBlocksToSystemClipboard([block]);
+      showToast({
+        variant: ok ? 'green' : 'red',
+        message: ok ? 'Block copied' : 'Could not copy block',
+      });
+    })();
+  };
+
+  const duplicateSelectedBlock = (blockId: string) => {
+    const synced = syncActiveTextBlock();
+    const result = adapterDuplicateBlock(
+      {
+        blocks: synced,
+        activeBlockId,
+        baselineMarkdown: '',
+      },
+      blockId,
+      nextBlockId
+    );
+    if (result.status !== 'ok') return;
+    emitBlocks(result.snapshot.blocks);
+    if (result.snapshot.activeBlockId) {
+      setActiveBlockId(result.snapshot.activeBlockId);
+      setSelectedBlockId(result.snapshot.activeBlockId);
+    }
+    onEditorInput?.();
+    showToast({ variant: 'green', message: 'Block duplicated' });
+  };
+
   const deleteBlock = (blockId: string) => {
     plainTextBlockIdsRef.current.delete(blockId);
     const flushedMarkdown =
@@ -739,6 +846,128 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
     commitMoveToIndex(String(active.id), toIndex, `Block moved to position ${toIndex + 1}`);
   };
 
+  /** NG-772-P8B — copy focused block when DOM selection is collapsed (text ranges stay native). */
+  const handleCopyCapture = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    if (!hasCollapsedDomSelection()) return;
+    const blockId = selectedBlockIdRef.current || activeBlockId;
+    if (!blockId) return;
+    const block = blocksRef.current.find((item) => item.id === blockId);
+    if (!block) return;
+    // Active text with caret only: still allow copying the whole text block as markdown.
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.stopPropagation();
+    writeWikiBlocksToClipboardData(event.clipboardData, [block]);
+    showToast({ variant: 'green', message: 'Block copied' });
+  };
+
+  /** NG-772-P8A + P8B — internal blocks first, then external / wiki image + spreadsheet. */
+  const handlePasteCapture = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    if (target?.closest?.('.wiki-table-cell-input')) return;
+
+    const internalMarkdown = extractInternalWikiBlocksMarkdown(event.clipboardData);
+    if (internalMarkdown) {
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        const insertion = cloneWikiMarkdown(internalMarkdown, nextBlockId);
+        if (insertion.length === 0) {
+          showToast({ variant: 'yellow', message: 'Nothing to paste from clipboard' });
+          return;
+        }
+        insertBlocksAtActiveBoundary(insertion);
+        showToast({ variant: 'green', message: 'Block pasted' });
+        onEditorInput?.();
+      } catch (err) {
+        showToast({
+          variant: 'red',
+          message: (err as Error)?.message || 'Failed to paste wiki blocks',
+        });
+      }
+      return;
+    }
+
+    const classified = classifyWikiClipboard(event.clipboardData);
+
+    if (classified.kind === 'wiki-image' && classified.wikiImage) {
+      event.preventDefault();
+      event.stopPropagation();
+      const { src, alt, width, align } = classified.wikiImage;
+      const raw = formatCanonicalImageBlock({
+        src,
+        alt,
+        width: width ?? 700,
+        align,
+      });
+      insertBlocksAtActiveBoundary(
+        markdownToBlocks(raw).map((block) => ({ ...block, id: nextBlockId() }))
+      );
+      showToast({ variant: 'green', message: 'Image pasted' });
+      onEditorInput?.();
+      return;
+    }
+
+    if (classified.kind === 'table' && classified.table) {
+      event.preventDefault();
+      event.stopPropagation();
+      const md = `\n\n${tableToMarkdown(classified.table)}\n\n`;
+      try {
+        insertBlocksAtActiveBoundary(
+          markdownToBlocks(md)
+            .filter((block) => !isWhitespaceText(block))
+            .map((block) => ({ ...block, id: nextBlockId() }))
+        );
+        showToast({ variant: 'green', message: 'Table pasted' });
+        onEditorInput?.();
+      } catch (err) {
+        showToast({
+          variant: 'red',
+          message: (err as Error)?.message || 'Failed to paste table',
+        });
+        const plain = classified.plain || '';
+        if (plain) activeTextEditorRef.current?.insertAtCursor?.(plain);
+        onEditorInput?.();
+      }
+      return;
+    }
+
+    if (classified.kind === 'image' && classified.imageFile) {
+      event.preventDefault();
+      event.stopPropagation();
+      const file = classified.imageFile;
+      const fallbackName = file.name || 'pasted-image';
+      showToast({ variant: 'blue', message: 'Uploading pasted image…' });
+      void (async () => {
+        try {
+          const created = await uploadWikiAttachment(pageId, file, {
+            onProgress: (percent) => {
+              if (percent === 100) return;
+              showToast({ variant: 'blue', message: `Uploading image… ${percent}%` });
+            },
+          });
+          const imageUrl = wikiAttachmentImageSrc(created.attachmentId, created.mimeType);
+          const raw = formatCanonicalImageBlock({
+            src: imageUrl,
+            alt: created.fileName || fallbackName,
+            width: 700,
+            align: 'center',
+          });
+          insertBlocksAtActiveBoundary(
+            markdownToBlocks(raw).map((block) => ({ ...block, id: nextBlockId() }))
+          );
+          showToast({ variant: 'green', message: 'Image pasted' });
+          onEditorInput?.();
+        } catch (err) {
+          const message = (err as Error)?.message || 'Failed to upload pasted image';
+          showToast({ variant: 'red', message });
+          activeTextEditorRef.current?.insertAtCursor?.(fallbackName);
+          onEditorInput?.();
+        }
+      })();
+    }
+  };
+
   const editor = (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
@@ -746,20 +975,28 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
           className={`wiki-block-editor${nested ? ' is-nested' : ''}`}
           data-wiki-editor-scope
           data-wiki-nested-editor={nested ? true : undefined}
+          onCopyCapture={handleCopyCapture}
+          onPasteCapture={handlePasteCapture}
           onPointerDownCapture={(event) => {
+            const target = event.target as Element | null;
+            const rowEl = target?.closest?.('[data-block-id]') as HTMLElement | null;
+            const blockId = rowEl?.getAttribute?.('data-block-id');
+            if (blockId) setSelectedBlockId(blockId);
             if (nested) {
               onActivate?.();
               return;
             }
-            const target = event.target as Element | null;
             if (!target?.closest?.('[data-wiki-nested-editor]')) clearActiveNested();
           }}
           onFocusCapture={(event) => {
+            const target = event.target as Element | null;
+            const rowEl = target?.closest?.('[data-block-id]') as HTMLElement | null;
+            const blockId = rowEl?.getAttribute?.('data-block-id');
+            if (blockId) setSelectedBlockId(blockId);
             if (nested) {
               onActivate?.();
               return;
             }
-            const target = event.target as Element | null;
             if (!target?.closest?.('[data-wiki-nested-editor]')) clearActiveNested();
           }}
         >
@@ -781,6 +1018,10 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                 canMoveDown={blockIndex < blocks.length - 1}
                 onMoveUp={() => handleMoveDelta(block.id, -1)}
                 onMoveDown={() => handleMoveDelta(block.id, 1)}
+                onDuplicate={() => {
+                  setSelectedBlockId(block.id);
+                  duplicateSelectedBlock(block.id);
+                }}
                 onToggleColumns={
                   canConfigureColumns
                     ? () =>
@@ -868,6 +1109,23 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                 <button
                   type="button"
                   className="wiki-macro-block-icon-btn"
+                  title="Copy"
+                  aria-label="Copy text block"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    copyBlockToClipboard(block.id);
+                  }}
+                >
+                  <Copy size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="wiki-macro-block-icon-btn"
                   title="Delete"
                   aria-label="Delete text block"
                   onMouseDown={(event) => {
@@ -907,6 +1165,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                 }
                 onMacroConfigure?.(blockId, macroType);
               }}
+              onCopy={copyBlockToClipboard}
               onDelete={deleteBlock}
               onUpdate={updateMacroBlock}
               onNavigate={onNavigate}
@@ -922,7 +1181,12 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
         }
 
         if (block.type === 'separator') {
-          return row(<WikiSeparatorBlock onDelete={() => deleteBlock(block.id)} />);
+          return row(
+            <WikiSeparatorBlock
+              onCopy={() => copyBlockToClipboard(block.id)}
+              onDelete={() => deleteBlock(block.id)}
+            />
+          );
         }
 
         if (block.type === 'code') {
@@ -930,6 +1194,8 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             <WikiCodeBlock
               lang={block.lang}
               source={block.source}
+              onChange={(next) => updateCodeBlock(block.id, next)}
+              onCopy={() => copyBlockToClipboard(block.id)}
               onDelete={() => deleteBlock(block.id)}
             />
           );
@@ -946,6 +1212,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
               crop={block.crop}
               onSelectImage={(image) => onImageClick?.(image)}
               onReplace={() => onReplaceImageBlock?.(block.id)}
+              onCopy={() => copyBlockToClipboard(block.id)}
               onDelete={() => deleteBlock(block.id)}
             />
           );
@@ -956,6 +1223,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             <WikiTableBlock
               data={block}
               onChange={(data) => updateTableBlock(block.id, data)}
+              onCopy={() => copyBlockToClipboard(block.id)}
               onDelete={() => deleteBlock(block.id)}
             />
           );
@@ -966,6 +1234,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             <WikiDiagramBlock
               source={block.source}
               onOpenModal={() => onOpenDiagramModal?.(block.id, block.source)}
+              onCopy={() => copyBlockToClipboard(block.id)}
               onDelete={() => deleteBlock(block.id)}
             />
           );

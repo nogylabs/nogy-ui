@@ -24,6 +24,7 @@ import {
   GripVertical,
   PanelLeft,
   PanelTop,
+  Copy,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -43,11 +44,16 @@ import {
   type TableAlign,
   type TableData,
 } from '../blocks/table/wiki-table-model';
+import {
+  applyTablePasteAt,
+  classifyWikiClipboard,
+} from '../utils/wiki-external-clipboard';
 import '../styles/wiki-table.css';
 
 type Props = {
   data: TableData;
   onChange: (data: TableData) => void;
+  onCopy?: () => void;
   onDelete: () => void;
 };
 
@@ -62,6 +68,7 @@ type CellProps = {
   registerRef: (el: HTMLDivElement | null) => void;
   onCommit: (value: string) => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+  onPasteGrid?: (clipboard: DataTransfer | null) => boolean;
 };
 
 function readCellText(el: HTMLElement): string {
@@ -87,6 +94,7 @@ function TableCell({
   registerRef,
   onCommit,
   onKeyDown,
+  onPasteGrid,
 }: CellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const focusedRef = useRef(false);
@@ -124,6 +132,11 @@ function TableCell({
         }}
         onInput={(event) => onCommit(readCellText(event.currentTarget))}
         onPaste={(event) => {
+          if (onPasteGrid?.(event.clipboardData)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           event.preventDefault();
           const text = event.clipboardData.getData('text/plain').replace(/\r?\n/g, ' ');
           document.execCommand('insertText', false, text);
@@ -164,7 +177,7 @@ function MenuItem({
   );
 }
 
-export default function WikiTableBlock({ data, onChange, onDelete }: Props) {
+export default function WikiTableBlock({ data, onChange, onCopy, onDelete }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
@@ -381,6 +394,18 @@ export default function WikiTableBlock({ data, onChange, onDelete }: Props) {
   return (
     <div ref={rootRef} className="wiki-block wiki-table-block" style={lineVars}>
       <div className="wiki-table-block-controls">
+        {onCopy ? (
+          <button
+            type="button"
+            className="wiki-macro-block-icon-btn"
+            title="Copy table"
+            aria-label="Copy table"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onCopy}
+          >
+            <Copy size={15} />
+          </button>
+        ) : null}
         <button
           type="button"
           className="wiki-macro-block-icon-btn"
@@ -481,6 +506,18 @@ export default function WikiTableBlock({ data, onChange, onDelete }: Props) {
                         }}
                         onCommit={(value) => apply(setCell(dataRef.current, i, j, value))}
                         onKeyDown={onCellKeyDown(i, j)}
+                        onPasteGrid={(clipboard) => {
+                          const classified = classifyWikiClipboard(clipboard);
+                          if (classified.kind !== 'table' || !classified.table) return false;
+                          if (
+                            classified.table.rows.length === 1 &&
+                            (classified.table.rows[0]?.length ?? 0) <= 1
+                          ) {
+                            return false;
+                          }
+                          apply(applyTablePasteAt(dataRef.current, classified.table, i, j));
+                          return true;
+                        }}
                       />
                     );
                   })}

@@ -59,7 +59,15 @@ export type UiPreferencesV1 = {
     version: 1;
     byWorkspace: Record<
       string,
-      { expandedPageIds: string[]; collapsedPageIds?: string[]; treeCollapsed?: boolean }
+      {
+        expandedPageIds: string[];
+        collapsedPageIds?: string[];
+        treeCollapsed?: boolean;
+        /** NG-773-P6 — last opened wiki page in this workspace (cross-browser). */
+        lastOpenedPageId?: string;
+        /** NG-773-P7 — desktop Wiki tree sidebar width in px (240–520). */
+        sidebarWidthPx?: number;
+      }
     >;
   };
   /** NG-772-P2 — reading/composition width for Wiki page body (CSS only). */

@@ -197,6 +197,7 @@
   right: 8px;
   z-index: 30;
   display: inline-flex;
+  gap: 6px;
   padding: 4px;
   border: 1px solid #e4e7ec;
   border-radius: 999px;
@@ -212,7 +213,6 @@
   opacity: 1;
 }
 
-.wiki-code-block,
 .wiki-diagram-block,
 .wiki-unknown-block {
   border: 1px solid #eaecf0;
@@ -456,8 +456,7 @@
   margin-top: 8px;
 }
 
-.wiki-block-actions button,
-.wiki-code-block-header button {
+.wiki-block-actions button {
   border: 1px solid #d0d5dd;
   border-radius: 8px;
   background: #fff;
@@ -465,25 +464,6 @@
   font-size: 12px;
   font-weight: 600;
   padding: 5px 10px;
-}
-
-.wiki-code-block-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-  color: #667085;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.wiki-code-block pre {
-  margin: 0;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 8px;
-  background: #101828;
-  color: #f9fafb;
 }
 
 .wiki-separator-block hr {

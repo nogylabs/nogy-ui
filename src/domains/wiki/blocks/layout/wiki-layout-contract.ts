@@ -165,6 +165,53 @@ export function validateLayoutPayload(
   };
 }
 
+/**
+ * NG-773-P6 — repair layout JSON corrupted by figure normalizers that inserted
+ * raw newlines inside JSON string values (e.g. before `<figure`).
+ */
+export function escapeRawControlCharsInJsonStrings(json: string): string {
+  let out = '';
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < json.length; i += 1) {
+    const ch = json[i];
+    if (inString) {
+      if (escape) {
+        out += ch;
+        escape = false;
+        continue;
+      }
+      if (ch === '\\') {
+        out += ch;
+        escape = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+        out += ch;
+        continue;
+      }
+      if (ch === '\n') {
+        out += '\\n';
+        continue;
+      }
+      if (ch === '\r') {
+        out += '\\r';
+        continue;
+      }
+      if (ch === '\t') {
+        out += '\\t';
+        continue;
+      }
+      out += ch;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    out += ch;
+  }
+  return out;
+}
+
 export function parseLayoutMacroBody(
   attributes: Record<string, string>,
   body: string
@@ -180,11 +227,16 @@ export function parseLayoutMacroBody(
   if (!trimmed || trimmed.length > MAX_JSON_CHARS) {
     return { ok: false, reason: 'layout body empty or too large' };
   }
+  const unescaped = unescapeLayoutJsonBody(trimmed);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(unescapeLayoutJsonBody(trimmed));
+    parsed = JSON.parse(unescaped);
   } catch {
-    return { ok: false, reason: 'invalid layout JSON' };
+    try {
+      parsed = JSON.parse(escapeRawControlCharsInJsonStrings(unescaped));
+    } catch {
+      return { ok: false, reason: 'invalid layout JSON' };
+    }
   }
   return validateLayoutPayload(attributes.preset, parsed);
 }

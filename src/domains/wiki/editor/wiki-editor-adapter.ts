@@ -11,6 +11,7 @@ import type { MacroBlock, TextBlock, WikiBlock } from '../blocks/types';
 import { markdownToBlocks } from '../blocks/wiki-block-parse';
 import { blocksToMarkdown } from '../blocks/wiki-block-serialize';
 import { normalizeWikiMarkdown } from '../utils/normalize-wiki-markdown';
+import { cloneWikiBlocksViaMarkdown } from '../utils/wiki-internal-clipboard';
 import {
   focusAfter,
   focusBlock,
@@ -163,13 +164,18 @@ export function duplicateBlock(
   const index = flushed.blocks.findIndex((b) => b.id === blockId);
   if (index < 0) return fail(flushed, 'not_found', `Block ${blockId} not found`);
   const source = flushed.blocks[index];
-  const copy: WikiBlock = { ...source, id: nextId() };
+  /** NG-772-P8B — deep clone via markdown so tables/layouts do not share nested refs. */
+  const copies = cloneWikiBlocksViaMarkdown([source], nextId);
+  if (copies.length === 0) return fail(flushed, 'invalid', 'Nothing to duplicate');
   const blocks = renumber([
     ...flushed.blocks.slice(0, index + 1),
-    copy,
+    ...copies,
     ...flushed.blocks.slice(index + 1),
   ]);
-  return ok({ ...flushed, blocks }, focusAfter(blockId));
+  return ok(
+    { ...flushed, blocks, activeBlockId: copies[0]?.id ?? flushed.activeBlockId },
+    focusAfter(blockId)
+  );
 }
 
 /**

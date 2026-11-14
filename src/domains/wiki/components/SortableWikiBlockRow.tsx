@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Columns2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns2, Copy } from 'lucide-react';
 import WikiBlockDragHandle from './WikiBlockDragHandle';
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   canMoveDown: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  /** NG-772-P8B — duplicate block via serialize-clone. */
+  onDuplicate?: () => void;
   /** NG-772-P7 D8 — section column picker (top-level rows only). */
   onToggleColumns?: () => void;
   columnsOpen?: boolean;
@@ -23,6 +25,7 @@ export default function SortableWikiBlockRow({
   canMoveDown,
   onMoveUp,
   onMoveDown,
+  onDuplicate,
   onToggleColumns,
   columnsOpen = false,
   columnsPicker,
@@ -68,6 +71,18 @@ export default function SortableWikiBlockRow({
         >
           <ArrowDown size={14} />
         </button>
+        {onDuplicate ? (
+          <button
+            type="button"
+            className="wiki-macro-block-icon-btn"
+            title="Duplicate"
+            aria-label="Duplicate block"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onDuplicate}
+          >
+            <Copy size={14} />
+          </button>
+        ) : null}
         {onToggleColumns ? (
           <button
             type="button"

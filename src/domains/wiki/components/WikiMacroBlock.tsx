@@ -3,7 +3,7 @@ import type { WikiAttachment } from '../api/wiki-attachments-api';
 import { blockRegistry } from '../blocks/registry/macro-registry';
 import type { MacroBlock } from '../blocks/types';
 import type { ReactNode } from 'react';
-import { Settings, Trash2 } from 'lucide-react';
+import { Copy, Settings, Trash2 } from 'lucide-react';
 import WikiLayoutBlock from './WikiLayoutBlock';
 
 type Props = {
@@ -14,6 +14,7 @@ type Props = {
   attachments: WikiAttachment[];
   isEditing: boolean;
   onConfigure?: (blockId: string, macroType: string) => void;
+  onCopy?: (blockId: string) => void;
   onDelete?: (blockId: string) => void;
   onUpdate?: (blockId: string, patch: Partial<MacroBlock>) => void;
   onNavigate?: (pageId: string) => void;
@@ -31,6 +32,7 @@ export default function WikiMacroBlock({
   attachments,
   isEditing,
   onConfigure,
+  onCopy,
   onDelete,
   onUpdate,
   onNavigate,
@@ -84,6 +86,18 @@ export default function WikiMacroBlock({
           >
             <Settings size={15} />
           </button>
+          {onCopy ? (
+            <button
+              type="button"
+              className="wiki-macro-block-icon-btn"
+              title="Copy"
+              aria-label="Copy macro"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onCopy(block.id)}
+            >
+              <Copy size={15} />
+            </button>
+          ) : null}
           <button
             type="button"
             className="wiki-macro-block-icon-btn"

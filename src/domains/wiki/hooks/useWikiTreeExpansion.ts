@@ -71,9 +71,13 @@ export function useWikiTreeExpansion(
     for (const id of collapsed) next.delete(id);
     collapsedIdsRef.current = collapsed;
     setExpandedIds(next);
-    // NG-769 / Q769.3=A: restored + default-open branches must load children (not only on click).
+    // NG-773-P3: path / selected first, then other expanded IDs (progressive cold / warm).
     if (onExpandRequest) {
-      for (const id of next) onExpandRequest(id);
+      const pathSet = new Set(path);
+      for (const id of path) onExpandRequest(id);
+      for (const id of next) {
+        if (!pathSet.has(id)) onExpandRequest(id);
+      }
     }
   }, [workspaceId, tree, selectedPageId, preferences, validIds, lazy, ancestorPathIds, onExpandRequest]);
 
