@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileImage, Globe, Upload, X } from 'lucide-react';
 import { listWikiPageAttachments, uploadWikiAttachment } from '../api/wiki-attachments-api';
 import { isAllowedExternalImageSrc } from '../utils/wiki-image-markdown';
+import { wikiAttachmentImageSrc } from '../utils/wiki-insert-markup';
 import { showToast } from '../../../shared/components/toast';
 import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
@@ -110,7 +111,7 @@ export default function WikiInsertImageModal({ open, pageId, onClose, onInsert }
       const created = await uploadWikiAttachment(pageId, file);
       const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
       onInsert({
-        imageUrl: `/api/wiki/attachments/${created.attachmentId}/download?variant=preview`,
+        imageUrl: wikiAttachmentImageSrc(created.attachmentId, created.mimeType || file.type),
         alt,
       });
       handleClose();
@@ -136,7 +137,7 @@ export default function WikiInsertImageModal({ open, pageId, onClose, onInsert }
     const item = pageAttachments.find((a) => a.attachmentId === selectedAttachmentId);
     const alt = item?.fileName.replace(/\.[^.]+$/, '') || 'image';
     onInsert({
-      imageUrl: `/api/wiki/attachments/${selectedAttachmentId}/download?variant=preview`,
+      imageUrl: wikiAttachmentImageSrc(selectedAttachmentId, item?.mimeType),
       alt,
     });
     handleClose();

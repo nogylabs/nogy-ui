@@ -1,33 +1,25 @@
 import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
+import { createEmptyLayoutMacroMarkdown } from '../blocks/layout/wiki-layout-contract';
+import { getWikiInsertCommands } from './wiki-insertion-catalog';
 
-/** Slash / toolbar insert commands for wiki editor (NG-721). */
-export const WIKI_INSERT_COMMANDS: SlashCommandOption[] = [
-  { id: 'separator', label: 'Separator', description: 'Insert a horizontal rule (---)' },
-  { id: 'image', label: 'Image', description: 'Insert an image from attachments or URL' },
-  { id: 'mermaid', label: 'Mermaid', description: 'Insert a Mermaid diagram' },
-  { id: 'activity', label: 'Activity', description: 'Embed activity card (Reference link)' },
-  { id: 'toc', label: 'Table of contents', description: 'Insert {{toc}} macro' },
-  { id: 'child-pages', label: 'Child pages', description: 'Insert {{child-pages}} macro' },
-  { id: 'activity-list', label: 'Activity list', description: 'Insert {{activity-list}} macro' },
-  { id: 'attachments-list', label: 'Attachments list', description: 'Insert {{attachments-list}} macro' },
-  { id: 'callout-info', label: 'Callout — info', description: 'Info callout panel' },
-  { id: 'callout-warning', label: 'Callout — warning', description: 'Warning callout panel' },
-  { id: 'callout-tip', label: 'Callout — tip', description: 'Tip callout panel' },
-  { id: 'callout-success', label: 'Callout — success', description: 'Success callout panel' },
-  { id: 'callout-decision', label: 'Callout — decision', description: 'Decision callout panel' },
-];
+/** Slash / toolbar insert commands for wiki editor — registry-derived (NG-772-P3). */
+export const WIKI_INSERT_COMMANDS: SlashCommandOption[] = getWikiInsertCommands();
 
-const MODAL_COMMANDS = new Set(['image', 'mermaid', 'activity']);
+const MODAL_COMMANDS = new Set(['image', 'mermaid', 'activity', 'table']);
 
 export function isWikiModalInsertCommand(id: string): boolean {
   return MODAL_COMMANDS.has(id);
 }
 
-/** Markdown snippet inserted at caret (macros + callouts). */
+/** Markdown snippet inserted at caret (macros + callouts + simple text inserts). */
 export function wikiInsertMarkdownForCommand(id: string): string | null {
   switch (id) {
     case 'separator':
       return '\n\n---\n\n';
+    case 'layout':
+      return createEmptyLayoutMacroMarkdown('50/50');
+    case 'checklist':
+      return '\n\n- [ ] \n';
     case 'toc':
       return '\n\n{{toc}}\n\n';
     case 'child-pages':

@@ -4,51 +4,122 @@
   gap: 16px;
 }
 
+.wiki-block-live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.wiki-sortable-block {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.wiki-sortable-block.is-dragging {
+  opacity: 0.85;
+  z-index: 5;
+}
+
+.wiki-sortable-block-chrome {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.wiki-sortable-block:hover .wiki-sortable-block-chrome,
+.wiki-sortable-block:focus-within .wiki-sortable-block-chrome {
+  opacity: 1;
+}
+
+.wiki-sortable-block-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-block-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #98a2b3;
+  cursor: grab;
+}
+
+.wiki-block-drag-handle:hover {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.wiki-block-drag-handle:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-sortable-block {
+    transition: none !important;
+  }
+}
+
 .wiki-block {
   position: relative;
   border-radius: 12px;
 }
 
-/* NG-722-P17 — shared editable text-block surface (preview hover + active edit) */
-.wiki-text-block {
-  --wiki-text-block-surface-bg: #f9fafb;
-  --wiki-text-block-surface-border: #eaecf0;
-  --wiki-text-block-surface-radius: 12px;
-  --wiki-text-block-surface-padding: 12px;
-}
-
+/* NG-772-P9 — text blocks have no surface: the caret alone signals typing; preview and edit share box metrics so text never shifts */
 .wiki-text-block-preview {
+  display: block;
   width: 100%;
-  padding: var(--wiki-text-block-surface-padding);
+  margin: 0;
+  padding: 0;
   text-align: left;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--wiki-text-block-surface-radius);
+  border: 0;
   color: inherit;
+  font: inherit;
   cursor: text;
   box-sizing: border-box;
 }
 
-.wiki-text-block-preview:hover {
-  background: var(--wiki-text-block-surface-bg);
-  border-color: var(--wiki-text-block-surface-border);
+.wiki-text-block-preview:focus-visible {
+  outline: none;
 }
 
-/* Active edit — surface on editor root (parity with preview button, not outer wrapper) */
 .wiki-text-block.is-editing > .wiki-editor-root,
 .wiki-text-block.is-editing > .wiki-plain-text-block {
   width: 100%;
-  padding: var(--wiki-text-block-surface-padding);
-  background: var(--wiki-text-block-surface-bg);
-  border: 1px solid var(--wiki-text-block-surface-border);
-  border-radius: var(--wiki-text-block-surface-radius);
+  padding: 0;
+  background: transparent;
+  border: 0;
   box-sizing: border-box;
 }
 
 .wiki-text-block.is-editing > .wiki-plain-text-block:focus {
-  border-color: var(--wiki-text-block-surface-border);
-  background: var(--wiki-text-block-surface-bg);
+  background: transparent;
   outline: none;
+}
+
+.wiki-text-block.is-editing .wiki-editor-root,
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-defaultUI {
+  border: 0 !important;
+}
+
+.wiki-text-block.is-editing .wiki-editor-root .toastui-editor-ww-container .toastui-editor-contents,
+.wiki-text-block.is-editing .wiki-editor-root .ProseMirror {
+  padding: 0 !important;
+}
+
+.wiki-text-block.is-editing .wiki-editor-root .ProseMirror {
+  caret-color: var(--ng-primary, #101828);
 }
 
 .wiki-text-block.is-editing .wiki-editor-root .toastui-editor-defaultUI,
@@ -72,10 +143,9 @@
   width: 100%;
   min-height: 32px;
   resize: none;
-  border: 1px solid transparent;
-  border-radius: var(--wiki-text-block-surface-radius, 12px);
+  border: 0;
   background: transparent;
-  padding: 8px 12px;
+  padding: 0;
   color: #101828;
   font: inherit;
   line-height: 1.5;
@@ -85,8 +155,7 @@
 }
 
 .wiki-plain-text-block:focus {
-  border-color: #d0d5dd;
-  background: #fff;
+  background: transparent;
 }
 
 .wiki-text-block .toastui-editor-toolbar,
@@ -210,8 +279,12 @@
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: text;
+  cursor: pointer;
   text-align: left;
+}
+
+.wiki-diagram-preview-button:disabled {
+  cursor: default;
 }
 
 .wiki-diagram-source-editor {
@@ -309,9 +382,14 @@
 .wiki-macro-block[data-macro-type='child-pages'],
 .wiki-macro-block[data-macro-type='activity-list'],
 .wiki-macro-block[data-macro-type='attachments-list'],
-.wiki-macro-block[data-macro-type='callout'] {
+.wiki-macro-block[data-macro-type='callout'],
+.wiki-macro-block[data-macro-type='layout'] {
   display: block;
   max-width: 100%;
+}
+
+.wiki-macro-block[data-macro-type='layout'] {
+  width: 100%;
 }
 
 .wiki-macro-block[data-macro-type='child-pages'] .wiki-macro-block-controls,
@@ -320,6 +398,13 @@
 .wiki-macro-block[data-macro-type='callout'] .wiki-macro-block-controls {
   left: auto;
   right: 8px;
+}
+
+/* Card macros carry header actions (view switcher); keep block controls on the top border */
+.wiki-macro-block[data-macro-type='child-pages'] .wiki-macro-block-controls,
+.wiki-macro-block[data-macro-type='activity-list'] .wiki-macro-block-controls,
+.wiki-macro-block[data-macro-type='attachments-list'] .wiki-macro-block-controls {
+  top: -16px;
 }
 
 .wiki-macro-block[data-macro-type='toc'] {

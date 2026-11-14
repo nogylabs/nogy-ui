@@ -1,5 +1,6 @@
 import { blockRegistry } from './registry/macro-registry';
 import type { WikiBlock } from './types';
+import { tableToMarkdown } from './table/wiki-table-model';
 import { formatCanonicalImageBlock } from '../../../shared/rich-document/serializer/format-canonical-image-block';
 
 function serializeCodeBlock(block: Extract<WikiBlock, { type: 'code' }>) {
@@ -35,6 +36,8 @@ function serializeBlock(block: WikiBlock) {
       return serializeDiagramBlock(block);
     case 'image':
       return serializeImageBlock(block);
+    case 'table':
+      return block.raw ?? tableToMarkdown(block);
     case 'macro':
       return blockRegistry.resolve(block.macroType).serialize(block);
     case 'unknown':
@@ -58,7 +61,16 @@ function hasDoubleNewlinePrefix(value: string) {
   return /^\n\n/.test(value);
 }
 
+/** GFM tables only parse as a block when separated from surrounding text by a blank line. */
+function tableGap(prevChunk: string, nextChunk: string) {
+  if (prevChunk.trim() === '' || nextChunk.trim() === '') return '';
+  const trailing = /\n*$/.exec(prevChunk)?.[0].length ?? 0;
+  const leading = /^\n*/.exec(nextChunk)?.[0].length ?? 0;
+  return '\n'.repeat(Math.max(0, 2 - trailing - leading));
+}
+
 function interBlockGap(prev: WikiBlock, next: WikiBlock, prevChunk: string, nextChunk: string) {
+  if (prev.type === 'table' || next.type === 'table') return tableGap(prevChunk, nextChunk);
   if (isTextBlock(prev) && isTextBlock(next)) return '';
   if (hasDoubleNewlineSuffix(prevChunk) || hasDoubleNewlinePrefix(nextChunk)) return '';
   if (prevChunk.endsWith('\n') || nextChunk.startsWith('\n')) return '';

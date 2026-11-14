@@ -20,8 +20,9 @@ import WikiFormatToolbar from './WikiFormatToolbar';
 import WikiInsertTableModal from './WikiInsertTableModal';
 import WikiInsertLinkModal from './WikiInsertLinkModal';
 import WikiInsertImageModal from './WikiInsertImageModal';
-import WikiInsertMermaidModal from './WikiInsertMermaidModal';
+import WikiInsertMermaidModal, { type WikiMermaidModalMode } from './WikiInsertMermaidModal';
 import WikiTableContextBar from './WikiTableContextBar';
+import { createEmptyTableMarkdown } from '../blocks/table/wiki-table-model';
 import { useWikiSlashCommands } from './WikiSlashCommandHost';
 import WikiImageOverlay from './WikiImageOverlay';
 import WikiImageCropModal from './WikiImageCropModal';
@@ -39,6 +40,13 @@ import {
   normalizeWikiMarkdown,
 } from '../utils/normalize-wiki-markdown';
 import type { WikiBreadcrumb } from '../utils/wiki-tree';
+import { usePreferences } from '../../../shared/lib/usePreferences';
+import {
+  getWikiPageWidth,
+  wikiPageWidthNamespace,
+  type WikiPageWidth,
+} from '../preferences/wiki-page-presentation';
+import WikiPageWidthToggle from './WikiPageWidthToggle';
 
 type Snapshot = {
   title: string;
@@ -220,8 +228,39 @@ export default function WikiPageEditor({
   const [title, setTitle] = useState(page.title);
   const [editMarkdown, setEditMarkdown] = useState(page.contentMarkdown);
   const [editorInitialMarkdown, setEditorInitialMarkdown] = useState(page.contentMarkdown);
+  /** NG-772-P1 — canonical Markdown at edit entry / last successful save (skip no-op PUT). */
+  const [contentBaseline, setContentBaseline] = useState(() =>
+    normalizeWikiMarkdown(page.contentMarkdown)
+  );
+  /**
+   * Editor mount can canonicalize whitespace (e.g. collapse a blank line before a macro)
+   * without a user edit. Baseline is captured from a post-mount flush (see handleEdit).
+   */
+  const contentBaselineReadyRef = useRef(true);
+  /** True after the user types or runs an insert/configure that changes markdown. */
+  const userEditedRef = useRef(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [editSession, setEditSession] = useState(0);
   const [saving, setSaving] = useState(false);
+  const { preferences, setNamespace } = usePreferences();
+  const pageWidth = getWikiPageWidth(preferences);
+  const handlePageWidthChange = useCallback(
+    (width: WikiPageWidth) => {
+      void setNamespace('wikiPage', wikiPageWidthNamespace(width), { source: 'user' });
+    },
+    [setNamespace]
+  );
+
+  useEffect(() => {
+    const onPasteSanitized = () => {
+      showToast({
+        variant: 'yellow',
+        message: 'Some pasted formatting was removed',
+      });
+    };
+    window.addEventListener('nogira:wiki-paste-sanitized', onPasteSanitized);
+    return () => window.removeEventListener('nogira:wiki-paste-sanitized', onPasteSanitized);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const {
     open: pdfModalOpen,
@@ -237,7 +276,18 @@ export default function WikiPageEditor({
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageReplaceBlockId, setImageReplaceBlockId] = useState<string | null>(null);
-  const [mermaidModalOpen, setMermaidModalOpen] = useState(false);
+  const [mermaidModal, setMermaidModal] = useState<{
+    open: boolean;
+    mode: WikiMermaidModalMode;
+    blockId: string | null;
+    initialSource?: string;
+  }>({ open: false, mode: 'add', blockId: null });
+  const openMermaidAdd = useCallback(() => {
+    setMermaidModal({ open: true, mode: 'add', blockId: null, initialSource: undefined });
+  }, []);
+  const closeMermaidModal = useCallback(() => {
+    setMermaidModal((prev) => ({ ...prev, open: false, blockId: null, initialSource: undefined }));
+  }, []);
   const [activeTableCell, setActiveTableCell] = useState<HTMLTableCellElement | null>(null);
   const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
   const [cropTarget, setCropTarget] = useState<HTMLImageElement | null>(null);
@@ -290,7 +340,8 @@ export default function WikiPageEditor({
       setImageReplaceBlockId(null);
       setImageModalOpen(true);
     },
-    onOpenMermaidModal: () => setMermaidModalOpen(true),
+    onOpenMermaidModal: openMermaidAdd,
+    onOpenTableModal: () => setTableModalOpen(true),
     onRelationshipCreated,
   });
 
@@ -346,9 +397,12 @@ export default function WikiPageEditor({
   }, []);
 
   useEffect(() => {
+    const seed = normalizeWikiMarkdown(page.contentMarkdown);
     setSnapshot(buildSnapshot(page));
     setTitle(page.title);
     setEditMarkdown(page.contentMarkdown);
+    setEditorInitialMarkdown(seed);
+    setContentBaseline(seed);
     setError(null);
     setVersionConflict(false);
     if (presentation !== 'mobile') setMode('view');
@@ -392,17 +446,36 @@ export default function WikiPageEditor({
     const seed = normalizeWikiMarkdown(snapshot.contentMarkdown);
     setEditorInitialMarkdown(seed);
     setEditMarkdown(seed);
+    setContentBaseline(seed);
+    contentBaselineReadyRef.current = false;
+    userEditedRef.current = false;
+    setHasUnsavedChanges(false);
     setTitle(snapshot.title);
     setEditTab('editor');
     setEditSession((n) => n + 1);
     setActiveTableCell(null);
     setActiveImage(null);
     setMode('edit');
+    // After Toast/block mount settles, flush becomes the true no-op baseline.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        void (async () => {
+          const flushed =
+            (await editorHandleRef.current?.flushMarkdownForTab()) ?? seed;
+          const canonical = normalizeWikiMarkdown(flushed);
+          setEditMarkdown(canonical);
+          setContentBaseline(canonical);
+          contentBaselineReadyRef.current = true;
+        })();
+      });
+    });
   };
 
   const handleCancel = () => {
     setTitle(snapshot.title);
     setEditMarkdown(snapshot.contentMarkdown);
+    userEditedRef.current = false;
+    setHasUnsavedChanges(false);
     setMode('view');
     setEditTab('editor');
     setActiveTableCell(null);
@@ -411,6 +484,21 @@ export default function WikiPageEditor({
     setVersionConflict(false);
     onExitEdit?.();
   };
+
+  const markUserEdited = useCallback(() => {
+    userEditedRef.current = true;
+    setHasUnsavedChanges(true);
+  }, []);
+
+  const handleTitleDraftChange = useCallback(
+    (value: string) => {
+      setTitle(value);
+      if (mode === 'edit' && value.trim() !== snapshot.title.trim()) {
+        markUserEdited();
+      }
+    },
+    [mode, snapshot.title, markUserEdited]
+  );
 
   const handleEditorChange = useCallback((md: string) => {
     setEditMarkdown(md);
@@ -426,6 +514,7 @@ export default function WikiPageEditor({
         const normalized = normalizeWikiMarkdown(editMarkdown);
         setEditMarkdown(normalized);
         setEditorInitialMarkdown(normalized);
+        contentBaselineReadyRef.current = false;
         setEditSession((n) => n + 1);
       }
       setEditTab(tab);
@@ -439,9 +528,30 @@ export default function WikiPageEditor({
       mode === 'edit' && editTab === 'editor'
         ? (await editorHandleRef.current?.flushMarkdownForTab()) ?? editMarkdown
         : editMarkdown;
+    const contentMarkdown = normalizeWikiMarkdown(rawMd);
+    const nextTitle = title.trim();
+    const titleDirty = nextTitle !== page.title.trim();
+    if (!contentBaselineReadyRef.current) {
+      setContentBaseline(contentMarkdown);
+      contentBaselineReadyRef.current = true;
+    }
+    // Prefer intentional edit signals over byte-diff: mount/Toast can canonicalize
+    // whitespace without a user action (P0 blank-line-before-macro case).
+    const contentDirty = userEditedRef.current;
+    // NG-772-P1 / P0: identical PUT creates a new version — skip when nothing changed.
+    if (!contentDirty && !titleDirty) {
+      userEditedRef.current = false;
+      setHasUnsavedChanges(false);
+      setMode('view');
+      setEditTab('editor');
+      setActiveTableCell(null);
+      setActiveImage(null);
+      onExitEdit?.();
+      return;
+    }
     const payload = {
-      title: title.trim(),
-      contentMarkdown: normalizeWikiMarkdown(rawMd),
+      title: nextTitle,
+      contentMarkdown,
       lastKnownVersionNumber: page.versionNumber,
     };
     setSaving(true);
@@ -449,6 +559,9 @@ export default function WikiPageEditor({
     setVersionConflict(false);
     try {
       await onSave(payload);
+      setContentBaseline(contentMarkdown);
+      userEditedRef.current = false;
+      setHasUnsavedChanges(false);
       setMode('view');
       setEditTab('editor');
       setActiveTableCell(null);
@@ -544,15 +657,27 @@ export default function WikiPageEditor({
         canEdit={canEdit}
         canManage={canManage}
         saving={saving}
+        hasUnsavedChanges={
+          hasUnsavedChanges || (mode === 'edit' && title.trim() !== snapshot.title.trim())
+        }
         exportingPdf={exportingPdf}
         pageTitle={headerTitle}
         titleEditing={titleEditingInCrumb}
         titleDraft={title}
-        onTitleDraftChange={setTitle}
+        onTitleDraftChange={handleTitleDraftChange}
         onStartTitleEdit={handleStartTitleEdit}
         onCommitTitleEdit={handleCommitTitleEdit}
         onCancelTitleEdit={handleCancelTitleEdit}
         commitTitleOnBlur={mode === 'view'}
+        leadingActions={
+          presentation !== 'mobile' ? (
+            <WikiPageWidthToggle
+              width={pageWidth}
+              onChange={handlePageWidthChange}
+              disabled={saving}
+            />
+          ) : null
+        }
         onNavigate={onNavigate}
         onEdit={handleEdit}
         onSave={() => void handleSave()}
@@ -569,15 +694,31 @@ export default function WikiPageEditor({
           {editTab === 'editor' && (
             <WikiFormatToolbar
               editorRef={editorHandleRef}
-              onInsertSeparator={() => editorHandleRef.current?.insertSeparatorBlock()}
-              onInsertTable={() => setTableModalOpen(true)}
-              onInsertLink={() => setLinkModalOpen(true)}
+              onInsertSeparator={() => {
+                markUserEdited();
+                editorHandleRef.current?.insertSeparatorBlock();
+              }}
+              onInsertTable={() => {
+                markUserEdited();
+                setTableModalOpen(true);
+              }}
+              onInsertLink={() => {
+                markUserEdited();
+                setLinkModalOpen(true);
+              }}
               onInsertImage={() => {
+                markUserEdited();
                 setImageReplaceBlockId(null);
                 setImageModalOpen(true);
               }}
-              onInsertMermaid={() => setMermaidModalOpen(true)}
-              onPickInsertCommand={pickInsertCommand}
+              onInsertMermaid={() => {
+                markUserEdited();
+                openMermaidAdd();
+              }}
+              onPickInsertCommand={(cmd) => {
+                markUserEdited();
+                pickInsertCommand(cmd);
+              }}
             />
           )}
         </>
@@ -589,9 +730,10 @@ export default function WikiPageEditor({
       )}
       <div className="wiki-page-body">
         <div className="wiki-content-column">
-          <div className="wiki-content-inner">
+          <div className={`wiki-content-inner is-width-${pageWidth}`}>
             {mode === 'view' ? (
               <>
+                <h1 className="wiki-view-title">{page.title}</h1>
                 <WikiPageMeta page={page} tags={[]} />
                 <hr className="wiki-meta-divider" />
                 <WikiContentRenderer
@@ -601,6 +743,14 @@ export default function WikiPageEditor({
                   attachments={attachments}
                   isEditing={false}
                   onNavigate={onNavigate}
+                  onDiagramOpen={(source) => {
+                    setMermaidModal({
+                      open: true,
+                      mode: 'view',
+                      blockId: null,
+                      initialSource: source,
+                    });
+                  }}
                   onImageClick={(src) => {
                     void (async () => {
                       const attachmentId = parseWikiAttachmentIdFromSrc(src);
@@ -626,6 +776,15 @@ export default function WikiPageEditor({
               </>
             ) : (
               <>
+                <input
+                  className="wiki-edit-title"
+                  value={title}
+                  onChange={(e) => handleTitleDraftChange(e.target.value)}
+                  placeholder="Untitled page"
+                  aria-label="Page title"
+                />
+                <WikiPageMeta page={page} tags={[]} />
+                <hr className="wiki-meta-divider" />
                 {editTab === 'editor' ? (
                   <div className="wiki-editor-mount" ref={editorMountRef}>
                     <LazyWikiBlockEditor
@@ -636,7 +795,10 @@ export default function WikiPageEditor({
                       childNodes={childNodes}
                       attachments={attachments}
                       onMarkdownChange={handleEditorChange}
-                      onEditorInput={syncSlashFromEditor}
+                      onEditorInput={() => {
+                        markUserEdited();
+                        syncSlashFromEditor();
+                      }}
                       onMacroConfigure={(blockId, macroType) => {
                         setMacroConfigInfo({ blockId, macroType });
                         setMacroConfigBlock(editorHandleRef.current?.getMacroBlock(blockId) ?? null);
@@ -644,6 +806,14 @@ export default function WikiPageEditor({
                       onReplaceImageBlock={(blockId) => {
                         setImageReplaceBlockId(blockId);
                         setImageModalOpen(true);
+                      }}
+                      onOpenDiagramModal={(blockId, source) => {
+                        setMermaidModal({
+                          open: true,
+                          mode: 'edit',
+                          blockId,
+                          initialSource: source,
+                        });
                       }}
                       onTableCellClick={setActiveTableCell}
                       onImageClick={setActiveImage}
@@ -661,7 +831,10 @@ export default function WikiPageEditor({
                       className="wiki-markdown-source"
                       value={editMarkdown}
                       spellCheck={false}
-                      onChange={(e) => setEditMarkdown(e.target.value)}
+                      onChange={(e) => {
+                        markUserEdited();
+                        setEditMarkdown(e.target.value);
+                      }}
                     />
                   </div>
                 )}
@@ -683,6 +856,7 @@ export default function WikiPageEditor({
             <WikiMacroConfigFields
               block={macroConfigBlock}
               onChange={(patch) => {
+                userEditedRef.current = true;
                 setMacroConfigBlock((current) =>
                   current
                     ? { ...current, ...patch, attributes: patch.attributes ?? current.attributes }
@@ -695,6 +869,7 @@ export default function WikiPageEditor({
                 type="button"
                 className="wiki-macro-config-save"
                 onClick={() => {
+                  userEditedRef.current = true;
                   editorHandleRef.current?.updateMacroBlock(macroConfigInfo.blockId, macroConfigBlock);
                   setMacroConfigInfo(null);
                   setMacroConfigBlock(null);
@@ -773,14 +948,16 @@ export default function WikiPageEditor({
         open={tableModalOpen}
         onClose={() => setTableModalOpen(false)}
         onInsert={(rows, cols) => {
-          editorHandleRef.current?.focus();
-          editorHandleRef.current?.exec('addTable', { rowCount: rows, columnCount: cols });
+          markUserEdited();
+          editorHandleRef.current?.saveMentionInsertSelection();
+          editorHandleRef.current?.insertMentionMarkdown(createEmptyTableMarkdown(rows, cols));
         }}
       />
       <WikiInsertLinkModal
         open={linkModalOpen}
         onClose={() => setLinkModalOpen(false)}
         onInsert={(text, url) => {
+          markUserEdited();
           editorHandleRef.current?.focus();
           editorHandleRef.current?.exec('addLink', {
             linkUrl: url,
@@ -796,6 +973,7 @@ export default function WikiPageEditor({
           setImageReplaceBlockId(null);
         }}
         onInsert={({ imageUrl, alt }) => {
+          markUserEdited();
           if (imageReplaceBlockId) {
             editorHandleRef.current?.replaceWikiImage(imageReplaceBlockId, {
               imageUrl,
@@ -810,10 +988,18 @@ export default function WikiPageEditor({
         }}
       />
       <WikiInsertMermaidModal
-        open={mermaidModalOpen}
-        onClose={() => setMermaidModalOpen(false)}
+        open={mermaidModal.open}
+        mode={mermaidModal.mode}
+        initialSource={mermaidModal.initialSource}
+        onClose={closeMermaidModal}
         onInsert={(source) => {
-          editorHandleRef.current?.insertWikiMermaid(source);
+          if (mermaidModal.mode === 'view') return;
+          markUserEdited();
+          if (mermaidModal.mode === 'edit' && mermaidModal.blockId) {
+            editorHandleRef.current?.updateDiagramBlock(mermaidModal.blockId, source);
+          } else {
+            editorHandleRef.current?.insertWikiMermaid(source);
+          }
         }}
       />
       {slashPicker}

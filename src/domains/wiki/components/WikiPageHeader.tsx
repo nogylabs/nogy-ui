@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Copy,
   FileDown,
   FilePlus,
   FolderInput,
   MoreHorizontal,
-  Paperclip,
   Save,
   Star,
   Trash2,
@@ -24,8 +23,12 @@ type Props = {
   canManage: boolean;
   attachmentsOpen?: boolean;
   saving?: boolean;
+  /** NG-772-P2 — true when title or body changed since edit entry / last save. */
+  hasUnsavedChanges?: boolean;
   exportingPdf?: boolean;
   pageTitle: string;
+  /** Optional chrome control (e.g. Standard/Wide). Rendered before primary actions. */
+  leadingActions?: ReactNode;
   titleEditing?: boolean;
   titleDraft?: string;
   onTitleDraftChange?: (value: string) => void;
@@ -53,8 +56,10 @@ export default function WikiPageHeader({
   canManage,
   attachmentsOpen,
   saving,
+  hasUnsavedChanges = true,
   exportingPdf = false,
   pageTitle,
+  leadingActions,
   titleEditing = false,
   titleDraft = '',
   onTitleDraftChange,
@@ -102,6 +107,7 @@ export default function WikiPageHeader({
         commitTitleOnBlur={commitTitleOnBlur}
       />
       <div className="wiki-header-actions">
+        {leadingActions}
         {mode === 'view' ? (
           <>
             <button
@@ -221,6 +227,11 @@ export default function WikiPageHeader({
           </>
         ) : (
           <>
+            {!hasUnsavedChanges && (
+              <span className="wiki-save-status" aria-live="polite">
+                No changes
+              </span>
+            )}
             <button
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-ghost"
@@ -234,10 +245,11 @@ export default function WikiPageHeader({
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-primary"
               onClick={onSave}
-              disabled={saving}
+              disabled={saving || !hasUnsavedChanges}
+              title={!hasUnsavedChanges ? 'No changes to save' : undefined}
             >
               <Save size={14} />
-              Save
+              {saving ? 'Saving…' : 'Save'}
             </button>
           </>
         )}

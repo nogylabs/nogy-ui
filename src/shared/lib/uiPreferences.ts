@@ -62,6 +62,11 @@ export type UiPreferencesV1 = {
       { expandedPageIds: string[]; collapsedPageIds?: string[]; treeCollapsed?: boolean }
     >;
   };
+  /** NG-772-P2 — reading/composition width for Wiki page body (CSS only). */
+  wikiPage?: {
+    version: 1;
+    width: 'standard' | 'wide';
+  };
 };
 
 const STORAGE_KEY = 'nogira.ui.preferences.v1';

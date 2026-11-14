@@ -27,14 +27,16 @@ import type {
 } from './RichDocumentEditorHandle';
 import { splitMarkdownAtOffset } from './block-insert-split';
 import { isToastTabChromeMarkdown, stripToastTabChromeMarkdown } from './toast-tab-chrome';
+import { sanitizePastedHtmlDetailed } from './paste-sanitize';
 
 export type { RichDocumentEditorHandle };
 
 function sanitizePastedHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  const result = sanitizePastedHtmlDetailed(html);
+  if (result.removedSomething && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nogira:wiki-paste-sanitized'));
+  }
+  return result.html;
 }
 
 type ToastEditorInstance = ToastEditorSelectionBridge & {
@@ -76,6 +78,8 @@ type Props = {
   onEditorInput?: () => void;
   /** Toast editor height — use `auto` for inline fields (NG-610). */
   editorHeight?: string;
+  /** Viewport point of the click that activated the editor; caret lands there instead of at the end. */
+  initialCaretPoint?: { x: number; y: number };
 };
 
 const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function RichDocumentEditor(
@@ -87,10 +91,12 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     onImageClick,
     onEditorInput,
     editorHeight = '100%',
+    initialCaretPoint,
   },
   ref,
 ) {
   const editorRef = useRef<Editor>(null);
+  const initialCaretPointRef = useRef(initialCaretPoint);
   const rootRef = useRef<HTMLDivElement>(null);
   const programmaticSyncRef = useRef(false);
   const sanitizedInitial = sanitizeActivityMentionsForLoad(initialMarkdown);
@@ -656,12 +662,35 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
     }
     requestAnimationFrame(() => {
       clearToastTabChromeIfNeeded();
+      const inst = getInstance();
       try {
-        getInstance()?.moveCursorToEnd(true);
+        inst?.moveCursorToEnd(true);
       } catch {
         /* Toast may not expose moveCursorToEnd in every build */
       }
+      // Not consumed: Toast can fire load twice on mount and the second pass must not reset to end.
+      const point = initialCaretPointRef.current;
+      if (inst && point) placeCaretAtPoint(inst, point);
     });
+  };
+
+  /** Toast lays out over a few frames after load; retry until the point resolves inside the document. */
+  const placeCaretAtPoint = (inst: ToastEditorInstance, point: { x: number; y: number }, attempt = 0) => {
+    const view = inst.wwEditor?.view;
+    const hit = view?.posAtCoords({ left: point.x, top: point.y });    if (!view || !hit) {
+      if (attempt < 6) requestAnimationFrame(() => placeCaretAtPoint(inst, point, attempt + 1));
+      return;
+    }
+    try {
+      const { state } = view;
+      const SelectionType = state.selection.constructor as unknown as {
+        near: (pos: ReturnType<typeof state.doc.resolve>) => typeof state.selection;
+      };
+      view.dispatch(state.tr.setSelection(SelectionType.near(state.doc.resolve(hit.pos))));
+      view.focus();
+    } catch {
+      /* keep end-of-block caret */
+    }
   };
 
   useEffect(() => {

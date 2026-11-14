@@ -15,14 +15,28 @@ function escapeMarkdownLinkText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/]/g, '\\]');
 }
 
+/** NG-772-P7 — GIFs must use original so animation is not flattened by preview WebP. */
+export function wikiAttachmentImageVariant(mimeType?: string): 'preview' | 'original' {
+  return (mimeType || '').toLowerCase() === 'image/gif' ? 'original' : 'preview';
+}
+
+export function wikiAttachmentImageSrc(
+  attachmentId: string,
+  mimeType?: string
+): string {
+  const variant = wikiAttachmentImageVariant(mimeType);
+  return `/api/wiki/attachments/${attachmentId}/download?variant=${variant}`;
+}
+
 /** Locked NG-513 image syntax — internal wiki attachment URL only. */
 export function buildWikiImageInsertMarkup(
   attachmentId: string,
   alt: string,
   width: number = WIKI_IMAGE_INSERT_WIDTH,
-  align: WikiImageAlign = 'center'
+  align: WikiImageAlign = 'center',
+  mimeType?: string
 ): string {
-  const src = `/api/wiki/attachments/${attachmentId}/download?variant=preview`;
+  const src = wikiAttachmentImageSrc(attachmentId, mimeType);
   const img = `<img src="${src}" width="${width}" alt="${escapeAttr(alt)}" />`;
   return buildWikiImageBlockMarkup(img, align);
 }

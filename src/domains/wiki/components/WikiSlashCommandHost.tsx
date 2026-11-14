@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from 'react';
-import SlashCommandPicker from '../../../shared/rich-document/slash/SlashCommandPicker';
 import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
 import { buildActivityMentionMarkdown } from '../../../shared/rich-document/mentions/mention-markdown';
 import { createRelationship } from '../../relationships/api/relationships-api';
@@ -7,6 +6,7 @@ import InsertActivityReferenceModal from '../../relationships/components/InsertA
 import type { GlobalSearchActivityHit } from '../../search/api/global-search-api';
 import { showToast } from '../../../shared/components/toast';
 import type { WikiBlockEditorHandle } from './wiki-block-editor-types';
+import WikiComponentPicker from './WikiComponentPicker';
 import {
   isWikiModalInsertCommand,
   WIKI_INSERT_COMMANDS,
@@ -18,6 +18,7 @@ type Props = {
   editorRef: React.RefObject<WikiBlockEditorHandle | null>;
   onOpenImageModal: () => void;
   onOpenMermaidModal: () => void;
+  onOpenTableModal?: () => void;
   onRelationshipCreated?: () => void;
 };
 
@@ -26,6 +27,7 @@ export function useWikiSlashCommands({
   editorRef,
   onOpenImageModal,
   onOpenMermaidModal,
+  onOpenTableModal,
   onRelationshipCreated,
 }: Props) {
   const [slashOpen, setSlashOpen] = useState(false);
@@ -77,6 +79,12 @@ export function useWikiSlashCommands({
         onOpenMermaidModal();
         return;
       }
+      if (command.id === 'table') {
+        editorRef.current?.removeSlashCommandAtCaret?.();
+        closeSlash();
+        onOpenTableModal?.();
+        return;
+      }
       if (command.id === 'activity') {
         openActivityModal();
         return;
@@ -86,13 +94,35 @@ export function useWikiSlashCommands({
         editorRef.current?.insertSeparatorBlock();
         return;
       }
+      if (command.id === 'heading-2') {
+        closeSlash();
+        editorRef.current?.removeSlashCommandAtCaret?.();
+        editorRef.current?.focus();
+        editorRef.current?.exec('heading', { level: 2 });
+        return;
+      }
+      if (command.id === 'code') {
+        closeSlash();
+        editorRef.current?.removeSlashCommandAtCaret?.();
+        editorRef.current?.focus();
+        editorRef.current?.exec('codeBlock');
+        return;
+      }
       const snippet = wikiInsertMarkdownForCommand(command.id);
       if (snippet) {
         closeSlash();
         insertMacroMarkdown(snippet);
       }
     },
-    [closeSlash, insertMacroMarkdown, onOpenImageModal, onOpenMermaidModal, openActivityModal],
+    [
+      closeSlash,
+      insertMacroMarkdown,
+      onOpenImageModal,
+      onOpenMermaidModal,
+      onOpenTableModal,
+      openActivityModal,
+      editorRef,
+    ],
   );
 
   const syncSlashFromEditor = useCallback(() => {
@@ -185,10 +215,9 @@ export function useWikiSlashCommands({
 
   const picker = (
     <>
-      <SlashCommandPicker
+      <WikiComponentPicker
         open={slashOpen && !activityModalOpen}
         anchorRect={anchorRect}
-        commands={WIKI_INSERT_COMMANDS}
         filterText={slashFilter}
         onPickCommand={handlePickCommand}
         onClose={closeSlash}

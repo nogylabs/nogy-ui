@@ -20,4 +20,8 @@ export type WikiBlockEditorHandle = WikiEditorHandle & {
     blockId: string,
     params: { imageUrl: string; alt: string; width?: number }
   ) => void;
+  /** NG-772-P1 — canonical Markdown for dirty checks (flush active Toast first). */
+  getCanonicalMarkdownForDirtyCheck: () => string;
+  /** NG-772-P7 — flush and leave edit mode on the active text block (layout column hand-off). */
+  deactivateTextBlock?: () => void;
 };

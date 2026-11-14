@@ -1,58 +1,35 @@
-import { useState } from 'react';
-import { Eye, Settings, Trash2 } from 'lucide-react';
+import { Settings, Trash2 } from 'lucide-react';
 import MermaidRenderer from '../../../shared/rich-document/mermaid/MermaidRenderer';
 
 type Props = {
   source: string;
-  onSourceChange?: (source: string) => void;
+  /** When set, diagram click opens the shared Mermaid modal (view or edit). */
+  onOpenModal?: () => void;
   onDelete?: () => void;
 };
 
-export default function WikiDiagramBlock({ source, onSourceChange, onDelete }: Props) {
-  const [mode, setMode] = useState<'preview' | 'source'>('preview');
-
+export default function WikiDiagramBlock({ source, onOpenModal, onDelete }: Props) {
   return (
     <div className="wiki-block wiki-diagram-block">
-      {mode === 'source' ? (
-        <textarea
-          className="wiki-diagram-source-editor"
-          spellCheck={false}
-          value={source}
-          rows={8}
-          aria-label="Mermaid diagram source"
-          onChange={(event) => onSourceChange?.(event.target.value)}
-        />
-      ) : (
-        <button
-          type="button"
-          className="wiki-diagram-preview-button"
-          title="Edit Mermaid source"
-          aria-label="Edit Mermaid source"
-          onClick={() => setMode('source')}
-        >
-          <MermaidRenderer source={source} />
-        </button>
-      )}
-      {(onSourceChange || onDelete) && (
+      <button
+        type="button"
+        className="wiki-diagram-preview-button"
+        title={onOpenModal ? 'Open Mermaid diagram' : undefined}
+        aria-label={onOpenModal ? 'Open Mermaid diagram' : 'Mermaid diagram'}
+        onClick={() => onOpenModal?.()}
+        disabled={!onOpenModal}
+      >
+        <MermaidRenderer source={source} />
+      </button>
+      {(onOpenModal || onDelete) && (
         <div className="wiki-diagram-block-controls" aria-label="Mermaid diagram controls">
-          {onSourceChange && mode === 'source' ? (
+          {onOpenModal ? (
             <button
               type="button"
               className="wiki-macro-block-icon-btn"
-              title="Preview"
-              aria-label="Preview Mermaid diagram"
-              onClick={() => setMode('preview')}
-            >
-              <Eye size={15} />
-            </button>
-          ) : null}
-          {onSourceChange && mode === 'preview' ? (
-            <button
-              type="button"
-              className="wiki-macro-block-icon-btn"
-              title="Edit source"
-              aria-label="Edit Mermaid source"
-              onClick={() => setMode('source')}
+              title="Open"
+              aria-label="Open Mermaid modal"
+              onClick={onOpenModal}
             >
               <Settings size={15} />
             </button>

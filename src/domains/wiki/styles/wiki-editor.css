@@ -88,8 +88,8 @@
 }
 
 .wiki-editor-root .toastui-editor-popup-body input[type='text']:focus {
-  outline: 2px solid rgba(3, 2, 19, 0.15);
-  border-color: #030213;
+  outline: 2px solid color-mix(in srgb, var(--ng-primary, #111827) 15%, transparent);
+  border-color: var(--ng-primary, #111827);
 }
 
 .wiki-editor-root .toastui-editor-popup-body .toastui-editor-button-container {
@@ -104,15 +104,15 @@
   height: auto !important;
   padding: 8px 12px !important;
   border-radius: 8px !important;
-  background: #030213 !important;
-  border: 1px solid #030213 !important;
-  color: #fff !important;
+  background: var(--ng-primary, #111827) !important;
+  border: 1px solid var(--ng-primary, #111827) !important;
+  color: var(--ng-primary-fg, #fff) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
 }
 
 .wiki-editor-root .toastui-editor-ok-button:hover {
-  background: rgba(3, 2, 19, 0.88) !important;
+  filter: brightness(1.08) !important;
 }
 
 .wiki-editor-root .toastui-editor-close-button {
@@ -199,4 +199,105 @@
 
 .wiki-editor-root .ProseMirror .nogira-wiki-macro-host .wiki-macro-configure-btn {
   opacity: 1;
+}
+
+/* NG-772-P3 — shared component picker (slash + Insert more) */
+.wiki-component-picker {
+  background: var(--ng-surface-panel, #fff);
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  padding-bottom: 4px;
+}
+
+.wiki-component-picker-search {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid #eaecf0;
+  position: sticky;
+  top: 0;
+  background: var(--ng-surface-panel, #fff);
+  z-index: 1;
+}
+
+.wiki-component-picker-search input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+}
+
+.wiki-component-picker-search input:focus {
+  border-color: #84adff;
+  box-shadow: 0 0 0 2px rgba(21, 94, 239, 0.12);
+}
+
+.wiki-component-picker-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: #667085;
+}
+
+.wiki-component-picker-group-label {
+  padding: 8px 12px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #98a2b3;
+}
+
+.wiki-component-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-component-picker-item-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  background: #fff;
+  color: #475467;
+}
+
+.wiki-component-picker-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wiki-component-picker-item.is-selected,
+.wiki-component-picker-item:hover {
+  background: #f9fafb;
+}
+
+.wiki-component-picker-item.is-selected .wiki-component-picker-item-icon {
+  border-color: var(--ng-primary, #2563eb);
+  color: var(--ng-primary, #2563eb);
+}
+
+.wiki-component-picker-item-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.wiki-component-picker-item-sub {
+  font-size: 11px;
+  color: #667085;
 }

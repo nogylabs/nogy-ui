@@ -16,6 +16,7 @@ type Props = {
   onEditorInput?: () => void;
   onMacroConfigure?: (blockId: string, macroType: string) => void;
   onReplaceImageBlock?: (blockId: string) => void;
+  onOpenDiagramModal?: (blockId: string, source: string) => void;
   onNavigate?: (pageId: string) => void;
   onDownloadAttachment?: (attachmentId: string) => void;
   onOpenActivity?: (activityId: string, workspaceId: string) => void;

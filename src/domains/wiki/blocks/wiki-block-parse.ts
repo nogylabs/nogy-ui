@@ -1,4 +1,5 @@
 import { blockRegistry } from './registry/macro-registry';
+import { findGfmTable } from './table/wiki-table-model';
 import type { WikiBlock, WikiMacroToken } from './types';
 
 type SpecialMatch = {
@@ -148,6 +149,21 @@ function findNextSpecial(markdown: string, fromIndex: number, nextId: () => stri
         align: getImageAlign(raw),
         crop: getImageCrop(raw),
         raw,
+      },
+    });
+  }
+
+  const table = findGfmTable(markdown, fromIndex);
+  if (table) {
+    candidates.push({
+      index: table.index,
+      end: table.end,
+      block: {
+        id: nextId(),
+        position: 0,
+        type: 'table',
+        ...table.data,
+        raw: markdown.slice(table.index, table.end),
       },
     });
   }
