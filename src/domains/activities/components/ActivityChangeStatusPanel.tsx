@@ -24,6 +24,8 @@ type Props = {
   onCancel?: () => void;
   onChanged: () => void | Promise<void>;
   cancelLabel?: string;
+  /** Fired when any status menu opens/closes so the host modal can grow (NGDEV-372-P7). */
+  onStatusMenuOpenChange?: (open: boolean) => void;
 };
 
 function apiBase(): string {
@@ -41,12 +43,15 @@ export default function ActivityChangeStatusPanel({
   onCancel,
   onChanged,
   cancelLabel = 'Cancel',
+  onStatusMenuOpenChange,
 }: Props) {
   const [groups, setGroups] = useState<TypeGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   /** typeKey → selected status key */
   const [picked, setPicked] = useState<Record<string, string | null>>({});
+  /** Count of open status menus — modal grows while > 0 (NGDEV-372-P7). */
+  const [openStatusMenus, setOpenStatusMenus] = useState(0);
 
   const activityIds = useMemo(() => activities.map((a) => a.id), [activities]);
 
@@ -211,6 +216,15 @@ export default function ActivityChangeStatusPanel({
                     placeholder="Select status"
                     allowClear
                     disabled={busy}
+                    menuLayout="inline"
+                    visibleMenuRows={6}
+                    onOpenChange={(open) => {
+                      setOpenStatusMenus((n) => {
+                        const next = Math.max(0, n + (open ? 1 : -1));
+                        onStatusMenuOpenChange?.(next > 0);
+                        return next;
+                      });
+                    }}
                   />
                 )}
               </div>
