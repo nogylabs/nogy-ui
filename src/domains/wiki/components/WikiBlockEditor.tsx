@@ -18,7 +18,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import type { WikiTreeNode } from '../api/wiki-api';
 import type { WikiAttachment } from '../api/wiki-attachments-api';
@@ -1018,10 +1018,8 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                 canMoveDown={blockIndex < blocks.length - 1}
                 onMoveUp={() => handleMoveDelta(block.id, -1)}
                 onMoveDown={() => handleMoveDelta(block.id, 1)}
-                onDuplicate={() => {
-                  setSelectedBlockId(block.id);
-                  duplicateSelectedBlock(block.id);
-                }}
+                onCopy={() => copyBlockToClipboard(block.id)}
+                onDelete={() => deleteBlock(block.id)}
                 onToggleColumns={
                   canConfigureColumns
                     ? () =>
@@ -1105,42 +1103,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                   }}
                 />
               )}
-              <div className="wiki-text-block-controls" aria-label="Text block controls">
-                <button
-                  type="button"
-                  className="wiki-macro-block-icon-btn"
-                  title="Copy"
-                  aria-label="Copy text block"
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                  }}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    copyBlockToClipboard(block.id);
-                  }}
-                >
-                  <Copy size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="wiki-macro-block-icon-btn"
-                  title="Delete"
-                  aria-label="Delete text block"
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                  }}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    deleteBlock(block.id);
-                  }}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
             </div>
           );
         }
@@ -1165,8 +1127,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
                 }
                 onMacroConfigure?.(blockId, macroType);
               }}
-              onCopy={copyBlockToClipboard}
-              onDelete={deleteBlock}
               onUpdate={updateMacroBlock}
               onNavigate={onNavigate}
               onDownloadAttachment={onDownloadAttachment}
@@ -1181,12 +1141,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
         }
 
         if (block.type === 'separator') {
-          return row(
-            <WikiSeparatorBlock
-              onCopy={() => copyBlockToClipboard(block.id)}
-              onDelete={() => deleteBlock(block.id)}
-            />
-          );
+          return row(<WikiSeparatorBlock />);
         }
 
         if (block.type === 'code') {
@@ -1195,8 +1150,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
               lang={block.lang}
               source={block.source}
               onChange={(next) => updateCodeBlock(block.id, next)}
-              onCopy={() => copyBlockToClipboard(block.id)}
-              onDelete={() => deleteBlock(block.id)}
             />
           );
         }
@@ -1212,8 +1165,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
               crop={block.crop}
               onSelectImage={(image) => onImageClick?.(image)}
               onReplace={() => onReplaceImageBlock?.(block.id)}
-              onCopy={() => copyBlockToClipboard(block.id)}
-              onDelete={() => deleteBlock(block.id)}
             />
           );
         }
@@ -1223,8 +1174,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             <WikiTableBlock
               data={block}
               onChange={(data) => updateTableBlock(block.id, data)}
-              onCopy={() => copyBlockToClipboard(block.id)}
-              onDelete={() => deleteBlock(block.id)}
             />
           );
         }
@@ -1234,8 +1183,6 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
             <WikiDiagramBlock
               source={block.source}
               onOpenModal={() => onOpenDiagramModal?.(block.id, block.source)}
-              onCopy={() => copyBlockToClipboard(block.id)}
-              onDelete={() => deleteBlock(block.id)}
             />
           );
         }

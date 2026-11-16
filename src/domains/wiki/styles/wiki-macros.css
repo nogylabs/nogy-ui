@@ -753,12 +753,8 @@
   color: #101828;
 }
 
-/* Section columns picker (sample LayoutPicker + ratio slider) */
-.wiki-sortable-block-chrome {
-  position: relative;
-}
-
-.wiki-sortable-block.is-columns-open .wiki-sortable-block-chrome {
+/* Section columns picker — anchored under top-right rail (NG-772-P11) */
+.wiki-sortable-block.is-columns-open .wiki-sortable-block-actions {
   opacity: 1;
 }
 
@@ -773,7 +769,7 @@
 
 .wiki-macro-block[data-macro-type='layout'] .wiki-macro-block-controls {
   left: auto;
-  right: 8px;
+  right: var(--wiki-block-actions-rail-inset, 168px);
   top: -14px;
 }
 
@@ -792,9 +788,10 @@
   cursor: default;
 }
 
-.wiki-sortable-block-chrome > .wiki-layout-picker {
-  top: 0;
-  left: calc(100% + 6px);
+.wiki-sortable-block-columns-picker > .wiki-layout-picker {
+  position: relative;
+  top: auto;
+  right: auto;
 }
 
 .wiki-macro-block-controls > .wiki-layout-picker {

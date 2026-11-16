@@ -24,7 +24,6 @@ import {
   GripVertical,
   PanelLeft,
   PanelTop,
-  Copy,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -53,8 +52,6 @@ import '../styles/wiki-table.css';
 type Props = {
   data: TableData;
   onChange: (data: TableData) => void;
-  onCopy?: () => void;
-  onDelete: () => void;
 };
 
 type MenuState = { kind: 'row' | 'col'; index: number; top: number; left: number };
@@ -177,7 +174,7 @@ function MenuItem({
   );
 }
 
-export default function WikiTableBlock({ data, onChange, onCopy, onDelete }: Props) {
+export default function WikiTableBlock({ data, onChange }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
@@ -393,30 +390,6 @@ export default function WikiTableBlock({ data, onChange, onCopy, onDelete }: Pro
 
   return (
     <div ref={rootRef} className="wiki-block wiki-table-block" style={lineVars}>
-      <div className="wiki-table-block-controls">
-        {onCopy ? (
-          <button
-            type="button"
-            className="wiki-macro-block-icon-btn"
-            title="Copy table"
-            aria-label="Copy table"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={onCopy}
-          >
-            <Copy size={15} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="wiki-macro-block-icon-btn"
-          title="Delete table"
-          aria-label="Delete table"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={onDelete}
-        >
-          <Trash2 size={15} />
-        </button>
-      </div>
       <div className="wiki-table-scroll">
         <table ref={tableRef} className="wiki-table-editor">
           <thead>

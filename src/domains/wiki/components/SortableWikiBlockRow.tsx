@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Columns2, Copy } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns2, Copy, Trash2 } from 'lucide-react';
 import WikiBlockDragHandle from './WikiBlockDragHandle';
 
 type Props = {
@@ -10,8 +10,9 @@ type Props = {
   canMoveDown: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  /** NG-772-P8B — duplicate block via serialize-clone. */
-  onDuplicate?: () => void;
+  /** NG-772-P8B / P11 — copy block to clipboard (top-right rail only). */
+  onCopy?: () => void;
+  onDelete?: () => void;
   /** NG-772-P7 D8 — section column picker (top-level rows only). */
   onToggleColumns?: () => void;
   columnsOpen?: boolean;
@@ -25,7 +26,8 @@ export default function SortableWikiBlockRow({
   canMoveDown,
   onMoveUp,
   onMoveDown,
-  onDuplicate,
+  onCopy,
+  onDelete,
   onToggleColumns,
   columnsOpen = false,
   columnsPicker,
@@ -47,59 +49,78 @@ export default function SortableWikiBlockRow({
       }}
       data-block-id={id}
     >
-      <div className="wiki-sortable-block-chrome">
+      <div className="wiki-sortable-block-chrome" aria-label="Drag block">
         <WikiBlockDragHandle attributes={attributes} listeners={listeners} />
-        <button
-          type="button"
-          className="wiki-macro-block-icon-btn"
-          title="Move up"
-          aria-label="Move block up"
-          disabled={!canMoveUp}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onMoveUp}
-        >
-          <ArrowUp size={14} />
-        </button>
-        <button
-          type="button"
-          className="wiki-macro-block-icon-btn"
-          title="Move down"
-          aria-label="Move block down"
-          disabled={!canMoveDown}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onMoveDown}
-        >
-          <ArrowDown size={14} />
-        </button>
-        {onDuplicate ? (
+      </div>
+      <div className="wiki-sortable-block-body">
+        {children}
+        <div className="wiki-sortable-block-actions" aria-label="Block actions">
+          {onToggleColumns ? (
+            <button
+              type="button"
+              className={`wiki-macro-block-icon-btn${columnsOpen ? ' is-active' : ''}`}
+              title="Columns"
+              aria-label="Section columns"
+              aria-expanded={columnsOpen}
+              data-wiki-columns-trigger
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onToggleColumns}
+            >
+              <Columns2 size={14} />
+            </button>
+          ) : null}
           <button
             type="button"
             className="wiki-macro-block-icon-btn"
-            title="Duplicate"
-            aria-label="Duplicate block"
+            title="Move up"
+            aria-label="Move block up"
+            disabled={!canMoveUp}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={onDuplicate}
+            onClick={onMoveUp}
           >
-            <Copy size={14} />
+            <ArrowUp size={14} />
           </button>
-        ) : null}
-        {onToggleColumns ? (
           <button
             type="button"
-            className={`wiki-macro-block-icon-btn${columnsOpen ? ' is-active' : ''}`}
-            title="Columns"
-            aria-label="Section columns"
-            aria-expanded={columnsOpen}
-            data-wiki-columns-trigger
+            className="wiki-macro-block-icon-btn"
+            title="Move down"
+            aria-label="Move block down"
+            disabled={!canMoveDown}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={onToggleColumns}
+            onClick={onMoveDown}
           >
-            <Columns2 size={14} />
+            <ArrowDown size={14} />
           </button>
+          {onCopy ? (
+            <button
+              type="button"
+              className="wiki-macro-block-icon-btn"
+              title="Copy"
+              aria-label="Copy block"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onCopy}
+            >
+              <Copy size={14} />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              className="wiki-macro-block-icon-btn"
+              title="Delete"
+              aria-label="Delete block"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onDelete}
+            >
+              <Trash2 size={14} />
+            </button>
+          ) : null}
+        </div>
+        {/* Sibling of the rail (not inside flex) so range hit-testing stays clean — NG-772-P11 D29 */}
+        {columnsOpen ? (
+          <div className="wiki-sortable-block-columns-picker">{columnsPicker}</div>
         ) : null}
-        {columnsOpen ? columnsPicker : null}
       </div>
-      <div className="wiki-sortable-block-body">{children}</div>
     </div>
   );
 }

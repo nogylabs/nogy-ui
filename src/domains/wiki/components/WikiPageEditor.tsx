@@ -47,6 +47,18 @@ import {
   type WikiPageWidth,
 } from '../preferences/wiki-page-presentation';
 import WikiPageWidthToggle from './WikiPageWidthToggle';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
+import { WikiAutosaveCoordinator } from '../draft/wiki-autosave-coordinator';
+import type { WikiDraftSaveStatus } from '../draft/wiki-draft-identities';
+import {
+  fetchWikiEditLease,
+  requestWikiEditHandoff,
+  resolveWikiEditHandoff,
+  type WikiEditLeaseDto,
+} from '../draft/wiki-edit-lease-client';
+import WikiDraftStatus from './WikiDraftStatus';
+import WikiEditHandoffModal from './WikiEditHandoffModal';
+import WikiEditOwnershipBanner from './WikiEditOwnershipBanner';
 
 type Snapshot = {
   title: string;
@@ -242,6 +254,19 @@ export default function WikiPageEditor({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [editSession, setEditSession] = useState(0);
   const [saving, setSaving] = useState(false);
+  /** NG-774 — draft autosave + exclusive ownership chrome. */
+  const [draftSaveStatus, setDraftSaveStatus] = useState<WikiDraftSaveStatus>('idle');
+  const [leaseState, setLeaseState] = useState<WikiEditLeaseDto | null>(null);
+  const [ownershipBlocked, setOwnershipBlocked] = useState(false);
+  const [requestingControl, setRequestingControl] = useState(false);
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [hasUnpublishedDraft, setHasUnpublishedDraft] = useState(false);
+  /** NG-774-P6 — Edit click in progress (lease check / acquire). */
+  const [editChecking, setEditChecking] = useState(false);
+  const autosaveRef = useRef<WikiAutosaveCoordinator | null>(null);
+  const editMarkdownRef = useRef(editMarkdown);
+  editMarkdownRef.current = editMarkdown;
   const { preferences, setNamespace } = usePreferences();
   const pageWidth = getWikiPageWidth(preferences);
   const handlePageWidthChange = useCallback(
@@ -413,7 +438,78 @@ export default function WikiPageEditor({
     setCropModalSrc(null);
     setLightboxSrc(null);
     setRenamingTitle(false);
+    const prev = autosaveRef.current;
+    autosaveRef.current = null;
+    if (prev) void prev.stop({ releaseLease: true, flush: false });
+    setDraftSaveStatus('idle');
+    setLeaseState(null);
+    setOwnershipBlocked(false);
+    setHasUnpublishedDraft(false);
+    setEditChecking(false);
   }, [page.id, page.title, page.contentMarkdown, page.versionNumber, presentation]);
+
+  useEffect(() => {
+    return () => {
+      const c = autosaveRef.current;
+      autosaveRef.current = null;
+      if (c) void c.stop({ releaseLease: true, flush: true });
+    };
+  }, []);
+
+  // NG-774-P6 — prefetch lease on view so Edit can short-circuit without waiting
+  useEffect(() => {
+    if (!canEdit || mode !== 'view' || ownershipBlocked) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const lease = await fetchWikiEditLease(page.id);
+        if (!cancelled) setLeaseState(lease);
+      } catch {
+        /* ignore — Edit will re-check */
+      }
+    };
+    void load();
+    const id = window.setInterval(() => {
+      void load();
+    }, 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [canEdit, mode, ownershipBlocked, page.id]);
+
+  // Poll lease while editing as holder (handoff) or while waiting for control
+  useEffect(() => {
+    if (!canEdit) return;
+    if (mode !== 'edit' && !ownershipBlocked) return;
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const lease = await fetchWikiEditLease(page.id);
+        if (cancelled) return;
+        setLeaseState(lease);
+        if (ownershipBlocked && (!lease.holderUserId || lease.isHolder)) {
+          // Expiry or handoff assigned — clear banner; click Edit / Resume to acquire session
+          setOwnershipBlocked(false);
+          showToast({
+            variant: 'yellow',
+            message: lease.isHolder
+              ? 'Editing control is available. Click Edit to start.'
+              : 'The previous editor left. Click Edit to take control.',
+          });
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    const id = window.setInterval(() => {
+      void tick();
+    }, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [canEdit, mode, ownershipBlocked, page.id]);
 
   // NG-748: useWikiAttachments already auto-loads on pageId — do not call load() again (was double-fetch).
 
@@ -442,52 +538,185 @@ export default function WikiPageEditor({
     mode === 'edit' ? currentSnapshot.contentMarkdown : viewMarkdown
   );
 
+  const blockForOwnership = useCallback((lease: WikiEditLeaseDto) => {
+    setLeaseState(lease);
+    setOwnershipBlocked(true);
+    autosaveRef.current = null;
+  }, []);
+
   const handleEdit = () => {
-    const seed = normalizeWikiMarkdown(snapshot.contentMarkdown);
-    setEditorInitialMarkdown(seed);
-    setEditMarkdown(seed);
-    setContentBaseline(seed);
-    contentBaselineReadyRef.current = false;
-    userEditedRef.current = false;
-    setHasUnsavedChanges(false);
-    setTitle(snapshot.title);
-    setEditTab('editor');
-    setEditSession((n) => n + 1);
-    setActiveTableCell(null);
-    setActiveImage(null);
-    setMode('edit');
-    // After Toast/block mount settles, flush becomes the true no-op baseline.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        void (async () => {
-          const flushed =
-            (await editorHandleRef.current?.flushMarkdownForTab()) ?? seed;
-          const canonical = normalizeWikiMarkdown(flushed);
-          setEditMarkdown(canonical);
-          setContentBaseline(canonical);
-          contentBaselineReadyRef.current = true;
-        })();
-      });
-    });
+    if (editChecking) return;
+    void (async () => {
+      setEditChecking(true);
+      try {
+        // NG-774-P6 — if we already know another holder, show Request control immediately
+        if (leaseState?.holderUserId && !leaseState.isHolder) {
+          blockForOwnership(leaseState);
+          void fetchWikiEditLease(page.id).then(setLeaseState).catch(() => undefined);
+          return;
+        }
+
+        // Fast peek before coordinator (avoids waiting on client-config when locked)
+        try {
+          const peek = await fetchWikiEditLease(page.id);
+          setLeaseState(peek);
+          if (peek.holderUserId && !peek.isHolder) {
+            blockForOwnership(peek);
+            return;
+          }
+        } catch {
+          /* continue — acquire path below */
+        }
+
+        const prev = autosaveRef.current;
+        if (prev) await prev.stop({ releaseLease: true, flush: false });
+        const liveCoord = new WikiAutosaveCoordinator({
+          workspaceId,
+          pageId: page.id,
+          publishedVersion: page.versionNumber,
+          getMarkdown: () => normalizeWikiMarkdown(editMarkdownRef.current),
+          onStatus: setDraftSaveStatus,
+          onLease: setLeaseState,
+        });
+        autosaveRef.current = liveCoord;
+        try {
+          const { lease, draft } = await liveCoord.start();
+          setLeaseState(lease);
+          if (!lease.isHolder) {
+            blockForOwnership(lease);
+            await liveCoord.stop({ releaseLease: false, flush: false });
+            return;
+          }
+          setOwnershipBlocked(false);
+          const seed = normalizeWikiMarkdown(
+            draft?.hasUnpublishedDraft
+              ? draft.contentMarkdown
+              : snapshot.contentMarkdown
+          );
+          setEditorInitialMarkdown(seed);
+          setEditMarkdown(seed);
+          setContentBaseline(seed);
+          contentBaselineReadyRef.current = false;
+          userEditedRef.current = false;
+          setHasUnsavedChanges(false);
+          setHasUnpublishedDraft(Boolean(draft?.hasUnpublishedDraft));
+          setTitle(snapshot.title);
+          setEditTab('editor');
+          setEditSession((n) => n + 1);
+          setActiveTableCell(null);
+          setActiveImage(null);
+          setMode('edit');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              void (async () => {
+                const flushed =
+                  (await editorHandleRef.current?.flushMarkdownForTab()) ?? seed;
+                const canonical = normalizeWikiMarkdown(flushed);
+                setEditMarkdown(canonical);
+                setContentBaseline(canonical);
+                contentBaselineReadyRef.current = true;
+              })();
+            });
+          });
+        } catch (e) {
+          const code = (e as { code?: string; status?: number })?.code;
+          const status = (e as { status?: number })?.status;
+          if (code === 'LEASE_HELD' || status === 409) {
+            try {
+              const lease = await fetchWikiEditLease(page.id);
+              blockForOwnership(lease);
+              return;
+            } catch {
+              /* fall through */
+            }
+          }
+          // Lifecycle unavailable — fall back to classic edit
+          const seed = normalizeWikiMarkdown(snapshot.contentMarkdown);
+          setEditorInitialMarkdown(seed);
+          setEditMarkdown(seed);
+          setContentBaseline(seed);
+          contentBaselineReadyRef.current = false;
+          userEditedRef.current = false;
+          setHasUnsavedChanges(false);
+          setTitle(snapshot.title);
+          setEditTab('editor');
+          setEditSession((n) => n + 1);
+          setMode('edit');
+        }
+      } finally {
+        setEditChecking(false);
+      }
+    })();
   };
 
-  const handleCancel = () => {
-    setTitle(snapshot.title);
-    setEditMarkdown(snapshot.contentMarkdown);
-    userEditedRef.current = false;
-    setHasUnsavedChanges(false);
-    setMode('view');
-    setEditTab('editor');
-    setActiveTableCell(null);
-    setActiveImage(null);
-    setError(null);
-    setVersionConflict(false);
-    onExitEdit?.();
+  /** Close editor; keep shared draft on server (Q774.3). */
+  const handleCloseEdit = () => {
+    void (async () => {
+      const c = autosaveRef.current;
+      autosaveRef.current = null;
+      if (c) {
+        await c.stop({ releaseLease: true, flush: true });
+        setHasUnpublishedDraft(true);
+      }
+      setDraftSaveStatus('idle');
+      setLeaseState(null);
+      setTitle(snapshot.title);
+      setEditMarkdown(snapshot.contentMarkdown);
+      userEditedRef.current = false;
+      setHasUnsavedChanges(false);
+      setMode('view');
+      setEditTab('editor');
+      setActiveTableCell(null);
+      setActiveImage(null);
+      setError(null);
+      setVersionConflict(false);
+      onExitEdit?.();
+    })();
+  };
+
+  const handleCancel = handleCloseEdit;
+
+  const handleDiscardDraft = () => {
+    setDiscardOpen(true);
+  };
+
+  const confirmDiscardDraft = () => {
+    void (async () => {
+      const c = autosaveRef.current;
+      try {
+        if (c?.isHolder()) await c.discardDraft();
+      } catch (e) {
+        showToast({
+          variant: 'red',
+          message: (e as Error)?.message || 'Could not discard draft',
+        });
+        setDiscardOpen(false);
+        return;
+      }
+      autosaveRef.current = null;
+      if (c) await c.stop({ releaseLease: true, flush: false });
+      setDiscardOpen(false);
+      setHasUnpublishedDraft(false);
+      setDraftSaveStatus('idle');
+      setLeaseState(null);
+      setTitle(snapshot.title);
+      setEditMarkdown(snapshot.contentMarkdown);
+      userEditedRef.current = false;
+      setHasUnsavedChanges(false);
+      setMode('view');
+      setEditTab('editor');
+      setActiveTableCell(null);
+      setActiveImage(null);
+      setError(null);
+      setVersionConflict(false);
+      onExitEdit?.();
+    })();
   };
 
   const markUserEdited = useCallback(() => {
     userEditedRef.current = true;
     setHasUnsavedChanges(true);
+    autosaveRef.current?.notifyDirty();
   }, []);
 
   const handleTitleDraftChange = useCallback(
@@ -558,7 +787,24 @@ export default function WikiPageEditor({
     setError(null);
     setVersionConflict(false);
     try {
+      const coord = autosaveRef.current;
+      if (coord?.isLifecycleEnabled() && coord.isHolder()) {
+        editMarkdownRef.current = contentMarkdown;
+        await coord.flushServer();
+      }
       await onSave(payload);
+      if (coord?.isHolder()) {
+        try {
+          await coord.discardDraft();
+        } catch {
+          /* published via legacy PUT; draft may already match */
+        }
+        await coord.stop({ releaseLease: true, flush: false });
+        autosaveRef.current = null;
+        setDraftSaveStatus('idle');
+        setLeaseState(null);
+      }
+      setHasUnpublishedDraft(false);
       setContentBaseline(contentMarkdown);
       userEditedRef.current = false;
       setHasUnsavedChanges(false);
@@ -630,6 +876,11 @@ export default function WikiPageEditor({
     startPdfExport();
   }, [canView, exportingPdf, startPdfExport]);
 
+  const pendingHandoff =
+    mode === 'edit' && leaseState?.isHolder && leaseState.pendingHandoff
+      ? leaseState.pendingHandoff
+      : null;
+
   const editor = (
     <>
       {versionConflict && (
@@ -640,6 +891,43 @@ export default function WikiPageEditor({
           </button>
         </div>
       )}
+      {ownershipBlocked && leaseState && !leaseState.isHolder ? (
+        <WikiEditOwnershipBanner
+          lease={leaseState}
+          requesting={requestingControl}
+          onViewPublished={() => setOwnershipBlocked(false)}
+          onRequestControl={() => {
+            void (async () => {
+              setRequestingControl(true);
+              try {
+                const lease = await requestWikiEditHandoff(page.id);
+                setLeaseState(lease);
+                showToast({
+                  variant: 'yellow',
+                  message: 'Editing control requested. Waiting for the current editor.',
+                });
+              } catch (e) {
+                showToast({
+                  variant: 'red',
+                  message: (e as Error)?.message || 'Could not request control',
+                });
+              } finally {
+                setRequestingControl(false);
+              }
+            })();
+          }}
+        />
+      ) : null}
+      {mode === 'view' && hasUnpublishedDraft ? (
+        <div className="wiki-conflict-banner" role="status">
+          <span>This page has an unpublished draft.</span>
+          {canEdit ? (
+            <button type="button" className="wiki-btn wiki-btn-sm wiki-btn-primary" onClick={handleEdit}>
+              Resume draft
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {largeDocWarning && mode === 'edit' && (
         <div className="wiki-conflict-banner" style={{ background: '#fffaeb', borderColor: '#fec84b' }}>
           Large document — saving may be slow.
@@ -678,15 +966,102 @@ export default function WikiPageEditor({
             />
           ) : null
         }
+        draftStatusSlot={
+          mode === 'edit' ? (
+            <WikiDraftStatus
+              status={draftSaveStatus}
+              hasUnpublishedDraft={hasUnpublishedDraft}
+              publishing={saving}
+            />
+          ) : undefined
+        }
         onNavigate={onNavigate}
         onEdit={handleEdit}
+        editBusy={editChecking}
         onSave={() => void handleSave()}
         onCancel={handleCancel}
+        onCloseEdit={handleCloseEdit}
+        onDiscardDraft={handleDiscardDraft}
         onDeletePage={onDeletePage}
         onExportPdf={canView ? handleExportPdf : undefined}
         onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
         onChangeParent={onChangeParent}
         onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
+      />
+      <WikiEditHandoffModal
+        isOpen={Boolean(pendingHandoff)}
+        requesterName={pendingHandoff?.requesterName?.trim() || 'Another user'}
+        busy={handoffBusy}
+        onDeny={() => {
+          void (async () => {
+            const c = autosaveRef.current;
+            if (!c || c.getFencingToken() == null) return;
+            setHandoffBusy(true);
+            try {
+              const lease = await resolveWikiEditHandoff(page.id, {
+                sessionId: c.getSessionId(),
+                fencingToken: c.getFencingToken()!,
+                accept: false,
+                requestId: pendingHandoff?.id,
+              });
+              setLeaseState(lease);
+            } catch (e) {
+              showToast({
+                variant: 'red',
+                message: (e as Error)?.message || 'Could not deny request',
+              });
+            } finally {
+              setHandoffBusy(false);
+            }
+          })();
+        }}
+        onAccept={() => {
+          void (async () => {
+            const c = autosaveRef.current;
+            if (!c || c.getFencingToken() == null) return;
+            setHandoffBusy(true);
+            try {
+              await c.flushServer();
+              const lease = await resolveWikiEditHandoff(page.id, {
+                sessionId: c.getSessionId(),
+                fencingToken: c.getFencingToken()!,
+                accept: true,
+                requestId: pendingHandoff?.id,
+              });
+              setLeaseState(lease);
+              autosaveRef.current = null;
+              await c.stop({ releaseLease: false, flush: false });
+              setHasUnpublishedDraft(true);
+              setDraftSaveStatus('idle');
+              setMode('view');
+              setEditTab('editor');
+              userEditedRef.current = false;
+              setHasUnsavedChanges(false);
+              showToast({
+                variant: 'yellow',
+                message: 'Editing control released. Draft remains unpublished.',
+              });
+              onExitEdit?.();
+            } catch (e) {
+              showToast({
+                variant: 'red',
+                message: (e as Error)?.message || 'Could not release control',
+              });
+            } finally {
+              setHandoffBusy(false);
+            }
+          })();
+        }}
+      />
+      <ConfirmDeleteModal
+        isOpen={discardOpen}
+        title="Discard draft?"
+        message="This discards the unpublished shared draft and returns to the published page. This cannot be undone."
+        itemLabel={page.title}
+        requireTypedConfirm={false}
+        confirmButtonLabel="Discard draft"
+        onConfirm={confirmDiscardDraft}
+        onCancel={() => setDiscardOpen(false)}
       />
       {mode === 'edit' && (
         <>

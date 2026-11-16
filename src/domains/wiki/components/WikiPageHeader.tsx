@@ -40,6 +40,13 @@ type Props = {
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
+  /** NG-774-P3 — Close edit (keep draft) vs Discard (confirm). */
+  onCloseEdit?: () => void;
+  onDiscardDraft?: () => void;
+  /** NG-774-P6 — Edit click checking lease / opening ownership UI. */
+  editBusy?: boolean;
+  draftStatusSlot?: ReactNode;
+  publishLabel?: string;
   onToggleAttachments?: () => void;
   onDeletePage: () => void;
   onExportPdf?: () => void;
@@ -71,6 +78,11 @@ export default function WikiPageHeader({
   onEdit,
   onSave,
   onCancel,
+  onCloseEdit,
+  onDiscardDraft,
+  editBusy = false,
+  draftStatusSlot,
+  publishLabel = 'Publish',
   onToggleAttachments,
   onDeletePage,
   onExportPdf,
@@ -218,16 +230,20 @@ export default function WikiPageHeader({
                 type="button"
                 className="wiki-btn wiki-btn-sm wiki-btn-primary"
                 onClick={onEdit}
+                disabled={editBusy || saving}
+                aria-busy={editBusy || undefined}
+                title={editBusy ? 'Checking edit lock…' : undefined}
                 onPointerDown={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
                 onFocus={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
               >
-                Edit page
+                {editBusy ? 'Checking…' : 'Edit page'}
               </button>
             )}
           </>
         ) : (
           <>
-            {!hasUnsavedChanges && (
+            {draftStatusSlot}
+            {!draftStatusSlot && !hasUnsavedChanges && (
               <span className="wiki-save-status" aria-live="polite">
                 No changes
               </span>
@@ -235,21 +251,33 @@ export default function WikiPageHeader({
             <button
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-ghost"
-              onClick={onCancel}
+              onClick={onCloseEdit ?? onCancel}
               disabled={saving}
+              title="Close editor and keep draft"
             >
               <X size={14} />
-              Discard
+              Close
             </button>
+            {onDiscardDraft ? (
+              <button
+                type="button"
+                className="wiki-btn wiki-btn-sm wiki-btn-ghost"
+                onClick={onDiscardDraft}
+                disabled={saving}
+                title="Discard unpublished draft"
+              >
+                Discard
+              </button>
+            ) : null}
             <button
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-primary"
               onClick={onSave}
               disabled={saving || !hasUnsavedChanges}
-              title={!hasUnsavedChanges ? 'No changes to save' : undefined}
+              title={!hasUnsavedChanges ? 'No changes to publish' : undefined}
             >
               <Save size={14} />
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Publishing…' : publishLabel}
             </button>
           </>
         )}

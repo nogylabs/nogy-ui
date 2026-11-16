@@ -1334,6 +1334,67 @@
   flex-shrink: 0;
 }
 
+.wiki-ownership-banner {
+  flex-wrap: wrap;
+}
+
+.wiki-draft-status {
+  font-size: 12px;
+  color: #667085;
+  white-space: nowrap;
+}
+
+.wiki-draft-status[data-status='dirty'],
+.wiki-draft-status[data-status='not-synced'],
+.wiki-draft-status[data-status='error'],
+.wiki-draft-status[data-status='offline'] {
+  color: #b54708;
+}
+
+.wiki-draft-status[data-status='saved-server'],
+.wiki-draft-status[data-status='saved-local'] {
+  color: #027a48;
+}
+
+.wiki-handoff-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+}
+
+.wiki-handoff-modal {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px 22px;
+  max-width: 420px;
+  width: calc(100% - 32px);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+}
+
+.wiki-handoff-modal h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.wiki-handoff-modal p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #475467;
+  line-height: 1.45;
+}
+
+.wiki-handoff-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Page context sidebar (P5) — rail + vertical icon strip */
 .wiki-page-context-shell {
   display: flex;

@@ -71,7 +71,11 @@ export default function WikiLayoutPicker({
       className="wiki-layout-picker"
       role="dialog"
       aria-label="Section columns"
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        // Keep editor focus, but never cancel range-thumb drag (NG-772-P11 D29).
+        if ((e.target as HTMLElement | null)?.closest?.('input[type="range"]')) return;
+        e.preventDefault();
+      }}
     >
       <div className="wiki-layout-picker-title">Columns</div>
       <div className="wiki-layout-picker-presets" role="radiogroup" aria-label="Column layout">

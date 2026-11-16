@@ -1,5 +1,5 @@
 import type { ClipboardEvent as ReactClipboardEvent } from 'react';
-import { Copy, Settings, Trash2 } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import {
   RICH_IMG_ALIGN_ATTR,
   RICH_IMG_ATTACHMENT_ID_ATTR,
@@ -27,8 +27,6 @@ type Props = {
   onClick?: (src: string) => void;
   onSelectImage?: (img: HTMLImageElement) => void;
   onReplace?: () => void;
-  onCopy?: () => void;
-  onDelete?: () => void;
 };
 
 export default function WikiImageBlock({
@@ -41,13 +39,11 @@ export default function WikiImageBlock({
   onClick,
   onSelectImage,
   onReplace,
-  onCopy,
-  onDelete,
 }: Props) {
   const { displaySrc, loading, isBlobUrl } = useWikiImageDisplaySrc(src);
   const attachmentId = parseWikiAttachmentIdFromSrc(src) ?? undefined;
   const widthPx = width ? `${width}px` : undefined;
-  const showControls = Boolean(onReplace || onCopy || onDelete);
+  const showControls = Boolean(onReplace);
 
   const writeCanonicalCopy = (event: ReactClipboardEvent) => {
     const markup = formatCanonicalImageBlock({
@@ -135,34 +131,6 @@ export default function WikiImageBlock({
                 }}
               >
                 <Settings size={15} />
-              </button>
-            )}
-            {onCopy && (
-              <button
-                type="button"
-                className="wiki-macro-block-icon-btn"
-                title="Copy"
-                aria-label="Copy image"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onCopy();
-                }}
-              >
-                <Copy size={15} />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                className="wiki-macro-block-icon-btn"
-                title="Delete"
-                aria-label="Delete image"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDelete();
-                }}
-              >
-                <Trash2 size={15} />
               </button>
             )}
           </div>
