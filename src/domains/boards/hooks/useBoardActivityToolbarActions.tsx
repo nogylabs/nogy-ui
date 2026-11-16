@@ -63,7 +63,8 @@ export function useBoardActivityToolbarActions({
   };
 
   const handleToolbarMove = () => {
-    if (boardSelection.selectedVisibleIds.length !== 1) return;
+    // NGDEV-372-P8 — Move allowed for N≥1; shared destination type/status for all selected.
+    if (boardSelection.selectedVisibleIds.length < 1) return;
     setMoveOpen(true);
   };
 
@@ -79,8 +80,8 @@ export function useBoardActivityToolbarActions({
     });
 
   const moveIds =
-    moveOpen && boardSelection.selectedVisibleIds.length === 1
-      ? [boardSelection.selectedVisibleIds[0]]
+    moveOpen && boardSelection.selectedVisibleIds.length >= 1
+      ? [...boardSelection.selectedVisibleIds]
       : [];
 
   const statusActivities = useMemo(() => {
@@ -98,8 +99,8 @@ export function useBoardActivityToolbarActions({
       onStatus={handleToolbarStatus}
       onClone={handleToolbarClone}
       onArchive={() => setArchiveOpen(true)}
-      moveDisabled={boardSelection.selectedVisibleIds.length !== 1}
-      moveDisabledTitle="Select exactly one activity to move (bulk move is a separate story)"
+      moveDisabled={boardSelection.selectedVisibleIds.length < 1}
+      moveDisabledTitle="Select one or more activities to move"
       cloneDisabled={boardSelection.selectedVisibleIds.length !== 1}
       cloneDisabledTitle="Select exactly one activity to clone"
     />
