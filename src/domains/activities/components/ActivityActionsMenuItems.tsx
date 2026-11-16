@@ -1,4 +1,4 @@
-import { Archive, Copy, FolderInput } from 'lucide-react';
+import { Archive, Copy, FolderInput, RefreshCw } from 'lucide-react';
 import {
   ARCHIVE_ITEM_COLOR,
   activityActionsMenuItemStyle,
@@ -6,21 +6,27 @@ import {
 
 type Props = {
   onMove?: () => void;
+  onStatus?: () => void;
   onClone?: () => void;
   onArchive?: () => void;
   moveDisabled?: boolean;
   moveDisabledTitle?: string;
+  statusDisabled?: boolean;
+  statusDisabledTitle?: string;
   cloneDisabled?: boolean;
   cloneDisabledTitle?: string;
 };
 
-/** Move + Clone + Archive rows shared by toolbar Actions and row ⋮ menus (NG-715-P9 / NGB-065). */
+/** Move + Status + Clone + Archive rows shared by toolbar Actions and row ⋮ menus. */
 export default function ActivityActionsMenuItems({
   onMove,
+  onStatus,
   onClone,
   onArchive,
   moveDisabled = false,
   moveDisabledTitle,
+  statusDisabled = false,
+  statusDisabledTitle,
   cloneDisabled = false,
   cloneDisabledTitle,
 }: Props) {
@@ -43,6 +49,25 @@ export default function ActivityActionsMenuItems({
         >
           <FolderInput size={16} color="#667085" />
           Move
+        </button>
+      ) : null}
+      {onStatus ? (
+        <button
+          type="button"
+          disabled={statusDisabled}
+          title={statusDisabled ? statusDisabledTitle : 'Change status'}
+          onClick={() => {
+            if (statusDisabled) return;
+            onStatus();
+          }}
+          style={{
+            ...activityActionsMenuItemStyle,
+            opacity: statusDisabled ? 0.5 : 1,
+            cursor: statusDisabled ? 'not-allowed' : 'pointer',
+          }}
+        >
+          <RefreshCw size={16} color="#667085" />
+          Status
         </button>
       ) : null}
       {onClone ? (

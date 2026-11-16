@@ -11,11 +11,13 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import ActivityCard from '../components/ActivityCard';
+import BoardColumnHeader from '../components/BoardColumnHeader';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
+import type { ColumnSelectState } from '../../hooks/useBoardActivitySelection';
 import ComingSoonSurface from '../../../../shared/components/ComingSoonSurface';
 import ScrumBoard from '../../scrum/pages/ScrumBoard';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
@@ -341,6 +343,11 @@ export default function KanbanBoard() {
     visibleActivities: displayActivities,
     onAfterArchive: () => fetchBoard(),
     onAfterClone: () => fetchBoard(),
+    onAfterMove: () => fetchBoard(),
+    onAfterStatus: () => {
+      void fetchBoard();
+      void fetchActivities();
+    },
   });
   const boardSelection = boardActions.boardSelection;
 
@@ -482,6 +489,12 @@ export default function KanbanBoard() {
                     selectedActivityId={expandedActivityId}
                     isCardSelected={boardSelection.isSelected}
                     onCardSelectionChange={boardSelection.toggle}
+                    columnSelectState={boardSelection.getColumnSelectState(
+                      columnActivities.map((a) => a.id),
+                    )}
+                    onColumnSelectAll={() =>
+                      boardSelection.toggleColumn(columnActivities.map((a) => a.id))
+                    }
                     showCardCheckboxes
                     rankDropIndicator={rankDropIndicator}
                   />
@@ -660,6 +673,8 @@ function Column({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  columnSelectState = 'none',
+  onColumnSelectAll,
   rankDropIndicator,
 }: {
   column: BoardColumn;
@@ -673,6 +688,8 @@ function Column({
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  columnSelectState?: ColumnSelectState;
+  onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
 }) {
   const canDrop = draggedActivity
@@ -733,16 +750,18 @@ function Column({
         transition: 'background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease',
       }}
     >
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ flex: 1 }}>
-          <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#111827' }}>{column.name}</h3>
-          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#667085' }}>
-            {showDropTargets
-              ? `${zonesToShow.length} status target${zonesToShow.length === 1 ? '' : 's'}`
-              : `${activities.length} ${activities.length === 1 ? 'item' : 'items'}${column.wipLimit ? ` / ${column.wipLimit} WIP` : ''}`}
-          </p>
-        </div>
-      </div>
+      <BoardColumnHeader
+        title={column.name}
+        subtitle={
+          showDropTargets
+            ? `${zonesToShow.length} status target${zonesToShow.length === 1 ? '' : 's'}`
+            : `${activities.length} ${activities.length === 1 ? 'item' : 'items'}${column.wipLimit ? ` / ${column.wipLimit} WIP` : ''}`
+        }
+        selectState={columnSelectState}
+        eligibleCount={activities.length}
+        onToggleSelectAll={() => onColumnSelectAll?.()}
+        showSelectAll={Boolean(showCardCheckboxes) && !showDropTargets && !showInvalidEmpty}
+      />
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px', position: 'relative' }}>
         {showDropTargets ? (

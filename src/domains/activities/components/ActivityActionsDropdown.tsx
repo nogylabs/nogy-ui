@@ -8,24 +8,30 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onMove?: () => void;
+  onStatus?: () => void;
   onClone?: () => void;
   onArchive?: () => void;
   moveDisabled?: boolean;
   moveDisabledTitle?: string;
+  statusDisabled?: boolean;
+  statusDisabledTitle?: string;
   cloneDisabled?: boolean;
   cloneDisabledTitle?: string;
 };
 
-/** Toolbar Actions ▾ — same Move + Clone + Archive menu as row ⋮ (NG-715-P9 / NGB-065). */
+/** Toolbar Actions ▾ — Move + Status + Clone + Archive (NG-715-P9 / NGDEV-372-P6). */
 export default function ActivityActionsDropdown({
   selectionCount,
   open,
   onOpenChange,
   onMove,
+  onStatus,
   onClone,
   onArchive,
   moveDisabled,
   moveDisabledTitle,
+  statusDisabled,
+  statusDisabledTitle,
   cloneDisabled,
   cloneDisabledTitle,
 }: Props) {
@@ -63,6 +69,14 @@ export default function ActivityActionsDropdown({
                     }
                   : undefined
               }
+              onStatus={
+                onStatus
+                  ? () => {
+                      close();
+                      onStatus();
+                    }
+                  : undefined
+              }
               onClone={
                 onClone
                   ? () => {
@@ -81,6 +95,8 @@ export default function ActivityActionsDropdown({
               }
               moveDisabled={moveDisabled}
               moveDisabledTitle={moveDisabledTitle}
+              statusDisabled={statusDisabled}
+              statusDisabledTitle={statusDisabledTitle}
               cloneDisabled={cloneDisabled}
               cloneDisabledTitle={cloneDisabledTitle}
             />

@@ -166,13 +166,32 @@ export default function ActivityMovePanel({
       if (!res.ok) {
         throw new Error(data?.error || 'Move failed');
       }
-      const moved = Array.isArray(data?.moved) ? data.moved : [];
+      const moved = Array.isArray(data?.moved)
+        ? (data.moved as Array<{
+            id: string;
+            key: string;
+            workspaceId: string;
+            previousWorkspaceId?: string;
+          }>)
+        : [];
+      const targetName =
+        targetWorkspaces.find((w) => w.id === workspaceId)?.name ||
+        targetWorkspaces.find((w) => w.id === workspaceId)?.slug ||
+        'workspace';
+      const sameWorkspace =
+        moved.length > 0 &&
+        moved.every(
+          (row) =>
+            !row.previousWorkspaceId || row.previousWorkspaceId === row.workspaceId,
+        );
+      const preposition = sameWorkspace ? 'within' : 'to';
       showToast({
         variant: 'green',
         message:
           moved.length === 1
-            ? `Moved to ${moved[0].key}`
-            : `Moved ${moved.length} activities`,
+            ? `Moved ${moved[0].key} ${preposition} ${targetName}`
+            : `Moved ${moved.length} activities ${preposition} ${targetName}`,
+        icon: { name: 'FolderInput' },
       });
       onMoved({ moved });
     } catch (error) {
