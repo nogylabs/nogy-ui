@@ -28,7 +28,7 @@ const eyeButton: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  color: '#667085',
+  color: 'var(--ng-fg-muted, #667085)',
   zIndex: 1,
 };
 

@@ -1,6 +1,9 @@
-/** Onboarding wizard palette — CTAs use primary; step accent keeps brand green (NG-756-PX8). */
-export const WIZARD_GREEN = '#16A34A';
-export const WIZARD_GREEN_LIGHT = '#DCFCE7';
+/**
+ * Onboarding wizard palette — colours only (NGDEV-369-P2 / Q369.6).
+ * Active menu → decorations/icons; Primary button → CTAs; Sidebar → left panel.
+ */
+export const WIZARD_GREEN = 'var(--ng-shell-selected, #16A34A)';
+export const WIZARD_GREEN_LIGHT = 'color-mix(in srgb, var(--ng-shell-selected, #16A34A) 18%, #fff)';
 export const WIZARD_BLACK = 'var(--ng-primary, #0A0A0A)';
 
 export const wizardOverlayStyle: React.CSSProperties = {

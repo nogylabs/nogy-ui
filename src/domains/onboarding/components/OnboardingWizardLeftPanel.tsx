@@ -68,18 +68,27 @@ export default function OnboardingWizardLeftPanel({ step, pmTool }: Props) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: done ? WIZARD_GREEN : active ? '#fff' : 'rgba(255,255,255,0.08)',
+                    background: done
+                      ? WIZARD_GREEN
+                      : active
+                        ? 'var(--ng-shell-selected-fg, #fff)'
+                        : 'rgba(255,255,255,0.08)',
                     border: done || active ? 'none' : '1.5px solid rgba(255,255,255,0.15)',
+                    color: done
+                      ? 'var(--ng-shell-selected-fg, #fff)'
+                      : active
+                        ? 'var(--ng-shell-sidebar, #0A0A0A)'
+                        : undefined,
                   }}
                 >
                   {done ? (
-                    <Check size={12} style={{ color: '#fff' }} />
+                    <Check size={12} style={{ color: 'var(--ng-shell-selected-fg, #fff)' }} />
                   ) : (
                     <span
                       style={{
                         fontSize: 12,
                         fontWeight: 600,
-                        color: active ? WIZARD_BLACK : 'rgba(255,255,255,0.3)',
+                        color: active ? 'var(--ng-shell-sidebar, #0A0A0A)' : 'rgba(255,255,255,0.3)',
                       }}
                     >
                       {i + 1}
@@ -91,7 +100,11 @@ export default function OnboardingWizardLeftPanel({ step, pmTool }: Props) {
                   style={{
                     fontSize: 14,
                     fontWeight: active ? 500 : 400,
-                    color: done ? WIZARD_GREEN : active ? '#fff' : 'rgba(255,255,255,0.3)',
+                    color: done
+                      ? WIZARD_GREEN
+                      : active
+                        ? 'var(--ng-shell-fg, #fff)'
+                        : 'rgba(255,255,255,0.3)',
                   }}
                 >
                   {vs.label}
@@ -115,7 +128,7 @@ export default function OnboardingWizardLeftPanel({ step, pmTool }: Props) {
             border: '1px solid rgba(255,255,255,0.08)',
           }}
         >
-          <div style={{ color: WIZARD_GREEN }}>
+          <div style={{ color: 'var(--ng-shell-selected, var(--ng-primary, #16A34A))' }}>
             <MetaIcon size={28} />
           </div>
           <div>
