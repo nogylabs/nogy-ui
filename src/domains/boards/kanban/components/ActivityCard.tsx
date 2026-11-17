@@ -1,8 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import * as LucideIcons from 'lucide-react';
-import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import UserFaceAvatar from '../../../../shared/avatar/UserFaceAvatar';
 import PriorityOptionLabel from '../../../../shared/components/PriorityOptionLabel';
 import StatusLabel from '../../../../shared/components/StatusLabel';
 import type { BoardCardFieldDisplay } from '../../shared/lib/board-card-extra-fields';
@@ -76,18 +75,12 @@ function AssigneeAvatar({
 }: {
   assignee: NonNullable<Activity['assignee']>;
 }) {
-  const blob = useUserAvatarObjectUrl(assignee.id, assignee.avatarFileId ?? undefined);
-  const src = resolveUserAvatarSrc(
-    { userId: assignee.id, avatarFileId: assignee.avatarFileId ?? undefined },
-    blob,
-  );
   return (
-    <img
-      src={src}
-      alt=""
-      width={20}
-      height={20}
-      style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+    <UserFaceAvatar
+      userId={assignee.id}
+      avatarFileId={assignee.avatarFileId}
+      fullName={assignee.fullName}
+      size={20}
     />
   );
 }

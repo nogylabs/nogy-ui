@@ -3,8 +3,8 @@ import { GripVertical, MoreVertical } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import LucideGlyph from '../../../../shared/components/LucideGlyph';
 import { UserSelectorMenu, type UserSelectorOption } from '../../../../shared/components/UserSelector';
-import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import LetterFaceBadge from '../../../../shared/avatar/LetterFaceBadge';
+import UserFaceAvatar from '../../../../shared/avatar/UserFaceAvatar';
 import { patchActivity } from '../api/scrum-api';
 import type { ScrumTask } from '../lib/scrum-types';
 
@@ -81,18 +81,17 @@ export default function ScrumTaskCard({
           fullName: task.assigneeName,
         }
       : undefined);
-  const blob = useUserAvatarObjectUrl(assigneeUser?.id, assigneeUser?.avatarFileId ?? undefined);
-  const avatarSrc = assigneeUser
-    ? resolveUserAvatarSrc(
-        { userId: assigneeUser.id, avatarFileId: assigneeUser.avatarFileId ?? undefined },
-        blob,
-      )
-    : null;
-  const initials = (assigneeUser?.fullName || assigneeUser?.email || task.assigneeName || '?')
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
+  const assigneeFace = assigneeUser ? (
+    <UserFaceAvatar
+      userId={assigneeUser.id}
+      avatarFileId={assigneeUser.avatarFileId}
+      fullName={assigneeUser.fullName || task.assigneeName}
+      lifecycleStatus={assigneeUser.lifecycleStatus}
+      size={24}
+    />
+  ) : (
+    <LetterFaceBadge letter="U" size={24} />
+  );
 
   const activityUrl = `/workspaces/${workspaceId}/activities/${task.key}`;
 
@@ -265,11 +264,7 @@ export default function ScrumTaskCard({
       )}
       <div ref={assigneeMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
         {readOnly ? (
-          avatarSrc ? (
-            <img src={avatarSrc} alt="" width={24} height={24} style={{ borderRadius: '50%', objectFit: 'cover' }} />
-          ) : (
-            <span style={avatarFallbackStyle}>{initials}</span>
-          )
+          assigneeFace
         ) : (
           <>
             <button
@@ -282,11 +277,7 @@ export default function ScrumTaskCard({
               }}
               style={avatarButtonStyle}
             >
-              {avatarSrc ? (
-                <img src={avatarSrc} alt="" width={24} height={24} style={{ borderRadius: '50%', objectFit: 'cover' }} />
-              ) : (
-                <span style={avatarFallbackStyle}>{initials}</span>
-              )}
+              {assigneeFace}
             </button>
             {showAssigneeMenu && (
               <UserSelectorMenu
@@ -354,19 +345,6 @@ const avatarButtonStyle: CSSProperties = {
   padding: 0,
   cursor: 'pointer',
   display: 'flex',
-};
-
-const avatarFallbackStyle: CSSProperties = {
-  width: 24,
-  height: 24,
-  borderRadius: '50%',
-  background: '#E4E7EC',
-  fontSize: 10,
-  fontWeight: 600,
-  color: '#475467',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
 };
 
 const assigneePickerMenuStyle: CSSProperties = {
