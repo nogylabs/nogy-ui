@@ -18,6 +18,8 @@ type PropsSingle = {
   allowClear?: boolean;
   multiple?: false;
   maxResults?: number;
+  /** Closed control: icon only + title tooltip (compact child-add). */
+  variant?: 'default' | 'icon';
 };
 
 type PropsMulti = {
@@ -29,6 +31,7 @@ type PropsMulti = {
   allowClear?: boolean;
   multiple: true;
   maxResults?: number;
+  variant?: 'default' | 'icon';
 };
 
 type Props = PropsSingle | PropsMulti;
@@ -42,7 +45,9 @@ export default function ActivityTypeTagSelector({
   allowClear = true,
   multiple = false,
   maxResults = 20,
+  variant = 'default',
 }: Props) {
+  const iconOnly = variant === 'icon' && !multiple;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -115,19 +120,32 @@ export default function ActivityTypeTagSelector({
     );
   };
 
+  const SelectedIcon = selectedSingle ? getLucideIconByName(selectedSingle.icon) : null;
+  const selectedIconColor =
+    selectedSingle && typeof selectedSingle.color === 'string' && selectedSingle.color.trim().startsWith('#')
+      ? selectedSingle.color.trim()
+      : '#667085';
+
   return (
-    <div ref={wrapperRef} style={containerStyle}>
+    <div ref={wrapperRef} style={{ ...containerStyle, ...(iconOnly ? { width: 'auto' } : null) }}>
       <div
         style={{
           ...controlStyle,
+          ...(iconOnly ? iconControlStyle : null),
           ...(disabled ? disabledControlStyle : null),
         }}
+        title={iconOnly ? selectedSingle?.name || placeholder : undefined}
+        aria-label={iconOnly ? selectedSingle?.name || placeholder : undefined}
         onClick={() => {
           if (disabled) return;
           setOpen((v) => !v);
         }}
       >
-        {!multiple ? (
+        {iconOnly ? (
+          <span style={{ ...itemIconStyle, width: 22, height: 22, color: selectedIconColor }}>
+            {SelectedIcon ? <SelectedIcon size={16} /> : <Shapes size={16} />}
+          </span>
+        ) : !multiple ? (
           <div style={singleValueWrapStyle}>
             <span style={{ ...valueTextStyle, color: selectedSingle ? '#344054' : '#98A2B3' }}>
               {selectedSingle ? `${selectedSingle.name}` : placeholder}
@@ -139,25 +157,26 @@ export default function ActivityTypeTagSelector({
           </div>
         )}
 
-        {allowClear && !disabled && (multiple ? selected.length > 0 : Boolean(selectedSingle)) ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              clear();
-            }}
-            style={clearButtonStyle}
-            aria-label="Clear selected types"
-          >
-            <X size={14} />
-          </button>
-        ) : (
-          <span style={{ width: 14, height: 14 }} />
-        )}
+        {!iconOnly &&
+          (allowClear && !disabled && (multiple ? selected.length > 0 : Boolean(selectedSingle)) ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                clear();
+              }}
+              style={clearButtonStyle}
+              aria-label="Clear selected types"
+            >
+              <X size={14} />
+            </button>
+          ) : (
+            <span style={{ width: 14, height: 14 }} />
+          ))}
       </div>
 
       {open && !disabled && (
-        <div style={dropdownStyle}>
+        <div style={{ ...dropdownStyle, ...(iconOnly ? iconDropdownStyle : null) }}>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -174,6 +193,7 @@ export default function ActivityTypeTagSelector({
                 <button
                   key={t.key}
                   type="button"
+                  title={t.name}
                   onClick={() => (multiple ? toggleMulti(t.key) : setSingle(t.key))}
                   style={{
                     ...itemStyle,
@@ -209,6 +229,22 @@ const controlStyle: React.CSSProperties = {
   justifyContent: 'space-between',
   gap: 8,
   cursor: 'pointer',
+};
+
+const iconControlStyle: React.CSSProperties = {
+  width: 38,
+  minWidth: 38,
+  maxWidth: 38,
+  minHeight: 38,
+  padding: 0,
+  justifyContent: 'center',
+  gap: 0,
+};
+
+const iconDropdownStyle: React.CSSProperties = {
+  left: 0,
+  right: 'auto',
+  minWidth: 220,
 };
 
 const disabledControlStyle: React.CSSProperties = { opacity: 0.6, cursor: 'not-allowed', background: '#F9FAFB' };

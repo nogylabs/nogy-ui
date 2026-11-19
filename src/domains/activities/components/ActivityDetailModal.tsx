@@ -171,30 +171,39 @@ export default function ActivityDetailModal({
     try {
       setMovingStatus(true);
       setSaveStatus('Saving...');
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
+      const selectedStatus = validStatuses.find((status) => status.id === statusId);
+      const { withDoneTimeGate } = await import('../lib/done-time-confirm-bus');
+      const committed = await withDoneTimeGate({
+        activityId,
+        activityKey: activity.key,
+        activityName: activity.summary,
+        category: selectedStatus?.category,
+        apply: async () => {
+          const token = localStorage.getItem('token');
+          const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ statusId }),
+          });
+          if (!response.ok) throw new Error('move failed');
+          const updatedActivity = await response.json().catch(() => null);
+          setActivity(
+            updatedActivity?.id
+              ? { ...activity, ...updatedActivity }
+              : { ...activity, currentStatus: selectedStatus || activity.currentStatus },
+          );
+          fetchValidTransitions();
+          notifyHostViews();
         },
-        body: JSON.stringify({ statusId }),
       });
-
-      if (response.ok) {
-        const selectedStatus = validStatuses.find((status) => status.id === statusId);
-        const updatedActivity = await response.json().catch(() => null);
-        setActivity(updatedActivity?.id ? { ...activity, ...updatedActivity } : {
-          ...activity,
-          currentStatus: selectedStatus || activity.currentStatus,
-        });
+      if (committed) {
         setSaveStatus('Saved');
-        fetchValidTransitions();
-        notifyHostViews();
         setTimeout(() => setSaveStatus(''), 2000);
       } else {
-        setSaveStatus('Error');
-        setTimeout(() => setSaveStatus(''), 2000);
+        setSaveStatus('');
       }
     } catch (error) {
       console.error('Failed to move activity:', error);
@@ -573,6 +582,22 @@ export default function ActivityDetailModal({
             summary={activity.summary}
             description={activity.description}
             isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+            preferredParent={(() => {
+              const pf = (activity.fields || []).find((f: { fieldKey?: string }) => f.fieldKey === 'PARENT');
+              const v = pf?.value;
+              if (v && typeof v === 'object' && v.id && v.key) {
+                return {
+                  id: String(v.id),
+                  key: String(v.key),
+                  summary: v.summary ?? null,
+                  activityType: v.activityType ?? null,
+                };
+              }
+              const p = (activity as { parent?: { id?: string; key?: string; summary?: string | null } }).parent;
+              return p?.id && p?.key
+                ? { id: p.id, key: p.key, summary: p.summary ?? null }
+                : null;
+            })()}
             onExpand={onExpand ? handleExpand : undefined}
             onAfterArchive={onClose}
             onAfterMove={onClose}

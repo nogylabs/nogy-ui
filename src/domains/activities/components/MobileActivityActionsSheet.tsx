@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Archive, Copy, FolderInput, PenLine, UserRound } from 'lucide-react';
+import { Archive, Copy, FolderInput, UserRound } from 'lucide-react';
 import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import StatusLabel from '../../../shared/components/StatusLabel';
@@ -27,13 +26,13 @@ function apiBase(): string {
 }
 
 export default function MobileActivityActionsSheet({ activity, users, onClose, onChanged }: Props) {
-  const navigate = useNavigate();
   const [layer, setLayer] = useState<'actions' | 'reassign' | 'move'>('actions');
   const [statuses, setStatuses] = useState<ValidStatus[]>([]);
   const [explicitCount, setExplicitCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [moveStatusMenuOpen, setMoveStatusMenuOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveChildren, setArchiveChildren] = useState(true);
   const [cloneOpen, setCloneOpen] = useState(false);
   const ignorePopRef = useRef(false);
   const open = Boolean(activity);
@@ -107,10 +106,20 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
   const moveTo = async (statusId: string) => {
     if (!activity || busy) return;
     const activityId = activity.id;
+    const next = statuses.find((s) => s.id === statusId);
     closeSheet();
     try {
-      await patch(`/api/activities/${activityId}/move-to-status`, { statusId });
-      onChanged();
+      const { withDoneTimeGate } = await import('../lib/done-time-confirm-bus');
+      const committed = await withDoneTimeGate({
+        activityId,
+        activityKey: activity.key,
+        activityName: activity.summary,
+        category: next?.category,
+        apply: async () => {
+          await patch(`/api/activities/${activityId}/move-to-status`, { statusId });
+        },
+      });
+      if (committed) onChanged();
     } catch (error) {
       showToast({ variant: 'red', message: error instanceof Error ? error.message : 'Status change failed' });
     }
@@ -132,12 +141,15 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
     if (!activity) return;
     setBusy(true);
     try {
-      const result = await archiveActivities([activity.id], activity.workspace?.id);
+      const result = await archiveActivities([activity.id], activity.workspace?.id, {
+        includeChildren: archiveChildren,
+      });
       showToast({
         variant: 'yellow',
         message: `Archived ${result.archived}${result.skipped ? `, skipped ${result.skipped}` : ''}`,
       });
       setArchiveOpen(false);
+      setArchiveChildren(true);
       onChanged();
       closeSheet();
     } catch (error) {
@@ -172,18 +184,6 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
       >
         {layer === 'actions' ? (
           <div style={panelStyle}>
-            <button
-              type="button"
-              style={activityActionsMenuItemStyle}
-              onClick={() => {
-                if (!activity.workspace?.id) return;
-                closeSheet();
-                navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
-              }}
-            >
-              <PenLine size={16} color="#667085" />
-              Edit
-            </button>
             <button type="button" style={activityActionsMenuItemStyle} onClick={() => setLayer('reassign')}>
               <UserRound size={16} color="#667085" />
               Reassign
@@ -234,6 +234,15 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
           <ActivityMovePanel
             activityIds={[activity.id]}
             preferredWorkspaceId={activity.workspace?.id || null}
+            preferredParent={
+              activity.parent?.id && activity.parent?.key
+                ? {
+                    id: activity.parent.id,
+                    key: activity.parent.key,
+                    summary: activity.parent.summary ?? null,
+                  }
+                : null
+            }
             hierarchy={{
               hasParent: Boolean(activity.parent?.key || activity.parent?.id),
               childCount: activity.treeHasChildren ? 1 : 0,
@@ -274,8 +283,16 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
         warningBullets={warningBullets}
         loading={busy}
         confirmExtraDisabled={impactLoading}
+        checkbox={{
+          label: 'Archive children',
+          checked: archiveChildren,
+          onChange: setArchiveChildren,
+        }}
         onConfirm={() => void confirmArchive()}
-        onCancel={() => setArchiveOpen(false)}
+        onCancel={() => {
+          setArchiveOpen(false);
+          setArchiveChildren(true);
+        }}
       />
     </>
   );

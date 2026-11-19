@@ -75,6 +75,11 @@ export type UiPreferencesV1 = {
     version: 1;
     width: 'standard' | 'wide';
   };
+  /** NGDEV-403-P1 — shared activity detail (right) panel width. */
+  activityDetail?: {
+    version: 1;
+    panelWidthPx?: number;
+  };
 };
 
 const STORAGE_KEY = 'nogira.ui.preferences.v1';

@@ -14,6 +14,9 @@ import ActivityCard from '../components/ActivityCard';
 import BoardColumnHeader from '../components/BoardColumnHeader';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActivityDetailResizeHandle from '../../../activities/components/ActivityDetailResizeHandle';
+import { useActivityDetailPanelWidth } from '../../../activities/hooks/useActivityDetailPanelWidth';
+import { useSharedBoardClock } from '../../../activities/components/time/useSharedBoardClock';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
@@ -89,6 +92,9 @@ type Activity = {
   priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
+  spentDirectMinutes?: number | null;
+  spentChildrenMinutes?: number | null;
+  activeSessionStartedAt?: string | null;
 };
 
 type BoardColumn = {
@@ -119,6 +125,11 @@ export default function KanbanBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [workspaceSlug, setWorkspaceSlug] = useState('');
   const [activities, setActivities] = useState<Activity[]>([]);
+  const hasLiveSession = useMemo(
+    () => activities.some((a) => Boolean(a.activeSessionStartedAt)),
+    [activities],
+  );
+  const nowMs = useSharedBoardClock(hasLiveSession);
   const [validStatuses, setValidStatuses] = useState<Record<string, ActivityStatus[]>>({});
   const [workspaceStatuses, setWorkspaceStatuses] = useState<ActivityStatus[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('rank');
@@ -138,6 +149,8 @@ export default function KanbanBoard() {
   const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
   const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
   const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
+    useActivityDetailPanelWidth();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -497,6 +510,7 @@ export default function KanbanBoard() {
                     }
                     showCardCheckboxes
                     rankDropIndicator={rankDropIndicator}
+                    nowMs={nowMs}
                   />
                 );
               })}
@@ -504,7 +518,7 @@ export default function KanbanBoard() {
             <DragOverlay>
               {draggedActivity ? (
                 <div style={{ opacity: 0.5 }}>
-                  <ActivityCard activity={draggedActivity} />
+                  <ActivityCard activity={draggedActivity} nowMs={nowMs} />
                 </div>
               ) : null}
             </DragOverlay>
@@ -514,13 +528,19 @@ export default function KanbanBoard() {
         {useSplitDetailPanel && expandedActivityId && (
           <div
             style={{
-              width: '50%',
+              width: detailPanelWidthPx,
               flexShrink: 0,
               minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
+              position: 'relative',
             }}
           >
+            <ActivityDetailResizeHandle
+              widthPx={detailPanelWidthPx}
+              onWidthChange={onDetailWidthChange}
+              onWidthCommit={onDetailWidthCommit}
+            />
             <ActivityDetailPanel
               activityId={expandedActivityId}
               onClose={() => setExpandedActivityId(null)}
@@ -676,6 +696,7 @@ function Column({
   columnSelectState = 'none',
   onColumnSelectAll,
   rankDropIndicator,
+  nowMs,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -691,6 +712,7 @@ function Column({
   columnSelectState?: ColumnSelectState;
   onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
+  nowMs?: number;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
@@ -823,6 +845,7 @@ function Column({
                   rankDropPosition={
                     rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
                   }
+                  nowMs={nowMs}
                 />
               </div>
             ))}

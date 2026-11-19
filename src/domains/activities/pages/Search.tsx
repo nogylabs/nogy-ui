@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings2 } from 'lucide-react';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import { showToast } from '../../../shared/components/toast';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
+import ActivityDetailResizeHandle from '../components/ActivityDetailResizeHandle';
+import { useActivityDetailPanelWidth } from '../hooks/useActivityDetailPanelWidth';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -28,7 +30,6 @@ import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
 import MobileActivityActionsSheet from '../components/MobileActivityActionsSheet';
 import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
-import { ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS } from '../lib/activityTableLayout';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
@@ -85,9 +86,11 @@ export default function Search() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [catalogueFields, setCatalogueFields] = useState<Array<{ id: string; name: string; key: string; type: string; isSystem: boolean }>>([]);
   const defaultSelectedColumns = useMemo(
-    () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated'],
+    () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Due date', 'Updated'],
     [],
   );
+  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
+    useActivityDetailPanelWidth();
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => defaultSelectedColumns);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -787,7 +790,7 @@ export default function Search() {
             cloneDisabled={selectedIds.length !== 1}
             cloneDisabledTitle="Select exactly one activity to clone"
           />
-          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
+          <ActionIconButton icon={Settings2} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
 
@@ -831,8 +834,8 @@ export default function Search() {
       ) : null}
 
       {useSplitPanel ? (
-        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS : '1fr' }}>
-          <div style={splitLeftStyle}>
+        <div style={{ ...splitRowStyle, display: 'flex', gridTemplateColumns: undefined }}>
+          <div style={{ ...splitLeftStyle, flex: 1, minWidth: 0 }}>
             <div style={tableWrapStyle}>
               <SearchTable
                 items={items}
@@ -861,7 +864,12 @@ export default function Search() {
           </div>
 
           {showRightPanel ? (
-            <div style={splitRightStyle}>
+            <div style={{ ...splitRightStyle, width: detailPanelWidthPx, flexShrink: 0, position: 'relative' }}>
+              <ActivityDetailResizeHandle
+                widthPx={detailPanelWidthPx}
+                onWidthChange={onDetailWidthChange}
+                onWidthCommit={onDetailWidthCommit}
+              />
               <ActivityDetailPanel
                 activityId={selectedActivityId!}
                 onClose={() => setSelectedActivityId(null)}
@@ -1055,8 +1063,9 @@ const tableWrapStyle: React.CSSProperties = {
 const splitRowStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
-  display: 'grid',
-  gridTemplateColumns: ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS,
+  display: 'flex',
+  flexDirection: 'row',
+  alignItems: 'stretch',
 };
 
 const splitLeftStyle: React.CSSProperties = {

@@ -18,6 +18,13 @@ type ActivitySelectorProps = {
   disabled?: boolean;
   allowClear?: boolean;
   maxResults?: number;
+  /** Workspace for navigating to the selected activity when openSelectedOnClick. */
+  workspaceId?: string | null;
+  /**
+   * When a value is set, clicking the control opens that activity instead of the picker.
+   * Clear (X) still removes the parent so the empty control can open the picker.
+   */
+  openSelectedOnClick?: boolean;
 };
 
 function renderIcon(iconName?: string | null, color?: string | null, size = 14) {
@@ -25,6 +32,12 @@ function renderIcon(iconName?: string | null, color?: string | null, size = 14) 
   const IconComponent = (LucideIcons as any)[iconName];
   if (!IconComponent) return <FolderGit2 size={size} style={{ color: '#667085' }} />;
   return <IconComponent size={size} style={{ color: color || '#667085' }} />;
+}
+
+function resolveWorkspaceId(explicit?: string | null): string | null {
+  if (explicit) return explicit;
+  const m = window.location.pathname.match(/\/workspaces\/([^/]+)/);
+  return m?.[1] || null;
 }
 
 export default function ActivitySelector({
@@ -35,6 +48,8 @@ export default function ActivitySelector({
   disabled = false,
   allowClear = true,
   maxResults = 8,
+  workspaceId = null,
+  openSelectedOnClick = false,
 }: ActivitySelectorProps) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
   const token = localStorage.getItem('token');
@@ -96,6 +111,14 @@ export default function ActivitySelector({
         }}
         onClick={() => {
           if (disabled) return;
+          if (openSelectedOnClick && value) {
+            const ws = resolveWorkspaceId(workspaceId);
+            const keyOrId = value.key || value.id;
+            if (ws && keyOrId) {
+              window.location.href = `/workspaces/${ws}/activities/${keyOrId}`;
+              return;
+            }
+          }
           setOpen((o) => !o);
         }}
       >
@@ -104,7 +127,15 @@ export default function ActivitySelector({
             {value?.activityType ? renderIcon(value.activityType.icon, value.activityType.color, 14) : <FolderGit2 size={14} style={{ color: '#667085' }} />}
           </span>
           <div style={{ minWidth: 0 }}>
-            <div style={{ ...valueTextStyle, color: value ? '#344054' : '#98A2B3' }}>
+            <div
+              style={{
+                ...valueTextStyle,
+                color: value ? '#344054' : '#98A2B3',
+                textDecoration: openSelectedOnClick && value ? 'underline' : undefined,
+                textUnderlineOffset: 2,
+              }}
+              title={openSelectedOnClick && value ? 'Open parent' : undefined}
+            >
               {value ? labelFor(value) : placeholder}
             </div>
           </div>

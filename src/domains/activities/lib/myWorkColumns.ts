@@ -89,6 +89,8 @@ export type MyWorkColumnCard = {
   dueDateIso: string | null;
   updatedAtIso: string;
   completedAtIso: string | null;
+  spentMinutes?: number | null;
+  activeSessionStartedAt?: string | null;
   columnKey: MyWorkColumnKey;
   waitingReason?: 'delegated' | 'workflow' | null;
 };

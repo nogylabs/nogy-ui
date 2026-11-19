@@ -179,28 +179,38 @@ export default function Browse() {
     try {
       setMovingStatus(true);
       setSaveStatus('Saving...');
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
+      const selectedStatus = validStatuses.find((status) => status.id === statusId);
+      const { withDoneTimeGate } = await import('../lib/done-time-confirm-bus');
+      const committed = await withDoneTimeGate({
+        activityId,
+        activityKey: activity.key,
+        activityName: activity.summary,
+        category: selectedStatus?.category,
+        apply: async () => {
+          const token = localStorage.getItem('token');
+          const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ statusId }),
+          });
+          if (!response.ok) throw new Error('move failed');
+          const updatedActivity = await response.json().catch(() => null);
+          setActivity(
+            updatedActivity?.id
+              ? { ...activity, ...updatedActivity }
+              : { ...activity, currentStatus: selectedStatus || activity.currentStatus },
+          );
+          fetchValidTransitions(activityId);
         },
-        body: JSON.stringify({ statusId })
       });
-
-      if (response.ok) {
-        const selectedStatus = validStatuses.find((status) => status.id === statusId);
-        const updatedActivity = await response.json().catch(() => null);
-        setActivity(updatedActivity?.id
-          ? { ...activity, ...updatedActivity }
-          : { ...activity, currentStatus: selectedStatus || activity.currentStatus });
+      if (committed) {
         setSaveStatus('Saved');
-        fetchValidTransitions(activityId);
         setTimeout(() => setSaveStatus(''), 2000);
       } else {
-        setSaveStatus('Error');
-        setTimeout(() => setSaveStatus(''), 2000);
+        setSaveStatus('');
       }
     } catch (error) {
       console.error('Failed to move activity:', error);
@@ -530,6 +540,25 @@ export default function Browse() {
                   summary={activity.summary}
                   description={activity.description}
                   isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+                  preferredParent={(() => {
+                    const pf = (activity.fields || []).find((f) => f.fieldKey === 'PARENT');
+                    const v = pf?.value;
+                    if (v && typeof v === 'object' && (v as { id?: string }).id && (v as { key?: string }).key) {
+                      const row = v as {
+                        id: string;
+                        key: string;
+                        summary?: string | null;
+                        activityType?: { key?: string; name?: string; icon?: string | null; color?: string | null } | null;
+                      };
+                      return {
+                        id: row.id,
+                        key: row.key,
+                        summary: row.summary ?? null,
+                        activityType: row.activityType ?? null,
+                      };
+                    }
+                    return null;
+                  })()}
                   onAfterArchive={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
                   onAfterClone={(result) => {
                     if (result.key && activity.workspaceId) {

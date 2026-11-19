@@ -4,6 +4,8 @@ import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import KanbanToolbar from '../../kanban/components/KanbanToolbar';
 import BoardSettingsModal from '../../kanban/components/BoardSettingsModal';
 import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActivityDetailResizeHandle from '../../../activities/components/ActivityDetailResizeHandle';
+import { useActivityDetailPanelWidth } from '../../../activities/hooks/useActivityDetailPanelWidth';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
 import { getToken, getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../../../shared/lib/auth';
 import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-filter';
@@ -183,6 +185,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
   }, [scrum.refresh, workspaceId]);
 
   useActivityUpdatedSync(refreshFromDetailPanel);
+
+  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
+    useActivityDetailPanelWidth();
 
   const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
@@ -582,7 +587,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           />
         </div>
         {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
+          <div style={{ width: detailPanelWidthPx, flexShrink: 0, minHeight: 0, position: 'relative' }}>
+            <ActivityDetailResizeHandle widthPx={detailPanelWidthPx} onWidthChange={onDetailWidthChange} onWidthCommit={onDetailWidthCommit} />
             <ActivityDetailPanel
               activityId={expandedActivityId}
               boardId={boardId}
@@ -607,7 +613,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           onActivityClick={setExpandedActivityId}
         />
         {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
+          <div style={{ width: detailPanelWidthPx, flexShrink: 0, minHeight: 0, position: 'relative' }}>
+            <ActivityDetailResizeHandle widthPx={detailPanelWidthPx} onWidthChange={onDetailWidthChange} onWidthCommit={onDetailWidthCommit} />
             <ActivityDetailPanel
               activityId={expandedActivityId}
               boardId={boardId}
@@ -638,7 +645,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           onColumnSelectAll={boardActions.boardSelection.toggleColumn}
         />
         {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
+          <div style={{ width: detailPanelWidthPx, flexShrink: 0, minHeight: 0, position: 'relative' }}>
+            <ActivityDetailResizeHandle widthPx={detailPanelWidthPx} onWidthChange={onDetailWidthChange} onWidthCommit={onDetailWidthCommit} />
             <ActivityDetailPanel
               activityId={expandedActivityId}
               boardId={boardId}

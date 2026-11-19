@@ -26,6 +26,9 @@ import { usePreferences } from '../../../../shared/lib/usePreferences';
 import { getCurrentUser } from '../../../../shared/lib/auth';
 import ActivityDetailModal from '../ActivityDetailModal';
 import ActivityDetailPanel from '../ActivityDetailPanel';
+import ActivityDetailResizeHandle from '../ActivityDetailResizeHandle';
+import { useActivityDetailPanelWidth } from '../../hooks/useActivityDetailPanelWidth';
+import { useSharedBoardClock } from '../time/useSharedBoardClock';
 import MyWorkQuickFiltersBar from './MyWorkQuickFiltersBar';
 import MyWorkColumn from './MyWorkColumn';
 import MyWorkCustomizeModal from './MyWorkCustomizeModal';
@@ -89,6 +92,8 @@ export default function MyWorkDesktopKanban() {
   const sensors = useKanbanDndSensors();
   const viewerUserId = getCurrentUser()?.id ?? null;
   const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
+    useActivityDetailPanelWidth();
   const { counts: quickCounts, loading: quickCountsLoading } = useMyWorkQuickFilterCounts();
 
   const { preferences: prefs, syncState, setNamespace } = usePreferences();
@@ -113,6 +118,7 @@ export default function MyWorkDesktopKanban() {
 
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const nowMs = useSharedBoardClock(true);
   const [activeDragCard, setActiveDragCard] = useState<MyWorkColumnCard | null>(null);
   /** null = transitions still loading (NG-757-P10); [] = loaded empty */
   const [dragValidStatuses, setDragValidStatuses] = useState<ActivityValidStatus[] | null>(null);
@@ -359,7 +365,12 @@ export default function MyWorkDesktopKanban() {
   const handleStatusPick = async (statusId: string) => {
     if (!pendingDrop) return;
     setDropSaving(true);
-    const ok = await moveActivityToStatus(pendingDrop.card.id, statusId);
+    const picked = (pendingDrop as any)?.candidates?.find?.((s: { id: string }) => s.id === statusId);
+    const ok = await moveActivityToStatus(pendingDrop.card.id, statusId, {
+      activityKey: pendingDrop.card.activityKey,
+      activityName: pendingDrop.card.title,
+      category: picked?.category,
+    });
     setDropSaving(false);
     if (ok) {
       closePending();
@@ -379,7 +390,10 @@ export default function MyWorkDesktopKanban() {
         if (!ok) throw new Error('patch failed');
       }
       if (result.statusId) {
-        const ok = await moveActivityToStatus(pendingDrop.card.id, result.statusId);
+        const ok = await moveActivityToStatus(pendingDrop.card.id, result.statusId, {
+          activityKey: pendingDrop.card.activityKey,
+          activityName: pendingDrop.card.title,
+        });
         if (!ok) throw new Error('status failed');
       }
       closePending();
@@ -402,7 +416,11 @@ export default function MyWorkDesktopKanban() {
         await patchActivity(pendingDrop.card.id, body);
       }
       if (result.markBlocked && result.statusId) {
-        await moveActivityToStatus(pendingDrop.card.id, result.statusId);
+        await moveActivityToStatus(pendingDrop.card.id, result.statusId, {
+          activityKey: pendingDrop.card.activityKey,
+          activityName: pendingDrop.card.title,
+          category: 'BLOCKED',
+        });
       }
       closePending();
       refreshAll();
@@ -425,7 +443,10 @@ export default function MyWorkDesktopKanban() {
       const okPatch = await patchActivity(pendingDrop.card.id, body);
       if (!okPatch) throw new Error('patch failed');
       if (result.statusId) {
-        const okMove = await moveActivityToStatus(pendingDrop.card.id, result.statusId);
+        const okMove = await moveActivityToStatus(pendingDrop.card.id, result.statusId, {
+          activityKey: pendingDrop.card.activityKey,
+          activityName: pendingDrop.card.title,
+        });
         if (!okMove) throw new Error('status failed');
       }
       closePending();
@@ -582,6 +603,7 @@ export default function MyWorkDesktopKanban() {
                   columnTitle={uiConfig.columnLabels[columnKey]}
                   accentColor={uiConfig.columnColors[columnKey]}
                   dragSession={dragSessionForColumn(columnKey)}
+                  nowMs={nowMs}
                   onCardClick={(card) => setDetailId(card.id)}
                   onRegisterRefresh={registerRefresh}
                 />
@@ -599,8 +621,11 @@ export default function MyWorkDesktopKanban() {
                     statusCategory: activeDragCard.statusCategory,
                     priorityName: activeDragCard.priorityName,
                     dueDateIso: activeDragCard.dueDateIso,
+                    spentMinutes: activeDragCard.spentMinutes ?? 0,
+                    activeSessionStartedAt: activeDragCard.activeSessionStartedAt ?? null,
                   }}
                   fieldKeys={uiConfig.cardFieldKeys}
+                  nowMs={nowMs}
                   dragging
                 />
               ) : null}
@@ -608,7 +633,12 @@ export default function MyWorkDesktopKanban() {
           </DndContext>
         </div>
         {useSplitPanel && detailId ? (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ width: detailPanelWidthPx, flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+            <ActivityDetailResizeHandle
+              widthPx={detailPanelWidthPx}
+              onWidthChange={onDetailWidthChange}
+              onWidthCommit={onDetailWidthCommit}
+            />
             <ActivityDetailPanel activityId={detailId} onClose={() => setDetailId(null)} />
           </div>
         ) : null}

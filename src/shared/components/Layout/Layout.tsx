@@ -34,6 +34,9 @@ import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 import { usePreferences } from '../../lib/usePreferences';
+import DoneTimeConfirmHost from '../../../domains/activities/components/time/DoneTimeConfirmHost';
+import { setDailyHoursMinutes } from '../../../domains/activities/components/time/format-minutes';
+import { fetchWorkingCalendar } from '../../../domains/identity/api/working-calendar-api';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -153,6 +156,14 @@ export default function Layout() {
 
   useEffect(() => {
     void refreshCurrentUserFromServer();
+  }, []);
+
+  useEffect(() => {
+    void fetchWorkingCalendar()
+      .then((cal) => setDailyHoursMinutes(cal.dailyHoursMinutes))
+      .catch(() => {
+        /* keep default 8h day */
+      });
   }, []);
 
   useEffect(() => {
@@ -822,6 +833,7 @@ export default function Layout() {
           }}
         />
       )}
+      <DoneTimeConfirmHost />
     </div>
   );
 }

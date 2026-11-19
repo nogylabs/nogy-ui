@@ -12,6 +12,7 @@ import {
 } from './activity-actions-menu.constants';
 import ActivityCloneModal from './ActivityCloneModal';
 import ActivityMoveModal from './ActivityMoveModal';
+import type { ActivityMovePreferredParent } from './ActivityMovePanel';
 
 type Props = {
   activityId: string;
@@ -19,6 +20,7 @@ type Props = {
   summary: string;
   description?: string | null;
   isArchived?: boolean;
+  preferredParent?: ActivityMovePreferredParent | null;
   onExpand?: () => void;
   onAfterArchive?: () => void;
   onAfterClone?: (result: { id?: string; key?: string }) => void | Promise<void>;
@@ -35,6 +37,7 @@ export default function ActivityDetailHeaderOverflowMenu({
   summary,
   description,
   isArchived = false,
+  preferredParent = null,
   onExpand,
   onAfterArchive,
   onAfterClone,
@@ -45,6 +48,7 @@ export default function ActivityDetailHeaderOverflowMenu({
   const [moveOpen, setMoveOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveChildren, setArchiveChildren] = useState(true);
 
   const archiveTargetIds = useMemo(
     () => (archiveOpen ? [activityId] : []),
@@ -62,9 +66,10 @@ export default function ActivityDetailHeaderOverflowMenu({
     if (archiveLoading) return;
     setArchiveLoading(true);
     try {
-      await archiveActivities([activityId], workspaceId);
+      await archiveActivities([activityId], workspaceId, { includeChildren: archiveChildren });
       showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
       setArchiveOpen(false);
+      setArchiveChildren(true);
       await onAfterArchive?.();
     } catch (e) {
       showToast({
@@ -177,6 +182,12 @@ export default function ActivityDetailHeaderOverflowMenu({
         open={moveOpen}
         activityIds={moveOpen ? [activityId] : []}
         preferredWorkspaceId={workspaceId || null}
+        preferredParent={preferredParent}
+        hierarchy={
+          preferredParent?.id
+            ? { hasParent: true, childCount: 0 }
+            : null
+        }
         onClose={() => setMoveOpen(false)}
         onMoved={async () => {
           // Success toast (with target workspace name) comes from ActivityMovePanel.
@@ -194,8 +205,17 @@ export default function ActivityDetailHeaderOverflowMenu({
         confirmExtraDisabled={archiveImpactLoading}
         confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
         loading={archiveLoading}
+        checkbox={{
+          label: 'Archive children',
+          checked: archiveChildren,
+          onChange: setArchiveChildren,
+        }}
         onConfirm={() => void handleArchive()}
-        onCancel={() => !archiveLoading && setArchiveOpen(false)}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveOpen(false);
+          setArchiveChildren(true);
+        }}
       />
     </>
   );

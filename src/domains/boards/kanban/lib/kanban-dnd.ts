@@ -345,26 +345,44 @@ export function createDndHandlers(deps: {
     if (!targetStatus) return;
 
     try {
-      const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
-      const response = await fetch(`${base}/api/activities/${activity.id}/move-to-status`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ statusId: targetStatus.id }),
+      const canonicalStatus =
+        workspaceStatuses.find((s) => s.id === targetStatus!.id) || (targetStatus as any);
+      const { withDoneTimeGate } = await import('../../../activities/lib/done-time-confirm-bus');
+      const committed = await withDoneTimeGate({
+        activityId: activity.id,
+        activityKey: activity.key,
+        activityName: activity.summary,
+        category: (canonicalStatus as any)?.category || targetStatus.category,
+        apply: async () => {
+          const token = getToken();
+          const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+          const response = await fetch(`${base}/api/activities/${activity.id}/move-to-status`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ statusId: targetStatus.id }),
+          });
+          if (!response.ok) {
+            let error: any = null;
+            try {
+              error = await response.json();
+            } catch {}
+            showNotice({
+              variant: 'warning',
+              message: (error && error.error) || 'Failed to move activity',
+            });
+            throw new Error('move failed');
+          }
+          setActivities((prev) =>
+            prev.map((a) =>
+              a.id === activity.id ? { ...a, currentStatus: canonicalStatus as any } : a,
+            ),
+          );
+          setTimeout(() => fetchActivities({ silent: true }), 100);
+        },
       });
-
-      if (response.ok) {
-        const canonicalStatus = workspaceStatuses.find((s) => s.id === targetStatus!.id) || (targetStatus as any);
-        setActivities((prev) =>
-          prev.map((a) =>
-            a.id === activity.id ? { ...a, currentStatus: canonicalStatus as any } : a
-          )
-        );
-        setTimeout(() => fetchActivities({ silent: true }), 100);
-      } else {
-        let error: any = null;
-        try { error = await response.json(); } catch {}
-        showNotice({ variant: 'warning', message: (error && error.error) || 'Failed to move activity' });
+      if (!committed) {
+        // Cancelled DONE gate — refresh to restore column position
+        setTimeout(() => fetchActivities({ silent: true }), 50);
       }
     } catch (error) {
       console.error('[KANBAN][DRAG] network error', error);

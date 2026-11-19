@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
@@ -30,6 +29,13 @@ import { formatLocalDateYmd } from '../lib/format-activity-date';
 import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
 import ActivityTypeIdPicker from './ActivityTypeIdPicker';
 import { getLucideIconByName } from '../../../shared/lib/lucideIcon';
+import { getCurrentUser } from '../../../shared/lib/auth';
+import TimeAndEstimatePanel from './time/TimeAndEstimatePanel';
+import WorklogsSection from './time/WorklogsSection';
+import DoneTimeConfirmModal from './time/DoneTimeConfirmModal';
+import { useSharedBoardClock } from './time/useSharedBoardClock';
+import { fetchTimeSummary, type TimeSummary } from '../api/activity-time-api';
+import ActivityMoveModal from './ActivityMoveModal';
 
 type UserOption = UserSelectorOption;
 
@@ -162,6 +168,8 @@ export default function ActivityDetailExperience({
   const [activityHistoryItems, setActivityHistoryItems] = useState<ActivityHistoryItem[]>([]);
   const [activityHistoryCursor, setActivityHistoryCursor] = useState<string | null>(null);
   const [childActivities, setChildActivities] = useState<any[]>(() => (Array.isArray(activity.children) ? activity.children : []));
+  const childHasLiveSession = childActivities.some((c) => Boolean(c?.activeSessionStartedAt));
+  const childNowMs = useSharedBoardClock(childHasLiveSession);
   const [isAddingChild, setIsAddingChild] = useState(false);
   const [newChildSummary, setNewChildSummary] = useState('');
   const [creatingChild, setCreatingChild] = useState(false);
@@ -170,7 +178,25 @@ export default function ActivityDetailExperience({
     Array<{ id: string; key: string; name: string; icon?: string | null; color?: string | null }>
   >([]);
   const [selectedChildTypeId, setSelectedChildTypeId] = useState<string>('');
+  const [childMoveTarget, setChildMoveTarget] = useState<{
+    activityId: string;
+    preferredActivityTypeId: string | null;
+  } | null>(null);
+  const [timeRefreshKey, setTimeRefreshKey] = useState(0);
+  const [earlyConfirmOpen, setEarlyConfirmOpen] = useState(false);
+  const [openLogSignal, setOpenLogSignal] = useState(0);
+  const [timeSummary, setTimeSummary] = useState<TimeSummary | null>(null);
+  const currentUser = getCurrentUser();
+  const currentUserId = currentUser?.id || currentUser?.userId || '';
+  const canChooseAuthor = ['ADMIN', 'SYSTEM_ADMIN'].includes(String(currentUser?.globalRole || '').toUpperCase());
   const fields: DetailField[] = activity.fields || [];
+
+  useEffect(() => {
+    if (!activity?.id) return;
+    void fetchTimeSummary(activity.id)
+      .then(setTimeSummary)
+      .catch(() => setTimeSummary(null));
+  }, [activity?.id, timeRefreshKey]);
 
   const selectorUsers = useMemo((): UserSelectorOption[] => {
     const byId = new Map<string, UserSelectorOption>();
@@ -208,7 +234,9 @@ export default function ActivityDetailExperience({
   }, [activity.id, activity.updatedAt]);
 
   useEffect(() => {
-    if (!isAddingChild || !activity?.id) return;
+    if (!activity?.id) return;
+    // Load for add-child picker and inline type changes on existing children
+    if (!isAddingChild && childActivities.length === 0) return;
     let cancelled = false;
     const load = async () => {
       try {
@@ -221,7 +249,7 @@ export default function ActivityDetailExperience({
         if (cancelled || !res.ok) return;
         const items = Array.isArray(data?.items) ? data.items : [];
         setChildTypeOptions(items);
-        setSelectedChildTypeId(data?.defaultTypeId || items[0]?.id || '');
+        setSelectedChildTypeId((prev) => prev || data?.defaultTypeId || items[0]?.id || '');
       } catch {
         if (!cancelled) setChildTypeOptions([]);
       }
@@ -230,7 +258,7 @@ export default function ActivityDetailExperience({
     return () => {
       cancelled = true;
     };
-  }, [isAddingChild, activity?.id]);
+  }, [isAddingChild, activity?.id, childActivities.length]);
 
   useEffect(() => {
     setLocalPlanningDates({
@@ -359,6 +387,8 @@ export default function ActivityDetailExperience({
 
   const handleChildRowUpdated = useCallback((childId: string, next: any) => {
     setChildActivities((prev) => prev.map((c) => (c.id === childId ? { ...c, ...next } : c)));
+    // Child status/time confirm updates rollups — refresh Time & Estimate without full reload.
+    setTimeRefreshKey((n) => n + 1);
   }, []);
   const additionalPropertyFields = useMemo(() => getAdditionalPropertyFields(fields), [fields]);
   const extraPlanningDateFields = useMemo(() => getExtraPlanningDateFields(fields), [fields]);
@@ -652,8 +682,9 @@ export default function ActivityDetailExperience({
       {canCreateInWorkspaceChild && isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           {childTypeOptions.length > 1 ? (
-            <div style={{ minWidth: 160, flexShrink: 0 }}>
+            <div style={{ flexShrink: 0 }}>
               <ActivityTypeTagSelector
+                variant="icon"
                 types={childTypeOptions.map((t) => ({
                   key: t.id,
                   name: t.name,
@@ -711,65 +742,33 @@ export default function ActivityDetailExperience({
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#F9FAFB' }}>
-                <th style={childThStyle}>Type</th>
+                <th style={{ ...childThStyle, ...childTypeThStyle }}>Type</th>
                 <th style={childThStyle}>Key</th>
                 <th style={childThStyle}>Summary</th>
-                <th style={childThStyle}>Assignee</th>
-                {surface === 'page' && (
-                  <>
-                    <th style={childThStyle}>Status</th>
-                    <th style={childThStyle}>Priority</th>
-                  </>
-                )}
+                <th style={childThStyle}>{surface === 'panel' ? 'Asg' : 'Assignee'}</th>
+                <th style={childThStyle}>Status</th>
+                <th style={childThStyle}>Spent</th>
+                {surface === 'page' ? <th style={childThStyle}>Priority</th> : null}
               </tr>
             </thead>
             <tbody>
-              {childActivities.map((c: any) =>
-                surface === 'page' ? (
-                  <ChildActivityTableRow
-                    key={c.id}
-                    child={c}
-                    workspaceId={c.workspaceId || activity.workspaceId || activity.workspace?.id || ''}
-                    selectorUsers={selectorUsers}
-                    priorityOptions={childPriorityOptions}
-                    workspaceStatuses={statusOptions}
-                    onChildUpdated={handleChildRowUpdated}
-                  />
-                ) : (
-                  (() => {
-                    const PanelIcon = c.activityType?.icon
-                      ? (LucideIcons as any)[c.activityType.icon]
-                      : null;
-                    return (
-                  <tr
-                    key={c.id}
-                    style={{ borderBottom: '1px solid #EAECF0', cursor: 'pointer' }}
-                    onClick={() => {
-                      const rowWs = c.workspaceId || activity.workspaceId || activity.workspace?.id;
-                      if (rowWs && (c.key || c.id)) {
-                        window.location.href = `/workspaces/${rowWs}/activities/${c.key || c.id}`;
-                      }
-                    }}
-                  >
-                    <td style={childTdStyle}>
-                      {PanelIcon ? (
-                        <PanelIcon size={16} style={{ color: c.activityType?.color || '#667085' }} />
-                      ) : null}
-                    </td>
-                    <td style={{ ...childTdStyle, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap' }}>
-                      {c.key}
-                    </td>
-                    <td style={childTdStyle}>{c.summary}</td>
-                    <td style={childTdStyle}>
-                      <div style={childAvatarStyle}>
-                        {(c.assignee?.fullName || c.assignee?.email || 'U').charAt(0).toUpperCase()}
-                      </div>
-                    </td>
-                  </tr>
-                    );
-                  })()
-                ),
-              )}
+              {childActivities.map((c: any) => (
+                <ChildActivityTableRow
+                  key={c.id}
+                  child={c}
+                  surface={surface === 'panel' ? 'panel' : 'page'}
+                  workspaceId={c.workspaceId || activity.workspaceId || activity.workspace?.id || ''}
+                  selectorUsers={selectorUsers}
+                  priorityOptions={childPriorityOptions}
+                  workspaceStatuses={statusOptions}
+                  typeOptions={childTypeOptions}
+                  onChildUpdated={handleChildRowUpdated}
+                  onRequestMoveForTypeChange={(childId, preferredActivityTypeId) =>
+                    setChildMoveTarget({ activityId: childId, preferredActivityTypeId })
+                  }
+                  nowMs={childNowMs}
+                />
+              ))}
             </tbody>
           </table>
         </div>
@@ -801,6 +800,24 @@ export default function ActivityDetailExperience({
       </div>
     </section>
   );
+
+  const worklogsSectionEarly = activity?.id ? (
+    <section id="activity-worklogs" style={sectionStyle}>
+      <WorklogsSection
+        activityId={activity.id}
+        activityKey={activity.key || activity.id}
+        activityName={activity.summary || ''}
+        users={selectorUsers}
+        canChooseAuthor={canChooseAuthor}
+        currentUserId={currentUserId}
+        readOnly={isArchived}
+        presentation={presentation === 'mobile' ? 'sheet' : 'dialog'}
+        refreshKey={timeRefreshKey}
+        openLogSignal={openLogSignal}
+        onChanged={() => setTimeRefreshKey((n) => n + 1)}
+      />
+    </section>
+  ) : null;
 
   const main = (
     <>
@@ -840,6 +857,7 @@ export default function ActivityDetailExperience({
           highlightId={highlightedCommentId}
         />
       </section>
+      {worklogsSectionEarly}
     </>
   );
 
@@ -870,6 +888,8 @@ export default function ActivityDetailExperience({
               <PropertyLabel label="Parent" />
               <ActivitySelector
                 activityId={activity.id}
+                workspaceId={activity.workspaceId || activity.workspace?.id || null}
+                openSelectedOnClick
                 value={
                   (() => {
                     const pf = fields.find((f) => f.fieldKey === 'PARENT');
@@ -944,6 +964,18 @@ export default function ActivityDetailExperience({
           />
       ) : null;
 
+  const timeEstimateBlock = activity?.id ? (
+    <TimeAndEstimatePanel
+      activityId={activity.id}
+      readOnly={isArchived}
+      mobileChrome={presentation === 'mobile'}
+      refreshKey={timeRefreshKey}
+      schemeLevel={activity.activityTypeLevel ?? null}
+      onConfirmPending={() => setEarlyConfirmOpen(true)}
+      onLogTime={() => setOpenLogSignal((n) => n + 1)}
+    />
+  ) : null;
+
   const datesSection = (
     <>
       <RailGroup title="System Dates">
@@ -951,6 +983,8 @@ export default function ActivityDetailExperience({
         <DateValue label="Updated" value={activity.updatedAt} />
         <DateValue label="Completed" value={activity.completedAt || activity.completedAtSystem || null} />
       </RailGroup>
+      {presentation === 'desktop' ? <Divider /> : null}
+      {timeEstimateBlock}
       {presentation === 'desktop' ? <Divider /> : null}
       <RailGroup title="Planning Dates">
         <LocalDateInput
@@ -1081,6 +1115,7 @@ export default function ActivityDetailExperience({
         </div>
       </section>
       {commentsSection}
+      {worklogsSectionEarly}
       {attachmentsSection}
       {childrenSection}
       {relationshipsSection ? <section style={sectionStyle}>{relationshipsSection}</section> : null}
@@ -1123,6 +1158,76 @@ export default function ActivityDetailExperience({
           />
         </>
       ) : null}
+      <DoneTimeConfirmModal
+        open={earlyConfirmOpen}
+        onClose={() => setEarlyConfirmOpen(false)}
+        activityId={activity.id}
+        activityKey={activity.key || activity.id}
+        activityName={activity.summary || ''}
+        summary={timeSummary}
+        keepSessionOpen
+        dismissCancels
+        onConfirmed={() => {
+          setEarlyConfirmOpen(false);
+          setTimeRefreshKey((n) => n + 1);
+        }}
+        onNoTimeNeeded={() => {
+          setEarlyConfirmOpen(false);
+          setTimeRefreshKey((n) => n + 1);
+        }}
+      />
+      <ActivityMoveModal
+        open={Boolean(childMoveTarget?.activityId)}
+        activityIds={childMoveTarget?.activityId ? [childMoveTarget.activityId] : []}
+        preferredWorkspaceId={
+          activity.workspaceId || activity.workspace?.id || null
+        }
+        preferredActivityTypeId={childMoveTarget?.preferredActivityTypeId || null}
+        preferredParent={
+          activity.id
+            ? {
+                id: activity.id,
+                key: activity.key,
+                summary: activity.summary,
+                activityType: activity.activityType
+                  ? {
+                      key: activity.activityType.key,
+                      name: activity.activityType.name,
+                      icon: activity.activityType.icon,
+                      color: activity.activityType.color,
+                    }
+                  : null,
+              }
+            : null
+        }
+        hierarchy={{
+          hasParent: true,
+          childCount: 0,
+        }}
+        onClose={() => setChildMoveTarget(null)}
+        onMoved={(result) => {
+          const parentWs = activity.workspaceId || activity.workspace?.id;
+          const leftIds = new Set(
+            (result.moved || []).filter((m) => m.workspaceId !== parentWs).map((m) => m.id),
+          );
+          if (leftIds.size > 0) {
+            setChildActivities((prev) => prev.filter((c) => !leftIds.has(c.id)));
+          }
+          // Same-workspace type/status change — refresh children payload
+          const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
+          const token = localStorage.getItem('token');
+          void fetch(`${base}/api/activities/${activity.id}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (Array.isArray(data?.children)) setChildActivities(data.children);
+            })
+            .catch(() => undefined);
+          setChildMoveTarget(null);
+          setTimeRefreshKey((n) => n + 1);
+        }}
+      />
     </>
   );
 }
@@ -1434,8 +1539,7 @@ const historyTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: 
 const mutedSmallStyle: React.CSSProperties = { margin: 0, fontSize: 12, color: '#667085' };
 const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)', color: '#344054', cursor: 'pointer', fontSize: 13 };
 const childThStyle: React.CSSProperties = { textAlign: 'left', padding: '10px 12px', fontSize: 12, fontWeight: 600, color: '#667085', borderBottom: '1px solid #EAECF0' };
-const childTdStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 13, color: '#344054', verticalAlign: 'middle' };
-const childAvatarStyle: React.CSSProperties = { width: 22, height: 22, borderRadius: '50%', background: '#667085', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600, flexShrink: 0 };
+const childTypeThStyle: React.CSSProperties = { width: 1, whiteSpace: 'nowrap', paddingLeft: 12, paddingRight: 8 };
 const railStackStyle: React.CSSProperties = { ...detailCardStyle, display: 'flex', flexDirection: 'column', gap: 18 };
 const railSectionStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
 const railGroupTitleStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#667085' };

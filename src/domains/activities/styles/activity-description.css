@@ -167,20 +167,19 @@
 }
 
 .activity-rich-composer-editor {
-  min-height: 140px;
   border-top: 1px solid #eaecf0;
-}
-
-/* Create Activity description: grow with content — no forced desktop scrollbar (NG-770). */
-.activity-rich-composer-description .activity-rich-composer-editor {
   max-height: none;
   overflow-y: visible;
 }
 
+/* Create Activity description: match activity description edit height (not wiki 384px). */
+.activity-rich-composer-description .activity-rich-composer-editor {
+  min-height: 200px;
+}
+
+/* Comments: ~3 lines; grow with content. */
 .activity-rich-composer-comment .activity-rich-composer-editor {
-  min-height: 96px;
-  max-height: 240px;
-  overflow-y: auto;
+  min-height: 72px;
 }
 
 .activity-rich-composer .wiki-editor-root.wiki-editor-embedded,
@@ -196,11 +195,20 @@
   overflow: visible !important;
 }
 
-.activity-rich-composer .ProseMirror {
-  min-height: 120px;
-  padding: 12px 14px;
+/*
+ * Beat wiki-editor.css `.wiki-editor-root.wiki-editor-embedded .ProseMirror { min-height: 384px }`
+ * (P5.e — higher specificity required).
+ */
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  padding: 8px 12px;
+  max-height: none;
+  overflow-y: visible;
 }
 
-.activity-rich-composer-comment .ProseMirror {
-  min-height: 76px;
+.activity-rich-composer-description .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  min-height: 200px;
+}
+
+.activity-rich-composer-comment .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  min-height: 60px;
 }

@@ -4,6 +4,7 @@ import * as LucideIcons from 'lucide-react';
 import UserFaceAvatar from '../../../../shared/avatar/UserFaceAvatar';
 import PriorityOptionLabel from '../../../../shared/components/PriorityOptionLabel';
 import StatusLabel from '../../../../shared/components/StatusLabel';
+import CardSpentChip from '../../../activities/components/time/CardSpentChip';
 import type { BoardCardFieldDisplay } from '../../shared/lib/board-card-extra-fields';
 
 export type BoardCardPriorityOption = {
@@ -42,6 +43,10 @@ type Activity = {
   priorityOption?: BoardCardPriorityOption | null;
   /** NG-743 — configured board card field rows (between summary and assignee). */
   cardFields?: BoardCardFieldDisplay[];
+  spentDirectMinutes?: number | null;
+  spentChildrenMinutes?: number | null;
+  /** Open AUTOMATIC WorkSession start (ISO), when present. */
+  activeSessionStartedAt?: string | null;
 };
 
 const cardFieldTextStyle: React.CSSProperties = {
@@ -109,6 +114,7 @@ export default function ActivityCard({
   checked,
   onCheckboxChange,
   rankDropPosition,
+  nowMs,
 }: {
   activity: Activity;
   onClick?: () => void;
@@ -120,6 +126,8 @@ export default function ActivityCard({
   onCheckboxChange?: (next: boolean) => void;
   /** Same-column rank drop line (matches /activities table indicator). */
   rankDropPosition?: 'before' | 'after' | null;
+  /** Shared board clock for live spent ticks. */
+  nowMs?: number;
 }) {
   const {
     attributes,
@@ -345,29 +353,47 @@ export default function ActivityCard({
           <div style={{ fontSize: '12px', color: '#9CA3AF' }}>Unassigned</div>
         )}
         <span
-          title={priorityOption?.name || 'Priority'}
-          aria-label={priorityOption?.name ? `Priority ${priorityOption.name}` : 'No priority'}
-          style={{ flexShrink: 0, maxWidth: 104, minWidth: 0 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0,
+            minWidth: 0,
+          }}
         >
-          {priorityOption?.name ? (
-            <PriorityOptionLabel
-              label={priorityOption.name}
-              color={priorityOption.color}
-              size={13}
-              density="compact"
-              swatchPosition="end"
-              title={priorityOption.name}
-            />
-          ) : (
-            <PriorityOptionLabel
-              label="None"
-              color="#D1D5DB"
-              size={13}
-              density="compact"
-              swatchPosition="end"
-              title="Priority"
-            />
-          )}
+          <CardSpentChip
+            spentMinutes={(activity.spentDirectMinutes || 0) + (activity.spentChildrenMinutes || 0)}
+            statusCategory={activity.currentStatus.category}
+            activeSessionStartedAt={activity.activeSessionStartedAt}
+            nowMs={nowMs}
+            directMinutes={activity.spentDirectMinutes ?? undefined}
+            childrenMinutes={activity.spentChildrenMinutes ?? undefined}
+          />
+          <span
+            title={priorityOption?.name || 'Priority'}
+            aria-label={priorityOption?.name ? `Priority ${priorityOption.name}` : 'No priority'}
+            style={{ flexShrink: 0, maxWidth: 104, minWidth: 0 }}
+          >
+            {priorityOption?.name ? (
+              <PriorityOptionLabel
+                label={priorityOption.name}
+                color={priorityOption.color}
+                size={13}
+                density="compact"
+                swatchPosition="end"
+                title={priorityOption.name}
+              />
+            ) : (
+              <PriorityOptionLabel
+                label="None"
+                color="#D1D5DB"
+                size={13}
+                density="compact"
+                swatchPosition="end"
+                title="Priority"
+              />
+            )}
+          </span>
         </span>
       </div>
     </div>

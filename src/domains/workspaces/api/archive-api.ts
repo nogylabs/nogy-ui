@@ -119,22 +119,36 @@ export async function fetchActivityArchiveImpact(
   return res.json();
 }
 
-export async function archiveActivities(ids: string[], workspaceId?: string): Promise<{ archived: number; skipped: number }> {
+export async function archiveActivities(
+  ids: string[],
+  workspaceId?: string,
+  options?: { includeChildren?: boolean },
+): Promise<{ archived: number; skipped: number }> {
+  const includeChildren = options?.includeChildren !== false;
   const res = await fetch(`${base()}/api/activities/bulk/archive`, {
     method: 'POST',
     headers: headers(),
     credentials: 'include',
-    body: JSON.stringify({ ids, ...(workspaceId ? { workspaceId } : {}) }),
+    body: JSON.stringify({
+      ids,
+      includeChildren,
+      ...(workspaceId ? { workspaceId } : {}),
+    }),
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Archive failed');
   return res.json();
 }
 
-export async function archiveActivity(id: string): Promise<void> {
+export async function archiveActivity(
+  id: string,
+  options?: { includeChildren?: boolean },
+): Promise<void> {
+  const includeChildren = options?.includeChildren !== false;
   const res = await fetch(`${base()}/api/activities/${id}/archive`, {
     method: 'POST',
     headers: headers(),
     credentials: 'include',
+    body: JSON.stringify({ includeChildren }),
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Archive failed');
 }

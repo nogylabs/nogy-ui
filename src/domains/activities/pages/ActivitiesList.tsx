@@ -4,6 +4,8 @@ import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings2 }
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
 import ActivityDetailPanel from '../components/ActivityDetailPanel';
+import ActivityDetailResizeHandle from '../components/ActivityDetailResizeHandle';
+import { useActivityDetailPanelWidth } from '../hooks/useActivityDetailPanelWidth';
 import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import {
@@ -43,6 +45,7 @@ import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQu
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
+
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
 type Activity = {
@@ -131,11 +134,38 @@ export default function ActivitiesList() {
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<StatusTagOption[]>([]);
   const [filterWorkspaces, setFilterWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
+  const [filterPriorities, setFilterPriorities] = useState<
+    Array<{ id: string; key?: string; name: string; color?: string | null }>
+  >([]);
+  const [filterLabelOptions, setFilterLabelOptions] = useState<string[]>([]);
+  const [filterFields, setFilterFields] = useState<
+    Array<{
+      id: string;
+      key: string;
+      name: string;
+      type: string;
+      isSystem?: boolean;
+      options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+    }>
+  >([]);
   const [workspaceName, setWorkspaceName] = useState('');
   const [moveActivityIds, setMoveActivityIds] = useState<string[]>([]);
   const [moveHierarchy, setMoveHierarchy] = useState<{ hasParent: boolean; childCount: number } | null>(null);
 
-  const { q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, workspaceIds: filterWorkspaceIds } = filterUrl;
+  const {
+    q,
+    assigneeIds,
+    reporterIds,
+    typeKeys,
+    statusKeys,
+    statusCategories,
+    workspaceIds: filterWorkspaceIds,
+    duePreset,
+    priorityIds,
+    labels,
+    moreFields,
+    ff,
+  } = filterUrl;
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
@@ -167,10 +197,28 @@ export default function ActivitiesList() {
         setFilterTypes(types);
         setFilterStatuses(statuses);
         if (optionsRes.ok) {
-          const data = (await optionsRes.json()) as { workspaces?: WorkspaceSelectorOption[] };
+          const data = (await optionsRes.json()) as {
+            workspaces?: WorkspaceSelectorOption[];
+            priorities?: Array<{ id: string; key?: string; name: string; color?: string | null }>;
+            labels?: string[];
+            filterFields?: Array<{
+              id: string;
+              key: string;
+              name: string;
+              type: string;
+              isSystem?: boolean;
+              options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+            }>;
+          };
           setFilterWorkspaces(Array.isArray(data.workspaces) ? data.workspaces : []);
+          setFilterPriorities(Array.isArray(data.priorities) ? data.priorities : []);
+          setFilterLabelOptions(Array.isArray(data.labels) ? data.labels : []);
+          setFilterFields(Array.isArray(data.filterFields) ? data.filterFields : []);
         } else {
           setFilterWorkspaces([]);
+          setFilterPriorities([]);
+          setFilterLabelOptions([]);
+          setFilterFields([]);
         }
       } catch (e) {
         console.error(e);
@@ -178,6 +226,9 @@ export default function ActivitiesList() {
         setFilterTypes([]);
         setFilterStatuses([]);
         setFilterWorkspaces([]);
+        setFilterPriorities([]);
+        setFilterLabelOptions([]);
+        setFilterFields([]);
         setWorkspaceName('');
       } finally {
         setOptionsLoading(false);
@@ -244,6 +295,8 @@ export default function ActivitiesList() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
+    useActivityDetailPanelWidth();
 
   const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [mobileNextCursor, setMobileNextCursor] = useState<string | null>(null);
@@ -575,7 +628,7 @@ export default function ActivitiesList() {
         setAvailableFields(data.fields || []);
         
         if (!selectedFields.length && data.fields) {
-          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
+          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS, 'Created'];
           const fieldKeys = data.fields.map((f: FieldDefinition) => f.key);
           setSelectedFields(defaultFields.filter((f) => fieldKeys.includes(f) || defaultFields.includes(f as any)));
         }
@@ -805,7 +858,7 @@ export default function ActivitiesList() {
     }
   };
 
-  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
+  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS, 'Created'] as string[];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
   const buildLazyHierarchy = (
@@ -1203,15 +1256,23 @@ export default function ActivitiesList() {
         typeKeys={typeKeys}
         statusKeys={statusKeys}
         statusCategories={statusCategories}
+        priorityIds={priorityIds}
+        labels={labels}
+        ff={ff}
+        moreFields={moreFields}
         onUpdate={updateFilterUrl}
         workspaces={[]}
         users={filterUsers}
         types={filterTypes}
         statuses={filterStatuses}
+        priorities={filterPriorities}
+        labelOptions={filterLabelOptions}
+        filterFields={filterFields}
         optionsLoading={optionsLoading}
         parseCsv={parseCsv}
         csv={csv}
         showMyselfFilterOption
+        enableMoreFields
       />
 
       {listLoading && rootRows.length === 0 ? (
@@ -1284,8 +1345,13 @@ export default function ActivitiesList() {
     <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
       {showSplitPanel ? (
         <div style={splitRowStyle}>
-          <div style={splitLeftStyle}>{listMain}</div>
-          <div style={splitRightStyle}>
+          <div style={{ ...splitLeftStyle, flex: 1, width: undefined }}>{listMain}</div>
+          <div style={{ ...splitRightStyle, width: detailPanelWidthPx, position: 'relative' }}>
+            <ActivityDetailResizeHandle
+              widthPx={detailPanelWidthPx}
+              onWidthChange={onDetailWidthChange}
+              onWidthCommit={onDetailWidthCommit}
+            />
             {detailActivityId && (
               <ActivityDetailPanel
                 activityId={detailActivityId}

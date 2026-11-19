@@ -150,16 +150,24 @@ export default function ActivityChangeStatusPanel({
         }
         for (const id of group.activityIds) {
           try {
-            const res = await fetch(`${apiBase()}/api/activities/${id}/move-to-status`, {
-              method: 'PATCH',
-              headers: {
-                Authorization: token ? `Bearer ${token}` : '',
-                'Content-Type': 'application/json',
+            const { withDoneTimeGate } = await import('../lib/done-time-confirm-bus');
+            const committed = await withDoneTimeGate({
+              activityId: id,
+              category: status.category,
+              apply: async () => {
+                const res = await fetch(`${apiBase()}/api/activities/${id}/move-to-status`, {
+                  method: 'PATCH',
+                  headers: {
+                    Authorization: token ? `Bearer ${token}` : '',
+                    'Content-Type': 'application/json',
+                  },
+                  credentials: 'include',
+                  body: JSON.stringify({ statusId: status.id }),
+                });
+                if (!res.ok) throw new Error('move failed');
               },
-              credentials: 'include',
-              body: JSON.stringify({ statusId: status.id }),
             });
-            if (res.ok) ok += 1;
+            if (committed) ok += 1;
             else failed += 1;
           } catch {
             failed += 1;

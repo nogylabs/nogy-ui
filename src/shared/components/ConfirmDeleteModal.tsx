@@ -17,6 +17,12 @@ type ConfirmDeleteModalProps = {
   loading?: boolean;
   /** When true, confirm stays disabled even when typed text matches (e.g. purge preview loading). */
   confirmExtraDisabled?: boolean;
+  /** Optional checkbox (e.g. archive children). Controlled by parent. */
+  checkbox?: {
+    label: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+  };
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -33,6 +39,7 @@ export default function ConfirmDeleteModal({
   confirmButtonLabel = 'Delete',
   loading = false,
   confirmExtraDisabled = false,
+  checkbox,
   onConfirm,
   onCancel,
 }: ConfirmDeleteModalProps) {
@@ -62,6 +69,29 @@ export default function ConfirmDeleteModal({
         </div>
 
         <div style={{ fontSize: 14, color: '#344054' }}>{message}</div>
+
+        {checkbox ? (
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              marginTop: 14,
+              fontSize: 14,
+              color: '#344054',
+              cursor: loading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={checkbox.checked}
+              disabled={loading}
+              onChange={(e) => checkbox.onChange(e.target.checked)}
+              style={{ marginTop: 3 }}
+            />
+            <span>{checkbox.label}</span>
+          </label>
+        ) : null}
 
         {warningBullets.length > 0 ? (
           <div style={warningBoxStyle}>
