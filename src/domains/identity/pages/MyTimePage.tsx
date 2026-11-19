@@ -129,6 +129,7 @@ export default function MyTimePage() {
         title: a.summary,
         workspace: a.workspaceName,
         color: a.activityTypeColor,
+        icon: a.activityTypeIcon,
       })),
     [data?.activities],
   );

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { TimeCalendarActivity, TimeCalendarDayEvent, TimeCalendarPeriod } from './types';
 import { formatSelectedDayLabel, isSameDay, isSameMonth, toYmd } from './timeCalendarDates';
 import TimeWeekTimeline from './TimeWeekTimeline';
+import { getLucideIconByName } from '../../lib/lucideIcon';
 
 type Props = {
   days: Date[];
@@ -150,7 +151,10 @@ export default function TimeCalendarView(props: Props) {
         </div>
         <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {selectedActivities.length ? (
-            selectedActivities.map((activity) => (
+            selectedActivities.map((activity) => {
+              const TypeIcon = getLucideIconByName(activity.icon);
+              const typeColor = activity.color || '#667085';
+              return (
               <button
                 key={activity.id}
                 type="button"
@@ -167,7 +171,21 @@ export default function TimeCalendarView(props: Props) {
                   width: '100%',
                 }}
               >
-                <span style={{ marginTop: 4, width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: activity.color || '#94A3B8' }} />
+                <span style={{ marginTop: 2, flexShrink: 0, color: typeColor, display: 'inline-flex' }}>
+                  {TypeIcon ? (
+                    <TypeIcon size={16} />
+                  ) : (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 16,
+                        height: 16,
+                        borderRadius: 4,
+                        background: activity.color || '#94A3B8',
+                      }}
+                    />
+                  )}
+                </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#2563EB' }}>{activity.key}</p>
                   <p style={{ margin: '2px 0 0', fontSize: 13, fontWeight: 500 }}>{activity.title}</p>
@@ -177,7 +195,8 @@ export default function TimeCalendarView(props: Props) {
                   {props.formatDuration(minutesForCell(activity.id, selectedYmd))}
                 </span>
               </button>
-            ))
+              );
+            })
           ) : (
             <MotionEmpty onLog={() => props.onEmptySlotClick(props.selectedDay, 8 * 60, 60)} />
           )}

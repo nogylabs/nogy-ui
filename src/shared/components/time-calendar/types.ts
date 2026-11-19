@@ -4,6 +4,8 @@ export type TimeCalendarActivity = {
   title: string;
   workspace: string;
   color: string | null;
+  /** Lucide icon name from activity type (My Time / calendar). */
+  icon?: string | null;
 };
 
 export type TimeCalendarDayEvent = {
