@@ -422,6 +422,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     visibleActivities: sprintActivities,
     onAfterArchive: refreshSprintBoard,
     onAfterClone: refreshSprintBoard,
+    onAfterMove: refreshSprintBoard,
+    onAfterStatus: refreshSprintBoard,
   });
 
   const backlogToolbarActivities = useMemo(
@@ -430,6 +432,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
         id: t.id,
         summary: t.title,
         description: t.description,
+        activityType: t.activityTypeKey
+          ? { key: t.activityTypeKey, name: t.activityTypeKey }
+          : undefined,
       })),
     [filteredBacklogTasks, filteredSprintColumnTasks],
   );
@@ -439,6 +444,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     visibleActivities: backlogToolbarActivities,
     onAfterArchive: refreshSprintBoard,
     onAfterClone: refreshSprintBoard,
+    onAfterMove: refreshSprintBoard,
+    onAfterStatus: refreshSprintBoard,
   });
 
   const scrumToolbarExtra =
@@ -627,6 +634,8 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           showCardCheckboxes
           isCardSelected={boardActions.boardSelection.isSelected}
           onCardSelectionChange={boardActions.boardSelection.toggle}
+          getColumnSelectState={boardActions.boardSelection.getColumnSelectState}
+          onColumnSelectAll={boardActions.boardSelection.toggleColumn}
         />
         {useSplitDetailPanel && expandedActivityId && (
           <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>

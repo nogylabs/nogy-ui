@@ -22,11 +22,11 @@ import {
   Underline,
 } from 'lucide-react';
 import type { SlashCommandOption } from '../../../shared/rich-document/slash/slash-command-types';
-import type { WikiEditorHandle } from './wiki-block-editor-types';
+import type { WikiBlockEditorHandle } from './wiki-block-editor-types';
 import WikiInsertMoreMenu from './WikiInsertMoreMenu';
 
 type Props = {
-  editorRef: React.RefObject<WikiEditorHandle | null>;
+  editorRef: React.RefObject<WikiBlockEditorHandle | null>;
   onInsertSeparator: () => void;
   onInsertTable: () => void;
   onInsertLink: () => void;
@@ -115,7 +115,13 @@ export default function WikiFormatToolbar({
       <ToolbarButton icon={List} label="Bullet list" onClick={() => run('bulletList')} />
       <ToolbarButton icon={ListOrdered} label="Numbered list" onClick={() => run('orderedList')} />
       <ToolbarButton icon={Code} label="Inline code" onClick={() => run('code')} />
-      <ToolbarButton icon={CodeXml} label="Code block" onClick={() => run('codeBlock')} />
+      <ToolbarButton
+        icon={CodeXml}
+        label="Code block"
+        onClick={() => {
+          editorRef.current?.insertCodeBlock();
+        }}
+      />
       <Separator />
       <ToolbarButton
         icon={Minus}

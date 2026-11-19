@@ -8,6 +8,8 @@ import WikiDiagramBlock from '../components/WikiDiagramBlock';
 import WikiImageBlock from '../components/WikiImageBlock';
 import WikiMacroBlock from '../components/WikiMacroBlock';
 import WikiSeparatorBlock from '../components/WikiSeparatorBlock';
+import WikiTableView from '../components/WikiTableView';
+import { WikiLayoutViewContext } from '../blocks/layout/wiki-layout-nested-context';
 import { normalizeCalloutMarkdown } from '../utils/wiki-callout-markdown';
 import WikiMarkdownRenderer from '../utils/WikiMarkdownRenderer';
 import '../styles/wiki-macros.css';
@@ -21,6 +23,7 @@ type Props = {
   onMacroConfigOpen?: (macroType: string) => void;
   onNavigate?: (pageId: string) => void;
   onImageClick?: (src: string) => void;
+  onDiagramOpen?: (source: string) => void;
   onDownloadAttachment?: (attachmentId: string) => void;
   onOpenActivity?: (activityId: string, workspaceId: string) => void;
 };
@@ -34,13 +37,26 @@ export default function WikiContentRenderer({
   onMacroConfigOpen,
   onNavigate,
   onImageClick,
+  onDiagramOpen,
   onDownloadAttachment,
   onOpenActivity,
 }: Props) {
   const normalizedMarkdown = useMemo(() => normalizeCalloutMarkdown(markdown), [markdown]);
   const blocks = useMemo(() => markdownToBlocks(normalizedMarkdown), [normalizedMarkdown]);
+  const viewContext = useMemo(
+    () => ({
+      childNodes,
+      attachments,
+      onImageClick,
+      onDiagramOpen,
+      onDownloadAttachment,
+      onOpenActivity,
+    }),
+    [childNodes, attachments, onImageClick, onDiagramOpen, onDownloadAttachment, onOpenActivity]
+  );
 
   return (
+    <WikiLayoutViewContext.Provider value={viewContext}>
     <div className="wiki-content-renderer">
       {blocks.map((block) => {
         if (block.type === 'text') {
@@ -78,7 +94,13 @@ export default function WikiContentRenderer({
         }
 
         if (block.type === 'diagram') {
-          return <WikiDiagramBlock key={block.id} source={block.source} />;
+          return (
+            <WikiDiagramBlock
+              key={block.id}
+              source={block.source}
+              onOpenModal={onDiagramOpen ? () => onDiagramOpen(block.source) : undefined}
+            />
+          );
         }
 
         if (block.type === 'image') {
@@ -95,6 +117,10 @@ export default function WikiContentRenderer({
           );
         }
 
+        if (block.type === 'table') {
+          return <WikiTableView key={block.id} data={block} onImageClick={onImageClick} />;
+        }
+
         if (block.type === 'unknown') {
           return (
             <div key={block.id} className="wiki-macro-unknown">
@@ -107,5 +133,6 @@ export default function WikiContentRenderer({
         return exhaustive;
       })}
     </div>
+    </WikiLayoutViewContext.Provider>
   );
 }

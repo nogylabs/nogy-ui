@@ -39,6 +39,19 @@ export type SlashMetadata = {
   order: number;
 };
 
+/** NG-772-P1 — registry-backed insertion catalog entry (picker consumes in P3). */
+export type InsertionCatalogEntry = {
+  id: string;
+  label: string;
+  description: string;
+  category: MacroCategory;
+  keywords: string[];
+  order: number;
+  macroType: string;
+  supportedPresentations: Array<'editor' | 'markdown'>;
+  configurationMode: 'panel' | 'none';
+};
+
 export interface MacroDefinition {
   type: string;
   version: number;

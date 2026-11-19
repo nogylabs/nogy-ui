@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Copy,
   FileDown,
   FilePlus,
   FolderInput,
   MoreHorizontal,
-  Paperclip,
   Save,
   Star,
   Trash2,
@@ -24,8 +23,12 @@ type Props = {
   canManage: boolean;
   attachmentsOpen?: boolean;
   saving?: boolean;
+  /** NG-772-P2 — true when title or body changed since edit entry / last save. */
+  hasUnsavedChanges?: boolean;
   exportingPdf?: boolean;
   pageTitle: string;
+  /** Optional chrome control (e.g. Standard/Wide). Rendered before primary actions. */
+  leadingActions?: ReactNode;
   titleEditing?: boolean;
   titleDraft?: string;
   onTitleDraftChange?: (value: string) => void;
@@ -37,6 +40,13 @@ type Props = {
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
+  /** NG-774-P3 — Close edit (keep draft) vs Discard (confirm). */
+  onCloseEdit?: () => void;
+  onDiscardDraft?: () => void;
+  /** NG-774-P6 — Edit click checking lease / opening ownership UI. */
+  editBusy?: boolean;
+  draftStatusSlot?: ReactNode;
+  publishLabel?: string;
   onToggleAttachments?: () => void;
   onDeletePage: () => void;
   onExportPdf?: () => void;
@@ -53,8 +63,10 @@ export default function WikiPageHeader({
   canManage,
   attachmentsOpen,
   saving,
+  hasUnsavedChanges = true,
   exportingPdf = false,
   pageTitle,
+  leadingActions,
   titleEditing = false,
   titleDraft = '',
   onTitleDraftChange,
@@ -66,6 +78,11 @@ export default function WikiPageHeader({
   onEdit,
   onSave,
   onCancel,
+  onCloseEdit,
+  onDiscardDraft,
+  editBusy = false,
+  draftStatusSlot,
+  publishLabel = 'Publish',
   onToggleAttachments,
   onDeletePage,
   onExportPdf,
@@ -102,6 +119,7 @@ export default function WikiPageHeader({
         commitTitleOnBlur={commitTitleOnBlur}
       />
       <div className="wiki-header-actions">
+        {leadingActions}
         {mode === 'view' ? (
           <>
             <button
@@ -212,32 +230,54 @@ export default function WikiPageHeader({
                 type="button"
                 className="wiki-btn wiki-btn-sm wiki-btn-primary"
                 onClick={onEdit}
+                disabled={editBusy || saving}
+                aria-busy={editBusy || undefined}
+                title={editBusy ? 'Checking edit lock…' : undefined}
                 onPointerDown={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
                 onFocus={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'desktop', intent: true })}
               >
-                Edit page
+                {editBusy ? 'Checking…' : 'Edit page'}
               </button>
             )}
           </>
         ) : (
           <>
+            {draftStatusSlot}
+            {!draftStatusSlot && !hasUnsavedChanges && (
+              <span className="wiki-save-status" aria-live="polite">
+                No changes
+              </span>
+            )}
             <button
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-ghost"
-              onClick={onCancel}
+              onClick={onCloseEdit ?? onCancel}
               disabled={saving}
+              title="Close editor and keep draft"
             >
               <X size={14} />
-              Discard
+              Close
             </button>
+            {onDiscardDraft ? (
+              <button
+                type="button"
+                className="wiki-btn wiki-btn-sm wiki-btn-ghost"
+                onClick={onDiscardDraft}
+                disabled={saving}
+                title="Discard unpublished draft"
+              >
+                Discard
+              </button>
+            ) : null}
             <button
               type="button"
               className="wiki-btn wiki-btn-sm wiki-btn-primary"
               onClick={onSave}
-              disabled={saving}
+              disabled={saving || !hasUnsavedChanges}
+              title={!hasUnsavedChanges ? 'No changes to publish' : undefined}
             >
               <Save size={14} />
-              Save
+              {saving ? 'Publishing…' : publishLabel}
             </button>
           </>
         )}

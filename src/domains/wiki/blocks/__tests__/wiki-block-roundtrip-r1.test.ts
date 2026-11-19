@@ -36,7 +36,7 @@ const cases: RoundtripCase[] = [
     markdown: 'Before\n\n```bash\nnpm run build\n```\n\nAfter\n',
   },
   {
-    name: 'tables stay text',
+    name: 'tables round-trip',
     markdown: '| Name | Value |\n| ---- | ----- |\n| API | Ready |\n',
   },
   {

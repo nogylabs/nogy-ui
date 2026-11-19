@@ -1,4 +1,5 @@
-import { Settings, Trash2 } from 'lucide-react';
+import type { ClipboardEvent as ReactClipboardEvent } from 'react';
+import { Settings } from 'lucide-react';
 import {
   RICH_IMG_ALIGN_ATTR,
   RICH_IMG_ATTACHMENT_ID_ATTR,
@@ -10,6 +11,7 @@ import {
   applyCropStylesToElement,
 } from '../../../shared/rich-document/image/collect-image-hints';
 import type { RichImageCrop } from '../../../shared/rich-document/types';
+import { formatCanonicalImageBlock } from '../../../shared/rich-document/serializer/format-canonical-image-block';
 import { WIKI_IMG_BLOB_URL_ATTR, useWikiImageDisplaySrc } from '../hooks/useWikiImageDisplaySrc';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
 
@@ -25,7 +27,6 @@ type Props = {
   onClick?: (src: string) => void;
   onSelectImage?: (img: HTMLImageElement) => void;
   onReplace?: () => void;
-  onDelete?: () => void;
 };
 
 export default function WikiImageBlock({
@@ -38,15 +39,30 @@ export default function WikiImageBlock({
   onClick,
   onSelectImage,
   onReplace,
-  onDelete,
 }: Props) {
   const { displaySrc, loading, isBlobUrl } = useWikiImageDisplaySrc(src);
   const attachmentId = parseWikiAttachmentIdFromSrc(src) ?? undefined;
   const widthPx = width ? `${width}px` : undefined;
-  const showControls = Boolean(onReplace || onDelete);
+  const showControls = Boolean(onReplace);
+
+  const writeCanonicalCopy = (event: ReactClipboardEvent) => {
+    const markup = formatCanonicalImageBlock({
+      src,
+      alt: alt ?? 'image',
+      width,
+      align,
+      crop,
+    });
+    event.clipboardData.setData('text/html', markup);
+    event.clipboardData.setData('text/plain', markup.trim());
+    event.preventDefault();
+  };
 
   return (
-    <figure className={`wiki-block wiki-image-block nogira-img-align-${align}`}>
+    <figure
+      className={`wiki-block wiki-image-block nogira-img-align-${align}`}
+      onCopy={writeCanonicalCopy}
+    >
       <span className="wiki-image-block-host">
         <button
           type="button"
@@ -115,20 +131,6 @@ export default function WikiImageBlock({
                 }}
               >
                 <Settings size={15} />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                className="wiki-macro-block-icon-btn"
-                title="Delete"
-                aria-label="Delete image"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDelete();
-                }}
-              >
-                <Trash2 size={15} />
               </button>
             )}
           </div>

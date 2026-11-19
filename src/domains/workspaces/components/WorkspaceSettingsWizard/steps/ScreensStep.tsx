@@ -349,20 +349,20 @@ const buttonContainerStyle: React.CSSProperties = {
 
 const backButtonStyle: React.CSSProperties = {
   padding: '8px 16px',
-  background: '#F9FAFB',
-  border: '1px solid #EAECF0',
+  background: 'var(--ng-surface-panel, #F9FAFB)',
+  border: '1px solid var(--ng-border, #EAECF0)',
   borderRadius: 6,
   fontSize: 14,
-  color: '#344054',
+  color: 'var(--ng-fg, #344054)',
   cursor: 'pointer'
 };
 
 const nextButtonStyle: React.CSSProperties = {
   padding: '8px 16px',
-  background: '#000',
-  border: 'none',
+  background: 'var(--ng-primary, #111827)',
+  border: '1px solid var(--ng-primary, #111827)',
   borderRadius: 6,
   fontSize: 14,
-  color: '#fff',
+  color: 'var(--ng-primary-fg, #fff)',
   cursor: 'pointer'
 };

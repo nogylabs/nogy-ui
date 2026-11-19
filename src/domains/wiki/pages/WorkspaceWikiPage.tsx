@@ -13,8 +13,14 @@ import WikiSidebarSearch from '../components/WikiSidebarSearch';
 import WikiChangeParentModal from '../components/WikiChangeParentModal';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import WikiEmptyState from '../components/WikiEmptyState';
+import WikiSidebarResizeHandle from '../components/WikiSidebarResizeHandle';
 import { useWikiTreeExpansion } from '../hooks/useWikiTreeExpansion';
 import { useWikiNavigation } from '../hooks/useWikiNavigation';
+import {
+  WIKI_SIDEBAR_WIDTH_DEFAULT,
+  clampWikiSidebarWidth,
+  parseWikiSidebarWidth,
+} from '../lib/wiki-sidebar-width';
 import {
   changeWikiPageParent,
   createWikiPage,
@@ -77,11 +83,14 @@ function DesktopWorkspaceWikiPage() {
   const {
     tree,
     loading: navLoading,
+    refreshing: navRefreshing,
     error: navError,
     ancestorPathIds,
     ensureChildrenLoaded,
     invalidateAffectedParents,
     applyOptimisticTreeMove,
+    schedulePrefetch,
+    cancelPrefetch,
     firstRootId,
   } = useWikiNavigation(workspaceId, pageId);
   const [page, setPage] = useState<WikiPage | null>(null);
@@ -101,6 +110,8 @@ function DesktopWorkspaceWikiPage() {
   const [treeCollapsed, setTreeCollapsed] = useState(false);
   const treeCollapsedTouchedRef = useRef(false);
   const redirectedToRootRef = useRef(false);
+  const sidebarWidthTouchedRef = useRef(false);
+  const [sidebarWidthPx, setSidebarWidthPx] = useState(WIKI_SIDEBAR_WIDTH_DEFAULT);
 
   // NG-748 / NGB-097: body must not wait on wiki tree (navLoading). Tree and content load independently.
   const contentLoading = pageLoading;
@@ -116,6 +127,7 @@ function DesktopWorkspaceWikiPage() {
 
   useEffect(() => {
     treeCollapsedTouchedRef.current = false;
+    sidebarWidthTouchedRef.current = false;
     redirectedToRootRef.current = false;
   }, [workspaceId]);
 
@@ -124,12 +136,18 @@ function DesktopWorkspaceWikiPage() {
     setTreeCollapsed(Boolean(preferences.wikiTree?.byWorkspace?.[workspaceId]?.treeCollapsed));
   }, [workspaceId, preferences.wikiTree]);
 
-  const persistTreeCollapsed = useCallback(
-    (next: boolean) => {
+  useEffect(() => {
+    if (!workspaceId || sidebarWidthTouchedRef.current) return;
+    setSidebarWidthPx(
+      parseWikiSidebarWidth(preferences.wikiTree?.byWorkspace?.[workspaceId]?.sidebarWidthPx)
+    );
+  }, [workspaceId, preferences.wikiTree]);
+
+  const patchWikiTreeWorkspace = useCallback(
+    (patch: Record<string, unknown>) => {
       if (!workspaceId) return;
-      treeCollapsedTouchedRef.current = true;
       const wikiTree = preferences.wikiTree ?? { version: 1 as const, byWorkspace: {} };
-      const currentWorkspacePrefs = wikiTree.byWorkspace[workspaceId] ?? { expandedPageIds: [] };
+      const current = wikiTree.byWorkspace[workspaceId] ?? { expandedPageIds: [] };
       void setNamespace(
         'wikiTree',
         {
@@ -137,10 +155,10 @@ function DesktopWorkspaceWikiPage() {
           byWorkspace: {
             ...wikiTree.byWorkspace,
             [workspaceId]: {
-              ...currentWorkspacePrefs,
-              expandedPageIds: currentWorkspacePrefs.expandedPageIds ?? [],
-              collapsedPageIds: currentWorkspacePrefs.collapsedPageIds ?? [],
-              treeCollapsed: next,
+              ...current,
+              expandedPageIds: current.expandedPageIds ?? [],
+              collapsedPageIds: current.collapsedPageIds ?? [],
+              ...patch,
             },
           },
         },
@@ -148,6 +166,26 @@ function DesktopWorkspaceWikiPage() {
       );
     },
     [workspaceId, preferences.wikiTree, setNamespace],
+  );
+
+  const persistTreeCollapsed = useCallback(
+    (next: boolean) => {
+      if (!workspaceId) return;
+      treeCollapsedTouchedRef.current = true;
+      patchWikiTreeWorkspace({ treeCollapsed: next });
+    },
+    [workspaceId, patchWikiTreeWorkspace],
+  );
+
+  const commitSidebarWidth = useCallback(
+    (px: number) => {
+      if (!workspaceId) return;
+      const next = clampWikiSidebarWidth(px);
+      sidebarWidthTouchedRef.current = true;
+      setSidebarWidthPx(next);
+      patchWikiTreeWorkspace({ sidebarWidthPx: next });
+    },
+    [workspaceId, patchWikiTreeWorkspace],
   );
 
   const setPersistedTreeCollapsed = useCallback(
@@ -183,9 +221,10 @@ function DesktopWorkspaceWikiPage() {
   const goToPage = useCallback(
     (id: string) => {
       if (!workspaceId) return;
+      cancelPrefetch();
       navigate(wikiPagePath(workspaceId, id));
     },
-    [workspaceId, navigate]
+    [workspaceId, navigate, cancelPrefetch]
   );
 
   useEffect(() => {
@@ -213,11 +252,30 @@ function DesktopWorkspaceWikiPage() {
     };
   }, [workspaceId, pageId, loadCaps, loadPage]);
 
+  // NG-773-P6 — remember last opened page for cross-browser restore.
+  useEffect(() => {
+    if (!workspaceId || !pageId || !page || page.id !== pageId) return;
+    const current = preferences.wikiTree?.byWorkspace?.[workspaceId];
+    if (current?.lastOpenedPageId === pageId) return;
+    patchWikiTreeWorkspace({ lastOpenedPageId: pageId });
+  }, [workspaceId, pageId, page, preferences.wikiTree, patchWikiTreeWorkspace]);
+
   useEffect(() => {
     if (pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
     redirectedToRootRef.current = true;
-    navigate(wikiPagePath(workspaceId, firstRootId), { replace: true });
-  }, [pageId, navLoading, firstRootId, workspaceId, navigate]);
+    const lastId = preferences.wikiTree?.byWorkspace?.[workspaceId]?.lastOpenedPageId;
+    const target =
+      lastId && (!tree.length || Boolean(findWikiTreeNode(tree, lastId))) ? lastId : firstRootId;
+    navigate(wikiPagePath(workspaceId, target), { replace: true });
+  }, [
+    pageId,
+    navLoading,
+    firstRootId,
+    workspaceId,
+    navigate,
+    preferences.wikiTree,
+    tree,
+  ]);
 
   const openCreate = (parentPageId: string | null) => {
     setCreateParentId(parentPageId);
@@ -411,7 +469,10 @@ function DesktopWorkspaceWikiPage() {
   }
 
   return (
-    <div className={`wiki-shell${treeCollapsed ? ' is-tree-collapsed' : ''}`}>
+    <div
+      className={`wiki-shell${treeCollapsed ? ' is-tree-collapsed' : ''}`}
+      style={{ ['--wiki-sidebar-width' as string]: `${sidebarWidthPx}px` }}
+    >
       <aside className="wiki-sidebar">
         <div className="wiki-sidebar-header">
           <div className="wiki-sidebar-title-row">
@@ -438,9 +499,14 @@ function DesktopWorkspaceWikiPage() {
             </button>
           </div>
           <WikiSidebarSearch workspaceId={workspaceId} onSelectPage={goToPage} />
+          {navRefreshing ? (
+            <div className="wiki-tree-refreshing" aria-live="polite">
+              Updating tree…
+            </div>
+          ) : null}
         </div>
         <div className="wiki-sidebar-tree">
-          {navLoading ? (
+          {navLoading && tree.length === 0 ? (
             <NgLoading variant="skeleton" layout="wiki-tree" label="Loading tree…" />
           ) : (
             <WikiTree
@@ -457,12 +523,20 @@ function DesktopWorkspaceWikiPage() {
               onRejectMessage={(message) => showToast({ variant: 'yellow', message })}
               onDuplicate={handleDuplicate}
               onDelete={requestDelete}
+              onPrefetchIntent={schedulePrefetch}
             />
           )}
         </div>
         <div className="wiki-sidebar-footer">
           <WikiSidebarFooterNewPage canEdit={!!caps.canEditWiki} onCreate={() => openCreate(null)} />
         </div>
+        {!treeCollapsed ? (
+          <WikiSidebarResizeHandle
+            widthPx={sidebarWidthPx}
+            onWidthChange={setSidebarWidthPx}
+            onWidthCommit={commitSidebarWidth}
+          />
+        ) : null}
       </aside>
 
       <div className="wiki-main">

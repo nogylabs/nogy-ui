@@ -10,6 +10,8 @@ import {
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { resolveBoardColumnColor } from '../../shared/board-column-colors';
 import ActivityCard from '../../kanban/components/ActivityCard';
+import BoardColumnHeader from '../../kanban/components/BoardColumnHeader';
+import type { ColumnSelectState } from '../../hooks/useBoardActivitySelection';
 import {
   getActivitiesForColumn,
   isColumnExceeded,
@@ -75,6 +77,8 @@ type Props = {
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  getColumnSelectState?: (columnIds: string[]) => ColumnSelectState;
+  onColumnSelectAll?: (columnIds: string[]) => void;
 };
 
 export default function ScrumActiveSprintView({
@@ -90,6 +94,8 @@ export default function ScrumActiveSprintView({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  getColumnSelectState,
+  onColumnSelectAll,
 }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const sortedColumns = [...columns].sort((a, b) => a.orderIndex - b.orderIndex);
@@ -123,6 +129,12 @@ export default function ScrumActiveSprintView({
                 showCardCheckboxes={showCardCheckboxes}
                 isCardSelected={isCardSelected}
                 onCardSelectionChange={onCardSelectionChange}
+                columnSelectState={
+                  getColumnSelectState?.(columnActivities.map((a) => a.id)) ?? 'none'
+                }
+                onColumnSelectAll={() =>
+                  onColumnSelectAll?.(columnActivities.map((a) => a.id))
+                }
                 rankDropIndicator={rankDropIndicator}
               />
             );
@@ -152,6 +164,8 @@ function KanbanColumn({
   showCardCheckboxes,
   isCardSelected,
   onCardSelectionChange,
+  columnSelectState = 'none',
+  onColumnSelectAll,
   rankDropIndicator,
 }: {
   column: BoardColumn;
@@ -165,6 +179,8 @@ function KanbanColumn({
   showCardCheckboxes?: boolean;
   isCardSelected?: (id: string) => boolean;
   onCardSelectionChange?: (id: string) => void;
+  columnSelectState?: ColumnSelectState;
+  onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
 }) {
   const canDrop = draggedActivity
@@ -219,14 +235,18 @@ function KanbanColumn({
         transition: 'background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease',
       }}
     >
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid #EAECF0' }}>
-        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{column.name}</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 12, color: '#667085' }}>
-          {showDropTargets
+      <BoardColumnHeader
+        title={column.name}
+        subtitle={
+          showDropTargets
             ? `${zonesToShow.length} status target${zonesToShow.length === 1 ? '' : 's'}`
-            : `${activities.length} items`}
-        </p>
-      </div>
+            : `${activities.length} items`
+        }
+        selectState={columnSelectState}
+        eligibleCount={activities.length}
+        onToggleSelectAll={() => onColumnSelectAll?.()}
+        showSelectAll={Boolean(showCardCheckboxes) && !showDropTargets && !showInvalidEmpty}
+      />
       <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
         {showDropTargets ? (
           zonesToShow.length === 0 ? (

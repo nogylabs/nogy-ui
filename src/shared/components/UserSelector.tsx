@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { User, X } from 'lucide-react';
-import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
+import LetterFaceBadge from '../avatar/LetterFaceBadge';
+import UserFaceAvatar from '../avatar/UserFaceAvatar';
 import { VIEWER_USER_FILTER_TOKEN } from '../lib/viewer-user-filter';
 
 export type UserSelectorOption = {
@@ -9,6 +9,7 @@ export type UserSelectorOption = {
   email: string;
   fullName?: string;
   avatarFileId?: string | null;
+  lifecycleStatus?: string | null;
 };
 
 function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size: number }) {
@@ -31,9 +32,16 @@ function UserSelectorRowAvatar({ user, size }: { user: UserSelectorOption; size:
       </span>
     );
   }
-  const blob = useUserAvatarObjectUrl(user.id, user.avatarFileId ?? undefined);
-  const src = resolveUserAvatarSrc({ userId: user.id, avatarFileId: user.avatarFileId ?? undefined }, blob);
-  return <img src={src} alt="" width={size} height={size} style={avatarStyle} />;
+  return (
+    <UserFaceAvatar
+      userId={user.id}
+      avatarFileId={user.avatarFileId}
+      fullName={user.fullName}
+      lifecycleStatus={user.lifecycleStatus}
+      size={size}
+      style={avatarStyle}
+    />
+  );
 }
 
 function labelFor(user: UserSelectorOption) {
@@ -142,9 +150,7 @@ export function UserSelectorMenu({
               ...(!selectedSingleId ? selectedItemStyle : null),
             }}
           >
-            <span style={avatarPlaceholderStyle}>
-              <User size={12} />
-            </span>
+            <LetterFaceBadge letter="U" size={22} />
             <div style={itemTextWrapStyle}>
               <span style={{ fontSize: 13, color: '#111827' }}>Unassigned</span>
             </div>
@@ -257,6 +263,8 @@ export default function UserSelector({
           <div style={singleValueWrapStyle}>
             {selectedSingleUser ? (
               <UserSelectorRowAvatar user={selectedSingleUser} size={22} />
+            ) : allowClear ? (
+              <LetterFaceBadge letter="U" size={22} />
             ) : (
               <span style={avatarPlaceholderStyle}>
                 <User size={12} />

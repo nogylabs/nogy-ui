@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Play, Plus, UserRound, X } from 'lucide-react';
+import { Play, Plus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   buildSprintAssigneeFilterOptions,
@@ -19,8 +19,8 @@ import {
 import LoadMoreButton from '../../../../shared/components/LoadMoreButton';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal';
-import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import LetterFaceBadge from '../../../../shared/avatar/LetterFaceBadge';
+import UserFaceAvatar from '../../../../shared/avatar/UserFaceAvatar';
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
 import type { ScrumSprint, ScrumTask, ScrumTeamMember } from '../lib/scrum-types';
 import { formatSprintDateRange } from '../lib/sprint-date-format';
@@ -681,16 +681,7 @@ function AssigneeFilterAvatar({
   onClick: () => void;
 }) {
   const isUnassigned = isUnassignedFilterId(member.id);
-  const blob = useUserAvatarObjectUrl(isUnassigned ? undefined : member.id, member.avatarFileId ?? undefined);
-  const src = isUnassigned
-    ? null
-    : resolveUserAvatarSrc({ userId: member.id, avatarFileId: member.avatarFileId ?? undefined }, blob);
   const displayName = isUnassigned ? 'Unassigned' : member.fullName?.trim() || member.email;
-  const initials = displayName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
 
   return (
     <button
@@ -715,11 +706,15 @@ function AssigneeFilterAvatar({
       }}
     >
       {isUnassigned ? (
-        <UserRound size={18} color="#667085" aria-hidden />
-      ) : src ? (
-        <img src={src} alt="" width={32} height={32} style={{ display: 'block', objectFit: 'cover' }} />
+        <LetterFaceBadge letter="U" size={28} />
       ) : (
-        <span style={{ fontSize: 11, fontWeight: 600, color: '#475467', lineHeight: '28px' }}>{initials}</span>
+        <UserFaceAvatar
+          userId={member.id}
+          avatarFileId={member.avatarFileId}
+          fullName={member.fullName}
+          lifecycleStatus={member.lifecycleStatus}
+          size={32}
+        />
       )}
     </button>
   );

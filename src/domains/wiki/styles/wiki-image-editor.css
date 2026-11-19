@@ -430,27 +430,73 @@
   color: #667085;
 }
 
-/* NG-607 — Mermaid insert modal */
+/* NG-607 / NG-772-P7 — Mermaid insert / view / edit modal */
 .wiki-modal-mermaid {
   max-width: min(920px, 96vw);
+  width: min(920px, 96vw);
+  display: flex;
+  flex-direction: column;
+  max-height: min(90vh, 880px);
+  padding: 0;
+}
+
+.wiki-modal-mermaid.is-expanded {
+  width: 80vw;
+  max-width: 80vw;
+  height: 80vh;
+  max-height: 80vh;
+}
+
+.wiki-mermaid-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 8px;
+}
+
+.wiki-mermaid-modal-header h3 {
+  margin: 0;
+}
+
+.wiki-mermaid-modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .wiki-mermaid-modal-body {
   display: grid;
   gap: 16px;
   padding: 0 20px 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 @media (min-width: 720px) {
   .wiki-mermaid-modal-body {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
   }
+
+  .wiki-modal-mermaid.is-expanded .wiki-mermaid-modal-body {
+    grid-template-columns: minmax(0, 33%) minmax(0, 66%);
+  }
+}
+
+.wiki-mermaid-modal-code,
+.wiki-mermaid-modal-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .wiki-mermaid-source-input {
   width: 100%;
   min-height: 200px;
+  flex: 1;
   padding: 10px 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13px;
@@ -461,10 +507,38 @@
   box-sizing: border-box;
 }
 
+.wiki-mermaid-source-input[readonly] {
+  background: #f9fafb;
+  color: #344054;
+  cursor: default;
+}
+
+.wiki-modal-mermaid.is-expanded .wiki-mermaid-source-input {
+  min-height: 280px;
+  resize: none;
+}
+
 .wiki-mermaid-modal-preview-pane {
   min-height: 200px;
+  flex: 1;
   padding: 8px;
   border: 1px solid #eaecf0;
   border-radius: 8px;
   background: #fff;
+  overflow: auto;
+}
+
+.wiki-modal-mermaid.is-expanded .wiki-mermaid-modal-preview-pane {
+  min-height: 280px;
+}
+
+.wiki-modal-mermaid .wiki-modal-actions {
+  padding: 12px 20px 20px;
+  border-top: 1px solid #eaecf0;
+  margin-top: 0;
+}
+
+.wiki-modal-mermaid .wiki-modal-actions .wiki-btn-sm {
+  height: 32px;
+  padding: 0 14px;
 }

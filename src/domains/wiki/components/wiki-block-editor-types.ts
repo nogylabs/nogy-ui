@@ -12,6 +12,8 @@ export type WikiEditorHandle = RichDocumentEditorHandle & {
 
 export type WikiBlockEditorHandle = WikiEditorHandle & {
   insertSeparatorBlock: () => void;
+  /** NG-772-P10 — dedicated fenced code block (works in nested columns; not Toast exec). */
+  insertCodeBlock: () => void;
   getMacroBlock: (blockId: string) => MacroBlock | null;
   updateMacroBlock: (blockId: string, patch: Partial<MacroBlock>) => void;
   getDiagramBlock: (blockId: string) => Extract<WikiBlock, { type: 'diagram' }> | null;
@@ -20,4 +22,8 @@ export type WikiBlockEditorHandle = WikiEditorHandle & {
     blockId: string,
     params: { imageUrl: string; alt: string; width?: number }
   ) => void;
+  /** NG-772-P1 — canonical Markdown for dirty checks (flush active Toast first). */
+  getCanonicalMarkdownForDirtyCheck: () => string;
+  /** NG-772-P7 — flush and leave edit mode on the active text block (layout column hand-off). */
+  deactivateTextBlock?: () => void;
 };

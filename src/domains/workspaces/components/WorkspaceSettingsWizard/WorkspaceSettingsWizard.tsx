@@ -158,9 +158,9 @@ const completionTextStyle: React.CSSProperties = {
 };
 
 const completionButtonStyle: React.CSSProperties = {
-  backgroundColor: '#000',
-  color: '#fff',
-  border: 'none',
+  backgroundColor: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
+  border: '1px solid var(--ng-primary, #111827)',
   borderRadius: 6,
   padding: '10px 20px',
   fontSize: 14,

@@ -8,7 +8,7 @@ import { ChevronLeft, X } from 'lucide-react';
 import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
 import ArchivedActivityAccessDenied from '../components/ArchivedActivityAccessDenied';
-import ActivityDetailHeaderActions from '../components/ActivityDetailHeaderActions';
+import ActivityDetailHeaderOverflowMenu from '../components/ActivityDetailHeaderOverflowMenu';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatusModal';
@@ -524,7 +524,7 @@ export default function Browse() {
                 </button>
               )}
               {activityId && activity.workspaceId ? (
-                <ActivityDetailHeaderActions
+                <ActivityDetailHeaderOverflowMenu
                   activityId={activityId}
                   workspaceId={activity.workspaceId}
                   summary={activity.summary}
@@ -536,6 +536,7 @@ export default function Browse() {
                       navigate(`/workspaces/${activity.workspaceId}/activities/${result.key}`);
                     }
                   }}
+                  onAfterMove={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
                 />
               ) : null}
               <button onClick={leaveDetail} style={iconButtonStyle} title="Close">

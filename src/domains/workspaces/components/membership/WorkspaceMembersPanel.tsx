@@ -5,27 +5,28 @@ import ActionButton from '../../../../shared/components/ActionButton';
 import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal';
 import TransferOwnershipModal from './TransferOwnershipModal';
-import { resolveUserAvatarSrc } from '../../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../../shared/avatar/useUserAvatarObjectUrl';
+import UserFaceAvatar from '../../../../shared/avatar/UserFaceAvatar';
 import { showNotice } from '../../../../shared/components/notice';
 
 type WorkspaceMembershipRole = 'GUEST' | 'MEMBER' | 'MANAGER';
 
 type MemberRow = {
   userId: string;
-  email: string;
+  email: string | null;
   fullName: string | null;
   role: WorkspaceMembershipRole;
   createdAt: string;
   avatarFileId?: string | null;
+  lifecycleStatus?: string | null;
 };
 
 type MembersResponse = {
   owner: {
     userId: string;
-    email: string;
+    email: string | null;
     fullName: string | null;
     avatarFileId?: string | null;
+    lifecycleStatus?: string | null;
   };
   managers: MemberRow[];
   members: MemberRow[];
@@ -45,16 +46,26 @@ function authHeaders(): HeadersInit {
   return h;
 }
 
-function MemberAvatar({ userId, avatarFileId, size }: { userId: string; avatarFileId?: string | null; size: number }) {
-  const blob = useUserAvatarObjectUrl(userId, avatarFileId ?? undefined);
-  const src = resolveUserAvatarSrc({ userId, avatarFileId: avatarFileId ?? undefined }, blob);
+function MemberAvatar({
+  userId,
+  avatarFileId,
+  fullName,
+  lifecycleStatus,
+  size,
+}: {
+  userId: string;
+  avatarFileId?: string | null;
+  fullName?: string | null;
+  lifecycleStatus?: string | null;
+  size: number;
+}) {
   return (
-    <img
-      src={src}
-      alt=""
-      width={size}
-      height={size}
-      style={{ borderRadius: '50%', flexShrink: 0, display: 'block' }}
+    <UserFaceAvatar
+      userId={userId}
+      avatarFileId={avatarFileId}
+      fullName={fullName}
+      lifecycleStatus={lifecycleStatus}
+      size={size}
     />
   );
 }
@@ -312,10 +323,16 @@ export default function WorkspaceMembersPanel({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-        <MemberAvatar userId={m.userId} avatarFileId={m.avatarFileId} size={36} />
+        <MemberAvatar
+          userId={m.userId}
+          avatarFileId={m.avatarFileId}
+          fullName={m.fullName}
+          lifecycleStatus={m.lifecycleStatus}
+          size={36}
+        />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{m.fullName || m.email}</div>
-          <div style={{ fontSize: 12, color: '#667085' }}>{m.email}</div>
+          <div style={{ fontWeight: 600 }}>{m.fullName || m.email || '—'}</div>
+          {m.email ? <div style={{ fontSize: 12, color: '#667085' }}>{m.email}</div> : null}
         </div>
       </div>
       {canManage && !archived ? (
@@ -533,7 +550,13 @@ export default function WorkspaceMembersPanel({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
-            <MemberAvatar userId={data.owner.userId} avatarFileId={data.owner.avatarFileId} size={40} />
+            <MemberAvatar
+              userId={data.owner.userId}
+              avatarFileId={data.owner.avatarFileId}
+              fullName={data.owner.fullName}
+              lifecycleStatus={data.owner.lifecycleStatus}
+              size={40}
+            />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600 }}>{data.owner.fullName || data.owner.email}</div>
               <div style={{ fontSize: 13, color: '#667085' }}>{data.owner.email}</div>

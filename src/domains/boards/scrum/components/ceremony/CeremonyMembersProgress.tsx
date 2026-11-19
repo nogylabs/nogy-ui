@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
-import { resolveUserAvatarSrc } from '../../../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../../../shared/avatar/useUserAvatarObjectUrl';
+import UserFaceAvatar from '../../../../../shared/avatar/UserFaceAvatar';
 import type { ScrumTask, ScrumTeamMember } from '../../lib/scrum-types';
 
 type Props = {
@@ -54,22 +53,17 @@ function MemberChip({
   count: number;
   total: number;
 }) {
-  const blob = useUserAvatarObjectUrl(member.userId, member.avatarFileId ?? undefined);
-  const src = member.userId
-    ? resolveUserAvatarSrc({ userId: member.userId, avatarFileId: member.avatarFileId ?? undefined }, blob)
-    : undefined;
-  const initials = member.name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
-
   return (
     <div style={chipStyle} title={`${member.name}: ${count}/${total}`}>
-      {src ? (
-        <img src={src} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} />
+      {member.userId ? (
+        <UserFaceAvatar
+          userId={member.userId}
+          avatarFileId={member.avatarFileId}
+          fullName={member.name}
+          size={28}
+        />
       ) : (
-        <span style={avatarFallback}>{initials}</span>
+        <span style={avatarFallback}>{member.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}</span>
       )}
       <div style={{ minWidth: 0 }}>
         <p style={{ margin: 0, fontSize: 12, fontWeight: 500, color: '#344054' }}>{member.name.split(' ')[0]}</p>
@@ -84,9 +78,10 @@ const chipStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '6px 10px',
-  border: '1px solid #EAECF0',
   borderRadius: 8,
-  background: 'var(--ng-surface-panel, #fff)',
+  background: '#F9FAFB',
+  border: '1px solid #EAECF0',
+  minWidth: 0,
 };
 
 const avatarFallback: CSSProperties = {
@@ -94,10 +89,11 @@ const avatarFallback: CSSProperties = {
   height: 28,
   borderRadius: '50%',
   background: '#E4E7EC',
-  display: 'flex',
+  color: '#475467',
+  display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: 10,
+  fontSize: 11,
   fontWeight: 600,
-  color: '#475467',
+  flexShrink: 0,
 };

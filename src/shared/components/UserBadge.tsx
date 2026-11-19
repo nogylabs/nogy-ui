@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
-import { resolveUserAvatarSrc } from '../avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../avatar/useUserAvatarObjectUrl';
+import UserFaceAvatar from '../avatar/UserFaceAvatar';
 
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
 const avatar = (size: number, fontSize: number): CSSProperties => ({
@@ -23,6 +22,7 @@ type UserBadgeProps = {
   /** When set with optional `avatarFileId`, uses central resolver (upload → identicon). */
   userId?: string;
   avatarFileId?: string | null;
+  lifecycleStatus?: string | null;
   /** Avatar diameter; Activities list Reporter column uses 24. */
   size?: number;
   textSize?: number;
@@ -35,29 +35,23 @@ export default function UserBadge({
   fullName,
   userId,
   avatarFileId,
+  lifecycleStatus,
   size = 24,
   textSize = 12,
   textColor = '#344054',
 }: UserBadgeProps) {
   const display = (fullName && String(fullName).trim()) || email || '—';
   const initial = display.charAt(0).toUpperCase();
-  const peerBlob = useUserAvatarObjectUrl(userId, avatarFileId ?? undefined);
 
   if (userId) {
-    const src = resolveUserAvatarSrc({ userId, avatarFileId: avatarFileId ?? undefined }, peerBlob);
     return (
       <div style={row}>
-        <img
-          src={src}
-          alt=""
-          width={size}
-          height={size}
-          style={{
-            borderRadius: '50%',
-            objectFit: 'cover',
-            flexShrink: 0,
-            display: 'block',
-          }}
+        <UserFaceAvatar
+          userId={userId}
+          avatarFileId={avatarFileId}
+          fullName={fullName}
+          lifecycleStatus={lifecycleStatus}
+          size={size}
         />
         <span
           style={{

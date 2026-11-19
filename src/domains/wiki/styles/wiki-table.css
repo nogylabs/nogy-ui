@@ -1,0 +1,417 @@
+/* NG-772-P8 — tables (sample EditableTable: rounded frame, muted header, row dividers) */
+
+/* View */
+.wiki-table-view {
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+}
+
+.wiki-table-view .wiki-content table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.wiki-table-view .wiki-content th,
+.wiki-table-view .wiki-content td {
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid #eaecf0;
+  background: transparent !important;
+  vertical-align: top;
+}
+
+.wiki-table-view .wiki-content thead th {
+  border-top: 0;
+  background: #f8f9fb !important;
+  color: #101828 !important;
+  font-weight: 600;
+  text-align: inherit;
+}
+
+.wiki-table-view .wiki-content tr:nth-child(even) td {
+  background: transparent;
+}
+
+.wiki-table-view.no-header-row .wiki-content thead th {
+  background: transparent !important;
+  font-weight: 400;
+}
+
+.wiki-table-view.has-header-column .wiki-content tbody td:first-child,
+.wiki-table-view.has-header-column .wiki-content thead th:first-child {
+  background: #f8f9fb !important;
+  color: #101828;
+  font-weight: 600;
+}
+
+/* Edit */
+.wiki-table-block {
+  position: relative;
+  margin: 8px 0;
+  padding-right: 40px;
+}
+
+.wiki-table-block-controls {
+  position: absolute;
+  top: 24px;
+  right: 0;
+  z-index: 3;
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #e4e7ec;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.wiki-table-block:hover .wiki-table-block-controls,
+.wiki-table-block:focus-within .wiki-table-block-controls {
+  opacity: 1;
+}
+
+.wiki-table-scroll {
+  overflow-x: auto;
+  padding: 0 10px 10px 0;
+}
+
+.wiki-table-editor {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  color: #344054;
+}
+
+.wiki-table-corner,
+.wiki-table-col-handle,
+.wiki-table-row-handle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.wiki-table-col-handles th {
+  position: relative;
+  height: 22px;
+}
+
+.wiki-table-corner {
+  width: 22px;
+}
+
+.wiki-table-col-tools {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.wiki-table-block:hover .wiki-table-col-tools,
+.wiki-table-col-handle.is-selected .wiki-table-col-tools {
+  opacity: 1;
+}
+
+.wiki-table-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #98a2b3;
+  cursor: pointer;
+}
+
+.wiki-table-grip:hover:not(:disabled),
+.is-selected > .wiki-table-grip,
+.is-selected .wiki-table-col-grip {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.wiki-table-grip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.wiki-table-col-grip {
+  width: 28px;
+  height: 16px;
+}
+
+.wiki-table-col-delete {
+  width: 18px;
+  height: 16px;
+}
+
+.wiki-table-col-delete:hover:not(:disabled) {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.wiki-table-row-handle {
+  position: relative;
+  width: 22px;
+  vertical-align: middle;
+}
+
+.wiki-table-row-grip {
+  width: 16px;
+  height: 28px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.wiki-table-editor tr:hover .wiki-table-row-grip,
+.wiki-table-row-handle.is-selected .wiki-table-row-grip {
+  opacity: 1;
+}
+
+/* Cells */
+.wiki-table-cell {
+  min-width: 96px;
+  padding: 0;
+  border-right: 1px solid #f2f4f7;
+  border-bottom: 1px solid #eaecf0;
+  background: #fff;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.wiki-table-cell.is-first-row {
+  border-top: 1px solid #eaecf0;
+}
+
+.wiki-table-cell.is-first-col {
+  border-left: 1px solid #eaecf0;
+}
+
+.wiki-table-cell.is-last-col {
+  border-right: 1px solid #eaecf0;
+}
+
+.wiki-table-cell.is-first-row.is-first-col {
+  border-top-left-radius: 8px;
+}
+
+.wiki-table-cell.is-first-row.is-last-col {
+  border-top-right-radius: 8px;
+}
+
+.wiki-table-cell.is-last-row.is-first-col {
+  border-bottom-left-radius: 8px;
+}
+
+.wiki-table-cell.is-last-row.is-last-col {
+  border-bottom-right-radius: 8px;
+}
+
+.wiki-table-cell.is-header {
+  background: #f8f9fb;
+  color: #101828;
+  font-weight: 600;
+}
+
+.wiki-table-cell.is-selected {
+  background: color-mix(in srgb, var(--ng-primary, #2563eb) 7%, #fff);
+}
+
+.wiki-table-cell:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ng-primary, #2563eb);
+}
+
+.wiki-table-cell-input {
+  min-height: 20px;
+  padding: 10px 12px;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+  cursor: text;
+}
+
+.wiki-table-cell-input:empty::before {
+  content: attr(data-placeholder);
+  color: #98a2b3;
+  font-weight: 400;
+}
+
+.wiki-table-cell-input code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f2f4f7;
+  font-size: 12px;
+}
+
+.wiki-table-cell-input a {
+  color: var(--ng-primary, #2563eb);
+}
+
+/* Insert lines between columns / rows */
+.wiki-table-insert {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #fff;
+  color: #667085;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.wiki-table-block:hover .wiki-table-insert {
+  opacity: 0.55;
+}
+
+.wiki-table-block .wiki-table-insert:hover,
+.wiki-table-block .wiki-table-insert:focus-visible {
+  opacity: 1;
+  border-color: var(--ng-primary, #2563eb);
+  background: var(--ng-primary, #2563eb);
+  color: var(--ng-primary-fg, #fff);
+}
+
+.wiki-table-insert::after {
+  content: '';
+  position: absolute;
+  background: var(--ng-primary, #2563eb);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wiki-table-insert:hover::after,
+.wiki-table-insert:focus-visible::after {
+  opacity: 1;
+}
+
+.wiki-table-insert-col {
+  top: 3px;
+  left: -8px;
+}
+
+.wiki-table-insert-col.is-end {
+  left: auto;
+  right: -8px;
+}
+
+.wiki-table-insert-col::after {
+  top: 18px;
+  left: 6px;
+  width: 2px;
+  height: var(--wiki-table-body-h, 0);
+}
+
+.wiki-table-insert-row {
+  top: -8px;
+  left: 3px;
+}
+
+.wiki-table-insert-row.is-end {
+  top: auto;
+  bottom: -8px;
+}
+
+.wiki-table-insert-row::after {
+  top: 6px;
+  left: 18px;
+  width: var(--wiki-table-body-w, 0);
+  height: 2px;
+}
+
+/* Grip menus */
+.wiki-table-menu {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 24px rgba(16, 24, 40, 0.14);
+}
+
+.wiki-table-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #344054;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-table-menu-item:hover:not(:disabled) {
+  background: #f9fafb;
+  color: #101828;
+}
+
+.wiki-table-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.wiki-table-menu-item.is-danger {
+  color: #b42318;
+}
+
+.wiki-table-menu-item.is-danger:hover:not(:disabled) {
+  background: #fef3f2;
+}
+
+.wiki-table-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: #f2f4f7;
+}
+
+.wiki-table-menu-align {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.wiki-table-menu-align-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border: 1px solid #eaecf0;
+  border-radius: 6px;
+  background: #fff;
+  color: #475467;
+  cursor: pointer;
+}
+
+.wiki-table-menu-align-btn:hover {
+  background: #f9fafb;
+}
+
+.wiki-table-menu-align-btn.is-active {
+  border-color: var(--ng-primary, #2563eb);
+  color: var(--ng-primary, #2563eb);
+}

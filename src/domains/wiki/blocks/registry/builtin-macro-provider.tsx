@@ -1,7 +1,7 @@
-import { Bell, FileText, FolderTree, List, MessageSquareWarning } from 'lucide-react';
+import { Bell, Columns2, FileText, FolderTree, List, MessageSquareWarning } from 'lucide-react';
 import AttachmentsListMacro from '../../macros/AttachmentsListMacro';
 import CalloutMacro from '../../macros/CalloutMacro';
-import ChildPagesMacro from '../../macros/ChildPagesMacro';
+import ChildPagesMacro, { parseChildPagesDepth } from '../../macros/ChildPagesMacro';
 import TocMacro from '../../macros/TocMacro';
 import ActivityListMacro from '../../macros/ActivityListMacro';
 import InlineActivityReferenceCardResolved from '../../../../shared/rich-document/mentions/InlineActivityReferenceCardResolved';
@@ -14,10 +14,18 @@ import type { ActivityMentionPayload } from '../../../../shared/rich-document/me
 import type { MacroBlock, WikiMacroToken } from '../types';
 import {
   MacroCategory,
+  type MacroConfigProps,
   type MacroDefinition,
   type MacroProvider,
   type MacroRenderProps,
 } from './macro-definition';
+import {
+  LAYOUT_PRESETS,
+  isLayoutPreset,
+  parseLayoutMacroBody,
+  parseLayoutRatio,
+  serializeLayoutMacroBody,
+} from '../layout/wiki-layout-contract';
 
 function makeMacroBlock(
   token: WikiMacroToken,
@@ -167,6 +175,7 @@ const childPagesDefinition: MacroDefinition = {
     return (
       <ChildPagesMacro
         children={context.childNodes}
+        depth={parseChildPagesDepth(block.attributes.depth)}
         initialView={(block.attributes.view as 'cards' | 'list' | 'gallery') || 'cards'}
         isEditing={isEditing}
         onConfigure={onConfigure}
@@ -259,6 +268,88 @@ const activityMentionDefinition: MacroDefinition = {
   includeInSlashMenu: false,
 };
 
+function LayoutConfigure({ block, onChange }: MacroConfigProps) {
+  const preset = isLayoutPreset(block.attributes.preset) ? block.attributes.preset : '50/50';
+  return (
+    <label className="wiki-layout-preset-label">
+      Column preset
+      <select
+        className="wiki-layout-preset-select"
+        value={preset}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (!isLayoutPreset(next)) return;
+          onChange({ attributes: { ...block.attributes, version: '1', preset: next } });
+        }}
+      >
+        {LAYOUT_PRESETS.map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+const layoutDefinition: MacroDefinition = {
+  type: 'layout',
+  version: 1,
+  parse: (token) => {
+    const parsed = parseLayoutMacroBody(token.attributes, token.body ?? '');
+    if (!parsed.ok) {
+      return {
+        ...makeMacroBlock(token, 1),
+        attributes: { ...token.attributes, __unsupported: '1' },
+      };
+    }
+    const ratio = parseLayoutRatio(parsed.preset, token.attributes.ratio);
+    return makeMacroBlock(
+      {
+        ...token,
+        attributes: {
+          version: '1',
+          preset: parsed.preset,
+          ...(ratio != null ? { ratio: String(ratio) } : {}),
+        },
+        body: `\n${serializeLayoutMacroBody(parsed.payload)}\n`,
+      },
+      1
+    );
+  },
+  serialize: (block) => {
+    // Preserve unknown/invalid layouts byte-stably via original raw when present.
+    if (block.attributes.__unsupported === '1' && block.raw) {
+      return block.raw;
+    }
+    const preset = isLayoutPreset(block.attributes.preset) ? block.attributes.preset : '50/50';
+    const ratio = parseLayoutRatio(preset, block.attributes.ratio);
+    return serializeBodyMacro(
+      'layout',
+      {
+        version: block.attributes.version || '1',
+        preset,
+        ...(ratio != null ? { ratio: String(ratio) } : {}),
+      },
+      block.body ?? ''
+    );
+  },
+  render() {
+    // Actual UI is rendered by WikiMacroBlock (avoids CSS imports in Node unit tests).
+    return <div className="wiki-layout-host" data-wiki-layout-host />;
+  },
+  configure: (props) => <LayoutConfigure {...props} />,
+  supportsBody: () => true,
+  icon: () => <Columns2 size={16} />,
+  displayName: () => 'Columns',
+  category: () => MacroCategory.CONTENT,
+  description: () => 'Arrange content in one, two, or three columns.',
+  defaultAttributes: () => ({ version: '1', preset: '50/50' }),
+  slashMetadata: () => ({ keywords: ['layout', 'columns', 'grid'], order: 55 }),
+  // Columns are configured per section (row Columns icon), not inserted as a component.
+  includeInSlashMenu: false,
+};
+
 export const builtinMacroProvider: MacroProvider = {
   id: 'builtin',
   getMacros: () => [
@@ -268,5 +359,6 @@ export const builtinMacroProvider: MacroProvider = {
     attachmentsListDefinition,
     activityListDefinition,
     activityMentionDefinition,
+    layoutDefinition,
   ],
 };

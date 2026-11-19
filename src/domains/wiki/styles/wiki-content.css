@@ -1,7 +1,10 @@
 /**
  * Shared wiki body typography — view (.wiki-content) and edit (Toast ProseMirror).
  * NG-514: single visual source of truth (NoGiraSample-v2 WIKI_CSS).
+ * NG-772-P10: fenced code panes via wiki-code-block.css.
  */
+@import './wiki-code-block.css';
+
 .wiki-content,
 .wiki-editor-root.wiki-editor-embedded .ProseMirror {
   font-size: 15px;
@@ -140,25 +143,7 @@
   margin: 1.5rem 0;
 }
 
-.wiki-content pre,
-.wiki-editor-root.wiki-editor-embedded .ProseMirror pre {
-  background: rgba(236, 236, 240, 0.7);
-  border: 1px solid #eaecf0;
-  border-radius: 0.5rem;
-  padding: 1rem 1.25rem;
-  margin: 0.75rem 0;
-  overflow-x: auto;
-}
-
-.wiki-content pre code,
-.wiki-editor-root.wiki-editor-embedded .ProseMirror pre code {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 0.8rem;
-  line-height: 1.65;
-  color: #101828;
-}
+/* Fenced code panes: shared dark theme in wiki-code-block.css (NG-772-P10). */
 
 .wiki-content table,
 .wiki-editor-root.wiki-editor-embedded .ProseMirror table {

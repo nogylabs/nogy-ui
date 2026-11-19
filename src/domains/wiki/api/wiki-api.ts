@@ -288,3 +288,223 @@ export async function exportWikiPagePdf(pageId: string): Promise<Blob> {
   }
   return res.blob();
 }
+
+/* ─── NG-774 draft / lease ─────────────────────────────────────────────── */
+
+export type WikiDraftTimingDto = {
+  localIdleMs: number;
+  serverIdleMs: number;
+  maxUnsavedMs: number;
+  heartbeatMs: number;
+  leaseTtlMs: number;
+  inactiveReleaseMs: number;
+};
+
+export type WikiDraftDto = {
+  pageId: string;
+  contentMarkdown: string;
+  draftVersion: number;
+  basePublishedVersion: number;
+  contentHash: string;
+  status: string;
+  lastEditedByUserId: string;
+  updatedAt: string;
+  publishedVersion: number;
+  hasUnpublishedDraft: boolean;
+};
+
+export type WikiEditLeaseDto = {
+  pageId: string;
+  holderUserId: string | null;
+  holderName: string | null;
+  sessionId: string | null;
+  fencingToken: number | null;
+  expiresAt: string | null;
+  isHolder: boolean;
+  pendingHandoff: {
+    id: string;
+    requesterUserId: string;
+    requesterName: string | null;
+    expiresAt: string;
+  } | null;
+};
+
+export class WikiDraftApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'WikiDraftApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function readWikiDraftError(res: Response): Promise<WikiDraftApiError> {
+  const data = await res.json().catch(() => ({}));
+  return new WikiDraftApiError(data.error || res.statusText, res.status, data.code);
+}
+
+export async function fetchWikiDraftClientConfig(): Promise<{
+  enabled: boolean;
+  timings: WikiDraftTimingDto;
+}> {
+  const res = await fetch(`${base()}/api/wiki/client-config`, {
+    headers: headers(),
+    credentials: 'include',
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  return res.json();
+}
+
+export async function fetchWikiPageDraft(
+  pageId: string,
+  opts?: { ensure?: boolean }
+): Promise<WikiDraftDto | null> {
+  const q = opts?.ensure ? '?ensure=1' : '';
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/draft${q}`, {
+    headers: headers(),
+    credentials: 'include',
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.draft as WikiDraftDto;
+}
+
+export async function putWikiPageDraft(
+  pageId: string,
+  body: {
+    contentMarkdown: string;
+    expectedDraftVersion: number;
+    sessionId: string;
+    fencingToken: number;
+    idempotencyKey?: string;
+  }
+): Promise<WikiDraftDto | null> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/draft`, {
+    method: 'PUT',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (res.status === 204) return null;
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.draft as WikiDraftDto;
+}
+
+export async function publishWikiPageDraft(
+  pageId: string,
+  body: {
+    expectedPublishedVersion: number;
+    expectedDraftVersion: number;
+    sessionId: string;
+    fencingToken: number;
+    idempotencyKey?: string;
+  }
+): Promise<{ versionNumber: number; contentMarkdown: string }> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/publish`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.published;
+}
+
+export async function discardWikiPageDraft(
+  pageId: string,
+  body: { sessionId: string; fencingToken: number }
+): Promise<void> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/draft/discard`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+}
+
+export async function fetchWikiEditLease(pageId: string): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease`, {
+    headers: headers(),
+    credentials: 'include',
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}
+
+export async function acquireWikiEditLease(
+  pageId: string,
+  body?: { sessionId?: string }
+): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease/acquire`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body ?? {}),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}
+
+export async function renewWikiEditLease(
+  pageId: string,
+  body: { sessionId: string; fencingToken: number }
+): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease/renew`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}
+
+export async function releaseWikiEditLease(
+  pageId: string,
+  body: { sessionId: string; fencingToken: number }
+): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease/release`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}
+
+export async function requestWikiEditHandoff(pageId: string): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease/request`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}
+
+export async function resolveWikiEditHandoff(
+  pageId: string,
+  body: { sessionId: string; fencingToken: number; accept: boolean; requestId?: string }
+): Promise<WikiEditLeaseDto> {
+  const res = await fetch(`${base()}/api/wiki/pages/${pageId}/edit-lease/handoff`, {
+    method: 'POST',
+    headers: headers(),
+    credentials: 'include',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readWikiDraftError(res);
+  const data = await res.json();
+  return data.lease as WikiEditLeaseDto;
+}

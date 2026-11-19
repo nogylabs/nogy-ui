@@ -1,10 +1,10 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { X, ExternalLink } from 'lucide-react';
+import { X } from 'lucide-react';
 import { NgLoading } from '../../../shared/loading';
 import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
 import ArchivedActivityAccessDenied from './ArchivedActivityAccessDenied';
-import ActivityDetailHeaderActions from './ActivityDetailHeaderActions';
+import ActivityDetailHeaderOverflowMenu from './ActivityDetailHeaderOverflowMenu';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
 import { useActivityTypeChange } from '../hooks/useActivityTypeChange';
 import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
@@ -563,12 +563,7 @@ export default function ActivityDetailModal({
       movingStatus={movingStatus}
       headerActions={(
         <div style={headerActionsStyle}>
-          {onExpand && (
-            <button onClick={handleExpand} style={iconButtonStyle} title="Expand to full view">
-              <ExternalLink size={20} />
-            </button>
-          )}
-          <ActivityDetailHeaderActions
+          <ActivityDetailHeaderOverflowMenu
             activityId={activity.id}
             workspaceId={
               activity.workspaceId ||
@@ -578,7 +573,9 @@ export default function ActivityDetailModal({
             summary={activity.summary}
             description={activity.description}
             isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
+            onExpand={onExpand ? handleExpand : undefined}
             onAfterArchive={onClose}
+            onAfterMove={onClose}
           />
           <button onClick={onClose} style={iconButtonStyle} title="Close">
             <X size={20} />

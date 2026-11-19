@@ -8,9 +8,21 @@ import {
   type WikiNavBranchItem,
   type WikiTreeNode,
 } from '../api/wiki-api';
+import {
+  getWikiTreeSnapshot,
+  putWikiTreeSnapshot,
+  purgeWikiTreeCacheForUser,
+  subscribeWikiTreeCache,
+  wikiTreeCacheKey,
+} from '../nav/wiki-tree-cache';
+import type { WikiTreeBranchRecord } from '../nav/wiki-tree-cache-types';
+import { createWikiTreePrefetch } from '../nav/wiki-tree-prefetch';
+import { planColdLoad, planParentsToRefresh } from '../nav/wiki-tree-progressive-load';
+import { applyRemoteBranch } from '../nav/wiki-tree-reconcile';
 
 const ROOT_KEY = 'root';
 const DEFAULT_LIMIT = 50;
+const RECONCILE_FOCUS_THROTTLE_MS = 15_000;
 
 export function wikiNavQueryKey(
   userId: string | null | undefined,
@@ -99,32 +111,99 @@ function buildTreeFromBranches(
   return buildLevel(ROOT_KEY);
 }
 
+function collectSurvivingIds(nodes: WikiTreeNode[], into: Set<string>) {
+  for (const node of nodes) {
+    into.add(node.id);
+    if (node.children?.length) collectSurvivingIds(node.children, into);
+  }
+}
+
 /**
- * Identity-scoped lazy wiki navigation (NG-734-P17).
- * Generation counters discard stale/out-of-order branch responses.
+ * Identity-scoped lazy wiki navigation (NG-734-P17) + intelligent warm/cold path (NG-773).
  */
 export function useWikiNavigation(workspaceId: string | undefined, selectedPageId?: string) {
   const queryClient = useQueryClient();
   const userId = getCurrentUser()?.id ?? getCurrentUser()?.userId ?? null;
   const [tree, setTree] = useState<WikiTreeNode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ancestorPathIds, setAncestorPathIds] = useState<string[]>([]);
 
   const branchesRef = useRef(new Map<string, BranchEntry>());
-  const loadedChildrenRef = useRef(new Map<string, { nodes: WikiTreeNode[]; nextCursor: string | null }>());
+  const loadedChildrenRef = useRef(
+    new Map<string, { nodes: WikiTreeNode[]; nextCursor: string | null }>()
+  );
   const generationRef = useRef(0);
   const workspaceGenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  /** NG-769: dedupe restored-expansion child loads. */
   const childrenInFlightRef = useRef(new Map<string, Promise<void>>());
   const childrenActiveRef = useRef(0);
   const childrenQueueRef = useRef<Array<() => void>>([]);
   const CHILDREN_CONCURRENCY = 4;
+  const hydratedRef = useRef(false);
+  const lastFocusReconcileRef = useRef(0);
+  const prefetchRef = useRef(createWikiTreePrefetch({ concurrency: 2 }));
+  const lastWorkspaceRef = useRef<string | undefined>(undefined);
+
+  const cacheKey = workspaceId && userId
+    ? wikiTreeCacheKey({
+        origin: typeof window !== 'undefined' ? window.location.origin : 'local',
+        userId,
+        workspaceId,
+        wikiSpaceId: workspaceId,
+      })
+    : null;
 
   const rebuildTree = useCallback(() => {
     setTree(buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current));
   }, []);
+
+  const persistSnapshot = useCallback(
+    async (selected?: string) => {
+      if (!cacheKey) return;
+      const branches: WikiTreeBranchRecord[] = [];
+      for (const [parentKey, entry] of branchesRef.current) {
+        branches.push({
+          parentKey,
+          items: entry.items,
+          nextCursor: entry.nextCursor,
+          fetchedAt: new Date().toISOString(),
+        });
+      }
+      await putWikiTreeSnapshot(cacheKey, {
+        meta: {
+          updatedAt: new Date().toISOString(),
+          lastSelectedPageId: selected ?? selectedPageId ?? null,
+          schemaVersion: 1,
+        },
+        branches,
+      });
+    },
+    [cacheKey, selectedPageId]
+  );
+
+  const hydrateFromSnapshot = useCallback(
+    (snapshotBranches: WikiTreeBranchRecord[]) => {
+      branchesRef.current = new Map();
+      loadedChildrenRef.current = new Map();
+      for (const branch of snapshotBranches) {
+        branchesRef.current.set(branch.parentKey, {
+          items: branch.items,
+          nextCursor: branch.nextCursor,
+          generation: generationRef.current,
+        });
+        loadedChildrenRef.current.set(branch.parentKey, {
+          nodes: branch.items.map((item) => branchItemToTreeNode(item)),
+          nextCursor: branch.nextCursor,
+        });
+      }
+      rebuildTree();
+      hydratedRef.current = branchesRef.current.has(ROOT_KEY);
+      return hydratedRef.current;
+    },
+    [rebuildTree]
+  );
 
   const bumpGeneration = useCallback(() => {
     generationRef.current += 1;
@@ -139,21 +218,20 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       generation: number,
       mode: 'replace' | 'append'
     ) => {
-      // Discard stale/out-of-order replaces so older GETs cannot overwrite newer nav state.
-      if (mode === 'replace' && generation < generationRef.current) {
-        return false;
-      }
+      if (mode === 'replace' && generation < generationRef.current) return false;
       if (generation < workspaceGenRef.current) return false;
 
       const existing = branchesRef.current.get(parentKey);
-      if (existing && generation < existing.generation && mode === 'replace') {
-        return false;
-      }
+      if (existing && generation < existing.generation && mode === 'replace') return false;
 
-      const mergedItems =
+      let mergedItems =
         mode === 'append' && existing
           ? [...existing.items, ...items.filter((i) => !existing.items.some((e) => e.id === i.id))]
           : items;
+
+      if (mode === 'replace' && existing?.items.length) {
+        mergedItems = applyRemoteBranch(existing.items, items).items;
+      }
 
       branchesRef.current.set(parentKey, {
         items: mergedItems,
@@ -165,12 +243,12 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
         const prev = loadedChildrenRef.current.get(parentKey)?.nodes.find((n) => n.id === item.id);
         return mergeNodesPreservingChildren(prev, branchItemToTreeNode(item));
       });
-      // Preserve deeper loaded children maps under each node id
       loadedChildrenRef.current.set(parentKey, { nodes, nextCursor });
       rebuildTree();
+      void persistSnapshot();
       return true;
     },
-    [rebuildTree]
+    [rebuildTree, persistSnapshot]
   );
 
   const fetchBranch = useCallback(
@@ -205,108 +283,15 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
   const clearNavState = useCallback(() => {
     branchesRef.current = new Map();
     loadedChildrenRef.current = new Map();
+    hydratedRef.current = false;
     setTree([]);
     setAncestorPathIds([]);
   }, []);
 
-  const invalidateAndReload = useCallback(async () => {
-    if (!workspaceId) return;
-    bumpGeneration();
-    const gen = workspaceGenRef.current;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    clearNavState();
-    setLoading(true);
-    setError(null);
-    try {
-      await fetchBranch({ parentId: 'root', signal: ac.signal });
-      if (ac.signal.aborted || gen !== workspaceGenRef.current) return;
-
-      if (selectedPageId) {
-        const ancestors = await fetchWikiPageAncestors(selectedPageId, ac.signal);
-        if (ac.signal.aborted) return;
-        void queryClient.setQueryData(wikiAncestorsQueryKey(userId, selectedPageId), ancestors);
-        const pathIds = ancestors.map((a) => a.id);
-        setAncestorPathIds([...pathIds, selectedPageId]);
-
-        // Locate-window along the path so deep siblings (e.g. child 450/500) appear
-        // without loading all preceding siblings.
-        if (ancestors.length === 0) {
-          await fetchBranch({
-            parentId: 'root',
-            aroundPageId: selectedPageId,
-            signal: ac.signal,
-          });
-        } else {
-          await fetchBranch({
-            parentId: 'root',
-            aroundPageId: ancestors[0].id,
-            signal: ac.signal,
-          });
-          if (ac.signal.aborted) return;
-          for (let i = 0; i < ancestors.length; i++) {
-            const nextId = i + 1 < ancestors.length ? ancestors[i + 1].id : selectedPageId;
-            await fetchBranch({
-              parentId: ancestors[i].id,
-              aroundPageId: nextId,
-              signal: ac.signal,
-            });
-            if (ac.signal.aborted) return;
-          }
-        }
-      }
-    } catch (e: unknown) {
-      if ((e as Error)?.name === 'AbortError') return;
-      setError((e as Error)?.message || 'Failed to load wiki navigation');
-    } finally {
-      if (!ac.signal.aborted) setLoading(false);
-    }
-  }, [
-    workspaceId,
-    selectedPageId,
-    bumpGeneration,
-    clearNavState,
-    fetchBranch,
-    queryClient,
-    userId,
-  ]);
-
-  const lastWorkspaceRef = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (!workspaceId) return;
-
-    const workspaceChanged = lastWorkspaceRef.current !== workspaceId;
-    lastWorkspaceRef.current = workspaceId;
-
-    const pageAlreadyLoaded =
-      !!selectedPageId &&
-      !!findNodeInTree(buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current), selectedPageId);
-
-    if (!workspaceChanged && pageAlreadyLoaded) {
-      return;
-    }
-
-    if (workspaceChanged) {
-      workspaceGenRef.current += 1;
-      bumpGeneration();
-      clearNavState();
-    }
-
-    void invalidateAndReload();
-    return () => {
-      abortRef.current?.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, selectedPageId]);
-
   const ensureChildrenLoaded = useCallback(
-    async (pageId: string) => {
+    async (pageId: string, options?: { markLoading?: boolean }) => {
       if (!workspaceId) return;
-      if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) {
-        return;
-      }
+      if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) return;
       const existing = childrenInFlightRef.current.get(pageId);
       if (existing) {
         await existing;
@@ -326,8 +311,17 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
           tryStart();
         });
         try {
-          if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) {
-            return;
+          if (loadedChildrenRef.current.has(pageId) || branchesRef.current.has(pageId)) return;
+          if (options?.markLoading) {
+            for (const [parentKey, entry] of loadedChildrenRef.current) {
+              const idx = entry.nodes.findIndex((n) => n.id === pageId);
+              if (idx < 0) continue;
+              const next = [...entry.nodes];
+              next[idx] = { ...next[idx], childrenState: 'loading' };
+              loadedChildrenRef.current.set(parentKey, { ...entry, nodes: next });
+              rebuildTree();
+              break;
+            }
           }
           await fetchBranch({ parentId: pageId });
         } finally {
@@ -343,20 +337,226 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       childrenInFlightRef.current.set(pageId, promise);
       await promise;
     },
-    [workspaceId, fetchBranch]
+    [workspaceId, fetchBranch, rebuildTree]
   );
+
+  useEffect(() => {
+    prefetchRef.current.setRunner(async (parentId) => {
+      if (document.hidden) return;
+      await ensureChildrenLoaded(parentId);
+    });
+    return () => prefetchRef.current.dispose();
+  }, [ensureChildrenLoaded]);
+
+  const runProgressiveColdLoad = useCallback(
+    async (ac: AbortController, expandedIds: string[] = []) => {
+      if (!workspaceId) return;
+      const ancestors = selectedPageId
+        ? await fetchWikiPageAncestors(selectedPageId, ac.signal).catch(() => [])
+        : [];
+      if (ac.signal.aborted) return;
+      void queryClient.setQueryData(wikiAncestorsQueryKey(userId, selectedPageId ?? ''), ancestors);
+      const pathIds = ancestors.map((a) => a.id);
+      setAncestorPathIds(selectedPageId ? [...pathIds, selectedPageId] : pathIds);
+
+      const plan = planColdLoad({
+        selectedPageId,
+        ancestorIds: pathIds,
+        expandedIds,
+      });
+
+      // Root window (locate around first ancestor or selected).
+      if (ancestors.length === 0) {
+        await fetchBranch({
+          parentId: 'root',
+          aroundPageId: selectedPageId ?? null,
+          signal: ac.signal,
+        });
+      } else {
+        await fetchBranch({
+          parentId: 'root',
+          aroundPageId: ancestors[0].id,
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted) return;
+        for (let i = 0; i < ancestors.length; i++) {
+          const nextId = i + 1 < ancestors.length ? ancestors[i + 1].id : selectedPageId;
+          await fetchBranch({
+            parentId: ancestors[i].id,
+            aroundPageId: nextId,
+            signal: ac.signal,
+          });
+          if (ac.signal.aborted) return;
+        }
+      }
+
+      if (selectedPageId) await ensureChildrenLoaded(selectedPageId, { markLoading: true });
+
+      for (const id of plan.deferredExpandedIds) {
+        if (ac.signal.aborted) return;
+        await ensureChildrenLoaded(id);
+      }
+    },
+    [workspaceId, selectedPageId, fetchBranch, ensureChildrenLoaded, queryClient, userId]
+  );
+
+  const reconcileExpandedParents = useCallback(
+    async (ac: AbortController, expandedIds: string[] = []) => {
+      if (!workspaceId) return;
+      setRefreshing(true);
+      try {
+        let pathIds = ancestorPathIds.filter((id) => id !== selectedPageId);
+        if (selectedPageId) {
+          const ancestors = await fetchWikiPageAncestors(selectedPageId, ac.signal).catch(() => []);
+          if (ac.signal.aborted) return;
+          pathIds = ancestors.map((a) => a.id);
+          setAncestorPathIds([...pathIds, selectedPageId]);
+        }
+        const parents = planParentsToRefresh({
+          expandedIds,
+          ancestorPathIds: pathIds,
+          selectedPageId,
+        });
+        for (const parentId of parents) {
+          if (ac.signal.aborted) return;
+          await fetchBranch({
+            parentId: parentId === ROOT_KEY ? 'root' : parentId,
+            aroundPageId:
+              parentId === ROOT_KEY
+                ? pathIds[0] ?? selectedPageId ?? null
+                : pathIds[pathIds.indexOf(parentId) + 1] ?? selectedPageId ?? null,
+            signal: ac.signal,
+          });
+        }
+      } finally {
+        if (!ac.signal.aborted) setRefreshing(false);
+      }
+    },
+    [workspaceId, ancestorPathIds, selectedPageId, fetchBranch]
+  );
+
+  const bootWorkspace = useCallback(
+    async (opts?: { forceCold?: boolean; expandedIds?: string[] }) => {
+      if (!workspaceId) return;
+      const gen = workspaceGenRef.current;
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
+      prefetchRef.current.cancelAll();
+      setError(null);
+
+      let paintedFromCache = false;
+      if (!opts?.forceCold && cacheKey) {
+        const snapshot = await getWikiTreeSnapshot(cacheKey);
+        if (snapshot?.branches?.length && gen === workspaceGenRef.current) {
+          paintedFromCache = hydrateFromSnapshot(snapshot.branches);
+          if (paintedFromCache) {
+            setLoading(false);
+            setRefreshing(true);
+          }
+        }
+      }
+
+      if (!paintedFromCache) {
+        clearNavState();
+        setLoading(true);
+      }
+
+      try {
+        if (paintedFromCache) {
+          await reconcileExpandedParents(ac, opts?.expandedIds ?? []);
+        } else {
+          await runProgressiveColdLoad(ac, opts?.expandedIds ?? []);
+        }
+      } catch (e: unknown) {
+        if ((e as Error)?.name === 'AbortError') return;
+        setError((e as Error)?.message || 'Failed to load wiki navigation');
+      } finally {
+        if (!ac.signal.aborted && gen === workspaceGenRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [
+      workspaceId,
+      cacheKey,
+      hydrateFromSnapshot,
+      clearNavState,
+      reconcileExpandedParents,
+      runProgressiveColdLoad,
+    ]
+  );
+
+  const invalidateAndReload = useCallback(async () => {
+    bumpGeneration();
+    await bootWorkspace({ forceCold: !hydratedRef.current });
+  }, [bumpGeneration, bootWorkspace]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+
+    const workspaceChanged = lastWorkspaceRef.current !== workspaceId;
+    lastWorkspaceRef.current = workspaceId;
+
+    const pageAlreadyLoaded =
+      !!selectedPageId &&
+      !!findNodeInTree(buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current), selectedPageId);
+
+    if (!workspaceChanged && pageAlreadyLoaded) return;
+
+    if (workspaceChanged) {
+      workspaceGenRef.current += 1;
+      bumpGeneration();
+      hydratedRef.current = false;
+      prefetchRef.current.reset();
+    }
+
+    void bootWorkspace({ forceCold: workspaceChanged ? false : !hydratedRef.current });
+    return () => {
+      abortRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, selectedPageId]);
+
+  useEffect(() => {
+    if (!cacheKey) return;
+    return subscribeWikiTreeCache(cacheKey, () => {
+      // Sibling tab wrote a snapshot — soft reconcile without blanking.
+      const now = Date.now();
+      if (now - lastFocusReconcileRef.current < RECONCILE_FOCUS_THROTTLE_MS) return;
+      lastFocusReconcileRef.current = now;
+      const ac = new AbortController();
+      void reconcileExpandedParents(ac);
+    });
+  }, [cacheKey, reconcileExpandedParents]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.hidden || !workspaceId || !hydratedRef.current) return;
+      const now = Date.now();
+      if (now - lastFocusReconcileRef.current < RECONCILE_FOCUS_THROTTLE_MS) return;
+      lastFocusReconcileRef.current = now;
+      const ac = new AbortController();
+      void reconcileExpandedParents(ac);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [workspaceId, reconcileExpandedParents]);
 
   const loadMoreChildren = useCallback(
     async (parentId: string | null) => {
       if (!workspaceId) return;
       const parentKey = parentKeyOf(parentId);
-      const entry = branchesRef.current.get(parentKey) ?? loadedChildrenRef.current.get(parentKey);
       const nextCursor =
         branchesRef.current.get(parentKey)?.nextCursor ??
         loadedChildrenRef.current.get(parentKey)?.nextCursor ??
         null;
       if (!nextCursor) return;
-      void entry;
       await fetchBranch({
         parentId: parentId ?? 'root',
         cursor: nextCursor,
@@ -366,17 +566,11 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
     [workspaceId, fetchBranch]
   );
 
-  /**
-   * Refetch only the named parent branches (null → root). Does **not** reload every
-   * loaded branch — that caused full-tree flicker on DnD (NGB-074 / NG-735).
-   */
   const invalidateAffectedParents = useCallback(
     async (parentIds: Array<string | null>) => {
       bumpGeneration();
       const unique = new Set<string>();
-      for (const p of parentIds) {
-        unique.add(p == null ? ROOT_KEY : p);
-      }
+      for (const p of parentIds) unique.add(p == null ? ROOT_KEY : p);
       if (unique.size === 0) return;
 
       for (const parentId of unique) {
@@ -388,21 +582,16 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
         await fetchBranch({ parentId });
       }
       rebuildTree();
+      void persistSnapshot();
     },
-    [bumpGeneration, fetchBranch, rebuildTree]
+    [bumpGeneration, fetchBranch, rebuildTree, persistSnapshot]
   );
 
-  /**
-   * Optimistic in-tree move: splice the node under the new parent / reorder siblings
-   * locally without refetching (NGB-074 / NG-735). Caller should API-persist after;
-   * on failure call `invalidateAffectedParents` for old/new parents only.
-   */
   const applyOptimisticTreeMove = useCallback(
     (args: {
       pageId: string;
       fromParentId: string | null | undefined;
       toParentId: string | null;
-      /** Sibling ids under the destination parent in final order (optional). */
       orderedSiblingIds?: string[];
     }) => {
       const fromKey =
@@ -501,7 +690,6 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       branchesRef.current.set(toKey, { ...branch, items });
       loadedChildrenRef.current.set(toKey, { ...loaded, nodes, nextCursor: loaded.nextCursor });
 
-      // Nesting under a page: mark that page as expandable / children loaded
       if (toKey !== ROOT_KEY) {
         for (const [key, entry] of branchesRef.current) {
           const idx = entry.items.findIndex((i) => i.id === toKey);
@@ -527,23 +715,39 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       }
 
       rebuildTree();
+      void persistSnapshot();
       return true;
     },
-    [rebuildTree]
+    [rebuildTree, persistSnapshot]
   );
 
   const clearForAuthChange = useCallback(() => {
     bumpGeneration();
     workspaceGenRef.current += 1;
     abortRef.current?.abort();
+    prefetchRef.current.cancelAll();
     clearNavState();
+    if (userId) void purgeWikiTreeCacheForUser(userId);
     void queryClient.removeQueries({ queryKey: ['wiki-nav'] });
     void queryClient.removeQueries({ queryKey: ['wiki-ancestors'] });
-  }, [bumpGeneration, clearNavState, queryClient]);
+  }, [bumpGeneration, clearNavState, queryClient, userId]);
+
+  const schedulePrefetch = useCallback((parentId: string) => {
+    if (document.hidden) return;
+    prefetchRef.current.schedulePrefetch(parentId);
+  }, []);
+
+  const cancelPrefetch = useCallback(() => {
+    prefetchRef.current.cancelAll();
+  }, []);
+
+  const survivingIds = new Set<string>();
+  collectSurvivingIds(tree, survivingIds);
 
   return {
     tree,
     loading,
+    refreshing,
     error,
     ancestorPathIds,
     refresh: invalidateAndReload,
@@ -552,6 +756,9 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
     invalidateAffectedParents,
     applyOptimisticTreeMove,
     clearForAuthChange,
+    schedulePrefetch,
+    cancelPrefetch,
     firstRootId: tree[0]?.id ?? null,
+    survivingIds,
   };
 }

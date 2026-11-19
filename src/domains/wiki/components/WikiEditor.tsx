@@ -14,6 +14,7 @@ type Props = {
   onTableCellClick?: (cell: HTMLTableCellElement | null) => void;
   onImageClick?: (img: HTMLImageElement | null) => void;
   onEditorInput?: () => void;
+  initialCaretPoint?: { x: number; y: number };
   onMacroConfigure?: (macroType: string) => void;
 };
 

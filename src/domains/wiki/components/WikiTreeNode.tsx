@@ -31,6 +31,7 @@ type Props = {
   onChangeParent?: (pageId: string) => void;
   onDuplicate: (pageId: string) => void;
   onDelete: (pageId: string, title: string) => void;
+  onPrefetchIntent?: (pageId: string) => void;
   dndActive: boolean;
 };
 
@@ -47,6 +48,7 @@ export default function WikiTreeNode({
   onChangeParent,
   onDuplicate,
   onDelete,
+  onPrefetchIntent,
   dndActive,
 }: Props) {
   const open = isExpanded(node.id, depth);
@@ -117,6 +119,12 @@ export default function WikiTreeNode({
         ref={setRowRef}
         className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}${menuOpen ? ' is-menu-open' : ''}`}
         style={rowStyle}
+        onPointerEnter={() => {
+          if (hasChildren && !node.childrenLoaded) onPrefetchIntent?.(node.id);
+        }}
+        onFocus={() => {
+          if (hasChildren && !node.childrenLoaded) onPrefetchIntent?.(node.id);
+        }}
         {...dragProps}
       >
         <button
@@ -255,6 +263,7 @@ export default function WikiTreeNode({
               onChangeParent={onChangeParent}
               onDuplicate={onDuplicate}
               onDelete={onDelete}
+              onPrefetchIntent={onPrefetchIntent}
               dndActive={dndActive}
             />
           ))}

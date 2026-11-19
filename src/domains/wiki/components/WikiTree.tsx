@@ -40,6 +40,8 @@ type Props = {
   onRejectMessage?: (message: string) => void;
   onDuplicate: (pageId: string) => void;
   onDelete: (pageId: string, title: string) => void;
+  /** NG-773-P4 — hover/focus intent prefetch for unloaded children. */
+  onPrefetchIntent?: (pageId: string) => void;
 };
 
 function WikiTreeNodes({
@@ -55,6 +57,7 @@ function WikiTreeNodes({
   onChangeParent,
   onDuplicate,
   onDelete,
+  onPrefetchIntent,
   dndActive,
 }: Omit<Props, 'onWikiTreeMove'> & { depth: number; dndActive: boolean }) {
   return (
@@ -74,6 +77,7 @@ function WikiTreeNodes({
           onChangeParent={onChangeParent}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
+          onPrefetchIntent={onPrefetchIntent}
           dndActive={dndActive}
         />
       ))}
@@ -95,6 +99,7 @@ export default function WikiTree({
   onRejectMessage,
   onDuplicate,
   onDelete,
+  onPrefetchIntent,
 }: Props) {
   const [activeDragNode, setActiveDragNode] = useState<WikiTreeNodeDto | null>(null);
   const dndEnabled = canManage && !!onWikiTreeMove;
@@ -168,6 +173,7 @@ export default function WikiTree({
       onChangeParent={onChangeParent}
       onDuplicate={onDuplicate}
       onDelete={onDelete}
+      onPrefetchIntent={onPrefetchIntent}
       dndActive={!!activeDragNode}
     />
   );

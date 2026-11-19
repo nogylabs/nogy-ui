@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import ActivityActionsDropdown from '../../activities/components/ActivityActionsDropdown';
+import ActivityChangeStatusModal from '../../activities/components/ActivityChangeStatusModal';
 import ActivityCloneModal from '../../activities/components/ActivityCloneModal';
+import ActivityMoveModal from '../../activities/components/ActivityMoveModal';
 import { useActivityArchiveImpact } from '../../activities/hooks/useActivityArchiveImpact';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { showToast } from '../../../shared/components/toast';
@@ -11,6 +13,8 @@ export type BoardToolbarActivity = {
   id: string;
   summary: string;
   description?: string | null;
+  activityType?: { id?: string; key: string; name: string } | null;
+  currentStatus?: { id?: string; key: string; name: string; category?: string } | null;
 };
 
 type Args = {
@@ -18,14 +22,18 @@ type Args = {
   visibleActivities: BoardToolbarActivity[];
   onAfterArchive: () => void | Promise<void>;
   onAfterClone?: () => void | Promise<void>;
+  onAfterMove?: () => void | Promise<void>;
+  onAfterStatus?: () => void | Promise<void>;
 };
 
-/** Shared board toolbar Actions (Clone + Archive) + selection — NG-715-P10. */
+/** Shared board toolbar Actions (Move + Status + Clone + Archive) — NGDEV-372-P3/P6. */
 export function useBoardActivityToolbarActions({
   workspaceId,
   visibleActivities,
   onAfterArchive,
   onAfterClone,
+  onAfterMove,
+  onAfterStatus,
 }: Args) {
   const visibleActivityIds = useMemo(
     () => visibleActivities.map((a) => a.id),
@@ -39,6 +47,8 @@ export function useBoardActivityToolbarActions({
   const [cloneActivityId, setCloneActivityId] = useState<string | null>(null);
   const [cloneSummary, setCloneSummary] = useState('');
   const [cloneDescription, setCloneDescription] = useState('');
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
 
   const openClone = (id: string) => {
     const row = visibleActivities.find((a) => a.id === id);
@@ -52,19 +62,45 @@ export function useBoardActivityToolbarActions({
     openClone(boardSelection.selectedVisibleIds[0]);
   };
 
+  const handleToolbarMove = () => {
+    // NGDEV-372-P8 — Move allowed for N≥1; shared destination type/status for all selected.
+    if (boardSelection.selectedVisibleIds.length < 1) return;
+    setMoveOpen(true);
+  };
+
+  const handleToolbarStatus = () => {
+    if (boardSelection.selectedVisibleIds.length < 1) return;
+    setStatusOpen(true);
+  };
+
   const { warningBullets: archiveWarningBullets, loading: archiveImpactLoading } =
     useActivityArchiveImpact(boardSelection.selectedVisibleIds, {
       workspaceId,
       enabled: archiveOpen && boardSelection.selectedVisibleIds.length > 0,
     });
 
+  const moveIds =
+    moveOpen && boardSelection.selectedVisibleIds.length >= 1
+      ? [...boardSelection.selectedVisibleIds]
+      : [];
+
+  const statusActivities = useMemo(() => {
+    if (!statusOpen) return [];
+    const selected = new Set(boardSelection.selectedVisibleIds);
+    return visibleActivities.filter((a) => selected.has(a.id));
+  }, [statusOpen, boardSelection.selectedVisibleIds, visibleActivities]);
+
   const toolbarExtra: ReactNode = (
     <ActivityActionsDropdown
       selectionCount={boardSelection.selectedVisibleIds.length}
       open={actionsOpen}
       onOpenChange={setActionsOpen}
+      onMove={handleToolbarMove}
+      onStatus={handleToolbarStatus}
       onClone={handleToolbarClone}
       onArchive={() => setArchiveOpen(true)}
+      moveDisabled={boardSelection.selectedVisibleIds.length < 1}
+      moveDisabledTitle="Select one or more activities to move"
       cloneDisabled={boardSelection.selectedVisibleIds.length !== 1}
       cloneDisabledTitle="Select exactly one activity to clone"
     />
@@ -114,6 +150,25 @@ export function useBoardActivityToolbarActions({
         onClose={() => setCloneActivityId(null)}
         onCloned={async () => {
           await onAfterClone?.();
+        }}
+      />
+      <ActivityMoveModal
+        open={moveOpen}
+        activityIds={moveIds}
+        preferredWorkspaceId={workspaceId}
+        onClose={() => setMoveOpen(false)}
+        onMoved={async () => {
+          boardSelection.clear();
+          await onAfterMove?.();
+        }}
+      />
+      <ActivityChangeStatusModal
+        open={statusOpen}
+        activities={statusActivities}
+        onClose={() => setStatusOpen(false)}
+        onChanged={async () => {
+          boardSelection.clear();
+          await onAfterStatus?.();
         }}
       />
     </>

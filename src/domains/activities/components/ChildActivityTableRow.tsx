@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import * as LucideIcons from 'lucide-react';
 import { UserSelectorMenu, type UserSelectorOption } from '../../../shared/components/UserSelector';
-import { resolveUserAvatarSrc } from '../../../shared/avatar/resolveUserAvatarSrc';
-import { useUserAvatarObjectUrl } from '../../../shared/avatar/useUserAvatarObjectUrl';
+import LetterFaceBadge from '../../../shared/avatar/LetterFaceBadge';
+import UserFaceAvatar from '../../../shared/avatar/UserFaceAvatar';
 import StatusSelector from '../../../shared/components/StatusSelector';
 import StatusLabel from '../../../shared/components/StatusLabel';
 import PriorityOptionSelector from '../../../shared/components/PriorityOptionSelector';
@@ -125,14 +125,6 @@ export default function ChildActivityTableRow({
 
   const IconComponent = child.activityType?.icon ? (LucideIcons as any)[child.activityType.icon] : null;
   const assigneeId = child.assignee?.id ?? null;
-  const assigneeBlob = useUserAvatarObjectUrl(assigneeId ?? '', child.assignee?.avatarFileId ?? undefined);
-  const assigneeSrc = assigneeId
-    ? resolveUserAvatarSrc(
-        { userId: assigneeId, avatarFileId: child.assignee?.avatarFileId ?? undefined },
-        assigneeBlob,
-      )
-    : null;
-  const initials = (child.assignee?.fullName || child.assignee?.email || 'U').charAt(0).toUpperCase();
 
   const navigateToChild = () => {
     if (workspaceId && child.key) {
@@ -324,10 +316,15 @@ export default function ChildActivityTableRow({
               }}
               style={inlineTriggerStyle}
             >
-              {assigneeSrc ? (
-                <img src={assigneeSrc} alt="" width={24} height={24} style={avatarImgStyle} />
+              {assigneeId ? (
+                <UserFaceAvatar
+                  userId={assigneeId}
+                  avatarFileId={child.assignee?.avatarFileId}
+                  fullName={child.assignee?.fullName}
+                  size={24}
+                />
               ) : (
-                <span style={avatarFallbackStyle}>{initials}</span>
+                <LetterFaceBadge letter="U" size={24} />
               )}
             </button>
             <span style={{ fontSize: 12, color: '#344054' }}>
@@ -416,21 +413,3 @@ const inlineTriggerStyle: CSSProperties = {
   verticalAlign: 'middle',
 };
 
-const avatarImgStyle: CSSProperties = {
-  borderRadius: '50%',
-  objectFit: 'cover',
-  display: 'block',
-};
-
-const avatarFallbackStyle: CSSProperties = {
-  width: 24,
-  height: 24,
-  borderRadius: '50%',
-  background: '#F2F4F7',
-  color: '#667085',
-  fontSize: 11,
-  fontWeight: 600,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};

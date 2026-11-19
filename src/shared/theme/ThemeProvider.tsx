@@ -1,55 +1,29 @@
 import { useEffect } from 'react';
 import { usePreferences } from '../lib/usePreferences';
-import type { AppearanceMode, AppearancePreset } from './loginTokens';
+import type { AppearanceMode } from './loginTokens';
 import {
   applyConfigureLayoutShell,
   applyOrgShellVars,
   applyPersonalSurfaceTheme,
   type ConfigureLayoutShell,
-  type CustomColors,
 } from './shellVars';
+import {
+  applyAppearancePayload,
+  fetchAuthenticatedAppearance,
+  fetchPublicAppearance,
+  type PublicAppearancePayload,
+} from './publicAppearance';
 
-type OrgAppearance = {
-  appearancePreset: AppearancePreset;
-  custom: CustomColors | null;
-  density: 'comfortable' | 'compact' | null;
-};
+let cachedOrg: PublicAppearancePayload | null = null;
 
-let cachedOrg: OrgAppearance | null = null;
-
-async function fetchOrgAppearance(): Promise<OrgAppearance> {
-  const apiBase = (window as any)._env_?.REACT_APP_API_BASE_URL as string;
-  // NG-766-P1: avoid authenticated appearance call before login (anonymous 401 noise).
-  if (!localStorage.getItem('token')) {
-    return { appearancePreset: 'LIGHT', custom: null, density: null };
-  }
-  const res = await fetch(`${apiBase}/api/system/settings/appearance`, { credentials: 'include' });
-  if (!res.ok) {
-    return { appearancePreset: 'LIGHT', custom: null, density: null };
-  }
-  const data = await res.json();
-  const preset = (data.appearancePreset || 'LIGHT') as AppearancePreset;
-  const custom =
-    preset === 'CUSTOM' && data.appearanceCustomSidebar
-      ? {
-          sidebar: data.appearanceCustomSidebar as string,
-          header: (data.appearanceCustomHeader as string) || '#ffffff',
-          background: (data.appearanceCustomBackground as string) || '#ffffff',
-          sidebarFg: (data.appearanceCustomSidebarFg as string) || undefined,
-          selected: (data.appearanceCustomSelected as string) || undefined,
-          selectedFg: (data.appearanceCustomSelectedFg as string) || undefined,
-          primary: (data.appearanceCustomPrimary as string) || undefined,
-          primaryFg: (data.appearanceCustomPrimaryFg as string) || undefined,
-        }
-      : null;
-  const density =
-    data.appearanceDensity === 'compact'
-      ? 'compact'
-      : data.appearanceDensity === 'comfortable'
-        ? 'comfortable'
-        : null;
-  cachedOrg = { appearancePreset: preset, custom, density };
-  return cachedOrg;
+async function fetchOrgAppearance(): Promise<PublicAppearancePayload> {
+  // NGDEV-369-P1: unauthenticated → public appearance (not forced LIGHT).
+  // NG-766-P1: avoid authenticated appearance call before login (401 noise).
+  const org = localStorage.getItem('token')
+    ? await fetchAuthenticatedAppearance()
+    : await fetchPublicAppearance();
+  cachedOrg = org;
+  return org;
 }
 
 function resolvePersonalTone(mode: AppearanceMode | undefined): 'light' | 'dark' | 'follow' {
@@ -64,8 +38,22 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   const { preferences, syncState } = usePreferences();
   const mode = (preferences as any)?.appearance?.mode as AppearanceMode | undefined;
   const configure = (preferences as any)?.layout?.configure as ConfigureLayoutShell | undefined;
+  const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'));
 
   useEffect(() => {
+    // Pre-auth: apply org appearance immediately (do not wait for prefs sync).
+    if (!hasToken) {
+      let cancelled = false;
+      void (async () => {
+        const org = cachedOrg || (await fetchOrgAppearance());
+        if (cancelled) return;
+        applyAppearancePayload(org);
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
     if (syncState === 'loading') return;
     let cancelled = false;
     const apply = async () => {
@@ -114,7 +102,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
       mq.removeEventListener?.('change', onMq);
       window.removeEventListener('focus', onNav);
     };
-  }, [mode, syncState, configure]);
+  }, [mode, syncState, configure, hasToken]);
 
   return <>{children}</>;
 }

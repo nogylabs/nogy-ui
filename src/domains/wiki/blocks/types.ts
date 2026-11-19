@@ -1,4 +1,5 @@
 import type { RichImageCrop } from '../../../shared/rich-document/types';
+import type { TableData } from './table/wiki-table-model';
 
 export type WikiBlock =
   | TextBlock
@@ -6,6 +7,7 @@ export type WikiBlock =
   | CodeBlock
   | ImageBlock
   | DiagramBlock
+  | TableBlock
   | MacroBlock
   | UnknownBlock;
 
@@ -48,6 +50,12 @@ export type DiagramBlock = WikiBlockBase & {
   source: string;
   raw?: string;
 };
+
+export type TableBlock = WikiBlockBase &
+  TableData & {
+    type: 'table';
+    raw?: string;
+  };
 
 export type MacroBlock = WikiBlockBase & {
   type: 'macro';

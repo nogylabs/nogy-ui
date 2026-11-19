@@ -42,7 +42,6 @@ export default function OnboardingWizardFooter({
         size="md"
         enabled={!isFirst}
         onClick={onBack}
-        style={{ border: 'none', background: 'transparent', color: '#6B7280' }}
       />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

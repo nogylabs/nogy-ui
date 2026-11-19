@@ -316,9 +316,9 @@ const footerStyle: React.CSSProperties = {
 
 const closeButtonStyle: React.CSSProperties = {
   padding: '8px 20px',
-  background: '#111827',
-  color: '#fff',
-  border: 'none',
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
+  border: '1px solid var(--ng-primary, #111827)',
   borderRadius: 6,
   fontSize: 14,
   fontWeight: 500,
