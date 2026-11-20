@@ -115,7 +115,13 @@ export default function ProductsServicesPage() {
         const res = await fetch(`${apiBase()}/api/system/users?lifecycle=all`, { credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return;
-        const itemsRaw = Array.isArray((data as any).items) ? (data as any).items : Array.isArray(data) ? data : [];
+        const itemsRaw = Array.isArray((data as any).items)
+          ? (data as any).items
+          : Array.isArray((data as any).users)
+            ? (data as any).users
+            : Array.isArray(data)
+              ? data
+              : [];
         if (cancelled) return;
         setDirectoryUsers(
           itemsRaw.map((u: any) => ({

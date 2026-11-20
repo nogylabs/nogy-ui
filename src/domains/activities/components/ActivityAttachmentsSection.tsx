@@ -16,7 +16,13 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ActivityAttachmentsSection({ activityId }: { activityId?: string }) {
+export default function ActivityAttachmentsSection({
+  activityId,
+  allowUpload = true,
+}: {
+  activityId?: string;
+  allowUpload?: boolean;
+}) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const {
     attachments,
@@ -32,7 +38,7 @@ export default function ActivityAttachmentsSection({ activityId }: { activityId?
     clearPreview,
   } = useActivityAttachments(activityId);
 
-  const disabled = !activityId || loading || mutating;
+  const disabled = !activityId || loading || mutating || !allowUpload;
 
   const onPickFiles = async (files: FileList | null) => {
     if (!files?.length || !activityId) return;
@@ -71,22 +77,26 @@ export default function ActivityAttachmentsSection({ activityId }: { activityId?
           style={{ display: 'none' }}
           onChange={(e) => void onPickFiles(e.target.files)}
         />
-        <ActionButton text="Upload" icon={Upload} color="gray" enabled={!disabled} onClick={openFilePicker} />
+        {allowUpload ? (
+          <ActionButton text="Upload" icon={Upload} color="gray" enabled={!disabled} onClick={openFilePicker} />
+        ) : null}
       </div>
 
       {loading && <p style={mutedStyle}>Loading attachments…</p>}
       {!loading && attachments.length === 0 && (
         <div
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          style={{ ...emptyStyle, cursor: disabled ? 'not-allowed' : 'pointer' }}
-          onClick={openFilePicker}
-          onKeyDown={onEmptyKeyDown}
-          aria-label="Upload attachments"
+          role={allowUpload ? 'button' : undefined}
+          tabIndex={allowUpload && !disabled ? 0 : -1}
+          style={{ ...emptyStyle, cursor: allowUpload && !disabled ? 'pointer' : 'default' }}
+          onClick={allowUpload ? openFilePicker : undefined}
+          onKeyDown={allowUpload ? onEmptyKeyDown : undefined}
+          aria-label={allowUpload ? 'Upload attachments' : undefined}
         >
           <Paperclip size={30} style={{ color: '#98A2B3', marginBottom: 8 }} />
           <p style={{ fontSize: 13, color: '#667085' }}>No attachments yet</p>
-          <p style={{ fontSize: 12, color: '#98A2B3', marginTop: 4 }}>Click to upload</p>
+          {allowUpload ? (
+            <p style={{ fontSize: 12, color: '#98A2B3', marginTop: 4 }}>Click to upload</p>
+          ) : null}
         </div>
       )}
 

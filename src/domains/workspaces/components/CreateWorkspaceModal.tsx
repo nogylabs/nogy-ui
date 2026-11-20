@@ -116,7 +116,9 @@ export default function CreateWorkspaceModal({
             if (!r.ok) throw new Error('Failed to fetch users');
             return r.json();
           })
-          .then(data => setUsers(Array.isArray(data) ? data : []))
+          .then(data =>
+            setUsers(Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : []),
+          )
           .catch(err => {
             console.error('Failed to fetch users:', err);
             setUsers([]);

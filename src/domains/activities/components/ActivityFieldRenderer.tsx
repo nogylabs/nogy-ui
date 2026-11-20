@@ -34,6 +34,7 @@ interface ActivityFieldRendererProps {
   onCommit: (value: any) => void;
   onKeyDown: (e: React.KeyboardEvent, value: any) => void;
   onStartEdit: (fieldId: string, currentValue: any) => void;
+  readOnly?: boolean;
 }
 
 const inputStyle: React.CSSProperties = { 
@@ -88,8 +89,10 @@ export default function ActivityFieldRenderer({
   onChange,
   onCommit,
   onKeyDown,
-  onStartEdit
+  onStartEdit,
+  readOnly = false,
 }: ActivityFieldRendererProps) {
+  const fieldEditable = field.isEditable && !readOnly;
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';
   const displayValue = formatDisplayValue(field, users);
@@ -119,7 +122,7 @@ export default function ActivityFieldRenderer({
         workspaceId={workspaceId}
         source={source}
         value={ids}
-        disabled={!field.isEditable || !workspaceId}
+        disabled={!fieldEditable || !workspaceId}
         onChange={(next) => {
           onChange(next);
           onCommit(next);
@@ -136,7 +139,7 @@ export default function ActivityFieldRenderer({
     return (
       <SprintFieldSelector
         value={sprintValue}
-        disabled={!field.isEditable}
+        disabled={!fieldEditable}
         onChange={(payload: SprintFieldChangePayload) => {
           onChange(payload);
           onCommit(payload);
@@ -158,7 +161,7 @@ export default function ActivityFieldRenderer({
           label: option.label,
           color: option.color,
         }))}
-        disabled={!field.isEditable}
+        disabled={!fieldEditable}
         placeholder={`Select ${field.fieldName.toLowerCase()}`}
         onChange={(id) => {
           onChange(id);
@@ -178,7 +181,7 @@ export default function ActivityFieldRenderer({
           label: option.label,
           color: option.color,
         }))}
-        disabled={!field.isEditable}
+        disabled={!fieldEditable}
         onChange={(id) => {
           onChange(id);
           onCommit(id);
@@ -197,7 +200,7 @@ export default function ActivityFieldRenderer({
           label: option.label,
           color: option.color,
         }))}
-        disabled={!field.isEditable}
+        disabled={!fieldEditable}
         onChange={(next) => {
           onChange(next);
           onCommit(next);
@@ -207,7 +210,7 @@ export default function ActivityFieldRenderer({
   }
 
   // Read-only display for non-editable fields
-  if (!field.isEditable) {
+  if (!fieldEditable) {
     return (
       <div style={readonlyStyle}>
         {displayValue}

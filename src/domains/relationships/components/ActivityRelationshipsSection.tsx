@@ -20,6 +20,7 @@ type Props = {
   workspaceId: string;
   /** When set, ACTIVITY targets open in-panel instead of full page (NGDEV-462). */
   onOpenActivity?: (target: { id: string; key?: string; workspaceId?: string }) => void;
+  canEdit?: boolean;
 };
 
 export default function ActivityRelationshipsSection({
@@ -27,6 +28,7 @@ export default function ActivityRelationshipsSection({
   activityKey,
   workspaceId,
   onOpenActivity,
+  canEdit = true,
 }: Props) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -129,13 +131,15 @@ export default function ActivityRelationshipsSection({
       <section style={sectionStyle}>
         <div style={headingRowStyle}>
           <div style={{ fontSize: 12, fontWeight: 600, color: '#667085' }}>Links</div>
-          <ActionButton
-            text="Add link"
-            icon={Plus}
-            color="gray"
-            enabled={!saving}
-            onClick={() => setAddOpen(true)}
-          />
+          {canEdit ? (
+            <ActionButton
+              text="Add link"
+              icon={Plus}
+              color="gray"
+              enabled={!saving}
+              onClick={() => setAddOpen(true)}
+            />
+          ) : null}
         </div>
 
         {loading ? <div style={emptyStyle}>Loading links…</div> : null}
@@ -160,6 +164,7 @@ export default function ActivityRelationshipsSection({
                   items={category.items}
                   onOpen={openTarget}
                   onRemove={handleRemove}
+                  canEdit={canEdit}
                 />
               ))}
             </CollapsibleSection>
@@ -184,6 +189,7 @@ export default function ActivityRelationshipsSection({
                   items={category.items}
                   onOpen={openTarget}
                   onRemove={handleRemove}
+                  canEdit={canEdit}
                 />
               ))}
             </CollapsibleSection>
@@ -196,7 +202,12 @@ export default function ActivityRelationshipsSection({
               count={whiteboards.length}
               highlight={whiteboards.some((item) => item.isUpdatedSinceLink)}
             >
-              <RelationshipList items={whiteboards} onOpen={openTarget} onRemove={handleRemove} />
+              <RelationshipList
+                items={whiteboards}
+                onOpen={openTarget}
+                onRemove={handleRemove}
+                canEdit={canEdit}
+              />
             </CollapsibleSection>
 
             <CollapsibleSection
@@ -282,6 +293,7 @@ function CategoryBlock({
   onToggle,
   onOpen,
   onRemove,
+  canEdit = true,
 }: {
   title: string;
   sectionKey: string;
@@ -290,6 +302,7 @@ function CategoryBlock({
   onToggle: (key: string) => void;
   onOpen: (item: RelationshipTarget) => void;
   onRemove: (item: RelationshipTarget) => void;
+  canEdit?: boolean;
 }) {
   if (items.length === 0) return null;
   const isExpanded = expanded.has(sectionKey);
@@ -302,7 +315,9 @@ function CategoryBlock({
         </span>
         <span style={subCountPillStyle}>{items.length}</span>
       </button>
-      {isExpanded ? <RelationshipList items={items} onOpen={onOpen} onRemove={onRemove} /> : null}
+      {isExpanded ? (
+        <RelationshipList items={items} onOpen={onOpen} onRemove={onRemove} canEdit={canEdit} />
+      ) : null}
     </div>
   );
 }
@@ -311,10 +326,12 @@ function RelationshipList({
   items,
   onOpen,
   onRemove,
+  canEdit = true,
 }: {
   items: RelationshipTarget[];
   onOpen: (item: RelationshipTarget) => void;
   onRemove: (item: RelationshipTarget) => void;
+  canEdit?: boolean;
 }) {
   if (items.length === 0) {
     return <div style={emptyStyle}>None.</div>;
@@ -349,14 +366,16 @@ function RelationshipList({
             </span>
             {item.isUpdatedSinceLink ? <UpdatedBadge /> : null}
           </button>
-          <button
-            type="button"
-            onClick={() => void onRemove(item)}
-            title={`Remove ${relationshipLabel(item.relationType)} link`}
-            style={removeButtonStyle}
-          >
-            <Trash2 size={14} />
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => void onRemove(item)}
+              title={`Remove ${relationshipLabel(item.relationType)} link`}
+              style={removeButtonStyle}
+            >
+              <Trash2 size={14} />
+            </button>
+          ) : null}
         </div>
       ))}
     </div>

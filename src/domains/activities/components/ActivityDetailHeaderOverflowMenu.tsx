@@ -25,6 +25,9 @@ type Props = {
   onAfterArchive?: () => void;
   onAfterClone?: (result: { id?: string; key?: string }) => void | Promise<void>;
   onAfterMove?: () => void | Promise<void>;
+  canMove?: boolean;
+  canCreate?: boolean;
+  canArchive?: boolean;
 };
 
 /**
@@ -42,6 +45,9 @@ export default function ActivityDetailHeaderOverflowMenu({
   onAfterArchive,
   onAfterClone,
   onAfterMove,
+  canMove = true,
+  canCreate = true,
+  canArchive = true,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -61,6 +67,8 @@ export default function ActivityDetailHeaderOverflowMenu({
   );
 
   const closeMenu = () => setOpen(false);
+  const hasWriteItems =
+    Boolean(onExpand) || (!isArchived && (canMove || canCreate || canArchive));
 
   const handleArchive = async () => {
     if (archiveLoading) return;
@@ -84,11 +92,13 @@ export default function ActivityDetailHeaderOverflowMenu({
   return (
     <>
       <div style={{ position: 'relative' }}>
+        {hasWriteItems ? (
         <ActionIconButton
           icon={MoreVertical}
           onClick={() => setOpen((v) => !v)}
           title="More actions"
         />
+        ) : null}
         {open ? (
           <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 1000 }} onClick={closeMenu} />
@@ -120,44 +130,50 @@ export default function ActivityDetailHeaderOverflowMenu({
               ) : null}
               {!isArchived ? (
                 <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      closeMenu();
-                      setMoveOpen(true);
-                    }}
-                    style={activityActionsMenuItemStyle}
-                    title="Move to another workspace"
-                  >
-                    <FolderInput size={16} color="#667085" />
-                    Move
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      closeMenu();
-                      setCloneOpen(true);
-                    }}
-                    style={activityActionsMenuItemStyle}
-                    title="Clone activity"
-                  >
-                    <Copy size={16} color="#667085" />
-                    Clone
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      closeMenu();
-                      setArchiveOpen(true);
-                    }}
-                    style={activityActionsMenuItemStyle}
-                  >
-                    <Archive size={16} color={ARCHIVE_ITEM_COLOR} />
-                    <span style={{ color: ARCHIVE_ITEM_COLOR }}>Archive</span>
-                  </button>
+                  {canMove ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenu();
+                        setMoveOpen(true);
+                      }}
+                      style={activityActionsMenuItemStyle}
+                      title="Move to another workspace"
+                    >
+                      <FolderInput size={16} color="#667085" />
+                      Move
+                    </button>
+                  ) : null}
+                  {canCreate ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenu();
+                        setCloneOpen(true);
+                      }}
+                      style={activityActionsMenuItemStyle}
+                      title="Clone activity"
+                    >
+                      <Copy size={16} color="#667085" />
+                      Clone
+                    </button>
+                  ) : null}
+                  {canArchive ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenu();
+                        setArchiveOpen(true);
+                      }}
+                      style={activityActionsMenuItemStyle}
+                    >
+                      <Archive size={16} color={ARCHIVE_ITEM_COLOR} />
+                      <span style={{ color: ARCHIVE_ITEM_COLOR }}>Archive</span>
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </div>

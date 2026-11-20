@@ -41,9 +41,10 @@ export default function PrivateRoute() {
         setIsAuthenticated(false);
       }
     } catch (error) {
+      // A network error or a request cut off by navigation is not a rejected session:
+      // keep the token so the next page load can check again. Only a non-OK answer
+      // from the server (handled above) signs the user out.
       console.error('Auth check failed:', error);
-      localStorage.removeItem('token');
-      sessionStorage.removeItem('currentUser');
       setIsAuthenticated(false);
     } finally {
       setIsLoading(false);

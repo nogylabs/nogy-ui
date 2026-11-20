@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Edit, Filter, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
+import { Archive, Edit, Filter, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -12,6 +12,15 @@ import { getCurrentUser } from '../../../shared/lib/auth';
 import { showToast } from '../../../shared/components/toast';
 import { userOriginLabel } from '../lib/user-origin-labels';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import {
+  actionsFor,
+  DEFAULT_VIEWER,
+  isSelectable,
+  NO_ACTIONS,
+  parseSystemUsersResponse,
+  type AdminUserAllowedActions,
+  type AdminUsersViewer,
+} from '../lib/admin-user-actions';
 
 type LifecycleTab = 'ALL' | 'ACTIVE' | 'ARCHIVED';
 
@@ -25,6 +34,7 @@ type User = {
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED' | 'ANONYMIZED';
   origin?: string;
   isAccountEnabled?: boolean;
+  allowedActions?: AdminUserAllowedActions;
 };
 
 type InstanceLifecyclePolicy = {
@@ -65,6 +75,7 @@ function displayEmail(user: User): string {
 
 export default function ManageUsers() {
   const [users, setUsers] = useState<User[]>([]);
+  const [viewer, setViewer] = useState<AdminUsersViewer>(DEFAULT_VIEWER);
   const [loading, setLoading] = useState(true);
   const [lifecycleTab, setLifecycleTab] = useState<LifecycleTab>('ACTIVE');
   const [searchQuery, setSearchQuery] = useState('');
@@ -115,12 +126,15 @@ export default function ManageUsers() {
         headers: authHeaders(),
       });
       const data = await response.json();
-      setUsers(Array.isArray(data) ? data : []);
+      const parsed = parseSystemUsersResponse(data);
+      setUsers(parsed.users as User[]);
+      setViewer(parsed.viewer);
       setSelectedIds(new Set());
       setActionsOpen(false);
     } catch (error) {
       console.error('Failed to fetch users:', error);
       setUsers([]);
+      setViewer(DEFAULT_VIEWER);
     } finally {
       setLoading(false);
     }
@@ -165,8 +179,8 @@ export default function ManageUsers() {
   const pager = useClientTablePage(filtered);
 
   const selectableFiltered = useMemo(
-    () => filtered.filter((u) => u.id !== sessionUser?.id && u.lifecycleStatus !== 'ANONYMIZED'),
-    [filtered, sessionUser?.id],
+    () => filtered.filter((u) => isSelectable(u, policy)),
+    [filtered, policy],
   );
 
   const allSelectableSelected =
@@ -201,10 +215,9 @@ export default function ManageUsers() {
   );
 
   const canBulkArchive =
-    policy.allowUserArchiving && selectedUsers.some((u) => u.lifecycleStatus === 'ACTIVE');
+    policy.allowUserArchiving && selectedUsers.some((u) => actionsFor(u).archive);
   const canBulkDelete =
-    policy.allowUserAnonymization &&
-    selectedUsers.some((u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED');
+    policy.allowUserAnonymization && selectedUsers.some((u) => actionsFor(u).anonymize);
 
   const handleAnonymizeClick = (user: User) => {
     setAnonymizeUser(user);
@@ -306,7 +319,7 @@ export default function ManageUsers() {
   };
 
   const handleBulkArchive = async () => {
-    const targets = selectedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE');
+    const targets = selectedUsers.filter((u) => actionsFor(u).archive);
     if (targets.length === 0) return;
     setBulkLoading(true);
     try {
@@ -342,9 +355,7 @@ export default function ManageUsers() {
   };
 
   const handleBulkDelete = async () => {
-    const targets = selectedUsers.filter(
-      (u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED',
-    );
+    const targets = selectedUsers.filter((u) => actionsFor(u).anonymize);
     if (targets.length === 0) return;
     setBulkLoading(true);
     try {
@@ -379,10 +390,8 @@ export default function ManageUsers() {
     }
   };
 
-  const bulkArchiveCount = selectedUsers.filter((u) => u.lifecycleStatus === 'ACTIVE').length;
-  const bulkDeleteCount = selectedUsers.filter(
-    (u) => u.lifecycleStatus === 'ACTIVE' || u.lifecycleStatus === 'ARCHIVED',
-  ).length;
+  const bulkArchiveCount = selectedUsers.filter((u) => actionsFor(u).archive).length;
+  const bulkDeleteCount = selectedUsers.filter((u) => actionsFor(u).anonymize).length;
 
   if (loading) {
     return <div style={{ padding: 20 }}>Loading users...</div>;
@@ -392,10 +401,12 @@ export default function ManageUsers() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Manage Users</h2>
-        <button style={createBtnStyle} onClick={() => setAddUserModalOpen(true)}>
-          <Plus size={16} />
-          Add User
-        </button>
+        {viewer.canCreateUsers ? (
+          <button style={createBtnStyle} onClick={() => setAddUserModalOpen(true)}>
+            <Plus size={16} />
+            Add User
+          </button>
+        ) : null}
       </div>
 
       <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
@@ -505,13 +516,19 @@ export default function ManageUsers() {
             </thead>
             <tbody>
               {pager.pageItems.map((user) => {
-                const isSelf = sessionUser?.id === user.id;
                 const archived = user.lifecycleStatus === 'ARCHIVED';
                 const anonymized = user.lifecycleStatus === 'ANONYMIZED';
                 const status = lifecycleStatusLabel(user);
                 const rowDimmed = archived || anonymized;
                 const isSelected = selectedIds.has(user.id);
-                const canSelect = !isSelf && !anonymized;
+                const actions = actionsFor(user);
+                const canSelect = isSelectable(user, policy);
+                const showRestore = archived && actions.restore;
+                const showDeleteArchived =
+                  archived && actions.anonymize && policy.allowUserAnonymization;
+                const showArchive =
+                  !archived && !anonymized && actions.archive && policy.allowUserArchiving;
+                const showLifecycleIcon = showRestore || showDeleteArchived || showArchive;
 
                 return (
                   <tr
@@ -572,6 +589,11 @@ export default function ManageUsers() {
                               ? 'Admin'
                               : 'User'}
                         </span>
+                        {!actions.edit && !anonymized ? (
+                          <span title={actions.lockedReason || 'Locked'} style={{ display: 'inline-flex' }}>
+                            <Lock size={12} color="#98A2B3" aria-hidden />
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td style={cellStyle}>
@@ -587,35 +609,41 @@ export default function ManageUsers() {
                     <td style={{ ...cellStyle, textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
                         {!archived && !anonymized ? (
-                          <ActionIconButton icon={Edit} onClick={() => setEditUser(user)} title="Edit user" />
+                          <ActionIconButton
+                            icon={Edit}
+                            onClick={() => setEditUser(user)}
+                            title={actions.edit ? 'Edit user' : actions.lockedReason || 'Edit unavailable'}
+                            disabled={!actions.edit}
+                          />
                         ) : null}
-                        {!isSelf && !anonymized ? (
-                          archived ? (
-                            <>
-                              <ActionIconButton
-                                icon={RotateCcw}
-                                onClick={() => setRestoreUser(user)}
-                                title="Restore user"
-                              />
-                              {policy.allowUserAnonymization ? (
-                                <ActionIconButton
-                                  icon={Trash2}
-                                  onClick={() => handleAnonymizeClick(user)}
-                                  title="Delete user"
-                                  color="#F04438"
-                                />
-                              ) : null}
-                            </>
-                          ) : policy.allowUserArchiving ? (
-                            <ActionIconButton
-                              icon={Archive}
-                              onClick={() => setArchiveUser(user)}
-                              title="Archive user"
-                              color="#F04438"
-                            />
-                          ) : null
-                        ) : isSelf ? (
-                          <span style={{ fontSize: 12, color: '#98A2B3' }} title="You cannot change your own lifecycle here">
+                        {showRestore ? (
+                          <ActionIconButton
+                            icon={RotateCcw}
+                            onClick={() => setRestoreUser(user)}
+                            title="Restore user"
+                          />
+                        ) : null}
+                        {showDeleteArchived ? (
+                          <ActionIconButton
+                            icon={Trash2}
+                            onClick={() => handleAnonymizeClick(user)}
+                            title="Delete user"
+                            color="#F04438"
+                          />
+                        ) : null}
+                        {showArchive ? (
+                          <ActionIconButton
+                            icon={Archive}
+                            onClick={() => setArchiveUser(user)}
+                            title="Archive user"
+                            color="#F04438"
+                          />
+                        ) : null}
+                        {!showLifecycleIcon ? (
+                          <span
+                            style={{ fontSize: 12, color: '#98A2B3' }}
+                            title={actions.lockedReason || undefined}
+                          >
                             —
                           </span>
                         ) : null}
@@ -632,6 +660,7 @@ export default function ManageUsers() {
       <AddUserModal
         isOpen={addUserModalOpen}
         onClose={() => setAddUserModalOpen(false)}
+        creatableRoles={viewer.creatableRoles}
         onCreated={() => {
           void fetchUsers();
           setAddUserModalOpen(false);
@@ -646,6 +675,7 @@ export default function ManageUsers() {
           setEditUser(null);
         }}
         user={editUser}
+        allowedActions={editUser ? actionsFor(editUser) : NO_ACTIONS}
       />
 
       <ConfirmDeleteModal

@@ -86,9 +86,11 @@ function CatalogueSection({
         if (!res.ok || cancelled) return;
         const itemsRaw = Array.isArray((data as any).items)
           ? (data as any).items
-          : Array.isArray(data)
-            ? data
-            : [];
+          : Array.isArray((data as any).users)
+            ? (data as any).users
+            : Array.isArray(data)
+              ? data
+              : [];
         setDirectoryUsers(
           itemsRaw.map((u: any) => ({
             id: String(u.id),

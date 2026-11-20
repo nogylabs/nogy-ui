@@ -39,6 +39,7 @@ import DoneTimeConfirmModal from './time/DoneTimeConfirmModal';
 import { useSharedBoardClock } from './time/useSharedBoardClock';
 import { fetchTimeSummary, type TimeSummary } from '../api/activity-time-api';
 import ActivityMoveModal from './ActivityMoveModal';
+import { useActivityPermissions } from '../../../shared/capabilities/ActivityPermissionsContext';
 
 type UserOption = UserSelectorOption;
 
@@ -158,6 +159,9 @@ export default function ActivityDetailExperience({
 }: ActivityDetailExperienceProps) {
   const navigate = useNavigate();
   const isArchived = Boolean((activity as { archivedAt?: string | null }).archivedAt);
+  const perms = useActivityPermissions();
+  const viewOnly = !perms.canEdit && !perms.canTransition;
+  const effectiveOnSummarySave = perms.canEdit ? onSummarySave : undefined;
   const panelInPlaceNav = surface === 'panel' && typeof onOpenRelatedActivity === 'function';
 
   const openActivityTarget = useCallback(
@@ -188,7 +192,7 @@ export default function ActivityDetailExperience({
     (activity as { workspaceId?: string }).workspaceId ||
     (activity as { workspace?: { id?: string } }).workspace?.id ||
     '';
-  const effectiveCanEditDescription = canEditDescription && !isArchived;
+  const effectiveCanEditDescription = perms.canEdit && !isArchived && canEditDescription;
   const [editingSummary, setEditingSummary] = useState(false);
   const [tempSummary, setTempSummary] = useState('');
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(3);
@@ -217,7 +221,7 @@ export default function ActivityDetailExperience({
   const [timeSummary, setTimeSummary] = useState<TimeSummary | null>(null);
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || currentUser?.userId || '';
-  const canChooseAuthor = ['ADMIN', 'SYSTEM_ADMIN'].includes(String(currentUser?.globalRole || '').toUpperCase());
+  const canChooseAuthor = perms.canManageOthersTime;
   const fields: DetailField[] = activity.fields || [];
 
   useEffect(() => {
@@ -503,7 +507,7 @@ export default function ActivityDetailExperience({
 
   const summaryNode = (
     <div style={titleRowStyle}>
-      {editingSummary && onSummarySave ? (
+      {editingSummary && effectiveOnSummarySave ? (
         <input
           type="text"
           value={tempSummary}
@@ -526,7 +530,7 @@ export default function ActivityDetailExperience({
       ) : (
         <>
           <h2 style={titleStyle}>{activity.summary}</h2>
-          {onSummarySave ? (
+          {effectiveOnSummarySave ? (
             <button
               type="button"
               onClick={startSummaryEdit}
@@ -547,7 +551,7 @@ export default function ActivityDetailExperience({
         <div style={{ ...breadcrumbStyle, flex: 1, marginBottom: 0 }}>
           <span style={{ ...breadcrumbButtonStyle, color: '#111827', fontWeight: 600 }}>{activity.key}</span>
           <ChevronRight size={13} />
-          {onChangeActivityType && activity.workspaceId ? (
+          {onChangeActivityType && activity.workspaceId && (perms.canEdit || perms.canTransition) ? (
             <ActivityTypeIdPicker
               variant="badge"
               workspaceId={activity.workspaceId}
@@ -557,14 +561,31 @@ export default function ActivityDetailExperience({
                 if (typeId === activity.activityType?.id) return;
                 onChangeActivityType(typeId, typeName);
               }}
-              disabled={typeChangeDisabled}
+              disabled={typeChangeDisabled || !perms.canEdit || !perms.canTransition}
               placeholder={activity.activityType?.name || 'Activity'}
             />
           ) : (
             <span style={typeBadgeStyle}>{activity.activityType?.name || 'Activity'}</span>
           )}
         </div>
-        {headerActions}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {viewOnly ? (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: '#667085',
+                background: '#F2F4F7',
+                borderRadius: 6,
+                padding: '4px 8px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              View only
+            </span>
+          ) : null}
+          {headerActions}
+        </div>
       </div>
   );
 
@@ -628,7 +649,7 @@ export default function ActivityDetailExperience({
           >
             {activity.key}
           </button>
-          {onChangeActivityType && activity.workspaceId ? (
+          {onChangeActivityType && activity.workspaceId && (perms.canEdit || perms.canTransition) ? (
             <ActivityTypeIdPicker
               variant="badge"
               workspaceId={activity.workspaceId}
@@ -638,7 +659,7 @@ export default function ActivityDetailExperience({
                 if (typeId === activity.activityType?.id) return;
                 onChangeActivityType(typeId, typeName);
               }}
-              disabled={typeChangeDisabled}
+              disabled={typeChangeDisabled || !perms.canEdit || !perms.canTransition}
               placeholder={activity.activityType?.name || 'Activity'}
             />
           ) : (
@@ -646,7 +667,7 @@ export default function ActivityDetailExperience({
           )}
         </div>
         <div style={titleRowStyle}>
-          {editingSummary && onSummarySave ? (
+          {editingSummary && effectiveOnSummarySave ? (
             <input
               type="text"
               value={tempSummary}
@@ -669,7 +690,7 @@ export default function ActivityDetailExperience({
           ) : (
             <>
               <h2 style={titleStyle}>{activity.summary}</h2>
-              {onSummarySave ? (
+              {effectiveOnSummarySave ? (
                 <button
                   type="button"
                   onClick={startSummaryEdit}
@@ -684,7 +705,25 @@ export default function ActivityDetailExperience({
           )}
         </div>
       </div>
-      {headerActions}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexShrink: 0 }}>
+        {viewOnly ? (
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              color: '#667085',
+              background: '#F2F4F7',
+              borderRadius: 6,
+              padding: '4px 8px',
+              whiteSpace: 'nowrap',
+              marginTop: 4,
+            }}
+          >
+            View only
+          </span>
+        ) : null}
+        {headerActions}
+      </div>
     </div>
   );
 
@@ -707,7 +746,7 @@ export default function ActivityDetailExperience({
     <section style={sectionStyle}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <label style={{ ...detailLabelStyle, marginBottom: 0 }}>{childrenSectionLabel}</label>
-        {canCreateInWorkspaceChild ? (
+        {canCreateInWorkspaceChild && perms.canCreate ? (
           <ActionButton
             text="Add child"
             icon={Plus}
@@ -718,7 +757,7 @@ export default function ActivityDetailExperience({
         ) : null}
       </div>
       <div style={{ height: 8 }} />
-      {canCreateInWorkspaceChild && isAddingChild && (
+      {canCreateInWorkspaceChild && perms.canCreate && isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           {childTypeOptions.length > 1 ? (
             <div style={{ flexShrink: 0 }}>
@@ -863,7 +902,7 @@ export default function ActivityDetailExperience({
         users={selectorUsers}
         canChooseAuthor={canChooseAuthor}
         currentUserId={currentUserId}
-        readOnly={isArchived}
+        readOnly={isArchived || !perms.canLogTime}
         presentation={presentation === 'mobile' ? 'sheet' : 'dialog'}
         refreshKey={timeRefreshKey}
         openLogSignal={openLogSignal}
@@ -898,7 +937,7 @@ export default function ActivityDetailExperience({
 
       {childrenSection}
       <StatusHistorySection items={statusHistory} style={sectionStyle} />
-      <ActivityAttachmentsSection activityId={activity.id} />
+      <ActivityAttachmentsSection activityId={activity.id} allowUpload={perms.canAttach} />
       {activityHistorySection}
 
       <section style={detailSectionStyle}>
@@ -908,6 +947,7 @@ export default function ActivityDetailExperience({
           submitLabel="Add Comment"
           controller={sharedComments}
           highlightId={highlightedCommentId}
+          canCompose={perms.canComment}
         />
       </section>
       {worklogsSectionEarly}
@@ -922,7 +962,7 @@ export default function ActivityDetailExperience({
             allStatuses={statusOptions}
             validNextStatuses={validStatuses}
             explicitTransitionCount={explicitTransitionCount}
-            disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1}
+            disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1 || !perms.canTransition}
             onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
           />
           {activity.flow && onShowWorkflow && (
@@ -942,6 +982,7 @@ export default function ActivityDetailExperience({
               <ActivitySelector
                 activityId={activity.id}
                 workspaceId={activity.workspaceId || activity.workspace?.id || null}
+                disabled={!perms.canEdit}
                 openSelectedOnClick
                 onOpenSelected={
                   panelInPlaceNav
@@ -988,7 +1029,7 @@ export default function ActivityDetailExperience({
                   label: option.label,
                   color: option.color,
                 }))}
-                disabled={!specialFields.priority.isEditable}
+                disabled={!specialFields.priority.isEditable || !perms.canEdit}
                 onChange={(optionId) => {
                   void onFieldSave(specialFields.priority!.fieldId, optionId);
                 }}
@@ -1000,6 +1041,7 @@ export default function ActivityDetailExperience({
           <UserSelector
             users={selectorUsers}
             value={activity.assignee?.id || null}
+            disabled={!perms.canAssign}
             onChange={(value) => onFieldSave('assigneeId', typeof value === 'string' ? value : null)}
             placeholder="Unassigned"
           />
@@ -1008,6 +1050,7 @@ export default function ActivityDetailExperience({
           <UserSelector
             users={selectorUsers}
             value={activity.reporter?.id || null}
+            disabled={!perms.canEdit}
             onChange={(value) => onFieldSave('reporterId', typeof value === 'string' ? value : null)}
             placeholder={reporterLabel}
             allowClear={false}
@@ -1027,6 +1070,7 @@ export default function ActivityDetailExperience({
             activityId={activity.id}
             activityKey={activity.key}
             workspaceId={activity.workspaceId || activity.workspace?.id}
+            canEdit={perms.canEdit}
             onOpenActivity={
               panelInPlaceNav
                 ? (target) => openActivityTarget(target, 'related')
@@ -1038,7 +1082,7 @@ export default function ActivityDetailExperience({
   const timeEstimateBlock = activity?.id ? (
     <TimeAndEstimatePanel
       activityId={activity.id}
-      readOnly={isArchived}
+      readOnly={isArchived || !perms.canEdit}
       mobileChrome={presentation === 'mobile'}
       refreshKey={timeRefreshKey}
       schemeLevel={activity.activityTypeLevel ?? null}
@@ -1061,11 +1105,13 @@ export default function ActivityDetailExperience({
         <LocalDateInput
           label="Start Date"
           value={localPlanningDates.startDate || toDateInputValue(activity.startDate)}
+          disabled={!perms.canEdit}
           onChange={(value) => void persistPlanningDate('startDate', value)}
         />
         <LocalDateInput
           label="Due Date"
           value={localPlanningDates.dueDate || toDateInputValue(activity.dueDate)}
+          disabled={!perms.canEdit}
           onChange={(value) => void persistPlanningDate('dueDate', value)}
         />
         {extraPlanningDateFields.map((field) => (
@@ -1079,6 +1125,7 @@ export default function ActivityDetailExperience({
             onChangeValue={onChangeFieldValue}
             onFieldSave={onFieldSave}
             onCancelEdit={onCancelEditField}
+            readOnly={!perms.canEdit}
           />
         ))}
       </RailGroup>
@@ -1094,7 +1141,7 @@ export default function ActivityDetailExperience({
                 label: option.label,
                 color: option.color,
               }))}
-              disabled={!specialFields.labels.isEditable}
+              disabled={!specialFields.labels.isEditable || !perms.canEdit}
               placeholder="Add labels"
               onChange={(next) => {
                 void onFieldSave('tags', next);
@@ -1116,6 +1163,7 @@ export default function ActivityDetailExperience({
                 onChangeValue={onChangeFieldValue}
                 onFieldSave={onFieldSave}
                 onCancelEdit={onCancelEditField}
+                readOnly={!perms.canEdit}
               />
             ))}
           </RailGroup>
@@ -1161,6 +1209,7 @@ export default function ActivityDetailExperience({
         submitLabel={presentation === 'mobile' ? 'Send' : 'Add Comment'}
         controller={sharedComments}
         highlightId={highlightedCommentId}
+        canCompose={perms.canComment}
         onRequestCompose={presentation === 'mobile' ? () => setQuickCommentOpen(true) : undefined}
       />
     </section>
@@ -1168,7 +1217,7 @@ export default function ActivityDetailExperience({
 
   const attachmentsSection = (
     <section style={sectionStyle}>
-      <ActivityAttachmentsSection activityId={activity.id} />
+      <ActivityAttachmentsSection activityId={activity.id} allowUpload={perms.canAttach} />
     </section>
   );
 
@@ -1216,7 +1265,7 @@ export default function ActivityDetailExperience({
         main={presentation === 'mobile' ? mobileBody : main}
         rail={presentation === 'mobile' ? null : rail}
       />
-      {presentation === 'mobile' && !isArchived ? (
+      {presentation === 'mobile' && !isArchived && perms.canComment ? (
         <>
           <MobileActivityQuickCommentFab onClick={() => setQuickCommentOpen(true)} />
           <MobileActivityQuickCommentSheet
@@ -1229,24 +1278,26 @@ export default function ActivityDetailExperience({
           />
         </>
       ) : null}
-      <DoneTimeConfirmModal
-        open={earlyConfirmOpen}
-        onClose={() => setEarlyConfirmOpen(false)}
-        activityId={activity.id}
-        activityKey={activity.key || activity.id}
-        activityName={activity.summary || ''}
-        summary={timeSummary}
-        keepSessionOpen
-        dismissCancels
-        onConfirmed={() => {
-          setEarlyConfirmOpen(false);
-          setTimeRefreshKey((n) => n + 1);
-        }}
-        onNoTimeNeeded={() => {
-          setEarlyConfirmOpen(false);
-          setTimeRefreshKey((n) => n + 1);
-        }}
-      />
+      {perms.canLogTime ? (
+        <DoneTimeConfirmModal
+          open={earlyConfirmOpen}
+          onClose={() => setEarlyConfirmOpen(false)}
+          activityId={activity.id}
+          activityKey={activity.key || activity.id}
+          activityName={activity.summary || ''}
+          summary={timeSummary}
+          keepSessionOpen
+          dismissCancels
+          onConfirmed={() => {
+            setEarlyConfirmOpen(false);
+            setTimeRefreshKey((n) => n + 1);
+          }}
+          onNoTimeNeeded={() => {
+            setEarlyConfirmOpen(false);
+            setTimeRefreshKey((n) => n + 1);
+          }}
+        />
+      ) : null}
       <ActivityMoveModal
         open={Boolean(childMoveTarget?.activityId)}
         activityIds={childMoveTarget?.activityId ? [childMoveTarget.activityId] : []}
@@ -1335,12 +1386,14 @@ function RailScreenField(props: {
   onChangeValue: (value: any) => void;
   onFieldSave: (fieldId: string, value: any) => void | false | Promise<boolean | void>;
   onCancelEdit: () => void;
+  readOnly?: boolean;
 }) {
   return (
     <div>
       <PropertyLabel label={props.field.fieldName} />
       <ActivityFieldRenderer
         field={props.field}
+        readOnly={props.readOnly}
         editingField={props.editingField}
         editValue={props.editValue}
         users={props.users}
@@ -1386,13 +1439,24 @@ function DateValue({ label, value }: { label: string; value: string | null | und
   );
 }
 
-function LocalDateInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function LocalDateInput({
+  label,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
   return (
     <div>
       <PropertyLabel label={label} />
       <input
         type="date"
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         style={planningDateInputStyle}
       />

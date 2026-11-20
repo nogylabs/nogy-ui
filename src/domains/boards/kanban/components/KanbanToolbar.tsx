@@ -35,6 +35,7 @@ export interface KanbanToolbarProps {
   onCloseSortMenu: () => void;
   onSettings: () => void;
   onShare: () => void;
+  showBoardAdmin?: boolean;
   boardActivityFilter: string;
   onBoardActivityFilterChange: (value: string) => void;
   /** Same catalog as `/home/search` for users; types/statuses workspace-scoped (NG-604 Ph7). */
@@ -79,6 +80,7 @@ export default function KanbanToolbar({
   onCloseSortMenu,
   onSettings,
   onShare,
+  showBoardAdmin = true,
   boardActivityFilter,
   onBoardActivityFilterChange,
   filterUsers,
@@ -244,21 +246,25 @@ export default function KanbanToolbar({
             )}
           </div>
           )}
-          <button
-            type="button"
-            title="Board settings"
-            aria-label="Board settings"
-            onClick={onSettings}
-            style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
-          >
-            <Settings2 size={20} />
-          </button>
-          <button
-            onClick={onShare}
-            style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
-          >
-            <Share2 size={20} />
-          </button>
+          {showBoardAdmin ? (
+            <>
+              <button
+                type="button"
+                title="Board settings"
+                aria-label="Board settings"
+                onClick={onSettings}
+                style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
+              >
+                <Settings2 size={20} />
+              </button>
+              <button
+                onClick={onShare}
+                style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: '#667085' }}
+              >
+                <Share2 size={20} />
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
 

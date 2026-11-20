@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Maximize2, X } from 'lucide-react';
 import { NgLoading } from '../../../shared/loading';
@@ -15,6 +15,10 @@ import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 import type { ActivityNavTarget } from '../lib/activity-nav-target';
 import { activityFullPagePath } from '../lib/activity-nav-target';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import { ActivityPermissionsProvider } from '../../../shared/capabilities/ActivityPermissionsContext';
+import { deriveActivityPermissions } from '../../../shared/capabilities/activity-permissions';
+import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
+import { isPermissionDenied, showPermissionDeniedToast } from '../../../shared/capabilities/permission-denied';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -102,6 +106,20 @@ export default function ActivityDetailModal({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activityRef = useRef<ActivityDetails | null>(null);
   activityRef.current = activity;
+
+  const detailWorkspaceId =
+    activity?.workspaceId ||
+    (activity as { workspace?: { id?: string } } | null)?.workspace?.id ||
+    '';
+  const { caps, loading: capsLoading } = useWorkspaceCapabilities(detailWorkspaceId || null);
+  const activityPermissions = useMemo(
+    () =>
+      deriveActivityPermissions(capsLoading ? undefined : caps, {
+        activityArchived: Boolean((activity as { archivedAt?: string | null } | null)?.archivedAt),
+        workspaceArchived: caps?.lifecycleStatus === 'ARCHIVED',
+      }),
+    [caps, capsLoading, activity],
+  );
 
   const fetchActivityDetails = useCallback(async () => {
     try {
@@ -195,6 +213,10 @@ export default function ActivityDetailModal({
             },
             body: JSON.stringify({ statusId }),
           });
+          if (isPermissionDenied(response)) {
+            showPermissionDeniedToast();
+            throw new Error('move denied');
+          }
           if (!response.ok) throw new Error('move failed');
           const updatedActivity = await response.json().catch(() => null);
           setActivity(
@@ -577,6 +599,7 @@ export default function ActivityDetailModal({
   }
 
   const body = (
+    <ActivityPermissionsProvider value={activityPermissions}>
     <ActivityDetailExperience
       surface={isPanel ? 'panel' : 'modal'}
       activity={activity}
@@ -625,6 +648,9 @@ export default function ActivityDetailModal({
             onExpand={handleExpand}
             onAfterArchive={onClose}
             onAfterMove={onClose}
+            canMove={activityPermissions.canMove}
+            canCreate={activityPermissions.canCreate}
+            canArchive={activityPermissions.canArchive}
           />
           <button onClick={onClose} style={iconButtonStyle} title="Close" data-testid="activity-detail-close">
             <X size={20} />
@@ -649,6 +675,7 @@ export default function ActivityDetailModal({
       typeChangeDisabled={typeChange.saving}
       onSummarySave={handleSummarySave}
     />
+    </ActivityPermissionsProvider>
   );
 
   const statusModal = (

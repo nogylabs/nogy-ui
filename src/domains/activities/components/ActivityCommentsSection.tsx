@@ -20,6 +20,8 @@ type CommentsProps = {
    * When set (mobile), tapping the composer opens the shared Comment sheet instead of inline typing (NG-726-P20).
    */
   onRequestCompose?: () => void;
+  /** When false, hide compose and block edit/delete (guest read-only). */
+  canCompose?: boolean;
 };
 
 export default function ActivityCommentsSection({
@@ -28,6 +30,7 @@ export default function ActivityCommentsSection({
   controller,
   highlightId,
   onRequestCompose,
+  canCompose = true,
 }: CommentsProps) {
   if (controller) {
     return (
@@ -37,6 +40,7 @@ export default function ActivityCommentsSection({
         state={controller}
         highlightId={highlightId}
         onRequestCompose={onRequestCompose}
+        canCompose={canCompose}
       />
     );
   }
@@ -46,6 +50,7 @@ export default function ActivityCommentsSection({
       submitLabel={submitLabel}
       highlightId={highlightId}
       onRequestCompose={onRequestCompose}
+      canCompose={canCompose}
     />
   );
 }
@@ -55,6 +60,7 @@ function CommentsWithState({
   submitLabel,
   highlightId,
   onRequestCompose,
+  canCompose = true,
 }: Omit<CommentsProps, 'controller'>) {
   const state = useActivityComments(activityId);
   return (
@@ -64,6 +70,7 @@ function CommentsWithState({
       state={state}
       highlightId={highlightId}
       onRequestCompose={onRequestCompose}
+      canCompose={canCompose}
     />
   );
 }
@@ -74,6 +81,7 @@ function CommentsBody({
   state,
   highlightId,
   onRequestCompose,
+  canCompose = true,
 }: Omit<CommentsProps, 'controller'> & { state: ActivityCommentsController }) {
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id || null;
@@ -137,6 +145,7 @@ function CommentsBody({
 
   return (
     <div style={commentListStyle}>
+      {canCompose ? (
       <div style={commentRowStyle}>
         <div style={avatarStyle}><User size={15} /></div>
         <div style={{ flex: 1 }}>
@@ -203,6 +212,7 @@ function CommentsBody({
           )}
         </div>
       </div>
+      ) : null}
 
       {comments.map((comment) => {
         const isOwnComment = Boolean(currentUserId && comment.author.id === currentUserId);
@@ -215,7 +225,7 @@ function CommentsBody({
               <div style={commentBubbleStyle}>
                 <div style={commentHeaderStyle}>
                   <p style={commentAuthorStyle}>{comment.author.name || 'Unknown'}</p>
-                  {isOwnComment && (
+                  {isOwnComment && canCompose && (
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button
                         type="button"

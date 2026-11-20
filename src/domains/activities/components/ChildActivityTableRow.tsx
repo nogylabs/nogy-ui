@@ -20,6 +20,7 @@ import {
   type ChildValidTransitions,
 } from '../lib/patch-child-activity';
 import CardSpentChip from './time/CardSpentChip';
+import { useActivityPermissions } from '../../../shared/capabilities/ActivityPermissionsContext';
 
 /** Above page sections (e.g. Status History) and table overflow clipping. */
 const CHILD_TABLE_POPOVER_Z = 5000;
@@ -152,6 +153,7 @@ export default function ChildActivityTableRow({
   onRequestMoveForTypeChange,
   onOpenChild,
 }: Props) {
+  const perms = useActivityPermissions();
   const compact = surface === 'panel';
   const showPriority = surface === 'page';
   const [saving, setSaving] = useState(false);
@@ -420,12 +422,12 @@ export default function ChildActivityTableRow({
         onClick={navigateToChild}
       >
         <td style={{ ...childTdStyle, ...typeCellStyle }} onClick={(e) => e.stopPropagation()}>
-          {canChangeType ? (
+          {canChangeType && perms.canEdit ? (
             <button
               ref={typeAnchorRef}
               type="button"
               title={child.activityType?.name || 'Change type'}
-              disabled={saving}
+              disabled={saving || !perms.canEdit}
               onClick={(e) => {
                 e.stopPropagation();
                 setActiveMenu((m) => (m === 'type' ? null : 'type'));
@@ -452,9 +454,10 @@ export default function ChildActivityTableRow({
               ref={assigneeAnchorRef}
               type="button"
               title={child.assignee?.fullName || child.assignee?.email || 'Change assignee'}
-              disabled={saving}
+              disabled={saving || !perms.canAssign}
               onClick={(e) => {
                 e.stopPropagation();
+                if (!perms.canAssign) return;
                 setActiveMenu((m) => (m === 'assignee' ? null : 'assignee'));
               }}
               style={inlineTriggerStyle}
@@ -483,8 +486,12 @@ export default function ChildActivityTableRow({
               ref={statusAnchorRef}
               type="button"
               title="Change status"
-              disabled={saving || statusLoading}
-              onClick={openStatusMenu}
+              disabled={saving || statusLoading || !perms.canTransition}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!perms.canTransition) return;
+                openStatusMenu(e);
+              }}
               style={inlineTriggerStyle}
             >
               {statusLoading && activeMenu === 'status' ? (
@@ -522,9 +529,10 @@ export default function ChildActivityTableRow({
                 ref={priorityAnchorRef}
                 type="button"
                 title={child.priorityOption?.name || 'Set priority'}
-                disabled={saving}
+                disabled={saving || !perms.canEdit}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (!perms.canEdit) return;
                   setActiveMenu((m) => (m === 'priority' ? null : 'priority'));
                 }}
                 style={inlineTriggerStyle}

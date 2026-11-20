@@ -77,6 +77,10 @@ type Props = {
   isTaskSelected: (id: string) => boolean;
   onTaskSelectionToggle: (id: string) => void;
   onClearTaskSelection: () => void;
+  /** When false, backlog↔sprint drag and sprint create/start/delete are off. */
+  canManageBoards?: boolean;
+  canEditTasks?: boolean;
+  canAssignTasks?: boolean;
 };
 
 type ColumnPagination = {
@@ -115,7 +119,11 @@ export default function ScrumBacklogView({
   isTaskSelected,
   onTaskSelectionToggle,
   onClearTaskSelection,
+  canManageBoards = true,
+  canEditTasks = true,
+  canAssignTasks = true,
 }: Props) {
+  const cardsReadOnly = !canEditTasks && !canAssignTasks;
   const [showNewSprint, setShowNewSprint] = useState(false);
   const [showStart, setShowStart] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -225,13 +233,7 @@ export default function ScrumBacklogView({
     setShowStart(false);
   };
 
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-    >
+  const backlogBody = (
       <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', background: '#F9FAFB' }}>
         <BacklogColumn
           title="Sprint Backlog"
@@ -248,11 +250,14 @@ export default function ScrumBacklogView({
           actionLabel="Add"
           actionIcon={Plus}
           onAction={() => moveTasks(Array.from(selectedBacklog), true)}
-          actionDisabled={selectedBacklog.size === 0 || (!activeSprint && !planningSprint)}
+          actionDisabled={
+            !canManageBoards || selectedBacklog.size === 0 || (!activeSprint && !planningSprint)
+          }
           workspaceId={workspaceId}
           storyPointsFieldId={storyPointsFieldId}
           assigneePickerUsers={assigneePickerUsers}
           onTaskUpdated={onTaskUpdated}
+          readOnly={cardsReadOnly || !canManageBoards}
         />
         <SprintColumn
           activeSprint={activeSprint}
@@ -268,19 +273,36 @@ export default function ScrumBacklogView({
           onActivityClick={onActivityClick}
           onToggle={onTaskSelectionToggle}
           dropId={SPRINT_DROP}
-          onCreateSprint={() => setShowNewSprint(true)}
-          onStart={() => setShowStart(true)}
-          onCompleteReview={() => activeSprint && onCloseWithReview(activeSprint)}
-          onRemove={() => {
-            if (planningSprint) setShowDeleteConfirm(true);
-          }}
+          onCreateSprint={canManageBoards ? () => setShowNewSprint(true) : undefined}
+          onStart={canManageBoards ? () => setShowStart(true) : undefined}
+          onCompleteReview={
+            canManageBoards ? () => activeSprint && onCloseWithReview(activeSprint) : undefined
+          }
+          onRemove={
+            canManageBoards
+              ? () => {
+                  if (planningSprint) setShowDeleteConfirm(true);
+                }
+              : undefined
+          }
           removeDisabled={!planningSprint || Boolean(activeSprint)}
           workspaceId={workspaceId}
           storyPointsFieldId={storyPointsFieldId}
           assigneePickerUsers={assigneePickerUsers}
           onTaskUpdated={onTaskUpdated}
+          readOnly={cardsReadOnly || !canManageBoards}
         />
       </div>
+  );
+
+  return canManageBoards ? (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+    >
+      {backlogBody}
 
       <DragOverlay>
         {dragTask ? (
@@ -343,6 +365,8 @@ export default function ScrumBacklogView({
         }}
       />
     </DndContext>
+  ) : (
+    backlogBody
   );
 }
 
@@ -366,6 +390,7 @@ function BacklogColumn({
   selectedActivityId,
   onActivityClick,
   pagination,
+  readOnly = false,
 }: {
   title: string;
   tasks: ScrumTask[];
@@ -386,8 +411,9 @@ function BacklogColumn({
   selectedActivityId?: string | null;
   onActivityClick?: (activityId: string) => void;
   pagination: ColumnPagination;
+  readOnly?: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: dropId });
+  const { setNodeRef, isOver } = useDroppable({ id: dropId, disabled: readOnly });
   const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
 
   return (
@@ -427,6 +453,7 @@ function BacklogColumn({
               onUpdated={onTaskUpdated}
               isDetailSelected={selectedActivityId === t.id}
               onCardClick={onActivityClick ? () => onActivityClick(t.id) : undefined}
+              readOnly={readOnly}
             />
           ))}
           {tasks.length === 0 && !pagination.loadingMore && (
@@ -470,6 +497,7 @@ function SprintColumn({
   onActivityClick,
   activityTotal,
   listLoading,
+  readOnly = false,
 }: {
   activeSprint?: ScrumSprint;
   planningSprint?: ScrumSprint;
@@ -480,10 +508,10 @@ function SprintColumn({
   filterMemberOptions: UserSelectorOption[];
   onToggle: (id: string) => void;
   dropId: string;
-  onCreateSprint: () => void;
-  onStart: () => void;
-  onCompleteReview: () => void;
-  onRemove: () => void;
+  onCreateSprint?: () => void;
+  onStart?: () => void;
+  onCompleteReview?: () => void;
+  onRemove?: () => void;
   removeDisabled: boolean;
   workspaceId: string;
   storyPointsFieldId: string | null;
@@ -493,8 +521,9 @@ function SprintColumn({
   onActivityClick?: (activityId: string) => void;
   activityTotal: number;
   listLoading?: boolean;
+  readOnly?: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: dropId });
+  const { setNodeRef, isOver } = useDroppable({ id: dropId, disabled: readOnly });
   const storyPoints = tasks.reduce((s, t) => s + t.storyPoints, 0);
   const columnSprint = activeSprint ?? planningSprint;
   const statusBadge = activeSprint ? 'active' : planningSprint ? 'planning' : null;
@@ -529,16 +558,18 @@ function SprintColumn({
               <span style={{ fontSize: 13, color: '#667085' }}>{dateRangeLabel}</span>
             )}
           </div>
-          {columnSprint ? (
+          {columnSprint && (onRemove || onStart) ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <ActionButton
-                text="Remove"
-                icon={X}
-                color="gray"
-                onClick={onRemove}
-                enabled={!removeDisabled}
-              />
-              {planningSprint && !activeSprint ? (
+              {onRemove ? (
+                <ActionButton
+                  text="Remove"
+                  icon={X}
+                  color="gray"
+                  onClick={onRemove}
+                  enabled={!removeDisabled}
+                />
+              ) : null}
+              {planningSprint && !activeSprint && onStart ? (
                 <ActionButton text="Start Sprint" icon={Play} color="black" onClick={onStart} />
               ) : null}
             </div>
@@ -578,6 +609,7 @@ function SprintColumn({
                 onUpdated={onTaskUpdated}
                 isDetailSelected={selectedActivityId === t.id}
                 onCardClick={onActivityClick ? () => onActivityClick(t.id) : undefined}
+                readOnly={readOnly}
               />
             ))}
             {tasks.length === 0 && !listLoading && (
@@ -588,12 +620,14 @@ function SprintColumn({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#667085' }}>
             <div style={{ textAlign: 'center' }}>
               <p style={{ marginBottom: 16 }}>No sprint yet</p>
-              <ActionButton text="Create Sprint" icon={Plus} color="black" onClick={onCreateSprint} />
+              {onCreateSprint ? (
+                <ActionButton text="Create Sprint" icon={Plus} color="black" onClick={onCreateSprint} />
+              ) : null}
             </div>
           </div>
         )}
       </div>
-      {activeSprint ? (
+      {activeSprint && onCompleteReview ? (
         <div style={{ padding: 16, borderTop: '1px solid #EAECF0', display: 'flex', justifyContent: 'flex-end', gap: 8, background: 'var(--ng-surface-panel, #fff)' }}>
           <ActionButton text="Complete Sprint" color="black" onClick={onCompleteReview} />
         </div>

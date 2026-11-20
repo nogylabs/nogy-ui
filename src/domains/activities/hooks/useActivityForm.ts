@@ -221,9 +221,18 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       });
       if (workspacesRes.ok) {
         const data = await workspacesRes.json();
-        setWorkspaces(data);
+        const list = Array.isArray(data) ? data : [];
+        const { loadWorkspaceCapabilities } = await import('../../../shared/capabilities/useWorkspaceCapabilities');
+        const flagged = await Promise.all(
+          list.map(async (w: { id: string }) => {
+            const caps = await loadWorkspaceCapabilities(w.id);
+            return caps?.canCreateActivities ? w : null;
+          }),
+        );
+        const creatable = flagged.filter(Boolean) as typeof list;
+        setWorkspaces(creatable);
 
-        const prefilledWorkspace = determinePrefilledWorkspace(data);
+        const prefilledWorkspace = determinePrefilledWorkspace(creatable);
         setSelectedWorkspaceId(prefilledWorkspace);
       } else {
         setPickerUsers([]);
