@@ -1,15 +1,35 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, FileDown, MoreHorizontal, Pen } from 'lucide-react';
+import {
+  Archive,
+  Copy,
+  FileDown,
+  FilePlus,
+  FolderInput,
+  MoreVertical,
+  PenLine,
+  X,
+} from 'lucide-react';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
+import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { NgLoading } from '../../../shared/loading';
 import { showToast } from '../../../shared/components/toast';
+import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
+import {
+  ARCHIVE_ITEM_COLOR,
+  activityActionsMenuItemStyle,
+  activityActionsMenuPanelStyle,
+} from '../../activities/components/activity-actions-menu.constants';
 import {
   prefetchWikiEditorOnIntent,
   scheduleWikiEditorIdlePrefetch,
 } from '../prefetch/wiki-prefetch';
 import {
+  archiveWikiPage,
   branchItemToTreeNode,
+  changeWikiPageParent,
+  createWikiPage,
+  duplicateWikiPage,
   fetchWikiBranch,
   fetchWikiPage,
   fetchWikiPageAncestors,
@@ -28,6 +48,8 @@ import WikiImageLightbox from './WikiImageLightbox';
 import WikiPageMeta from './WikiPageMeta';
 import WikiPageEditor from './WikiPageEditor';
 import MobileWikiChildList from './MobileWikiChildList';
+import WikiCreatePageModal from './WikiCreatePageModal';
+import WikiChangeParentModal from './WikiChangeParentModal';
 import { useWikiExportPdfModal } from '../hooks/useWikiExportPdfModal';
 import WikiExportPdfModal from './WikiExportPdfModal';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
@@ -49,19 +71,23 @@ export default function MobileWikiPage() {
   const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const navState = (location.state ?? {}) as WikiNavState;
   const [children, setChildren] = useState<WikiTreeNode[]>([]);
   const [ancestors, setAncestors] = useState<WikiNavAncestorItem[]>([]);
-  const [homeId, setHomeId] = useState<string | null>(null);
   const [page, setPage] = useState<WikiPage | null>(null);
   const [restricted, setRestricted] = useState<WikiRestrictedAccess | null>(null);
   const [canView, setCanView] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
+  const [canManage, setCanManage] = useState(false);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [changeParentOpen, setChangeParentOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const {
     open: pdfModalOpen,
     phase: pdfModalPhase,
@@ -73,10 +99,6 @@ export default function MobileWikiPage() {
   } = useWikiExportPdfModal({ pageId: page?.id, pageTitle: page?.title ?? '' });
   const { attachments, downloadAttachment } = useWikiAttachments(page?.id);
 
-  const home = useMemo(
-    () => (homeId ? ({ id: homeId, title: WIKI_HOME_TITLE } as WikiTreeNode) : null),
-    [homeId],
-  );
   const parent = useMemo(() => {
     if (!page?.parentPageId) return null;
     const fromAncestors = ancestors.find((a) => a.id === page.parentPageId);
@@ -126,16 +148,11 @@ export default function MobileWikiPage() {
       try {
         const token = localStorage.getItem('token');
         const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
-        const [rootBranch, capsRes] = await Promise.all([
-          fetchWikiBranch(workspaceId, { parentId: 'root', limit: 50 }),
-          fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-            credentials: 'include',
-          }),
-        ]);
+        const capsRes = await fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: 'include',
+        });
         if (cancelled) return;
-        const homeItem = rootBranch.items.find((item) => item.title === WIKI_HOME_TITLE);
-        setHomeId(homeItem?.id ?? rootBranch.items[0]?.id ?? null);
         let canEditPage = false;
         if (capsRes.ok) {
           const caps = await capsRes.json();
@@ -146,6 +163,9 @@ export default function MobileWikiPage() {
           }
           canEditPage = caps.canEditWiki === true;
           setCanEdit(canEditPage);
+          setCanManage(caps.canManageWiki === true);
+        } else {
+          setCanManage(false);
         }
         if (!pageId) {
           setLoading(false);
@@ -176,24 +196,38 @@ export default function MobileWikiPage() {
     };
   }, [workspaceId, pageId, navigate, location.state]);
 
-  const handleBack = () => {
-    if (editing) {
-      setEditing(false);
-      return;
-    }
-    if (navState.wikiNav) {
+  useEffect(() => {
+    const base =
+      (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || '';
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspaces`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        setWorkspaces(
+          list.map((workspace: WorkspaceSelectorOption) => ({
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+            type: workspace.type,
+          })),
+        );
+      })
+      .catch(() => setWorkspaces([]));
+  }, []);
+
+  /** X closes reader and returns to prior surface (activity, search, prior wiki, …). */
+  const handleClose = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
       navigate(-1);
       return;
     }
-    if (workspaceId && page?.parentPageId) {
-      navigate(wikiPagePath(workspaceId, page.parentPageId));
-      return;
+    if (workspaceId) {
+      navigate(knowledgeFeedHref('wiki', workspaceId));
     }
-    if (workspaceId && home && page && !isWikiHomeNode(page)) {
-      navigate(wikiPagePath(workspaceId, home.id));
-      return;
-    }
-    if (workspaceId) navigate(knowledgeFeedHref('wiki', workspaceId));
   };
 
   if (!workspaceId) return <p style={{ padding: 20 }}>Select a workspace.</p>;
@@ -212,6 +246,8 @@ export default function MobileWikiPage() {
 
   const showChildren = Boolean(page && children.length > 0 && !hasChildPagesMacro(page.contentMarkdown));
   const allowEdit = Boolean(page && canEdit && !page.archivedAt);
+  const allowManage = Boolean(page && canManage && !page.archivedAt && !isWikiHomeNode(page));
+  const showActionsMenu = Boolean(page && canView);
 
   // NG-749-P4 — optional gated idle (skipped on Save-Data / slow cellular)
   useEffect(() => {
@@ -236,6 +272,70 @@ export default function MobileWikiPage() {
     startPdfExport();
   }, [page, exportingPdf, startPdfExport]);
 
+  const startEdit = () => {
+    setMenuOpen(false);
+    prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' });
+    setEditing(true);
+  };
+
+  const handleCreateSubPage = async (title: string) => {
+    if (!page || !workspaceId) return;
+    try {
+      const created = await createWikiPage({
+        workspaceId,
+        parentPageId: page.id,
+        title,
+        contentMarkdown: '',
+      });
+      setCreateOpen(false);
+      const childBranch = await fetchWikiBranch(workspaceId, { parentId: page.id, limit: 50 });
+      setChildren(childBranch.items.map(branchItemToTreeNode));
+      navigate(wikiPagePath(workspaceId, created.id), {
+        state: { wikiNav: true, startEditing: true } satisfies WikiNavState,
+      });
+    } catch (e: unknown) {
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Create failed' });
+    }
+  };
+
+  const handleDuplicate = async () => {
+    if (!page || !workspaceId || actionBusy) return;
+    setActionBusy(true);
+    setMenuOpen(false);
+    try {
+      const created = await duplicateWikiPage(page.id);
+      showToast({ variant: 'green', message: 'Page duplicated' });
+      navigate(wikiPagePath(workspaceId, created.id), {
+        state: { wikiNav: true, startEditing: true } satisfies WikiNavState,
+      });
+    } catch (e: unknown) {
+      showToast({
+        variant: 'red',
+        message: e instanceof Error ? e.message : 'Duplicate failed',
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleArchive = async () => {
+    if (!page || !workspaceId || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await archiveWikiPage(page.id);
+      showToast({ variant: 'yellow', message: 'Wiki page archived', icon: { name: 'Archive' } });
+      setArchiveOpen(false);
+      handleClose();
+    } catch (e: unknown) {
+      showToast({
+        variant: 'red',
+        message: e instanceof Error ? e.message : 'Archive failed',
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   if (editing && page && workspaceId) {
     return (
       <WikiPageEditor
@@ -245,7 +345,7 @@ export default function MobileWikiPage() {
         crumbs={crumbs}
         canView
         canEdit
-        canManage={false}
+        canManage={canManage}
         presentation="mobile"
         initialMode="edit"
         onNavigate={goToPage}
@@ -259,9 +359,6 @@ export default function MobileWikiPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#FFFFFF' }}>
       <header style={{ flexShrink: 0, borderBottom: '1px solid #EAECF0', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button type="button" aria-label="Back" onClick={handleBack} style={iconBtnStyle}>
-          <ChevronLeft size={20} />
-        </button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: '#101828', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {page?.title || 'Wiki'}
@@ -276,28 +373,40 @@ export default function MobileWikiPage() {
             </button>
           ) : null}
         </div>
-        {page && canView ? (
+        {showActionsMenu ? (
           <div style={{ position: 'relative', flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               style={iconBtnStyle}
-              title="Page actions"
-              aria-label="Page actions"
+              title="More actions"
+              aria-label="More actions"
               aria-expanded={menuOpen}
             >
-              <MoreHorizontal size={18} />
+              <MoreVertical size={18} />
             </button>
             {menuOpen ? (
               <>
-                <div className="wiki-dropdown-backdrop" onClick={() => setMenuOpen(false)} />
                 <div
-                  className="wiki-dropdown"
-                  style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30 }}
+                  style={{ position: 'fixed', inset: 0, zIndex: 1000 }}
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div
+                  role="menu"
+                  style={{
+                    ...activityActionsMenuPanelStyle,
+                    position: 'absolute',
+                    right: 0,
+                    top: '100%',
+                    marginTop: 8,
+                    zIndex: 1001,
+                    minWidth: 200,
+                  }}
                 >
                   <button
                     type="button"
-                    className="wiki-dropdown-item"
+                    role="menuitem"
+                    style={activityActionsMenuItemStyle}
                     disabled={exportingPdf}
                     onClick={() => {
                       if (exportingPdf) return;
@@ -305,27 +414,91 @@ export default function MobileWikiPage() {
                       handleExportPdf();
                     }}
                   >
-                    <FileDown size={16} />
-                    {exportingPdf ? 'Exporting…' : 'Export to PDF'}
+                    <FileDown size={16} color="#667085" />
+                    {exportingPdf ? 'Exporting…' : 'Export PDF'}
                   </button>
+                  {allowEdit ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      style={activityActionsMenuItemStyle}
+                      onClick={startEdit}
+                      onPointerDown={() =>
+                        prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' })
+                      }
+                    >
+                      <PenLine size={16} color="#667085" />
+                      Edit page
+                    </button>
+                  ) : null}
+                  {allowEdit ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      style={activityActionsMenuItemStyle}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setCreateOpen(true);
+                      }}
+                    >
+                      <FilePlus size={16} color="#667085" />
+                      New sub-page
+                    </button>
+                  ) : null}
+                  {allowManage ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      style={activityActionsMenuItemStyle}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setChangeParentOpen(true);
+                      }}
+                    >
+                      <FolderInput size={16} color="#667085" />
+                      Change parent
+                    </button>
+                  ) : null}
+                  {allowEdit ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      style={activityActionsMenuItemStyle}
+                      disabled={actionBusy}
+                      onClick={() => void handleDuplicate()}
+                    >
+                      <Copy size={16} color="#667085" />
+                      Duplicate
+                    </button>
+                  ) : null}
+                  {allowManage ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      style={activityActionsMenuItemStyle}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setArchiveOpen(true);
+                      }}
+                    >
+                      <Archive size={16} color={ARCHIVE_ITEM_COLOR} />
+                      <span style={{ color: ARCHIVE_ITEM_COLOR }}>Archive</span>
+                    </button>
+                  ) : null}
                 </div>
               </>
             ) : null}
           </div>
         ) : null}
-        {allowEdit ? (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            onPointerDown={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' })}
-            onFocus={() => prefetchWikiEditorOnIntent({ canEdit: true, surface: 'mobile' })}
-            style={editPenStyle}
-            title="Edit"
-            aria-label="Edit"
-          >
-            <Pen size={14} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={handleClose}
+          style={iconBtnStyle}
+          title="Close"
+          aria-label="Close"
+        >
+          <X size={20} />
+        </button>
       </header>
 
       <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
@@ -386,6 +559,53 @@ export default function MobileWikiPage() {
         onDownload={downloadPdf}
         onClose={closePdfModal}
       />
+      <WikiCreatePageModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreateSubPage}
+        workspaces={workspaces}
+        initialWorkspaceId={workspaceId}
+      />
+      {page && workspaceId ? (
+        <WikiChangeParentModal
+          open={changeParentOpen}
+          workspaceId={workspaceId}
+          pageId={page.id}
+          pageTitle={page.title}
+          tree={tree}
+          onClose={() => setChangeParentOpen(false)}
+          onConfirm={async (newParentId) => {
+            const updated = await changeWikiPageParent(page.id, {
+              lastKnownVersionNumber: page.versionNumber,
+              parentPageId: newParentId,
+            });
+            setPage(updated);
+            showToast({ variant: 'green', message: 'Parent updated' });
+            setChangeParentOpen(false);
+            const [ancestorItems, childBranch] = await Promise.all([
+              fetchWikiPageAncestors(page.id),
+              fetchWikiBranch(workspaceId, { parentId: page.id, limit: 50 }),
+            ]);
+            setAncestors(ancestorItems);
+            setChildren(childBranch.items.map(branchItemToTreeNode));
+          }}
+        />
+      ) : null}
+      <ConfirmDeleteModal
+        isOpen={archiveOpen}
+        title="Archive wiki page?"
+        message="Archived pages move to the workspace Archive. Child pages in the subtree will also be archived."
+        itemLabel={page?.title ?? 'Wiki page'}
+        requireTypedConfirm={false}
+        confirmButtonLabel={actionBusy ? 'Archiving…' : 'Archive'}
+        loading={actionBusy}
+        warningBullets={['Child pages in the subtree will also be archived.']}
+        onConfirm={() => void handleArchive()}
+        onCancel={() => {
+          if (actionBusy) return;
+          setArchiveOpen(false);
+        }}
+      />
     </div>
   );
 }
@@ -401,15 +621,5 @@ const iconBtnStyle: CSSProperties = {
   background: 'transparent',
   cursor: 'pointer',
   color: '#344054',
-};
-
-const editPenStyle: CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 4,
-  color: '#667085',
-  display: 'flex',
-  flexShrink: 0,
 };
 

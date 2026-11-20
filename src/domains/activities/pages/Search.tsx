@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings2 } from 'lucide-react';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import { showToast } from '../../../shared/components/toast';
 import ActivityDetailModal from '../components/ActivityDetailModal';
-import ActivityDetailPanel from '../components/ActivityDetailPanel';
+import ActivityDetailOverlay from '../components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../hooks/useCloseDetailOnLocationChange';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -28,7 +29,6 @@ import MobileActivityFilterSheet from '../components/MobileActivityFilterSheet';
 import MobileActivityActionsSheet from '../components/MobileActivityActionsSheet';
 import type { MobileActivityCardModel } from '../components/mobileActivityCardModel';
 import { postSearchExportCsv } from '../lib/activity-list-actions';
-import { ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS } from '../lib/activityTableLayout';
 import type { SavedFilterQueryV1 } from '../../../shared/lib/savedFiltersApi';
 import SaveViewModal from '../components/SaveViewModal';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
@@ -85,7 +85,7 @@ export default function Search() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [catalogueFields, setCatalogueFields] = useState<Array<{ id: string; name: string; key: string; type: string; isSystem: boolean }>>([]);
   const defaultSelectedColumns = useMemo(
-    () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Assignee', 'Reporter', 'Due date', 'Updated'],
+    () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Due date', 'Updated'],
     [],
   );
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => defaultSelectedColumns);
@@ -526,8 +526,9 @@ export default function Search() {
       .catch(() => {});
   }, [nextCursor, loading, queryUrl]);
 
-  const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
-  const showRightPanel = useSplitPanel && Boolean(selectedActivityId);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const closeDetail = useCallback(() => setSelectedActivityId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   const pageIndex = cursorBackStack.length + 1;
   const parsedPageSize = Number(pageSize || 50) || 50;
@@ -787,7 +788,7 @@ export default function Search() {
             cloneDisabled={selectedIds.length !== 1}
             cloneDisabledTitle="Select exactly one activity to clone"
           />
-          <ActionIconButton icon={Settings} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
+          <ActionIconButton icon={Settings2} onClick={() => setShowSettingsModal(true)} title="Configure columns" />
         </div>
       </div>
 
@@ -830,78 +831,46 @@ export default function Search() {
         <div style={{ padding: 12, color: '#B42318', fontSize: 13 }}>{error}</div>
       ) : null}
 
-      {useSplitPanel ? (
-        <div style={{ ...splitRowStyle, gridTemplateColumns: showRightPanel ? ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS : '1fr' }}>
-          <div style={splitLeftStyle}>
-            <div style={tableWrapStyle}>
-              <SearchTable
-                items={items}
-                columns={displayColumns}
-                loading={loading}
-                sortBy={sortState.by}
-                sortOrder={sortState.order}
-                onSortChange={handleSortChange}
-                selectedIds={selectedIds}
-                onSelectionChange={setSelectedIds}
-                onRowClick={(id) => setSelectedActivityId(id)}
-                onArchiveClick={(id) => {
-                  setArchiveRowId(id);
-                  setArchiveModalOpen(true);
-                }}
-                onMoveClick={(id) => openMoveForActivities([id])}
-                onCloneClick={openCloneForActivity}
-              />
-            </div>
+      <div style={tableWrapStyle}>
+        <SearchTable
+          items={items}
+          columns={displayColumns}
+          loading={loading}
+          sortBy={sortState.by}
+          sortOrder={sortState.order}
+          onSortChange={handleSortChange}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          onRowClick={(id) => setSelectedActivityId(id)}
+          onArchiveClick={(id) => {
+            setArchiveRowId(id);
+            setArchiveModalOpen(true);
+          }}
+          onMoveClick={(id) => openMoveForActivities([id])}
+          onCloneClick={openCloneForActivity}
+        />
+      </div>
 
-            <div style={pagingRowStyle}>
-              <div style={{ fontSize: 13, color: '#667085' }}>
-                {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
-              </div>
-            </div>
-          </div>
-
-          {showRightPanel ? (
-            <div style={splitRightStyle}>
-              <ActivityDetailPanel
-                activityId={selectedActivityId!}
-                onClose={() => setSelectedActivityId(null)}
-              />
-            </div>
-          ) : null}
+      <div style={pagingRowStyle}>
+        <div style={{ fontSize: 13, color: '#667085' }}>
+          {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
         </div>
-      ) : (
-        <>
-          <div style={tableWrapStyle}>
-            <SearchTable
-              items={items}
-              columns={displayColumns}
-              loading={loading}
-              sortBy={sortState.by}
-              sortOrder={sortState.order}
-              onSortChange={handleSortChange}
-              selectedIds={selectedIds}
-              onSelectionChange={setSelectedIds}
-              onRowClick={(id) => setSelectedActivityId(id)}
-              onArchiveClick={(id) => {
-                setArchiveRowId(id);
-                setArchiveModalOpen(true);
-              }}
-              onMoveClick={(id) => openMoveForActivities([id])}
-              onCloneClick={openCloneForActivity}
-            />
-          </div>
+      </div>
 
-          <div style={pagingRowStyle}>
-            <div style={{ fontSize: 13, color: '#667085' }}>
-              {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
-            </div>
-          </div>
-
-          {selectedActivityId ? (
-            <ActivityDetailModal activityId={selectedActivityId} onClose={() => setSelectedActivityId(null)} />
-          ) : null}
-        </>
-      )}
+      {selectedActivityId && useOverlayPanel ? (
+        <ActivityDetailOverlay
+          activityId={selectedActivityId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
+        />
+      ) : null}
+      {selectedActivityId && !useOverlayPanel ? (
+        <ActivityDetailModal
+          activityId={selectedActivityId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
+        />
+      ) : null}
 
       {showSettingsModal ? (
         <FieldCustomizationModal
@@ -1048,28 +1017,7 @@ const tableWrapStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   minWidth: 0,
-  overflowX: 'auto',
-  overflowY: 'hidden',
-};
-
-const splitRowStyle: React.CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: 'grid',
-  gridTemplateColumns: ACTIVITY_SPLIT_DETAIL_GRID_COLUMNS,
-};
-
-const splitLeftStyle: React.CSSProperties = {
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const splitRightStyle: React.CSSProperties = {
-  borderLeft: '1px solid #EAECF0',
-  minWidth: 0,
   overflow: 'auto',
-  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const pagingRowStyle: React.CSSProperties = {

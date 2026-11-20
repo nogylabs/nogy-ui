@@ -29,6 +29,11 @@ export type KanbanCardData = {
   updatedAtIso?: string;
   assignee?: KanbanCardAssignee;
   reporter?: KanbanCardAssignee;
+  /** Total spent minutes (direct + children) when known. */
+  spentMinutes?: number | null;
+  /** Open AUTOMATIC WorkSession start (ISO). */
+  activeSessionStartedAt?: string | null;
+  longRunning?: boolean;
 };
 
 export type KanbanColumnMeta = {

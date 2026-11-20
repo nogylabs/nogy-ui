@@ -85,6 +85,8 @@ function CommentsBody({
   }, [highlightId, comments]);
   const [draft, setDraft] = useState('');
   const [createSession, setCreateSession] = useState(0);
+  /** Desktop: do not mount editor until user clicks (avoids autofocus on activity open). */
+  const [composing, setComposing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const createComposerRef = useRef<ActivityRichTextComposerHandle>(null);
@@ -101,9 +103,16 @@ function CommentsBody({
       await createComment(value);
       setDraft('');
       setCreateSession((n) => n + 1);
+      setComposing(false);
     } catch (err) {
       console.error('Create comment failed:', err);
     }
+  };
+
+  const cancelCompose = () => {
+    setDraft('');
+    setCreateSession((n) => n + 1);
+    setComposing(false);
   };
 
   const handleSaveEdit = async () => {
@@ -138,7 +147,24 @@ function CommentsBody({
               disabled={!activityId}
               style={{
                 ...textareaStyle,
-                minHeight: 80,
+                minHeight: 64,
+                marginBottom: 8,
+                textAlign: 'left',
+                color: '#98A2B3',
+                cursor: activityId ? 'pointer' : 'not-allowed',
+              }}
+              aria-label="Add a comment"
+            >
+              Add a comment...
+            </button>
+          ) : !composing ? (
+            <button
+              type="button"
+              onClick={() => activityId && setComposing(true)}
+              disabled={!activityId}
+              style={{
+                ...textareaStyle,
+                minHeight: 64,
                 marginBottom: 8,
                 textAlign: 'left',
                 color: '#98A2B3',
@@ -158,7 +184,13 @@ function CommentsBody({
                 onMarkdownChange={setDraft}
                 variant="comment"
               />
-              <div style={composerActionsStyle}>
+              <div style={{ ...composerActionsStyle, gap: 8 }}>
+                <ActionButton
+                  text="Cancel"
+                  color="gray"
+                  enabled={!mutating}
+                  onClick={cancelCompose}
+                />
                 <ActionButton
                   text={submitLabel}
                   icon={Send}
@@ -280,7 +312,7 @@ const commentHeaderStyle: React.CSSProperties = { display: 'flex', justifyConten
 const commentAuthorStyle: React.CSSProperties = { margin: 0, fontSize: 13, color: '#111827', fontWeight: 600 };
 const commentTextStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: '#344054', lineHeight: 1.5, whiteSpace: 'pre-wrap' };
 const mutedSmallStyle: React.CSSProperties = { margin: '6px 0 0', fontSize: 12, color: '#667085' };
-const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 100, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
+const textareaStyle: React.CSSProperties = { width: '100%', minHeight: 64, padding: '8px 12px', background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 8, fontSize: 14, color: '#344054', lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical', whiteSpace: 'pre-wrap' };
 const primaryButtonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px', border: 'none', borderRadius: 8, background: '#111827', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 500 };
 const secondaryButtonStyle: React.CSSProperties = { ...primaryButtonStyle, background: 'var(--ng-surface-panel, #fff)', border: '1px solid #D0D5DD', color: '#344054' };
 const loadMoreButtonStyle: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 8, background: 'var(--ng-surface-panel, #fff)', color: '#344054', cursor: 'pointer', fontSize: 13 };

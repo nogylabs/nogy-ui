@@ -28,6 +28,7 @@ import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
+import WorkingCalendarSettings from '../../domains/identity/pages/WorkingCalendarSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
 import SystemWorkerHealth from '../../domains/identity/pages/SystemWorkerHealth';
 import SystemNotificationDefaults from '../../domains/identity/pages/SystemNotificationDefaults';
@@ -36,6 +37,7 @@ import SystemFormsPage from '../../domains/forms/pages/SystemFormsPage';
 import WorkspaceFormsPage from '../../domains/forms/pages/WorkspaceFormsPage';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
+import MyTimePage from '../../domains/identity/pages/MyTimePage';
 import ConfigureLayout from '../../domains/identity/pages/ConfigureLayout';
 import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
 import ActivityTypeSchemes from '../../domains/activity-types/pages/ActivityTypeSchemes';
@@ -196,9 +198,11 @@ export default function AppRoutes() {
           <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
           <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
           <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
+          <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings />} />
           <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
           <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account/configure-layout" element={<ConfigureLayout />} />
+          <Route path="/account/time" element={<MyTimePage />} />
           <Route path="/account" element={<ManageAccount />} />
           <Route path="/account/:userId" element={<ManageAccount />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
@@ -209,6 +213,7 @@ export default function AppRoutes() {
       <Route element={<AdminRoute />}>
         <Route element={<SettingsLayout />}>
           <Route path="/settings/system" element={<SystemSettings />} />
+          <Route path="/settings/working-calendar" element={<WorkingCalendarSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />
           <Route path="/settings/worker-health" element={<SystemWorkerHealth />} />
           <Route path="/settings/notifications/default" element={<SystemNotificationDefaults />} />

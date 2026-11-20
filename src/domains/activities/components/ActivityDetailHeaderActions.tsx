@@ -32,6 +32,7 @@ export default function ActivityDetailHeaderActions({
   const [cloneOpen, setCloneOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveChildren, setArchiveChildren] = useState(true);
 
   const archiveTargetIds = useMemo(
     () => (archiveOpen ? [activityId] : []),
@@ -51,9 +52,10 @@ export default function ActivityDetailHeaderActions({
     if (archiveLoading) return;
     setArchiveLoading(true);
     try {
-      await archiveActivities([activityId], workspaceId);
+      await archiveActivities([activityId], workspaceId, { includeChildren: archiveChildren });
       showToast({ variant: 'yellow', message: 'Activity archived', icon: { name: 'Archive' } });
       setArchiveOpen(false);
+      setArchiveChildren(true);
       await onAfterArchive?.();
     } catch (e) {
       showToast({
@@ -98,8 +100,17 @@ export default function ActivityDetailHeaderActions({
         confirmExtraDisabled={archiveImpactLoading}
         confirmButtonLabel={archiveLoading ? 'Archiving…' : 'Archive'}
         loading={archiveLoading}
+        checkbox={{
+          label: 'Archive children',
+          checked: archiveChildren,
+          onChange: setArchiveChildren,
+        }}
         onConfirm={() => void handleArchive()}
-        onCancel={() => !archiveLoading && setArchiveOpen(false)}
+        onCancel={() => {
+          if (archiveLoading) return;
+          setArchiveOpen(false);
+          setArchiveChildren(true);
+        }}
       />
     </>
   );

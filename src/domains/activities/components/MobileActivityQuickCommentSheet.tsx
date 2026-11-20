@@ -107,9 +107,9 @@ const panelStyle: CSSProperties = {
 
 const textareaStyle: CSSProperties = {
   width: '100%',
-  minHeight: 96,
+  minHeight: 72,
   boxSizing: 'border-box',
-  padding: 12,
+  padding: '8px 12px',
   border: '1px solid #EAECF0',
   borderRadius: 10,
   font: 'inherit',

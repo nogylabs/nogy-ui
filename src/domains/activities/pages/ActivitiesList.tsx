@@ -3,7 +3,8 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings2 } from 'lucide-react';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
-import ActivityDetailPanel from '../components/ActivityDetailPanel';
+import ActivityDetailOverlay from '../components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../hooks/useCloseDetailOnLocationChange';
 import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import {
@@ -39,10 +40,10 @@ import { NgLoading } from '../../../shared/loading';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
-import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
+
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 
 type Activity = {
@@ -131,11 +132,38 @@ export default function ActivitiesList() {
   const [filterTypes, setFilterTypes] = useState<ActivityTypeTagOption[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<StatusTagOption[]>([]);
   const [filterWorkspaces, setFilterWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
+  const [filterPriorities, setFilterPriorities] = useState<
+    Array<{ id: string; key?: string; name: string; color?: string | null }>
+  >([]);
+  const [filterLabelOptions, setFilterLabelOptions] = useState<string[]>([]);
+  const [filterFields, setFilterFields] = useState<
+    Array<{
+      id: string;
+      key: string;
+      name: string;
+      type: string;
+      isSystem?: boolean;
+      options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+    }>
+  >([]);
   const [workspaceName, setWorkspaceName] = useState('');
   const [moveActivityIds, setMoveActivityIds] = useState<string[]>([]);
   const [moveHierarchy, setMoveHierarchy] = useState<{ hasParent: boolean; childCount: number } | null>(null);
 
-  const { q, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, workspaceIds: filterWorkspaceIds } = filterUrl;
+  const {
+    q,
+    assigneeIds,
+    reporterIds,
+    typeKeys,
+    statusKeys,
+    statusCategories,
+    workspaceIds: filterWorkspaceIds,
+    duePreset,
+    priorityIds,
+    labels,
+    moreFields,
+    ff,
+  } = filterUrl;
 
   const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
 
@@ -167,10 +195,28 @@ export default function ActivitiesList() {
         setFilterTypes(types);
         setFilterStatuses(statuses);
         if (optionsRes.ok) {
-          const data = (await optionsRes.json()) as { workspaces?: WorkspaceSelectorOption[] };
+          const data = (await optionsRes.json()) as {
+            workspaces?: WorkspaceSelectorOption[];
+            priorities?: Array<{ id: string; key?: string; name: string; color?: string | null }>;
+            labels?: string[];
+            filterFields?: Array<{
+              id: string;
+              key: string;
+              name: string;
+              type: string;
+              isSystem?: boolean;
+              options?: Array<{ id: string; key: string; label: string; color?: string | null }>;
+            }>;
+          };
           setFilterWorkspaces(Array.isArray(data.workspaces) ? data.workspaces : []);
+          setFilterPriorities(Array.isArray(data.priorities) ? data.priorities : []);
+          setFilterLabelOptions(Array.isArray(data.labels) ? data.labels : []);
+          setFilterFields(Array.isArray(data.filterFields) ? data.filterFields : []);
         } else {
           setFilterWorkspaces([]);
+          setFilterPriorities([]);
+          setFilterLabelOptions([]);
+          setFilterFields([]);
         }
       } catch (e) {
         console.error(e);
@@ -178,6 +224,9 @@ export default function ActivitiesList() {
         setFilterTypes([]);
         setFilterStatuses([]);
         setFilterWorkspaces([]);
+        setFilterPriorities([]);
+        setFilterLabelOptions([]);
+        setFilterFields([]);
         setWorkspaceName('');
       } finally {
         setOptionsLoading(false);
@@ -242,8 +291,13 @@ export default function ActivitiesList() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
-  const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
+  const closeDetail = useCallback(() => {
+    setSelectedActivityId(null);
+    setExpandedActivityId(null);
+  }, []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [mobileNextCursor, setMobileNextCursor] = useState<string | null>(null);
@@ -575,7 +629,7 @@ export default function ActivitiesList() {
         setAvailableFields(data.fields || []);
         
         if (!selectedFields.length && data.fields) {
-          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
+          const defaultFields = [...STANDARD_ACTIVITY_TABLE_COLUMNS, 'Created'];
           const fieldKeys = data.fields.map((f: FieldDefinition) => f.key);
           setSelectedFields(defaultFields.filter((f) => fieldKeys.includes(f) || defaultFields.includes(f as any)));
         }
@@ -805,7 +859,7 @@ export default function ActivitiesList() {
     }
   };
 
-  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS];
+  const defaultColumns = [...STANDARD_ACTIVITY_TABLE_COLUMNS, 'Created'] as string[];
   const displayColumns = selectedFields.length > 0 ? selectedFields : defaultColumns;
 
   const buildLazyHierarchy = (
@@ -925,7 +979,6 @@ export default function ActivitiesList() {
 
   const detailActivityId = selectedActivityId || expandedActivityId;
   const showDetail = Boolean(detailActivityId);
-  const showSplitPanel = useSplitDetailPanel && showDetail;
 
   const openCloneForActivity = (id: string) => {
     const a = mergedActivities.find((x) => x.id === id);
@@ -1082,12 +1135,35 @@ export default function ActivitiesList() {
         }}
         onApply={(draft) => {
           const nextWorkspaceId = (draft.workspaceIds || '').split(',')[0]?.trim() || '';
+          // Cleared workspace in Filter Activities → all spaces (global Search), keep other filters.
+          if (!nextWorkspaceId && isMobileShell) {
+            setFiltersOpen(false);
+            const params = new URLSearchParams();
+            if (draft.q) params.set('q', draft.q);
+            if (draft.assigneeIds) params.set('assigneeIds', draft.assigneeIds);
+            if (draft.reporterIds) params.set('reporterIds', draft.reporterIds);
+            if (draft.typeKeys) params.set('typeKeys', draft.typeKeys);
+            if (draft.statusKeys) params.set('statusKeys', draft.statusKeys);
+            if (draft.statusCategories) params.set('statusCategories', draft.statusCategories);
+            const query = params.toString();
+            navigate(query ? `/home/search?${query}` : '/home/search');
+            return;
+          }
           if (nextWorkspaceId && workspaceId && nextWorkspaceId !== workspaceId) {
             setFiltersOpen(false);
-            const qs = isMobileShell
-              ? `?assigneeIds=${CURRENT_USER_ASSIGNEE_TOKEN}`
-              : '';
-            navigate(`/workspaces/${nextWorkspaceId}/activities${qs}`);
+            const params = new URLSearchParams();
+            if (draft.q) params.set('q', draft.q);
+            if (draft.assigneeIds) params.set('assigneeIds', draft.assigneeIds);
+            if (draft.reporterIds) params.set('reporterIds', draft.reporterIds);
+            if (draft.typeKeys) params.set('typeKeys', draft.typeKeys);
+            if (draft.statusKeys) params.set('statusKeys', draft.statusKeys);
+            if (draft.statusCategories) params.set('statusCategories', draft.statusCategories);
+            const query = params.toString();
+            navigate(
+              query
+                ? `/workspaces/${nextWorkspaceId}/activities?${query}`
+                : `/workspaces/${nextWorkspaceId}/activities`,
+            );
             return;
           }
           updateFilterUrl({
@@ -1203,15 +1279,23 @@ export default function ActivitiesList() {
         typeKeys={typeKeys}
         statusKeys={statusKeys}
         statusCategories={statusCategories}
+        priorityIds={priorityIds}
+        labels={labels}
+        ff={ff}
+        moreFields={moreFields}
         onUpdate={updateFilterUrl}
         workspaces={[]}
         users={filterUsers}
         types={filterTypes}
         statuses={filterStatuses}
+        priorities={filterPriorities}
+        labelOptions={filterLabelOptions}
+        filterFields={filterFields}
         optionsLoading={optionsLoading}
         parseCsv={parseCsv}
         csv={csv}
         showMyselfFilterOption
+        enableMoreFields
       />
 
       {listLoading && rootRows.length === 0 ? (
@@ -1281,38 +1365,25 @@ export default function ActivitiesList() {
   );
 
   return (
-    <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
-      {showSplitPanel ? (
-        <div style={splitRowStyle}>
-          <div style={splitLeftStyle}>{listMain}</div>
-          <div style={splitRightStyle}>
-            {detailActivityId && (
-              <ActivityDetailPanel
-                activityId={detailActivityId}
-                onClose={() => {
-                  setSelectedActivityId(null);
-                  setExpandedActivityId(null);
-                }}
-                onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-              />
-            )}
-          </div>
-        </div>
-      ) : (
-        listMain
-      )}
+    <div style={containerStyle}>
+      {listMain}
 
-      {/* Activity detail — modal on narrow viewports (NG-059 Q2-B) */}
-      {showDetail && !showSplitPanel && (
-        <ActivityDetailModal
-          activityId={detailActivityId || ''}
-          onClose={() => {
-            setSelectedActivityId(null);
-            setExpandedActivityId(null);
-          }}
+      {showDetail && useOverlayPanel && detailActivityId ? (
+        <ActivityDetailOverlay
+          activityId={detailActivityId}
+          onClose={closeDetail}
           onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
-      )}
+      ) : null}
+      {showDetail && !useOverlayPanel && detailActivityId ? (
+        <ActivityDetailModal
+          activityId={detailActivityId}
+          onClose={closeDetail}
+          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
+        />
+      ) : null}
 
       {/* Settings Modal */}
       {showSettingsModal && (
@@ -1401,37 +1472,6 @@ export default function ActivitiesList() {
 }
 
 const containerStyle: React.CSSProperties = { padding: 0 };
-const splitOuterStyle: React.CSSProperties = {
-  ...containerStyle,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 'calc(100vh - 56px)',
-  padding: 0,
-};
-const splitRowStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'row',
-  flex: 1,
-  minHeight: 0,
-  gap: 0,
-  alignItems: 'stretch',
-};
-const splitLeftStyle: React.CSSProperties = {
-  width: '50%',
-  flexShrink: 0,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  overflow: 'auto',
-};
-const splitRightStyle: React.CSSProperties = {
-  width: '50%',
-  flexShrink: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
 const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0, padding: 24, borderBottom: '1px solid #EAECF0' };
 const tableWrapStyle: React.CSSProperties = { padding: 0, overflow: 'auto', minHeight: 0 };
 const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 16 };

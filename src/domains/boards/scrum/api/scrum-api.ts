@@ -353,13 +353,27 @@ export async function deleteRetroCardApi(sprintId: string, cardId: string): Prom
   await parseJson(res);
 }
 
-export async function moveActivityToDone(activityId: string, statusId: string): Promise<void> {
-  const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
-    method: 'PATCH',
-    headers: authHeaders(),
-    body: JSON.stringify({ statusId }),
+export async function moveActivityToDone(
+  activityId: string,
+  statusId: string,
+  meta?: { activityKey?: string; activityName?: string; category?: string },
+): Promise<void> {
+  const { withDoneTimeGate } = await import('../../../activities/lib/done-time-confirm-bus');
+  const committed = await withDoneTimeGate({
+    activityId,
+    activityKey: meta?.activityKey,
+    activityName: meta?.activityName,
+    category: meta?.category || 'DONE',
+    apply: async () => {
+      const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ statusId }),
+      });
+      await parseJson(res);
+    },
   });
-  await parseJson(res);
+  if (!committed) throw new Error('Status change cancelled');
 }
 
 export async function fetchValidTransitions(activityId: string): Promise<

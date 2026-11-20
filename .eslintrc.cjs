@@ -40,6 +40,8 @@ module.exports = {
         'src/domains/activities/components/ActivityDetailModal.tsx',
         'src/shared/components/Layout/Layout.tsx',
         'src/shared/components/Layout/Topbar.tsx',
+        'src/domains/identity/pages/MyTimePage.tsx',
+        'src/domains/identity/components/my-time/**/*.tsx',
       ],
       rules: {
         'boundaries/element-types': 'off',

@@ -255,6 +255,8 @@ export default function ActivityFieldRenderer({
     return (
       <ActivitySelector
         activityId={activityId}
+        workspaceId={(field.settings?.workspaceId as string | undefined) || null}
+        openSelectedOnClick
         value={selected}
         onChange={(next) => {
           onChange(next);

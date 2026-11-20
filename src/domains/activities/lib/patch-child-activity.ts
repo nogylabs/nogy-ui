@@ -67,19 +67,35 @@ export async function moveChildToStatus(
   childId: string,
   statusId: string,
   token: string | null,
+  meta?: {
+    activityKey?: string | null;
+    activityName?: string | null;
+    category?: string | null;
+  },
 ): Promise<any> {
-  const response = await fetch(`${getBase()}/api/activities/${childId}/move-to-status`, {
-    method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+  const { withDoneTimeGate } = await import('./done-time-confirm-bus');
+  let data: any = null;
+  const committed = await withDoneTimeGate({
+    activityId: childId,
+    activityKey: meta?.activityKey,
+    activityName: meta?.activityName,
+    category: meta?.category,
+    apply: async () => {
+      const response = await fetch(`${getBase()}/api/activities/${childId}/move-to-status`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ statusId }),
+      });
+      data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.error || 'Failed to update status');
+      }
     },
-    body: JSON.stringify({ statusId }),
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.error || 'Failed to update status');
-  }
+  if (!committed) throw new Error('Status change cancelled');
   return data;
 }
 
@@ -87,9 +103,11 @@ export function mergeChildActivityRow(prev: any, updated: any): any {
   if (!updated?.id) return prev;
   return {
     ...prev,
+    ...updated,
     assignee: updated.assignee ?? prev.assignee,
     priorityOption: updated.priorityOption ?? prev.priorityOption,
     currentStatus: updated.currentStatus ?? prev.currentStatus,
+    activityType: updated.activityType ?? prev.activityType,
     updatedAt: updated.updatedAt ?? prev.updatedAt,
   };
 }

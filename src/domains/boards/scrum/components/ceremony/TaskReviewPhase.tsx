@@ -43,7 +43,12 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
     const transitions = await fetchValidTransitions(taskId);
     const doneStatus = transitions.find((s) => s.category === 'DONE');
     if (!doneStatus) return;
-    await moveActivityToDone(taskId, doneStatus.id);
+    const task = tasks.find((t) => t.id === taskId);
+    await moveActivityToDone(taskId, doneStatus.id, {
+      activityKey: (task as any)?.key,
+      activityName: (task as any)?.summary || (task as any)?.name,
+      category: 'DONE',
+    });
   };
 
   const toggle = (id: string) => {

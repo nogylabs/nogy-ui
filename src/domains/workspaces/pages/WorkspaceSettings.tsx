@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Settings } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/WorkspaceSettingsWizard';
@@ -7,6 +7,7 @@ import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPane
 import PermissionMatrix from '../components/permission-matrix/PermissionMatrix';
 import WorkspaceNotificationMatrix from '../components/notification-matrix/WorkspaceNotificationMatrix';
 import WorkspacePriorityDefaults from '../components/priority-defaults/WorkspacePriorityDefaults';
+import WorkspaceEstimationDefaults from '../components/estimation-defaults/WorkspaceEstimationDefaults';
 import WorkspaceCatalogueSettingsPanel from '../components/WorkspaceCatalogueSettingsPanel';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -44,10 +45,16 @@ export default function WorkspaceSettings() {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
-  const activeTab: SettingsTab =
-    rawTab && VALID_SETTINGS_TABS.has(rawTab) ? (rawTab as SettingsTab) : 'access';
+  // Legacy path /settings/defaults must keep the same SegmentedTabs chrome as ?tab=notifications
+  const onDefaultsPath = /\/settings\/defaults\/?$/.test(location.pathname);
+  const activeTab: SettingsTab = onDefaultsPath
+    ? 'defaults'
+    : rawTab && VALID_SETTINGS_TABS.has(rawTab)
+      ? (rawTab as SettingsTab)
+      : 'access';
   const [loading, setLoading] = useState(true);
   const [workspace, setWorkspace] = useState<any>(null);
   const [schemes, setSchemes] = useState<WorkspaceSchemes | null>(null);
@@ -58,15 +65,28 @@ export default function WorkspaceSettings() {
   const [visibilityMsg, setVisibilityMsg] = useState('');
   const [caps, setCaps] = useState<WorkspaceCaps | null>(null);
 
+  const goToSettingsTab = (tab: SettingsTab) => {
+    if (!workspaceId) {
+      setSearchParams({ tab }, { replace: true });
+      return;
+    }
+    navigate(`/workspaces/${workspaceId}/settings?tab=${tab}`, { replace: true });
+  };
+
   useEffect(() => {
     if (rawTab === 'forms' && workspaceId) {
       navigate(`/workspaces/${workspaceId}/forms`, { replace: true });
       return;
     }
-    if (rawTab && !VALID_SETTINGS_TABS.has(rawTab)) {
+    // Normalize legacy /settings/defaults → ?tab=defaults (same page chrome)
+    if (onDefaultsPath && workspaceId) {
+      navigate(`/workspaces/${workspaceId}/settings?tab=defaults`, { replace: true });
+      return;
+    }
+    if (!onDefaultsPath && rawTab && !VALID_SETTINGS_TABS.has(rawTab)) {
       setSearchParams({ tab: 'access' }, { replace: true });
     }
-  }, [rawTab, setSearchParams, workspaceId, navigate]);
+  }, [rawTab, setSearchParams, onDefaultsPath, workspaceId, navigate]);
 
   useEffect(() => {
     if (workspaceId) {
@@ -226,7 +246,7 @@ export default function WorkspaceSettings() {
           <SegmentedTabs<SettingsTab>
             aria-label="Workspace settings"
             value={activeTab}
-            onChange={(tab) => setSearchParams({ tab }, { replace: true })}
+            onChange={goToSettingsTab}
             showIcons={false}
             items={[
               { value: 'access', label: 'Access' },
@@ -667,16 +687,23 @@ export default function WorkspaceSettings() {
         </div>
       ) : null}
 
-      {activeTab === 'defaults' ? (
-        <div style={sectionStyle}>
-          <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Default fields</h3>
-          <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.55, maxWidth: 720 }}>
-            Customize <strong>Priority</strong> options for this workspace. New activities use the default priority when
-            none is selected.
-          </p>
-          {workspaceId ? (
+      {activeTab === 'defaults' && workspaceId ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div style={sectionStyle}>
+            <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Priority Defaults</h3>
+            <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.55, maxWidth: 720 }}>
+              Customize Priority options for this workspace. New activities use the default priority when none is
+              selected.
+            </p>
             <WorkspacePriorityDefaults workspaceId={workspaceId} readOnly={settingsReadOnly} />
-          ) : null}
+          </div>
+          <div style={sectionStyle}>
+            <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Estimation Defaults</h3>
+            <p style={{ fontSize: 13, color: '#667085', marginBottom: 16, lineHeight: 1.55, maxWidth: 720 }}>
+              Set how effort is initialized at each activity hierarchy level.
+            </p>
+            <WorkspaceEstimationDefaults workspaceId={workspaceId} readOnly={settingsReadOnly} />
+          </div>
         </div>
       ) : null}
       </div>

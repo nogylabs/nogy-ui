@@ -1,20 +1,29 @@
+import type { ActivityNavTarget } from '../lib/activity-nav-target';
 import ActivityDetailModal from './ActivityDetailModal';
 
 type ActivityDetailPanelProps = {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */
   boardId?: string;
 };
 
 /** Right-hand split detail surface (NG-059); reuses modal body with `presentation="panel"`. */
-export default function ActivityDetailPanel({ activityId, onClose, onExpand, boardId }: ActivityDetailPanelProps) {
+export default function ActivityDetailPanel({
+  activityId,
+  onClose,
+  onExpand,
+  onOpenRelatedActivity,
+  boardId,
+}: ActivityDetailPanelProps) {
   return (
     <ActivityDetailModal
       activityId={activityId}
       onClose={onClose}
       onExpand={onExpand}
+      onOpenRelatedActivity={onOpenRelatedActivity}
       boardId={boardId}
       presentation="panel"
     />

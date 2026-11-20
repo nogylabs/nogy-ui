@@ -1,12 +1,17 @@
 import type { CSSProperties } from 'react';
 import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
-import ActivityMovePanel, { type ActivityMoveHierarchyHint } from './ActivityMovePanel';
+import ActivityMovePanel, {
+  type ActivityMoveHierarchyHint,
+  type ActivityMovePreferredParent,
+} from './ActivityMovePanel';
 
 type Props = {
   open: boolean;
   activityIds: string[];
   hierarchy?: ActivityMoveHierarchyHint | null;
   preferredWorkspaceId?: string | null;
+  preferredActivityTypeId?: string | null;
+  preferredParent?: ActivityMovePreferredParent | null;
   onClose: () => void;
   onMoved: (result: { moved: Array<{ id: string; key: string; workspaceId: string }> }) => void;
 };
@@ -16,6 +21,8 @@ export default function ActivityMoveModal({
   activityIds,
   hierarchy,
   preferredWorkspaceId = null,
+  preferredActivityTypeId = null,
+  preferredParent = null,
   onClose,
   onMoved,
 }: Props) {
@@ -38,6 +45,8 @@ export default function ActivityMoveModal({
           activityIds={activityIds}
           hierarchy={hierarchy}
           preferredWorkspaceId={preferredWorkspaceId}
+          preferredActivityTypeId={preferredActivityTypeId}
+          preferredParent={preferredParent}
           onCancel={onClose}
           onMoved={(result) => {
             onMoved(result);

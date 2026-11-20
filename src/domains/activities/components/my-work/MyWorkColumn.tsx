@@ -32,6 +32,8 @@ type MyWorkColumnProps = {
   accentColor?: string;
   columnTitle?: string;
   dragSession?: KanbanDragSessionChrome;
+  /** Shared My Work clock for live spent ticks. */
+  nowMs?: number;
 };
 
 function matchesSearch(card: MyWorkColumnCard, query: string): boolean {
@@ -54,6 +56,8 @@ function toKanbanCard(card: MyWorkColumnCard) {
     updatedAtIso: card.updatedAtIso,
     assignee: card.assignee,
     reporter: card.reporter,
+    spentMinutes: card.spentMinutes ?? 0,
+    activeSessionStartedAt: card.activeSessionStartedAt ?? null,
   };
 }
 
@@ -70,6 +74,7 @@ export default function MyWorkColumn({
   accentColor,
   columnTitle,
   dragSession,
+  nowMs,
 }: MyWorkColumnProps) {
   const { items, loading, loadingMore, error, hasMore, loadMore, refresh } = useMyWorkColumnPage(columnKey, filters, !hidden);
 
@@ -116,6 +121,7 @@ export default function MyWorkColumn({
               dragPayload={card}
               card={toKanbanCard(card)}
               fieldKeys={cardFieldKeys}
+              nowMs={nowMs}
               onClick={() => onCardClick(card)}
             />
           ))}

@@ -4,7 +4,6 @@ import { ChevronDown, Filter, Settings, X } from 'lucide-react';
 
 import QuickActivitiesPanel from '../quick-activities/QuickActivitiesPanel';
 import type { ActivityQuickItem } from '../quick-activities/activityQuickTypes';
-import MyWorkQuickFiltersBar from './MyWorkQuickFiltersBar';
 import type { UiPreferencesV1 } from '../../../../shared/lib/uiPreferences';
 import { usePreferences } from '../../../../shared/lib/usePreferences';
 import { getCurrentUser } from '../../../../shared/lib/auth';
@@ -235,8 +234,6 @@ export default function MyWorkMobilePanels() {
             emptyLabel="No items right now."
           />
         </div>
-
-        <MyWorkQuickFiltersBar />
       </div>
 
       {customizeOpen && (

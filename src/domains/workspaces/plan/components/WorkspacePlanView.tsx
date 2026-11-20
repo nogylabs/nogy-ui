@@ -2,8 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import { ChevronDown, ChevronRight, Flag, Link2, Package, Trash2 } from 'lucide-react';
-import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
+import ActivityDetailOverlay from '../../../activities/components/ActivityDetailOverlay';
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
+import { useCloseDetailOnLocationChange } from '../../../activities/hooks/useCloseDetailOnLocationChange';
+import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
+import { DETAIL_SPLIT_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
 import { createRelationship, deleteRelationship } from '../../../relationships/api/relationships-api';
 import ActionButton from '../../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../../shared/components/ConfirmDeleteModal';
@@ -171,6 +175,9 @@ export default function WorkspacePlanView({
   } = useWorkspacePlan(workspaceId);
   useActivityUpdatedSync(reload);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const closeDetail = useCallback(() => setSelectedId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dragPreview, setDragPreview] = useState<DragPreview>({});
   const [dateOverrides, setDateOverrides] = useState<DragPreview>({});
@@ -2166,25 +2173,23 @@ export default function WorkspacePlanView({
   );
 
   return (
-    <div style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', overflow: 'hidden', flexDirection: 'row' }}>
+    <div style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', overflow: 'hidden', flexDirection: 'column' }}>
       {main}
-      {selectedId && workspaceId ? (
-        <div
-          style={{
-            width: '50%',
-            flexShrink: 0,
-            minHeight: 0,
-            borderLeft: '1px solid #EAECF0',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          <ActivityDetailPanel
-            activityId={selectedId}
-            onClose={() => setSelectedId(null)}
-            onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-          />
-        </div>
+      {selectedId && workspaceId && useOverlayPanel ? (
+        <ActivityDetailOverlay
+          activityId={selectedId}
+          onClose={closeDetail}
+          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedId(target.id)}
+        />
+      ) : null}
+      {selectedId && workspaceId && !useOverlayPanel ? (
+        <ActivityDetailModal
+          activityId={selectedId}
+          onClose={closeDetail}
+          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedId(target.id)}
+        />
       ) : null}
       {dependencyDropdown && plan ? (
         <DependencyDetailsDropdown

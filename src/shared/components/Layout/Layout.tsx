@@ -34,6 +34,9 @@ import { showToast } from '../toast';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 import { usePreferences } from '../../lib/usePreferences';
+import DoneTimeConfirmHost from '../../../domains/activities/components/time/DoneTimeConfirmHost';
+import { setDailyHoursMinutes } from '../../../domains/activities/components/time/format-minutes';
+import { fetchWorkingCalendar } from '../../../domains/identity/api/working-calendar-api';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -153,6 +156,14 @@ export default function Layout() {
 
   useEffect(() => {
     void refreshCurrentUserFromServer();
+  }, []);
+
+  useEffect(() => {
+    void fetchWorkingCalendar()
+      .then((cal) => setDailyHoursMinutes(cal.dailyHoursMinutes))
+      .catch(() => {
+        /* keep default 8h day */
+      });
   }, []);
 
   useEffect(() => {
@@ -410,12 +421,22 @@ export default function Layout() {
     rememberMobileActivityListQuery(location.search);
   }, [isMobileShell, location.pathname, location.search]);
 
+  const onMobileKnowledgeFeed =
+    location.pathname === '/home/wiki' ||
+    location.pathname === '/home/whiteboards' ||
+    location.pathname.includes('/wiki') ||
+    location.pathname.includes('/whiteboards');
+
+  /** Only highlight ALL / status categories on activity-list routes (NGB-113). */
   const activeCategory = (() => {
+    if (!isMobileActivityListPath(location.pathname)) return null;
     const tokens = (new URLSearchParams(location.search).get('statusCategories') || '')
       .split(',')
       .map((value) => value.trim().toUpperCase())
       .filter(Boolean);
-    return tokens.length === 1 && MOBILE_CATEGORIES.some((category) => category.key === tokens[0]) ? tokens[0] : 'ALL';
+    return tokens.length === 1 && MOBILE_CATEGORIES.some((category) => category.key === tokens[0])
+      ? tokens[0]
+      : 'ALL';
   })();
 
   const openKnowledgeModule = (module: 'wiki' | 'whiteboards') => {
@@ -444,8 +465,8 @@ export default function Layout() {
     nextParams.delete('workspaceIds');
     if (category === 'ALL') nextParams.delete('statusCategories');
     else nextParams.set('statusCategories', category);
-    // Mobile: always pin own-work assignee so category switches never collide on others' tickets (NGB-089 / NGB-090).
-    applyMobileOwnWorkAssignee(nextParams);
+    // Preserve remembered filters (including cleared Myself) — NGB-113 / NGDEV-454-PX7.
+    // Cold entry (login / enroll / All Workspaces) still applies Myself elsewhere.
     rememberMobileActivityListQuery(nextParams.toString());
     const query = nextParams.toString();
     navigate(query ? `${path}?${query}` : path);
@@ -721,6 +742,7 @@ export default function Layout() {
             type="button"
             onClick={() => navigateToActivityCategory('ALL')}
             style={mobileDrawerItemStyle(activeCategory === 'ALL')}
+            aria-current={activeCategory === 'ALL' ? 'page' : undefined}
           >
             <ListTodo size={18} />
             <span>ALL</span>
@@ -731,6 +753,7 @@ export default function Layout() {
               type="button"
               onClick={() => navigateToActivityCategory(key)}
               style={mobileDrawerItemStyle(activeCategory === key)}
+              aria-current={activeCategory === key ? 'page' : undefined}
             >
               <Icon size={18} aria-hidden />
               <span>{STATUS_CATEGORY_META[key].label.toUpperCase()}</span>
@@ -743,7 +766,16 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => openKnowledgeModule('wiki')}
-            style={mobileDrawerItemStyle(location.pathname === '/home/wiki' || location.pathname.includes('/wiki'))}
+            style={mobileDrawerItemStyle(
+              onMobileKnowledgeFeed &&
+                (location.pathname === '/home/wiki' || location.pathname.includes('/wiki')),
+            )}
+            aria-current={
+              onMobileKnowledgeFeed &&
+              (location.pathname === '/home/wiki' || location.pathname.includes('/wiki'))
+                ? 'page'
+                : undefined
+            }
           >
             <BookOpen size={18} />
             <span>Wiki</span>
@@ -751,7 +783,18 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => openKnowledgeModule('whiteboards')}
-            style={mobileDrawerItemStyle(location.pathname === '/home/whiteboards' || location.pathname.includes('/whiteboards'))}
+            style={mobileDrawerItemStyle(
+              onMobileKnowledgeFeed &&
+                (location.pathname === '/home/whiteboards' ||
+                  location.pathname.includes('/whiteboards')),
+            )}
+            aria-current={
+              onMobileKnowledgeFeed &&
+              (location.pathname === '/home/whiteboards' ||
+                location.pathname.includes('/whiteboards'))
+                ? 'page'
+                : undefined
+            }
           >
             <Presentation size={18} />
             <span>Whiteboards</span>
@@ -822,6 +865,7 @@ export default function Layout() {
           }}
         />
       )}
+      <DoneTimeConfirmHost />
     </div>
   );
 }

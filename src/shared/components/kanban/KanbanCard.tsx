@@ -4,6 +4,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import StatusLabel from '../StatusLabel';
 import PriorityOptionLabel from '../PriorityOptionLabel';
+import CardSpentChip from '../../../domains/activities/components/time/CardSpentChip';
 import type { KanbanCardData, KanbanCardFieldKey } from './types';
 
 type KanbanCardProps = {
@@ -14,6 +15,8 @@ type KanbanCardProps = {
   fieldKeys?: KanbanCardFieldKey[];
   onClick?: () => void;
   dragging?: boolean;
+  /** Shared board clock for live spent ticks. */
+  nowMs?: number;
 };
 
 function formatDue(iso: string | null | undefined): string | null {
@@ -114,6 +117,7 @@ function CardBody({
   style,
   listeners,
   attributes,
+  nowMs,
 }: {
   card: KanbanCardData;
   fieldKeys: KanbanCardFieldKey[];
@@ -121,6 +125,7 @@ function CardBody({
   style?: React.CSSProperties;
   listeners?: SyntheticListenerMap;
   attributes?: DraggableAttributes;
+  nowMs?: number;
 }) {
   /** NG-757-P7 — status/priority/due always on; fieldKeys = optional extras only. */
   const midKeys = fieldKeys
@@ -179,7 +184,16 @@ function CardBody({
         >
           {card.activityKey}
         </span>
-        <FieldChip fieldKey="priority" card={card} />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 0 }}>
+          <CardSpentChip
+            spentMinutes={card.spentMinutes || 0}
+            statusCategory={card.statusCategory}
+            longRunning={card.longRunning}
+            activeSessionStartedAt={card.activeSessionStartedAt}
+            nowMs={nowMs}
+          />
+          <FieldChip fieldKey="priority" card={card} />
+        </span>
       </div>
 
       <div
@@ -239,9 +253,18 @@ export default function KanbanCard({
   fieldKeys = [],
   onClick,
   dragging,
+  nowMs,
 }: KanbanCardProps) {
   if (!sortableId) {
-    return <CardBody card={card} fieldKeys={fieldKeys} onClick={onClick} style={dragging ? { opacity: 0.5 } : undefined} />;
+    return (
+      <CardBody
+        card={card}
+        fieldKeys={fieldKeys}
+        onClick={onClick}
+        nowMs={nowMs}
+        style={dragging ? { opacity: 0.5 } : undefined}
+      />
+    );
   }
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -257,7 +280,14 @@ export default function KanbanCard({
 
   return (
     <div ref={setNodeRef} style={style}>
-      <CardBody card={card} fieldKeys={fieldKeys} onClick={onClick} listeners={listeners} attributes={attributes} />
+      <CardBody
+        card={card}
+        fieldKeys={fieldKeys}
+        onClick={onClick}
+        listeners={listeners}
+        attributes={attributes}
+        nowMs={nowMs}
+      />
     </div>
   );
 }

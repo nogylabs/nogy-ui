@@ -9,8 +9,10 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { resolveBoardColumnColor } from '../../shared/board-column-colors';
+import { useMemo } from 'react';
 import ActivityCard from '../../kanban/components/ActivityCard';
 import BoardColumnHeader from '../../kanban/components/BoardColumnHeader';
+import { useSharedBoardClock } from '../../../activities/components/time/useSharedBoardClock';
 import type { ColumnSelectState } from '../../hooks/useBoardActivitySelection';
 import {
   getActivitiesForColumn,
@@ -48,6 +50,9 @@ type Activity = {
   priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
+  spentDirectMinutes?: number | null;
+  spentChildrenMinutes?: number | null;
+  activeSessionStartedAt?: string | null;
 };
 
 type BoardColumn = {
@@ -99,6 +104,11 @@ export default function ScrumActiveSprintView({
 }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const sortedColumns = [...columns].sort((a, b) => a.orderIndex - b.orderIndex);
+  const hasLiveSession = useMemo(
+    () => activities.some((a) => Boolean(a.activeSessionStartedAt)),
+    [activities],
+  );
+  const nowMs = useSharedBoardClock(hasLiveSession);
 
   if (sortedColumns.length === 0) {
     return (
@@ -136,6 +146,7 @@ export default function ScrumActiveSprintView({
                   onColumnSelectAll?.(columnActivities.map((a) => a.id))
                 }
                 rankDropIndicator={rankDropIndicator}
+                nowMs={nowMs}
               />
             );
           })}
@@ -143,7 +154,7 @@ export default function ScrumActiveSprintView({
         <DragOverlay>
           {draggedActivity ? (
             <div style={{ opacity: 0.5 }}>
-              <ActivityCard activity={draggedActivity} />
+              <ActivityCard activity={draggedActivity} nowMs={nowMs} />
             </div>
           ) : null}
         </DragOverlay>
@@ -167,6 +178,7 @@ function KanbanColumn({
   columnSelectState = 'none',
   onColumnSelectAll,
   rankDropIndicator,
+  nowMs,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -182,6 +194,7 @@ function KanbanColumn({
   columnSelectState?: ColumnSelectState;
   onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
+  nowMs?: number;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((s) => column.statusMapping.includes(s.id))
@@ -285,6 +298,7 @@ function KanbanColumn({
                     rankDropPosition={
                       rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
                     }
+                    nowMs={nowMs}
                   />
                 </div>
               ))

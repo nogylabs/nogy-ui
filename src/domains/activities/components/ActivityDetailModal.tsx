@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Maximize2, X } from 'lucide-react';
 import { NgLoading } from '../../../shared/loading';
 import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailExperience from './ActivityDetailExperience';
@@ -11,6 +12,9 @@ import ActivityChangeTypeStatusModal from './ActivityChangeTypeStatusModal';
 import { emitActivityUpdated } from '../lib/activity-updated-bridge';
 import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
 import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
+import type { ActivityNavTarget } from '../lib/activity-nav-target';
+import { activityFullPagePath } from '../lib/activity-nav-target';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
 
 export type ActivityDetailPresentation = 'modal' | 'panel';
 
@@ -18,6 +22,7 @@ interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** When set, activity GET includes sprint membership on this board (SPRINT field display). */
   boardId?: string;
   /** `panel` = embedded right rail (no overlay); default full-screen modal */
@@ -75,10 +80,12 @@ export default function ActivityDetailModal({
   activityId,
   onClose,
   onExpand,
+  onOpenRelatedActivity,
   boardId,
   presentation = 'modal',
 }: ActivityDetailModalProps) {
   const isPanel = presentation === 'panel';
+  const navigate = useNavigate();
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState<ActivityDetails | null>(null);
@@ -171,30 +178,39 @@ export default function ActivityDetailModal({
     try {
       setMovingStatus(true);
       setSaveStatus('Saving...');
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
+      const selectedStatus = validStatuses.find((status) => status.id === statusId);
+      const { withDoneTimeGate } = await import('../lib/done-time-confirm-bus');
+      const committed = await withDoneTimeGate({
+        activityId,
+        activityKey: activity.key,
+        activityName: activity.summary,
+        category: selectedStatus?.category,
+        apply: async () => {
+          const token = localStorage.getItem('token');
+          const response = await fetch(`${base}/api/activities/${activityId}/move-to-status`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ statusId }),
+          });
+          if (!response.ok) throw new Error('move failed');
+          const updatedActivity = await response.json().catch(() => null);
+          setActivity(
+            updatedActivity?.id
+              ? { ...activity, ...updatedActivity }
+              : { ...activity, currentStatus: selectedStatus || activity.currentStatus },
+          );
+          fetchValidTransitions();
+          notifyHostViews();
         },
-        body: JSON.stringify({ statusId }),
       });
-
-      if (response.ok) {
-        const selectedStatus = validStatuses.find((status) => status.id === statusId);
-        const updatedActivity = await response.json().catch(() => null);
-        setActivity(updatedActivity?.id ? { ...activity, ...updatedActivity } : {
-          ...activity,
-          currentStatus: selectedStatus || activity.currentStatus,
-        });
+      if (committed) {
         setSaveStatus('Saved');
-        fetchValidTransitions();
-        notifyHostViews();
         setTimeout(() => setSaveStatus(''), 2000);
       } else {
-        setSaveStatus('Error');
-        setTimeout(() => setSaveStatus(''), 2000);
+        setSaveStatus('');
       }
     } catch (error) {
       console.error('Failed to move activity:', error);
@@ -485,9 +501,19 @@ export default function ActivityDetailModal({
   };
 
   const handleExpand = () => {
-    if (activity && onExpand) {
+    if (!activity) return;
+    const workspaceId =
+      activity.workspaceId ||
+      (activity as { workspace?: { id?: string } }).workspace?.id ||
+      '';
+    if (onExpand) {
       onExpand(activity.key);
       onClose();
+      return;
+    }
+    if (workspaceId && activity.key) {
+      navigate(activityFullPagePath({ workspaceId, key: activity.key }));
+      // URL change closes overlay hosts via useCloseDetailOnLocationChange
     }
   };
 
@@ -563,6 +589,13 @@ export default function ActivityDetailModal({
       movingStatus={movingStatus}
       headerActions={(
         <div style={headerActionsStyle}>
+          {isPanel ? (
+            <ActionIconButton
+              icon={Maximize2}
+              onClick={handleExpand}
+              title="Open full activity page"
+            />
+          ) : null}
           <ActivityDetailHeaderOverflowMenu
             activityId={activity.id}
             workspaceId={
@@ -573,15 +606,32 @@ export default function ActivityDetailModal({
             summary={activity.summary}
             description={activity.description}
             isArchived={Boolean((activity as { archivedAt?: string | null }).archivedAt)}
-            onExpand={onExpand ? handleExpand : undefined}
+            preferredParent={(() => {
+              const pf = (activity.fields || []).find((f: { fieldKey?: string }) => f.fieldKey === 'PARENT');
+              const v = pf?.value;
+              if (v && typeof v === 'object' && v.id && v.key) {
+                return {
+                  id: String(v.id),
+                  key: String(v.key),
+                  summary: v.summary ?? null,
+                  activityType: v.activityType ?? null,
+                };
+              }
+              const p = (activity as { parent?: { id?: string; key?: string; summary?: string | null } }).parent;
+              return p?.id && p?.key
+                ? { id: p.id, key: p.key, summary: p.summary ?? null }
+                : null;
+            })()}
+            onExpand={handleExpand}
             onAfterArchive={onClose}
             onAfterMove={onClose}
           />
-          <button onClick={onClose} style={iconButtonStyle} title="Close">
+          <button onClick={onClose} style={iconButtonStyle} title="Close" data-testid="activity-detail-close">
             <X size={20} />
           </button>
         </div>
       )}
+      onOpenRelatedActivity={isPanel ? onOpenRelatedActivity : undefined}
       onSaveDescription={handleSaveDescription}
       onStartEditField={(fieldId, currentValue) => {
         setEditingField(fieldId);

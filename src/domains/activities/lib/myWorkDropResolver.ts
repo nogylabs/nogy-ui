@@ -49,26 +49,49 @@ export async function fetchValidTransitions(activityId: string): Promise<Activit
   return Array.isArray(data.validStatuses) ? data.validStatuses : [];
 }
 
-export async function moveActivityToStatus(activityId: string, statusId: string): Promise<boolean> {
-  const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: authHeaders(),
-    body: JSON.stringify({ statusId }),
-  });
-  if (!res.ok) {
-    let message = 'Status change failed';
-    try {
-      const body = (await res.json()) as { error?: string; message?: string };
-      if (body?.error) message = body.error;
-      else if (body?.message) message = body.message;
-    } catch {
-      /* ignore */
-    }
-    showToast({ variant: 'red', message });
+export async function moveActivityToStatus(
+  activityId: string,
+  statusId: string,
+  meta?: {
+    activityKey?: string | null;
+    activityName?: string | null;
+    category?: string | null;
+  },
+): Promise<boolean> {
+  const { withDoneTimeGate } = await import('./done-time-confirm-bus');
+  let moved = false;
+  try {
+    const ok = await withDoneTimeGate({
+      activityId,
+      activityKey: meta?.activityKey,
+      activityName: meta?.activityName,
+      category: meta?.category,
+      apply: async () => {
+        const res = await fetch(`${apiBase()}/api/activities/${activityId}/move-to-status`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: authHeaders(),
+          body: JSON.stringify({ statusId }),
+        });
+        if (!res.ok) {
+          let message = 'Status change failed';
+          try {
+            const body = (await res.json()) as { error?: string; message?: string };
+            if (body?.error) message = body.error;
+            else if (body?.message) message = body.message;
+          } catch {
+            /* ignore */
+          }
+          showToast({ variant: 'red', message });
+          throw new Error(message);
+        }
+        moved = true;
+      },
+    });
+    return ok && moved;
+  } catch {
     return false;
   }
-  return true;
 }
 
 export async function patchActivity(activityId: string, body: Record<string, unknown>): Promise<boolean> {
@@ -230,5 +253,8 @@ export async function applyAutoOrPickerDrop(args: {
 }
 
 export async function executeAutoTransition(card: MyWorkColumnCard, statusId: string): Promise<boolean> {
-  return moveActivityToStatus(card.id, statusId);
+  return moveActivityToStatus(card.id, statusId, {
+    activityKey: card.activityKey,
+    activityName: card.title,
+  });
 }

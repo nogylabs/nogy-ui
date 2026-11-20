@@ -190,7 +190,7 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
               onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
               placeholder={`Enter ${field.name.toLowerCase()}`}
               style={textareaStyle}
-              rows={4}
+              rows={3}
             />
           </div>
         );

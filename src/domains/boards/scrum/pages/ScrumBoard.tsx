@@ -3,8 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
 import KanbanToolbar from '../../kanban/components/KanbanToolbar';
 import BoardSettingsModal from '../../kanban/components/BoardSettingsModal';
-import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActivityDetailOverlay from '../../../activities/components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../../../activities/hooks/useCloseDetailOnLocationChange';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
+import useMediaQuery from '../../../../shared/hooks/useMediaQuery';
+import { DETAIL_SPLIT_MEDIA_QUERY } from '../../../../shared/lib/viewportBreakpoints';
 import { getToken, getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../../../shared/lib/auth';
 import { resolveViewerTokensInIdList } from '../../../../shared/lib/viewer-user-filter';
 import type { UserSelectorOption } from '../../../../shared/components/UserSelector';
@@ -87,7 +90,6 @@ type Activity = {
 
 type ActivityStatus = { id: string; key: string; name: string; category: string; color?: string };
 
-const SPLIT_PANEL_MIN_WIDTH_PX = 960;
 
 type Props = {
   workspaceId: string;
@@ -184,17 +186,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
 
   useActivityUpdatedSync(refreshFromDetailPanel);
 
-  const [useSplitDetailPanel, setUseSplitDetailPanel] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= SPLIT_PANEL_MIN_WIDTH_PX
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width: ${SPLIT_PANEL_MIN_WIDTH_PX}px)`);
-    const onChange = () => setUseSplitDetailPanel(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const closeDetail = useCallback(() => setExpandedActivityId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   useEffect(() => {
     const onIdentity = () => setMeId(getCurrentUser()?.id ?? null);
@@ -528,126 +522,90 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     body = scrum.loading ? (
       <NgLoading variant="skeleton" layout="scrum-backlog" label="Loading backlog…" />
     ) : (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <ScrumBacklogView
-            boardName={board.name}
-            sprints={scrum.sprints}
-            backlogTasks={filteredBacklogTasks}
-            sprintTasks={filteredSprintColumnTasks}
-            team={scrum.team}
-            activeSprint={scrum.activeSprint}
-            planningSprint={scrum.planningSprint}
-            onAddToSprint={scrum.addToSprint}
-            onRemoveFromSprint={scrum.removeFromSprint}
-            onCreatePlannedSprint={(data, activityIds) =>
-              scrum.createPlannedSprint(
-                {
-                  name: data.name,
-                  goal: data.goal,
-                  startDate: data.startDate,
-                  endDate: data.endDate,
-                },
-                activityIds,
-              )
-            }
-            onStartSprint={async (data) => {
-              await scrum.startSprint(data);
-              setScrumViewMode('activeSprint');
-            }}
-            onDeletePlannedSprint={() => scrum.deletePlannedSprint()}
-            onCloseWithReview={(s) => setReviewSprint(s)}
-            workspaceId={workspaceId}
-            storyPointsFieldId={scrum.storyPointsFieldId}
-            assigneePickerUsers={scrum.assigneePickerUsers}
-            onTaskUpdated={() => void scrum.refresh()}
-            selectedActivityId={expandedActivityId}
-            onActivityClick={setExpandedActivityId}
-            backlogPagination={{
-              visibleCount: filteredBacklogTasks.length,
-              total: clientToolbarTaskFiltersActive ? filteredBacklogTasks.length : scrum.backlog.total,
-              hasMore: scrum.backlog.hasMore,
-              loadingMore: scrum.backlog.loadingMore,
-              onLoadMore: scrum.backlog.loadMore,
-            }}
-            sprintActivityTotal={
-              clientToolbarTaskFiltersActive ? filteredSprintColumnTasks.length : scrum.sprint.total
-            }
-            sprintLoading={scrum.sprint.loading}
-            assigneeFilterIds={filterAssigneeIds}
-            onToggleAssigneeFilter={toggleToolbarAssigneeFilter}
-            isTaskSelected={backlogBoardActions.boardSelection.isSelected}
-            onTaskSelectionToggle={backlogBoardActions.boardSelection.toggle}
-            onClearTaskSelection={backlogBoardActions.boardSelection.clear}
-          />
-        </div>
-        {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
-            <ActivityDetailPanel
-              activityId={expandedActivityId}
-              boardId={boardId}
-              onClose={() => setExpandedActivityId(null)}
-              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-            />
-          </div>
-        )}
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <ScrumBacklogView
+          boardName={board.name}
+          sprints={scrum.sprints}
+          backlogTasks={filteredBacklogTasks}
+          sprintTasks={filteredSprintColumnTasks}
+          team={scrum.team}
+          activeSprint={scrum.activeSprint}
+          planningSprint={scrum.planningSprint}
+          onAddToSprint={scrum.addToSprint}
+          onRemoveFromSprint={scrum.removeFromSprint}
+          onCreatePlannedSprint={(data, activityIds) =>
+            scrum.createPlannedSprint(
+              {
+                name: data.name,
+                goal: data.goal,
+                startDate: data.startDate,
+                endDate: data.endDate,
+              },
+              activityIds,
+            )
+          }
+          onStartSprint={async (data) => {
+            await scrum.startSprint(data);
+            setScrumViewMode('activeSprint');
+          }}
+          onDeletePlannedSprint={() => scrum.deletePlannedSprint()}
+          onCloseWithReview={(s) => setReviewSprint(s)}
+          workspaceId={workspaceId}
+          storyPointsFieldId={scrum.storyPointsFieldId}
+          assigneePickerUsers={scrum.assigneePickerUsers}
+          onTaskUpdated={() => void scrum.refresh()}
+          selectedActivityId={expandedActivityId}
+          onActivityClick={setExpandedActivityId}
+          backlogPagination={{
+            visibleCount: filteredBacklogTasks.length,
+            total: clientToolbarTaskFiltersActive ? filteredBacklogTasks.length : scrum.backlog.total,
+            hasMore: scrum.backlog.hasMore,
+            loadingMore: scrum.backlog.loadingMore,
+            onLoadMore: scrum.backlog.loadMore,
+          }}
+          sprintActivityTotal={
+            clientToolbarTaskFiltersActive ? filteredSprintColumnTasks.length : scrum.sprint.total
+          }
+          sprintLoading={scrum.sprint.loading}
+          assigneeFilterIds={filterAssigneeIds}
+          onToggleAssigneeFilter={toggleToolbarAssigneeFilter}
+          isTaskSelected={backlogBoardActions.boardSelection.isSelected}
+          onTaskSelectionToggle={backlogBoardActions.boardSelection.toggle}
+          onClearTaskSelection={backlogBoardActions.boardSelection.clear}
+        />
       </div>
     );
   } else if (viewMode === 'metrics') {
     body = (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
-        <ScrumMetricsView
-          boardId={boardId}
-          sprints={scrum.sprints}
-          team={scrum.team}
-          workspaceId={workspaceId}
-          storyPointsFieldId={scrum.storyPointsFieldId}
-          assigneePickerUsers={scrum.assigneePickerUsers}
-          selectedActivityId={expandedActivityId}
-          onActivityClick={setExpandedActivityId}
-        />
-        {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
-            <ActivityDetailPanel
-              activityId={expandedActivityId}
-              boardId={boardId}
-              onClose={() => setExpandedActivityId(null)}
-              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-            />
-          </div>
-        )}
-      </div>
+      <ScrumMetricsView
+        boardId={boardId}
+        sprints={scrum.sprints}
+        team={scrum.team}
+        workspaceId={workspaceId}
+        storyPointsFieldId={scrum.storyPointsFieldId}
+        assigneePickerUsers={scrum.assigneePickerUsers}
+        selectedActivityId={expandedActivityId}
+        onActivityClick={setExpandedActivityId}
+      />
     );
   } else {
     body = (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
-        <ScrumActiveSprintView
-          columns={board.columns || []}
-          activities={sprintActivities}
-          workspaceStatuses={workspaceStatuses}
-          validStatuses={validStatuses}
-          draggedActivity={draggedActivity}
-          selectedActivityId={expandedActivityId}
-          onActivityClick={setExpandedActivityId}
-          dndHandlers={dndHandlers}
-          rankDropIndicator={rankDropIndicator}
-          showCardCheckboxes
-          isCardSelected={boardActions.boardSelection.isSelected}
-          onCardSelectionChange={boardActions.boardSelection.toggle}
-          getColumnSelectState={boardActions.boardSelection.getColumnSelectState}
-          onColumnSelectAll={boardActions.boardSelection.toggleColumn}
-        />
-        {useSplitDetailPanel && expandedActivityId && (
-          <div style={{ width: '50%', flexShrink: 0, minHeight: 0 }}>
-            <ActivityDetailPanel
-              activityId={expandedActivityId}
-              boardId={boardId}
-              onClose={() => setExpandedActivityId(null)}
-              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-            />
-          </div>
-        )}
-      </div>
+      <ScrumActiveSprintView
+        columns={board.columns || []}
+        activities={sprintActivities}
+        workspaceStatuses={workspaceStatuses}
+        validStatuses={validStatuses}
+        draggedActivity={draggedActivity}
+        selectedActivityId={expandedActivityId}
+        onActivityClick={setExpandedActivityId}
+        dndHandlers={dndHandlers}
+        rankDropIndicator={rankDropIndicator}
+        showCardCheckboxes
+        isCardSelected={boardActions.boardSelection.isSelected}
+        onCardSelectionChange={boardActions.boardSelection.toggle}
+        getColumnSelectState={boardActions.boardSelection.getColumnSelectState}
+        onColumnSelectAll={boardActions.boardSelection.toggleColumn}
+      />
     );
   }
 
@@ -657,14 +615,24 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
         {body}
       </BoardLayoutShell>
       {viewMode === 'activeSprint' ? boardActions.modals : viewMode === 'backlog' ? backlogBoardActions.modals : null}
-      {expandedActivityId && !useSplitDetailPanel && (
+      {expandedActivityId && useOverlayPanel ? (
+        <ActivityDetailOverlay
+          activityId={expandedActivityId}
+          boardId={boardId}
+          onClose={closeDetail}
+          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
+        />
+      ) : null}
+      {expandedActivityId && !useOverlayPanel ? (
         <ActivityDetailModal
           activityId={expandedActivityId}
           boardId={boardId}
-          onClose={() => setExpandedActivityId(null)}
+          onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
-      )}
+      ) : null}
       {showShare && (
         <BoardShareModal
           boardId={boardId}

@@ -13,7 +13,9 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import ActivityCard from '../components/ActivityCard';
 import BoardColumnHeader from '../components/BoardColumnHeader';
 import ActivityDetailModal from '../../../activities/components/ActivityDetailModal';
-import ActivityDetailPanel from '../../../activities/components/ActivityDetailPanel';
+import ActivityDetailOverlay from '../../../activities/components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../../../activities/hooks/useCloseDetailOnLocationChange';
+import { useSharedBoardClock } from '../../../activities/components/time/useSharedBoardClock';
 import ColumnConfigModal from '../components/ColumnConfigModal';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import KanbanToolbar from '../components/KanbanToolbar';
@@ -89,6 +91,9 @@ type Activity = {
   priorityOption?: { id: string; key?: string; name: string; color?: string | null; weight?: number | null } | null;
   updatedAt: string;
   createdAt: string;
+  spentDirectMinutes?: number | null;
+  spentChildrenMinutes?: number | null;
+  activeSessionStartedAt?: string | null;
 };
 
 type BoardColumn = {
@@ -119,6 +124,11 @@ export default function KanbanBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [workspaceSlug, setWorkspaceSlug] = useState('');
   const [activities, setActivities] = useState<Activity[]>([]);
+  const hasLiveSession = useMemo(
+    () => activities.some((a) => Boolean(a.activeSessionStartedAt)),
+    [activities],
+  );
+  const nowMs = useSharedBoardClock(hasLiveSession);
   const [validStatuses, setValidStatuses] = useState<Record<string, ActivityStatus[]>>({});
   const [workspaceStatuses, setWorkspaceStatuses] = useState<ActivityStatus[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('rank');
@@ -137,7 +147,9 @@ export default function KanbanBoard() {
   const [filterReporterIds, setFilterReporterIds] = useState<string[]>([]);
   const [filterTypeKeys, setFilterTypeKeys] = useState<string[]>([]);
   const [filterStatusKeys, setFilterStatusKeys] = useState<string[]>([]);
-  const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const closeDetail = useCallback(() => setExpandedActivityId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -448,95 +460,73 @@ export default function KanbanBoard() {
         />
       }
     >
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'stretch',
-          overflow: 'hidden',
-          padding: 0,
-          gap: 0,
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', padding: '12px 16px' }}>
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragStart={dndHandlers.onDragStart}
-            onDragOver={dndHandlers.onDragOver}
-            onDragEnd={dndHandlers.onDragEnd}
-            onDragCancel={dndHandlers.onDragCancel}
-          >
-            <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
-              {sortedColumns.map((column) => {
-                const columnActivities = getActivitiesForColumn(column, displayActivities, workspaceStatuses);
-                const exceeded = isColumnExceeded(column, displayActivities, workspaceStatuses);
-                const bgColor = exceeded ? 'rgb(255 251 243)' : '#fff';
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', padding: '12px 16px' }}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={dndHandlers.onDragStart}
+          onDragOver={dndHandlers.onDragOver}
+          onDragEnd={dndHandlers.onDragEnd}
+          onDragCancel={dndHandlers.onDragCancel}
+        >
+          <div style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 'max-content' }}>
+            {sortedColumns.map((column) => {
+              const columnActivities = getActivitiesForColumn(column, displayActivities, workspaceStatuses);
+              const exceeded = isColumnExceeded(column, displayActivities, workspaceStatuses);
+              const bgColor = exceeded ? 'rgb(255 251 243)' : '#fff';
 
-                return (
-                  <Column
-                    key={column.id}
-                    column={column}
-                    activities={columnActivities}
-                    background={bgColor}
-                    validStatuses={validStatuses}
-                    draggedActivity={draggedActivity}
-                    onActivityClick={(activityId) => setExpandedActivityId(activityId)}
-                    workspaceStatuses={workspaceStatuses}
-                    selectedActivityId={expandedActivityId}
-                    isCardSelected={boardSelection.isSelected}
-                    onCardSelectionChange={boardSelection.toggle}
-                    columnSelectState={boardSelection.getColumnSelectState(
-                      columnActivities.map((a) => a.id),
-                    )}
-                    onColumnSelectAll={() =>
-                      boardSelection.toggleColumn(columnActivities.map((a) => a.id))
-                    }
-                    showCardCheckboxes
-                    rankDropIndicator={rankDropIndicator}
-                  />
-                );
-              })}
-            </div>
-            <DragOverlay>
-              {draggedActivity ? (
-                <div style={{ opacity: 0.5 }}>
-                  <ActivityCard activity={draggedActivity} />
-                </div>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
-        </div>
-
-        {useSplitDetailPanel && expandedActivityId && (
-          <div
-            style={{
-              width: '50%',
-              flexShrink: 0,
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <ActivityDetailPanel
-              activityId={expandedActivityId}
-              onClose={() => setExpandedActivityId(null)}
-              onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-            />
+              return (
+                <Column
+                  key={column.id}
+                  column={column}
+                  activities={columnActivities}
+                  background={bgColor}
+                  validStatuses={validStatuses}
+                  draggedActivity={draggedActivity}
+                  onActivityClick={(activityId) => setExpandedActivityId(activityId)}
+                  workspaceStatuses={workspaceStatuses}
+                  selectedActivityId={expandedActivityId}
+                  isCardSelected={boardSelection.isSelected}
+                  onCardSelectionChange={boardSelection.toggle}
+                  columnSelectState={boardSelection.getColumnSelectState(
+                    columnActivities.map((a) => a.id),
+                  )}
+                  onColumnSelectAll={() =>
+                    boardSelection.toggleColumn(columnActivities.map((a) => a.id))
+                  }
+                  showCardCheckboxes
+                  rankDropIndicator={rankDropIndicator}
+                  nowMs={nowMs}
+                />
+              );
+            })}
           </div>
-        )}
+          <DragOverlay>
+            {draggedActivity ? (
+              <div style={{ opacity: 0.5 }}>
+                <ActivityCard activity={draggedActivity} nowMs={nowMs} />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       </div>
 
-      {expandedActivityId && !useSplitDetailPanel && (
+      {expandedActivityId && useOverlayPanel ? (
+        <ActivityDetailOverlay
+          activityId={expandedActivityId}
+          onClose={closeDetail}
+          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
+        />
+      ) : null}
+      {expandedActivityId && !useOverlayPanel ? (
         <ActivityDetailModal
           activityId={expandedActivityId}
-          onClose={() => setExpandedActivityId(null)}
+          onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
-      )}
+      ) : null}
 
       {showSettings === 'share' && (
         <ShareModal
@@ -676,6 +666,7 @@ function Column({
   columnSelectState = 'none',
   onColumnSelectAll,
   rankDropIndicator,
+  nowMs,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -691,6 +682,7 @@ function Column({
   columnSelectState?: ColumnSelectState;
   onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
+  nowMs?: number;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
@@ -823,6 +815,7 @@ function Column({
                   rankDropPosition={
                     rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
                   }
+                  nowMs={nowMs}
                 />
               </div>
             ))}
