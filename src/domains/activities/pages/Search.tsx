@@ -5,9 +5,8 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import { showToast } from '../../../shared/components/toast';
 import ActivityDetailModal from '../components/ActivityDetailModal';
-import ActivityDetailPanel from '../components/ActivityDetailPanel';
-import ActivityDetailResizeHandle from '../components/ActivityDetailResizeHandle';
-import { useActivityDetailPanelWidth } from '../hooks/useActivityDetailPanelWidth';
+import ActivityDetailOverlay from '../components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../hooks/useCloseDetailOnLocationChange';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import SearchTable from '../components/search/SearchTable';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -89,8 +88,6 @@ export default function Search() {
     () => ['Workspace', 'Type', 'Key', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Due date', 'Updated'],
     [],
   );
-  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
-    useActivityDetailPanelWidth();
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => defaultSelectedColumns);
   const [showSaveViewModal, setShowSaveViewModal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -529,8 +526,9 @@ export default function Search() {
       .catch(() => {});
   }, [nextCursor, loading, queryUrl]);
 
-  const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
-  const showRightPanel = useSplitPanel && Boolean(selectedActivityId);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const closeDetail = useCallback(() => setSelectedActivityId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   const pageIndex = cursorBackStack.length + 1;
   const parsedPageSize = Number(pageSize || 50) || 50;
@@ -833,83 +831,38 @@ export default function Search() {
         <div style={{ padding: 12, color: '#B42318', fontSize: 13 }}>{error}</div>
       ) : null}
 
-      {useSplitPanel ? (
-        <div style={{ ...splitRowStyle, display: 'flex', gridTemplateColumns: undefined }}>
-          <div style={{ ...splitLeftStyle, flex: 1, minWidth: 0 }}>
-            <div style={tableWrapStyle}>
-              <SearchTable
-                items={items}
-                columns={displayColumns}
-                loading={loading}
-                sortBy={sortState.by}
-                sortOrder={sortState.order}
-                onSortChange={handleSortChange}
-                selectedIds={selectedIds}
-                onSelectionChange={setSelectedIds}
-                onRowClick={(id) => setSelectedActivityId(id)}
-                onArchiveClick={(id) => {
-                  setArchiveRowId(id);
-                  setArchiveModalOpen(true);
-                }}
-                onMoveClick={(id) => openMoveForActivities([id])}
-                onCloneClick={openCloneForActivity}
-              />
-            </div>
+      <div style={tableWrapStyle}>
+        <SearchTable
+          items={items}
+          columns={displayColumns}
+          loading={loading}
+          sortBy={sortState.by}
+          sortOrder={sortState.order}
+          onSortChange={handleSortChange}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          onRowClick={(id) => setSelectedActivityId(id)}
+          onArchiveClick={(id) => {
+            setArchiveRowId(id);
+            setArchiveModalOpen(true);
+          }}
+          onMoveClick={(id) => openMoveForActivities([id])}
+          onCloneClick={openCloneForActivity}
+        />
+      </div>
 
-            <div style={pagingRowStyle}>
-              <div style={{ fontSize: 13, color: '#667085' }}>
-                {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
-              </div>
-            </div>
-          </div>
-
-          {showRightPanel ? (
-            <div style={{ ...splitRightStyle, width: detailPanelWidthPx, flexShrink: 0, position: 'relative' }}>
-              <ActivityDetailResizeHandle
-                widthPx={detailPanelWidthPx}
-                onWidthChange={onDetailWidthChange}
-                onWidthCommit={onDetailWidthCommit}
-              />
-              <ActivityDetailPanel
-                activityId={selectedActivityId!}
-                onClose={() => setSelectedActivityId(null)}
-              />
-            </div>
-          ) : null}
+      <div style={pagingRowStyle}>
+        <div style={{ fontSize: 13, color: '#667085' }}>
+          {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
         </div>
-      ) : (
-        <>
-          <div style={tableWrapStyle}>
-            <SearchTable
-              items={items}
-              columns={displayColumns}
-              loading={loading}
-              sortBy={sortState.by}
-              sortOrder={sortState.order}
-              onSortChange={handleSortChange}
-              selectedIds={selectedIds}
-              onSelectionChange={setSelectedIds}
-              onRowClick={(id) => setSelectedActivityId(id)}
-              onArchiveClick={(id) => {
-                setArchiveRowId(id);
-                setArchiveModalOpen(true);
-              }}
-              onMoveClick={(id) => openMoveForActivities([id])}
-              onCloneClick={openCloneForActivity}
-            />
-          </div>
+      </div>
 
-          <div style={pagingRowStyle}>
-            <div style={{ fontSize: 13, color: '#667085' }}>
-              {loading ? 'Loading…' : nextCursor ? 'More results available' : 'End of results'}
-            </div>
-          </div>
-
-          {selectedActivityId ? (
-            <ActivityDetailModal activityId={selectedActivityId} onClose={() => setSelectedActivityId(null)} />
-          ) : null}
-        </>
-      )}
+      {selectedActivityId && useOverlayPanel ? (
+        <ActivityDetailOverlay activityId={selectedActivityId} onClose={closeDetail} />
+      ) : null}
+      {selectedActivityId && !useOverlayPanel ? (
+        <ActivityDetailModal activityId={selectedActivityId} onClose={closeDetail} />
+      ) : null}
 
       {showSettingsModal ? (
         <FieldCustomizationModal
@@ -1056,29 +1009,7 @@ const tableWrapStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   minWidth: 0,
-  overflowX: 'auto',
-  overflowY: 'hidden',
-};
-
-const splitRowStyle: React.CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'row',
-  alignItems: 'stretch',
-};
-
-const splitLeftStyle: React.CSSProperties = {
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
-
-const splitRightStyle: React.CSSProperties = {
-  borderLeft: '1px solid #EAECF0',
-  minWidth: 0,
   overflow: 'auto',
-  background: 'var(--ng-surface-panel, #fff)',
 };
 
 const pagingRowStyle: React.CSSProperties = {

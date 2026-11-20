@@ -25,11 +25,9 @@ import type { UiPreferencesV1 } from '../../../../shared/lib/uiPreferences';
 import { usePreferences } from '../../../../shared/lib/usePreferences';
 import { getCurrentUser } from '../../../../shared/lib/auth';
 import ActivityDetailModal from '../ActivityDetailModal';
-import ActivityDetailPanel from '../ActivityDetailPanel';
-import ActivityDetailResizeHandle from '../ActivityDetailResizeHandle';
-import { useActivityDetailPanelWidth } from '../../hooks/useActivityDetailPanelWidth';
+import ActivityDetailOverlay from '../ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../../hooks/useCloseDetailOnLocationChange';
 import { useSharedBoardClock } from '../time/useSharedBoardClock';
-import MyWorkQuickFiltersBar from './MyWorkQuickFiltersBar';
 import MyWorkColumn from './MyWorkColumn';
 import MyWorkCustomizeModal from './MyWorkCustomizeModal';
 import MyWorkStatusTransitionModal from './MyWorkStatusTransitionModal';
@@ -91,9 +89,7 @@ export default function MyWorkDesktopKanban() {
   const navigate = useNavigate();
   const sensors = useKanbanDndSensors();
   const viewerUserId = getCurrentUser()?.id ?? null;
-  const useSplitPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
-  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
-    useActivityDetailPanelWidth();
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const { counts: quickCounts, loading: quickCountsLoading } = useMyWorkQuickFilterCounts();
 
   const { preferences: prefs, syncState, setNamespace } = usePreferences();
@@ -118,6 +114,8 @@ export default function MyWorkDesktopKanban() {
 
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const closeDetail = useCallback(() => setDetailId(null), []);
+  useCloseDetailOnLocationChange(closeDetail);
   const nowMs = useSharedBoardClock(true);
   const [activeDragCard, setActiveDragCard] = useState<MyWorkColumnCard | null>(null);
   /** null = transitions still loading (NG-757-P10); [] = loaded empty */
@@ -561,10 +559,8 @@ export default function MyWorkDesktopKanban() {
           flex: 1,
           minHeight: 0,
           display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'stretch',
+          flexDirection: 'column',
           overflow: 'hidden',
-          gap: 0,
         }}
       >
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', paddingBottom: 8, display: 'flex', flexDirection: 'column' }}>
@@ -632,20 +628,6 @@ export default function MyWorkDesktopKanban() {
             </DragOverlay>
           </DndContext>
         </div>
-        {useSplitPanel && detailId ? (
-          <div style={{ width: detailPanelWidthPx, flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-            <ActivityDetailResizeHandle
-              widthPx={detailPanelWidthPx}
-              onWidthChange={onDetailWidthChange}
-              onWidthCommit={onDetailWidthCommit}
-            />
-            <ActivityDetailPanel activityId={detailId} onClose={() => setDetailId(null)} />
-          </div>
-        ) : null}
-      </div>
-
-      <div style={{ flexShrink: 0 }}>
-        <MyWorkQuickFiltersBar />
       </div>
 
       {customizeOpen ? (
@@ -657,8 +639,11 @@ export default function MyWorkDesktopKanban() {
         />
       ) : null}
 
-      {detailId && !useSplitPanel ? (
-        <ActivityDetailModal activityId={detailId} onClose={() => setDetailId(null)} />
+      {detailId && useOverlayPanel ? (
+        <ActivityDetailOverlay activityId={detailId} onClose={closeDetail} />
+      ) : null}
+      {detailId && !useOverlayPanel ? (
+        <ActivityDetailModal activityId={detailId} onClose={closeDetail} />
       ) : null}
 
       {pendingDrop?.action.kind === 'status-picker' ? (

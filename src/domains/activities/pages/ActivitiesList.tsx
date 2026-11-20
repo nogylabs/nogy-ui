@@ -3,9 +3,8 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings2 } from 'lucide-react';
 import { archiveActivities } from '../../workspaces/api/archive-api';
 import ActivityDetailModal from '../components/ActivityDetailModal';
-import ActivityDetailPanel from '../components/ActivityDetailPanel';
-import ActivityDetailResizeHandle from '../components/ActivityDetailResizeHandle';
-import { useActivityDetailPanelWidth } from '../hooks/useActivityDetailPanelWidth';
+import ActivityDetailOverlay from '../components/ActivityDetailOverlay';
+import { useCloseDetailOnLocationChange } from '../hooks/useCloseDetailOnLocationChange';
 import ActivityTable from '../components/ActivityTable';
 import FieldCustomizationModal from '../components/FieldCustomizationModal';
 import {
@@ -293,10 +292,13 @@ export default function ActivitiesList() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
-  const useSplitDetailPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
+  const useOverlayPanel = useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
-  const { widthPx: detailPanelWidthPx, onWidthChange: onDetailWidthChange, onWidthCommit: onDetailWidthCommit } =
-    useActivityDetailPanelWidth();
+  const closeDetail = useCallback(() => {
+    setSelectedActivityId(null);
+    setExpandedActivityId(null);
+  }, []);
+  useCloseDetailOnLocationChange(closeDetail);
 
   const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [mobileNextCursor, setMobileNextCursor] = useState<string | null>(null);
@@ -978,7 +980,6 @@ export default function ActivitiesList() {
 
   const detailActivityId = selectedActivityId || expandedActivityId;
   const showDetail = Boolean(detailActivityId);
-  const showSplitPanel = useSplitDetailPanel && showDetail;
 
   const openCloneForActivity = (id: string) => {
     const a = mergedActivities.find((x) => x.id === id);
@@ -1342,43 +1343,23 @@ export default function ActivitiesList() {
   );
 
   return (
-    <div style={showSplitPanel ? splitOuterStyle : containerStyle}>
-      {showSplitPanel ? (
-        <div style={splitRowStyle}>
-          <div style={{ ...splitLeftStyle, flex: 1, width: undefined }}>{listMain}</div>
-          <div style={{ ...splitRightStyle, width: detailPanelWidthPx, position: 'relative' }}>
-            <ActivityDetailResizeHandle
-              widthPx={detailPanelWidthPx}
-              onWidthChange={onDetailWidthChange}
-              onWidthCommit={onDetailWidthCommit}
-            />
-            {detailActivityId && (
-              <ActivityDetailPanel
-                activityId={detailActivityId}
-                onClose={() => {
-                  setSelectedActivityId(null);
-                  setExpandedActivityId(null);
-                }}
-                onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
-              />
-            )}
-          </div>
-        </div>
-      ) : (
-        listMain
-      )}
+    <div style={containerStyle}>
+      {listMain}
 
-      {/* Activity detail — modal on narrow viewports (NG-059 Q2-B) */}
-      {showDetail && !showSplitPanel && (
-        <ActivityDetailModal
-          activityId={detailActivityId || ''}
-          onClose={() => {
-            setSelectedActivityId(null);
-            setExpandedActivityId(null);
-          }}
+      {showDetail && useOverlayPanel && detailActivityId ? (
+        <ActivityDetailOverlay
+          activityId={detailActivityId}
+          onClose={closeDetail}
           onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
         />
-      )}
+      ) : null}
+      {showDetail && !useOverlayPanel && detailActivityId ? (
+        <ActivityDetailModal
+          activityId={detailActivityId}
+          onClose={closeDetail}
+          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+        />
+      ) : null}
 
       {/* Settings Modal */}
       {showSettingsModal && (
@@ -1467,37 +1448,6 @@ export default function ActivitiesList() {
 }
 
 const containerStyle: React.CSSProperties = { padding: 0 };
-const splitOuterStyle: React.CSSProperties = {
-  ...containerStyle,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 'calc(100vh - 56px)',
-  padding: 0,
-};
-const splitRowStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'row',
-  flex: 1,
-  minHeight: 0,
-  gap: 0,
-  alignItems: 'stretch',
-};
-const splitLeftStyle: React.CSSProperties = {
-  width: '50%',
-  flexShrink: 0,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  overflow: 'auto',
-};
-const splitRightStyle: React.CSSProperties = {
-  width: '50%',
-  flexShrink: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
 const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0, padding: 24, borderBottom: '1px solid #EAECF0' };
 const tableWrapStyle: React.CSSProperties = { padding: 0, overflow: 'auto', minHeight: 0 };
 const paginationStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 16 };
