@@ -5,9 +5,18 @@ interface AddUserModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated?: () => void;
+  /** Roles the viewer may create (from GET /api/system/users viewer). */
+  creatableRoles?: Array<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>;
 }
 
-export default function AddUserModal({ isOpen, onClose, onCreated }: AddUserModalProps) {
+const ROLE_LABELS: Record<'USER' | 'ADMIN' | 'SYSTEM_ADMIN', string> = {
+  USER: 'User',
+  ADMIN: 'Admin',
+  SYSTEM_ADMIN: 'System Admin',
+};
+
+export default function AddUserModal({ isOpen, onClose, onCreated, creatableRoles }: AddUserModalProps) {
+  const roleOptions = creatableRoles && creatableRoles.length > 0 ? creatableRoles : (['USER'] as const);
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
@@ -146,9 +155,11 @@ export default function AddUserModal({ isOpen, onClose, onCreated }: AddUserModa
               onChange={(e) => setRole(e.target.value as any)}
               style={{ width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' }}
             >
-              <option value="USER">User</option>
-              <option value="ADMIN">Admin</option>
-              <option value="SYSTEM_ADMIN">System Admin</option>
+              {roleOptions.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
             </select>
           </div>
 

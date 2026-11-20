@@ -45,12 +45,8 @@ import type { WikiTreeNode } from '../api/wiki-api';
 import { wikiPagePath } from '../utils/wiki-page-path';
 import { scheduleWikiEditorIdlePrefetch } from '../prefetch/wiki-prefetch';
 import { NgLoading } from '../../../shared/loading';
-
-type Caps = {
-  canViewWiki?: boolean;
-  canEditWiki?: boolean;
-  canManageWiki?: boolean;
-};
+import type { WorkspaceCapabilities } from '../../../shared/capabilities/workspace-capabilities.types';
+import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 /** Parent id if found in loaded tree; `null` = root child; `undefined` = not loaded. */
 function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | undefined {
@@ -95,7 +91,12 @@ function DesktopWorkspaceWikiPage() {
   } = useWikiNavigation(workspaceId, pageId);
   const [page, setPage] = useState<WikiPage | null>(null);
   const [restrictedPage, setRestrictedPage] = useState<WikiRestrictedAccess | null>(null);
-  const [caps, setCaps] = useState<Caps>({});
+  const { caps: workspaceCaps } = useWorkspaceCapabilities(workspaceId);
+  const caps: WorkspaceCapabilities = workspaceCaps ?? {
+    canAccessWorkspaceSettings: false,
+    canConfigureWorkspace: false,
+    canManageBoards: false,
+  };
   const [pageLoading, setPageLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -196,16 +197,6 @@ function DesktopWorkspaceWikiPage() {
     [persistTreeCollapsed],
   );
 
-  const loadCaps = useCallback(async () => {
-    if (!workspaceId) return;
-    const token = localStorage.getItem('token');
-    const res = await fetch(`${base()}/api/workspaces/${workspaceId}/capabilities`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      credentials: 'include',
-    });
-    if (res.ok) setCaps(await res.json());
-  }, [workspaceId]);
-
   const loadPage = useCallback(async (id: string) => {
     const result = await fetchWikiPage(id);
     if (isWikiRestrictedAccess(result)) {
@@ -234,12 +225,11 @@ function DesktopWorkspaceWikiPage() {
       setPageLoading(true);
       setPageError(null);
       try {
-        // NG-748: parallelize caps + page (sequential await was on the critical path for body paint).
         const pagePromise = pageId ? loadPage(pageId) : Promise.resolve(null).then(() => {
           setPage(null);
           return null;
         });
-        await Promise.all([loadCaps(), pagePromise]);
+        await pagePromise;
         if (cancelled) return;
       } catch (e: unknown) {
         if (!cancelled) setPageError((e as Error)?.message || 'Failed to load wiki');
@@ -250,7 +240,7 @@ function DesktopWorkspaceWikiPage() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, pageId, loadCaps, loadPage]);
+  }, [workspaceId, pageId, loadPage]);
 
   // NG-773-P6 — remember last opened page for cross-browser restore.
   useEffect(() => {

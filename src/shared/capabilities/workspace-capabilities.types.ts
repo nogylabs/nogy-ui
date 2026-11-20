@@ -1,0 +1,27 @@
+export type WorkspaceCapabilities = {
+  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
+  canAccessWorkspaceSettings: boolean;
+  canConfigureWorkspace: boolean;
+  canManageBoards: boolean;
+  canViewWiki?: boolean;
+  canEditWiki?: boolean;
+  canManageWiki?: boolean;
+  canViewWhiteboard?: boolean;
+  canEditWhiteboard?: boolean;
+  canManageWhiteboard?: boolean;
+  canViewArchive?: boolean;
+  canArchiveActivities?: boolean;
+  canArchiveWikiPages?: boolean;
+  canArchiveWhiteboards?: boolean;
+  canRestoreArchivedItems?: boolean;
+  canDeleteArchivedItems?: boolean;
+  canViewActivities?: boolean;
+  canCreateActivities?: boolean;
+  canEditActivities?: boolean;
+  canTransitionActivities?: boolean;
+  canAssignActivities?: boolean;
+  canComment?: boolean;
+  canAddAttachments?: boolean;
+  canManageOthersTime?: boolean;
+  archiveCounts?: { activities: number; wikiPages: number; whiteboards: number; total: number };
+};

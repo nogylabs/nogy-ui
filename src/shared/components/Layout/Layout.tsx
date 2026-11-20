@@ -37,6 +37,8 @@ import { usePreferences } from '../../lib/usePreferences';
 import DoneTimeConfirmHost from '../../../domains/activities/components/time/DoneTimeConfirmHost';
 import { setDailyHoursMinutes } from '../../../domains/activities/components/time/format-minutes';
 import { fetchWorkingCalendar } from '../../../domains/identity/api/working-calendar-api';
+import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
+import { useWorkspaceCapabilities } from '../../capabilities/useWorkspaceCapabilities';
 
 const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
 
@@ -54,21 +56,6 @@ type Board = {
   type: string;
   workspaceId: string;
   defaultAssigneeFilterCurrentUser?: boolean;
-};
-
-type WorkspaceCapabilities = {
-  lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
-  canAccessWorkspaceSettings: boolean;
-  canConfigureWorkspace: boolean;
-  canManageBoards: boolean;
-  canViewWiki?: boolean;
-  canEditWiki?: boolean;
-  canManageWiki?: boolean;
-  canViewWhiteboard?: boolean;
-  canEditWhiteboard?: boolean;
-  canManageWhiteboard?: boolean;
-  canViewArchive?: boolean;
-  archiveCounts?: { activities: number; wikiPages: number; whiteboards: number; total: number };
 };
 
 const MOBILE_CATEGORIES: Array<{
@@ -126,8 +113,7 @@ export default function Layout() {
   const [onboardingRepeatOpen, setOnboardingRepeatOpen] = useState(false);
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
   const wizardOffBootstrapRef = useRef(false);
-  /** `undefined` = not loaded yet for current workspace */
-  const [workspaceCaps, setWorkspaceCaps] = useState<WorkspaceCapabilities | undefined>(undefined);
+  const { caps: workspaceCaps } = useWorkspaceCapabilities(selectedWorkspaceId);
   /** When current URL workspace is not in discovery list (e.g. ARCHIVED), hydrate label + lifecycle for sidebar (NG-091 Critical 11). */
   const [routeWorkspaceDetail, setRouteWorkspaceDetail] = useState<Workspace | null>(null);
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
@@ -242,36 +228,6 @@ export default function Layout() {
     if (sidebarPrefTouchedRef.current) return;
     setSidebarCollapsed(preferences.layout?.sidebarCollapsed ?? false);
   }, [preferences.layout?.sidebarCollapsed]);
-
-  useEffect(() => {
-    if (!selectedWorkspaceId) {
-      setWorkspaceCaps(undefined);
-      return;
-    }
-    setWorkspaceCaps(undefined);
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
-    const token = localStorage.getItem('token');
-    const headers: HeadersInit = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-    fetch(`${base}/api/workspaces/${selectedWorkspaceId}/capabilities`, { credentials: 'include', headers })
-      .then(async (r) => {
-        if (!r.ok) {
-          setWorkspaceCaps({
-            canAccessWorkspaceSettings: false,
-            canConfigureWorkspace: false,
-            canManageBoards: false,
-          });
-          return;
-        }
-        setWorkspaceCaps((await r.json()) as WorkspaceCapabilities);
-      })
-      .catch(() =>
-        setWorkspaceCaps({
-          canAccessWorkspaceSettings: false,
-          canConfigureWorkspace: false,
-          canManageBoards: false,
-        })
-      );
-  }, [selectedWorkspaceId]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {

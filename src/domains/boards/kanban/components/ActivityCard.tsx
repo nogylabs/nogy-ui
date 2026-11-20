@@ -115,6 +115,7 @@ export default function ActivityCard({
   onCheckboxChange,
   rankDropPosition,
   nowMs,
+  canDrag = true,
 }: {
   activity: Activity;
   onClick?: () => void;
@@ -128,6 +129,7 @@ export default function ActivityCard({
   rankDropPosition?: 'before' | 'after' | null;
   /** Shared board clock for live spent ticks. */
   nowMs?: number;
+  canDrag?: boolean;
 }) {
   const {
     attributes,
@@ -138,6 +140,7 @@ export default function ActivityCard({
     isDragging,
   } = useSortable({
     id: activity.id,
+    disabled: !canDrag,
   });
 
   const style = {

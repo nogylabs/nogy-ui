@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { NgLoading } from '../../../shared/loading';
@@ -15,6 +15,9 @@ import ActivityChangeTypeStatusModal from '../components/ActivityChangeTypeStatu
 import { mergeActivityFieldValue, mergeNativePlanningDate } from '../lib/merge-activity-field-value';
 import { patchActivitySprintField } from '../lib/patch-activity-sprint-field';
 import { showConfirm } from '../../../shared/components/notice';
+import { ActivityPermissionsProvider } from '../../../shared/capabilities/ActivityPermissionsContext';
+import { deriveActivityPermissions } from '../../../shared/capabilities/activity-permissions';
+import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 interface ActivityDetails {
   id: string;
@@ -93,6 +96,16 @@ export default function Browse() {
   const activityIdRef = useRef<string | null>(null);
   activityRef.current = activity;
   activityIdRef.current = activityId;
+
+  const { caps, loading: capsLoading } = useWorkspaceCapabilities(activity?.workspaceId ?? null);
+  const activityPermissions = useMemo(
+    () =>
+      deriveActivityPermissions(capsLoading ? undefined : caps, {
+        activityArchived: Boolean((activity as { archivedAt?: string | null } | null)?.archivedAt),
+        workspaceArchived: caps?.lifecycleStatus === 'ARCHIVED',
+      }),
+    [caps, capsLoading, activity],
+  );
 
   useEffect(() => {
     if (!descriptionDirty) return;
@@ -496,6 +509,7 @@ export default function Browse() {
   };
 
   const detail = (
+    <ActivityPermissionsProvider value={activityPermissions}>
         <ActivityDetailView
           activity={activity}
           presentation={isMobileShell ? 'mobile' : 'desktop'}
@@ -559,6 +573,9 @@ export default function Browse() {
                     }
                     return null;
                   })()}
+                  canMove={activityPermissions.canMove}
+                  canCreate={activityPermissions.canCreate}
+                  canArchive={activityPermissions.canArchive}
                   onAfterArchive={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
                   onAfterClone={(result) => {
                     if (result.key && activity.workspaceId) {
@@ -575,6 +592,7 @@ export default function Browse() {
           )}
           onShowWorkflow={() => setShowWorkflow(true)}
         />
+    </ActivityPermissionsProvider>
   );
 
   return (

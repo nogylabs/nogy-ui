@@ -48,6 +48,8 @@ import { useDebouncedFtsIdSet } from '../../../search/hooks/useDebouncedFtsIdSet
 import { useActivityUpdatedSync } from '../../../activities/hooks/useActivityUpdatedSync';
 import { useBoardActivityToolbarActions } from '../../hooks/useBoardActivityToolbarActions';
 import { showNotice } from '../../../../shared/components/notice';
+import { useWorkspaceCapabilities } from '../../../../shared/capabilities/useWorkspaceCapabilities';
+import { deriveActivityPermissions } from '../../../../shared/capabilities/activity-permissions';
 import {
   KANBAN_DRAG_INVALID_BG,
   KANBAN_DRAG_VALID_BG,
@@ -117,6 +119,15 @@ type Board = {
 
 export default function KanbanBoard() {
   const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
+  const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
+  const boardPermissions = useMemo(
+    () =>
+      deriveActivityPermissions(capsLoading ? undefined : caps, {
+        workspaceArchived: caps?.lifecycleStatus === 'ARCHIVED',
+      }),
+    [caps, capsLoading],
+  );
+  const canDragCard = boardPermissions.canEdit || boardPermissions.canTransition;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [meId, setMeId] = useState<string | null>(() => getCurrentUser()?.id ?? null);
@@ -410,6 +421,7 @@ export default function KanbanBoard() {
           onCloseSortMenu={() => setShowSortMenu(false)}
           onSettings={() => setShowSettings('settings')}
           onShare={() => setShowSettings('share')}
+          showBoardAdmin={boardPermissions.canManageBoards}
           boardActivityFilter={boardActivityFilter}
           onBoardActivityFilterChange={(v) => {
             setBoardActivityFilter(v);
@@ -497,6 +509,8 @@ export default function KanbanBoard() {
                   showCardCheckboxes
                   rankDropIndicator={rankDropIndicator}
                   nowMs={nowMs}
+                  canTransition={boardPermissions.canTransition}
+                  canDragCard={canDragCard}
                 />
               );
             })}
@@ -667,6 +681,8 @@ function Column({
   onColumnSelectAll,
   rankDropIndicator,
   nowMs,
+  canTransition = true,
+  canDragCard = true,
 }: {
   column: BoardColumn;
   activities: Activity[];
@@ -683,6 +699,8 @@ function Column({
   onColumnSelectAll?: () => void;
   rankDropIndicator?: RankDropIndicator;
   nowMs?: number;
+  canTransition?: boolean;
+  canDragCard?: boolean;
 }) {
   const canDrop = draggedActivity
     ? (validStatuses[draggedActivity.id] || []).some((status) => column.statusMapping.includes(status.id))
@@ -692,7 +710,7 @@ function Column({
     id: column.id,
     data: { type: 'column', columnId: column.id },
     /** Invalid columns must not participate in hit-testing or the last column can “win” collisions. */
-    disabled: Boolean(draggedActivity) && !canDrop,
+    disabled: Boolean(draggedActivity) && (!canDrop || !canTransition),
   });
 
   const columnStatuses = workspaceStatuses.filter((status) => column.statusMapping.includes(status.id));
@@ -816,6 +834,7 @@ function Column({
                     rankDropIndicator?.activityId === activity.id ? rankDropIndicator.position : null
                   }
                   nowMs={nowMs}
+                  canDrag={canDragCard}
                 />
               </div>
             ))}

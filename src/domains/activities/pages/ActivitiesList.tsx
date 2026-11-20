@@ -38,6 +38,8 @@ import ActivityMoveModal from '../components/ActivityMoveModal';
 import { showToast } from '../../../shared/components/toast';
 import { NgLoading } from '../../../shared/loading';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
+import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
+import { deriveActivityPermissions } from '../../../shared/capabilities/activity-permissions';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
@@ -108,6 +110,14 @@ type FieldDefinition = {
 
 export default function ActivitiesList() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
+  const listPermissions = useMemo(
+    () =>
+      deriveActivityPermissions(capsLoading ? undefined : caps, {
+        workspaceArchived: caps?.lifecycleStatus === 'ARCHIVED',
+      }),
+    [caps, capsLoading],
+  );
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { state: filterUrl, update: updateFilterUrl } = useSearchUrlState();
@@ -669,6 +679,12 @@ export default function ActivitiesList() {
 
   const handleDrop = async (e: React.DragEvent, targetActivityId: string) => {
     e.preventDefault();
+
+    if (!listPermissions.canEdit) {
+      setDraggedActivityId(null);
+      setDropIndicator(null);
+      return;
+    }
     
     if (!draggedActivityId || draggedActivityId === targetActivityId) {
       setDraggedActivityId(null);

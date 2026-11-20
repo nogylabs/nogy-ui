@@ -98,7 +98,9 @@ export default function EditWorkspaceModal({ isOpen, onClose, onUpdated, workspa
 
     fetch(`${base}/api/system/users`, { credentials: 'include', headers })
       .then((r) => (r.ok ? r.json() : []))
-      .then((data) => setUsers(Array.isArray(data) ? data : []))
+      .then((data) =>
+        setUsers(Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : []),
+      )
       .catch(() => setUsers([]));
   }, [isOpen, workspace?.id]);
 

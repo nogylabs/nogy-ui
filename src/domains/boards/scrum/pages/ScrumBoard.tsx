@@ -45,6 +45,8 @@ import {
   hasScrumToolbarTaskFilters,
 } from '../lib/scrum-assignee-filters';
 import { NgLoading } from '../../../../shared/loading';
+import { useWorkspaceCapabilities } from '../../../../shared/capabilities/useWorkspaceCapabilities';
+import { deriveActivityPermissions } from '../../../../shared/capabilities/activity-permissions';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -100,6 +102,9 @@ type Props = {
 export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { caps } = useWorkspaceCapabilities(workspaceId);
+  const boardPermissions = deriveActivityPermissions(caps, {});
+  const canManageBoards = boardPermissions.canManageBoards;
   const [viewMode, setViewMode] = useState<ScrumViewMode>('backlog');
   const tabInitializedRef = useRef(false);
   const [board, setBoard] = useState<Board>(initialBoard);
@@ -463,6 +468,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       onCloseSortMenu={() => setShowSortMenu(false)}
       onSettings={() => setShowSettings(true)}
       onShare={() => setShowShare(true)}
+      showBoardAdmin={canManageBoards}
       boardActivityFilter={boardActivityFilter}
       onBoardActivityFilterChange={(v) => {
         setBoardActivityFilter(v);
@@ -496,7 +502,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       toolbarExtra={scrumToolbarExtra}
       scrumViewMode={viewMode}
       onScrumViewModeChange={setScrumViewMode}
-      showCompleteSprint={Boolean(scrum.activeSprint)}
+      showCompleteSprint={canManageBoards && Boolean(scrum.activeSprint)}
       onCompleteSprint={() => {
         if (scrum.activeSprint) setReviewSprint(scrum.activeSprint);
       }}
@@ -572,6 +578,9 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           isTaskSelected={backlogBoardActions.boardSelection.isSelected}
           onTaskSelectionToggle={backlogBoardActions.boardSelection.toggle}
           onClearTaskSelection={backlogBoardActions.boardSelection.clear}
+          canManageBoards={canManageBoards}
+          canEditTasks={boardPermissions.canEdit}
+          canAssignTasks={boardPermissions.canAssign}
         />
       </div>
     );
