@@ -40,7 +40,6 @@ import { NgLoading } from '../../../shared/loading';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
-import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
 import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
@@ -1136,12 +1135,35 @@ export default function ActivitiesList() {
         }}
         onApply={(draft) => {
           const nextWorkspaceId = (draft.workspaceIds || '').split(',')[0]?.trim() || '';
+          // Cleared workspace in Filter Activities → all spaces (global Search), keep other filters.
+          if (!nextWorkspaceId && isMobileShell) {
+            setFiltersOpen(false);
+            const params = new URLSearchParams();
+            if (draft.q) params.set('q', draft.q);
+            if (draft.assigneeIds) params.set('assigneeIds', draft.assigneeIds);
+            if (draft.reporterIds) params.set('reporterIds', draft.reporterIds);
+            if (draft.typeKeys) params.set('typeKeys', draft.typeKeys);
+            if (draft.statusKeys) params.set('statusKeys', draft.statusKeys);
+            if (draft.statusCategories) params.set('statusCategories', draft.statusCategories);
+            const query = params.toString();
+            navigate(query ? `/home/search?${query}` : '/home/search');
+            return;
+          }
           if (nextWorkspaceId && workspaceId && nextWorkspaceId !== workspaceId) {
             setFiltersOpen(false);
-            const qs = isMobileShell
-              ? `?assigneeIds=${CURRENT_USER_ASSIGNEE_TOKEN}`
-              : '';
-            navigate(`/workspaces/${nextWorkspaceId}/activities${qs}`);
+            const params = new URLSearchParams();
+            if (draft.q) params.set('q', draft.q);
+            if (draft.assigneeIds) params.set('assigneeIds', draft.assigneeIds);
+            if (draft.reporterIds) params.set('reporterIds', draft.reporterIds);
+            if (draft.typeKeys) params.set('typeKeys', draft.typeKeys);
+            if (draft.statusKeys) params.set('statusKeys', draft.statusKeys);
+            if (draft.statusCategories) params.set('statusCategories', draft.statusCategories);
+            const query = params.toString();
+            navigate(
+              query
+                ? `/workspaces/${nextWorkspaceId}/activities?${query}`
+                : `/workspaces/${nextWorkspaceId}/activities`,
+            );
             return;
           }
           updateFilterUrl({
@@ -1351,6 +1373,7 @@ export default function ActivitiesList() {
           activityId={detailActivityId}
           onClose={closeDetail}
           onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}
       {showDetail && !useOverlayPanel && detailActivityId ? (
@@ -1358,6 +1381,7 @@ export default function ActivitiesList() {
           activityId={detailActivityId}
           onClose={closeDetail}
           onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}
 

@@ -25,6 +25,8 @@ type ActivitySelectorProps = {
    * Clear (X) still removes the parent so the empty control can open the picker.
    */
   openSelectedOnClick?: boolean;
+  /** When set with openSelectedOnClick, used instead of full-page navigation (NGDEV-462 panel). */
+  onOpenSelected?: (item: ActivitySelectorItem) => void;
 };
 
 function renderIcon(iconName?: string | null, color?: string | null, size = 14) {
@@ -50,6 +52,7 @@ export default function ActivitySelector({
   maxResults = 8,
   workspaceId = null,
   openSelectedOnClick = false,
+  onOpenSelected,
 }: ActivitySelectorProps) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
   const token = localStorage.getItem('token');
@@ -112,6 +115,10 @@ export default function ActivitySelector({
         onClick={() => {
           if (disabled) return;
           if (openSelectedOnClick && value) {
+            if (onOpenSelected) {
+              onOpenSelected(value);
+              return;
+            }
             const ws = resolveWorkspaceId(workspaceId);
             const keyOrId = value.key || value.id;
             if (ws && keyOrId) {

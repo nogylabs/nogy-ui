@@ -621,6 +621,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           boardId={boardId}
           onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
       {expandedActivityId && !useOverlayPanel ? (
@@ -629,6 +630,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           boardId={boardId}
           onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
       {showShare && (

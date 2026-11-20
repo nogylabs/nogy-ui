@@ -145,15 +145,16 @@ export default function ActivityFiltersBar({
           {mode === 'workspace' ? (
             <WorkspaceSelector
               workspaces={workspaces}
-              value={parseCsv(workspaceIds)[0] || workspaceId || null}
+              value={parseCsv(workspaceIds)[0] || null}
               onChange={(val) =>
                 onUpdate({ workspaceIds: typeof val === 'string' && val ? val : null, cursor: null })
               }
-              placeholder={optionsLoading ? 'Loading…' : 'Change workspace'}
-              allowClear={false}
+              placeholder={optionsLoading ? 'Loading…' : presentation === 'sheet' ? 'All spaces' : 'Change workspace'}
+              allowClear={presentation === 'sheet'}
               disabled={optionsLoading}
               presentation={presentation === 'sheet' ? 'sheet' : 'dropdown'}
               sheetTitle="Workspace"
+              allOptionLabel="All spaces"
             />
           ) : (
             <WorkspaceSelector

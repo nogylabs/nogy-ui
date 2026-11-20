@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
 import ActivityDetailShell, { ActivityDetailShellSurface, detailCardStyle, detailLabelStyle, detailSectionStyle } from './ActivityDetailShell';
+import type { ActivityNavTarget } from '../lib/activity-nav-target';
+import { activityFullPagePath } from '../lib/activity-nav-target';
 import ArchivedElementBanner from '../../../shared/components/ArchivedElementBanner';
 import ActivityFieldRenderer from './ActivityFieldRenderer';
 import {
@@ -105,6 +108,8 @@ type ActivityDetailExperienceProps = {
   typeChangeDisabled?: boolean;
   /** NG-402 Phase 0.1: inline summary edit from header (native PATCH `summary`). */
   onSummarySave?: (summary: string) => void | boolean | Promise<boolean | void>;
+  /** Panel: open another activity in the same overlay without URL change (NGDEV-462). */
+  onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
 };
 
 const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: string; tags: string[] }> = {
@@ -149,8 +154,32 @@ export default function ActivityDetailExperience({
   onChangeActivityType,
   typeChangeDisabled = false,
   onSummarySave,
+  onOpenRelatedActivity,
 }: ActivityDetailExperienceProps) {
+  const navigate = useNavigate();
   const isArchived = Boolean((activity as { archivedAt?: string | null }).archivedAt);
+  const panelInPlaceNav = surface === 'panel' && typeof onOpenRelatedActivity === 'function';
+
+  const openActivityTarget = useCallback(
+    (target: ActivityNavTarget, mode: 'related' | 'fullPage') => {
+      const ws =
+        target.workspaceId ||
+        activity.workspaceId ||
+        (activity as { workspace?: { id?: string } }).workspace?.id;
+      if (mode === 'related' && panelInPlaceNav && target.id) {
+        onOpenRelatedActivity!({
+          id: target.id,
+          key: target.key,
+          workspaceId: ws,
+        });
+        return;
+      }
+      if (ws && target.key) {
+        navigate(activityFullPagePath({ workspaceId: ws, key: target.key }));
+      }
+    },
+    [activity, navigate, onOpenRelatedActivity, panelInPlaceNav],
+  );
   const sharedComments = useActivityComments(activity?.id);
   const [quickCommentOpen, setQuickCommentOpen] = useState(false);
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
@@ -564,10 +593,15 @@ export default function ActivityDetailExperience({
                     type="button"
                     style={breadcrumbButtonStyle}
                     onClick={() => {
-                      const workspaceId = activity.workspaceId || activity.workspace?.id;
-                      if (workspaceId && (p.key || p.id)) {
-                        window.location.href = `/workspaces/${workspaceId}/activities/${p.key || p.id}`;
-                      }
+                      if (!p.id && !p.key) return;
+                      openActivityTarget(
+                        {
+                          id: String(p.id || ''),
+                          key: p.key || undefined,
+                          workspaceId: activity.workspaceId || activity.workspace?.id,
+                        },
+                        'related',
+                      );
                     }}
                   >
                     {p.key || p.id}
@@ -580,11 +614,16 @@ export default function ActivityDetailExperience({
           <button
             type="button"
             style={{ ...breadcrumbButtonStyle, color: '#111827', fontWeight: 500 }}
+            data-testid="activity-detail-own-key"
             onClick={() => {
-              const workspaceId = activity.workspaceId || activity.workspace?.id;
-              if (workspaceId) {
-                window.location.href = `/workspaces/${workspaceId}/activities/${activity.key || activity.id}`;
-              }
+              openActivityTarget(
+                {
+                  id: String(activity.id || ''),
+                  key: activity.key || undefined,
+                  workspaceId: activity.workspaceId || activity.workspace?.id,
+                },
+                'fullPage',
+              );
             }}
           >
             {activity.key}
@@ -766,6 +805,20 @@ export default function ActivityDetailExperience({
                   onRequestMoveForTypeChange={(childId, preferredActivityTypeId) =>
                     setChildMoveTarget({ activityId: childId, preferredActivityTypeId })
                   }
+                  onOpenChild={
+                    panelInPlaceNav
+                      ? (child) =>
+                          openActivityTarget(
+                            {
+                              id: child.id,
+                              key: child.key,
+                              workspaceId:
+                                c.workspaceId || activity.workspaceId || activity.workspace?.id,
+                            },
+                            'related',
+                          )
+                      : undefined
+                  }
                   nowMs={childNowMs}
                 />
               ))}
@@ -890,6 +943,19 @@ export default function ActivityDetailExperience({
                 activityId={activity.id}
                 workspaceId={activity.workspaceId || activity.workspace?.id || null}
                 openSelectedOnClick
+                onOpenSelected={
+                  panelInPlaceNav
+                    ? (item) =>
+                        openActivityTarget(
+                          {
+                            id: item.id,
+                            key: item.key,
+                            workspaceId: activity.workspaceId || activity.workspace?.id,
+                          },
+                          'related',
+                        )
+                    : undefined
+                }
                 value={
                   (() => {
                     const pf = fields.find((f) => f.fieldKey === 'PARENT');
@@ -961,6 +1027,11 @@ export default function ActivityDetailExperience({
             activityId={activity.id}
             activityKey={activity.key}
             workspaceId={activity.workspaceId || activity.workspace?.id}
+            onOpenActivity={
+              panelInPlaceNav
+                ? (target) => openActivityTarget(target, 'related')
+                : undefined
+            }
           />
       ) : null;
 

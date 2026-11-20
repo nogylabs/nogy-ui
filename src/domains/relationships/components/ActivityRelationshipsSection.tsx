@@ -18,12 +18,15 @@ type Props = {
   activityId: string;
   activityKey: string;
   workspaceId: string;
+  /** When set, ACTIVITY targets open in-panel instead of full page (NGDEV-462). */
+  onOpenActivity?: (target: { id: string; key?: string; workspaceId?: string }) => void;
 };
 
 export default function ActivityRelationshipsSection({
   activityId,
   activityKey,
   workspaceId,
+  onOpenActivity,
 }: Props) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -69,6 +72,14 @@ export default function ActivityRelationshipsSection({
   const openTarget = (item: RelationshipTarget) => {
     switch (item.type) {
       case 'ACTIVITY':
+        if (onOpenActivity) {
+          onOpenActivity({
+            id: item.id,
+            key: item.key || undefined,
+            workspaceId: item.workspaceId || workspaceId,
+          });
+          return;
+        }
         navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`);
         break;
       case 'WIKI_PAGE':

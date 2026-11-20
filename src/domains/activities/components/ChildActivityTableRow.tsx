@@ -76,6 +76,8 @@ type Props = {
   typeOptions?: ChildTypeOption[];
   /** Different workflow → parent opens Move modal with workspace + target type preselected. */
   onRequestMoveForTypeChange?: (childId: string, preferredActivityTypeId: string) => void;
+  /** When set, open child in-panel instead of full page (NGDEV-462). */
+  onOpenChild?: (child: ChildRowActivity) => void;
 };
 
 function ChildTablePopover({
@@ -148,6 +150,7 @@ export default function ChildActivityTableRow({
   surface = 'page',
   typeOptions = [],
   onRequestMoveForTypeChange,
+  onOpenChild,
 }: Props) {
   const compact = surface === 'panel';
   const showPriority = surface === 'page';
@@ -168,6 +171,10 @@ export default function ChildActivityTableRow({
   const canChangeType = typeOptions.length > 1 || (typeOptions.length === 1 && typeOptions[0].id !== currentTypeId);
 
   const navigateToChild = () => {
+    if (onOpenChild) {
+      onOpenChild(child);
+      return;
+    }
     if (workspaceId && child.key) {
       window.location.href = `/workspaces/${workspaceId}/activities/${child.key}`;
     }

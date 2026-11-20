@@ -516,6 +516,7 @@ export default function KanbanBoard() {
           activityId={expandedActivityId}
           onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
       {expandedActivityId && !useOverlayPanel ? (
@@ -523,6 +524,7 @@ export default function KanbanBoard() {
           activityId={expandedActivityId}
           onClose={closeDetail}
           onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
 

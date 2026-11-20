@@ -640,10 +640,18 @@ export default function MyWorkDesktopKanban() {
       ) : null}
 
       {detailId && useOverlayPanel ? (
-        <ActivityDetailOverlay activityId={detailId} onClose={closeDetail} />
+        <ActivityDetailOverlay
+          activityId={detailId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setDetailId(target.id)}
+        />
       ) : null}
       {detailId && !useOverlayPanel ? (
-        <ActivityDetailModal activityId={detailId} onClose={closeDetail} />
+        <ActivityDetailModal
+          activityId={detailId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setDetailId(target.id)}
+        />
       ) : null}
 
       {pendingDrop?.action.kind === 'status-picker' ? (

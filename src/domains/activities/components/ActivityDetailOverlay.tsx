@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 import { useActivityDetailPanelWidth } from '../hooks/useActivityDetailPanelWidth';
+import type { ActivityNavTarget } from '../lib/activity-nav-target';
 import ActivityDetailPanel from './ActivityDetailPanel';
 import ActivityDetailResizeHandle from './ActivityDetailResizeHandle';
 
@@ -15,6 +16,8 @@ type ActivityDetailOverlayProps = {
   activityId: string;
   onClose: () => void;
   onExpand?: (key: string) => void;
+  /** Open another activity inside this same overlay without changing the URL (NGDEV-462). */
+  onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */
   boardId?: string;
 };
@@ -27,6 +30,7 @@ export default function ActivityDetailOverlay({
   activityId,
   onClose,
   onExpand,
+  onOpenRelatedActivity,
   boardId,
 }: ActivityDetailOverlayProps) {
   const { widthPx, onWidthChange, onWidthCommit } = useActivityDetailPanelWidth();
@@ -67,6 +71,7 @@ export default function ActivityDetailOverlay({
             activityId={activityId}
             onClose={handleClose}
             onExpand={onExpand}
+            onOpenRelatedActivity={onOpenRelatedActivity}
             boardId={boardId}
           />
         </div>

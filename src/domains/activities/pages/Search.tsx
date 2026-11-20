@@ -858,10 +858,18 @@ export default function Search() {
       </div>
 
       {selectedActivityId && useOverlayPanel ? (
-        <ActivityDetailOverlay activityId={selectedActivityId} onClose={closeDetail} />
+        <ActivityDetailOverlay
+          activityId={selectedActivityId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
+        />
       ) : null}
       {selectedActivityId && !useOverlayPanel ? (
-        <ActivityDetailModal activityId={selectedActivityId} onClose={closeDetail} />
+        <ActivityDetailModal
+          activityId={selectedActivityId}
+          onClose={closeDetail}
+          onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
+        />
       ) : null}
 
       {showSettingsModal ? (
