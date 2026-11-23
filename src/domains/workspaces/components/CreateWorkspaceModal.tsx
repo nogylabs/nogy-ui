@@ -17,6 +17,12 @@ interface CreateWorkspaceModalProps {
   onCreated?: () => void;
   /** When omitted, fetched on open from GET /api/workspaces/creation-policy */
   creationPolicy?: WorkspaceCreationPolicy | null;
+  /** NG-775-P5.a — Child Workspaces: lock parent to current portfolio */
+  lockedParentId?: string;
+  lockedParentLabel?: string;
+  /** When true with locked parent, drop PORTFOLIO from allowed types */
+  excludePortfolioType?: boolean;
+  modalTitle?: string;
 }
 
 type Workspace = {
@@ -31,6 +37,10 @@ export default function CreateWorkspaceModal({
   onClose,
   onCreated,
   creationPolicy: creationPolicyProp,
+  lockedParentId,
+  lockedParentLabel,
+  excludePortfolioType = false,
+  modalTitle = 'Create Workspace',
 }: CreateWorkspaceModalProps) {
   const navigate = useNavigate();
   const [name, setName] = useState('');
@@ -54,7 +64,20 @@ export default function CreateWorkspaceModal({
     creationPolicyProp ?? null
   );
 
-  const allowedTypes = (creationPolicy?.allowedTypes ?? ['PORTFOLIO', 'DEVELOPMENT', 'CUSTOM']) as WorkspaceTypeSelectorValue[];
+  const allowedTypes = (() => {
+    const base = (creationPolicy?.allowedTypes ?? [
+      'PORTFOLIO',
+      'DEVELOPMENT',
+      'CUSTOM',
+      'OPS',
+      'BIZ_DEV',
+      'MARKETING',
+    ]) as WorkspaceTypeSelectorValue[];
+    if (excludePortfolioType || lockedParentId) {
+      return base.filter((t) => t !== 'PORTFOLIO');
+    }
+    return base;
+  })();
   const showOwnerPicker = allowedTypes.length > 1;
 
   useEffect(() => {
@@ -75,6 +98,11 @@ export default function CreateWorkspaceModal({
       setType(allowedTypes[0]);
     }
   }, [isOpen, allowedTypes, type]);
+
+  useEffect(() => {
+    if (!isOpen || !lockedParentId) return;
+    setParentId(lockedParentId);
+  }, [isOpen, lockedParentId]);
 
   // Fetch current user and set as default owner
   useEffect(() => {
@@ -131,9 +159,12 @@ export default function CreateWorkspaceModal({
     }
   }, [isOpen, showOwnerPicker]);
 
+  const needsPortfolioParent =
+    type === 'DEVELOPMENT' || type === 'OPS' || type === 'BIZ_DEV' || type === 'MARKETING';
+
   useEffect(() => {
     if (!isOpen) return;
-    if (type !== 'DEVELOPMENT' && type !== 'CUSTOM') {
+    if (!needsPortfolioParent && type !== 'CUSTOM') {
       setWorkspaces([]);
       return;
     }
@@ -155,7 +186,7 @@ export default function CreateWorkspaceModal({
         console.error('Failed to fetch parent candidates:', err);
         setWorkspaces([]);
       });
-  }, [isOpen, type]);
+  }, [isOpen, type, needsPortfolioParent]);
 
   // Auto-generate key from name (uppercase, no spaces, max 12 chars)
   useEffect(() => {
@@ -169,14 +200,14 @@ export default function CreateWorkspaceModal({
   }, [name]);
 
   const availableParents = workspaces.filter((w) => {
-    if (type === 'DEVELOPMENT') return w.type === 'PORTFOLIO';
+    if (needsPortfolioParent) return w.type === 'PORTFOLIO';
     if (type === 'CUSTOM') return w.type === 'PORTFOLIO' || w.type === 'PROGRAM';
     return false;
   });
 
   useEffect(() => {
-    if (type !== 'DEVELOPMENT' && type !== 'CUSTOM' && parentId) setParentId('');
-  }, [type, parentId]);
+    if (!needsPortfolioParent && type !== 'CUSTOM' && parentId) setParentId('');
+  }, [type, parentId, needsPortfolioParent]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,7 +256,9 @@ export default function CreateWorkspaceModal({
         payload.ownerId = ownerId;
       }
       
-      if ((type === 'DEVELOPMENT' || type === 'CUSTOM') && parentId) {
+      if (lockedParentId) {
+        payload.parentId = lockedParentId;
+      } else if ((needsPortfolioParent || type === 'CUSTOM') && parentId) {
         payload.parentId = parentId;
       }
       if (isPrivateWorkspace) {
@@ -329,7 +362,7 @@ export default function CreateWorkspaceModal({
       <div style={overlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
-          <h3 style={{ fontSize: 18, fontWeight: 600 }}>Create Workspace</h3>
+          <h3 style={{ fontSize: 18, fontWeight: 600 }}>{modalTitle}</h3>
           <button onClick={onClose} style={closeBtnStyle}>
             <X size={20} />
           </button>
@@ -360,6 +393,8 @@ export default function CreateWorkspaceModal({
           showOwnerPicker={showOwnerPicker}
           portfolioTemplate={portfolioTemplate}
           onPortfolioTemplateChange={setPortfolioTemplate}
+          parentLocked={Boolean(lockedParentId)}
+          parentLockedLabel={lockedParentLabel}
         />
       </div>
     </div>

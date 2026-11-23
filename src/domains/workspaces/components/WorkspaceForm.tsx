@@ -41,6 +41,9 @@ interface WorkspaceFormProps {
   showOwnerPicker?: boolean;
   portfolioTemplate?: PortfolioTemplateValue;
   onPortfolioTemplateChange?: (value: PortfolioTemplateValue) => void;
+  /** NG-775-P5.a — parent fixed (e.g. Child Workspaces create under current portfolio). */
+  parentLocked?: boolean;
+  parentLockedLabel?: string;
 }
 
 export default function WorkspaceForm({
@@ -71,6 +74,8 @@ export default function WorkspaceForm({
   showOwnerPicker = true,
   portfolioTemplate = 'SAFE_BASIC',
   onPortfolioTemplateChange,
+  parentLocked = false,
+  parentLockedLabel,
 }: WorkspaceFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
@@ -154,30 +159,58 @@ export default function WorkspaceForm({
         </div>
       ) : null}
 
-      {/* Parent Workspace Selector — DEVELOPMENT / PROGRAM / CUSTOM (NG-761) */}
-      {(type === 'DEVELOPMENT' || type === 'PROGRAM' || type === 'CUSTOM') && (
+      {/* Parent Workspace Selector — DEVELOPMENT / OPS / BIZ_DEV / MARKETING / PROGRAM / CUSTOM */}
+      {(type === 'DEVELOPMENT' ||
+        type === 'OPS' ||
+        type === 'BIZ_DEV' ||
+        type === 'MARKETING' ||
+        type === 'PROGRAM' ||
+        type === 'CUSTOM' ||
+        parentLocked) && (
         <div>
           <label style={labelStyle}>
-            Parent Workspace (Optional)
+            {parentLocked ? 'Parent Workspace' : 'Parent Workspace (Optional)'}
           </label>
-          <WorkspaceSelector
-            workspaces={availableParents as WorkspaceSelectorOption[]}
-            value={parentId || null}
-            onChange={(workspaceId) => onParentIdChange(workspaceId || '')}
-            placeholder={
-              type === 'CUSTOM'
-                ? 'Search Portfolio or Program workspaces…'
-                : 'Search Portfolio workspaces…'
-            }
-            allowedTypes={type === 'CUSTOM' ? 'ANY' : 'PORTFOLIO'}
-            disabled={loading}
-            allowClear
-          />
-          <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
-            {type === 'CUSTOM'
-              ? 'Attach under a Portfolio or Program. Blocked when activity type schemes share type keys.'
-              : 'Select a Portfolio workspace as parent'}
-          </div>
+          {parentLocked ? (
+            <>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  border: '1px solid #EAECF0',
+                  borderRadius: 8,
+                  background: '#F9FAFB',
+                  fontSize: 14,
+                  color: '#111827',
+                }}
+              >
+                {parentLockedLabel || 'Current portfolio'}
+              </div>
+              <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
+                Parent is fixed to this portfolio.
+              </div>
+            </>
+          ) : (
+            <>
+              <WorkspaceSelector
+                workspaces={availableParents as WorkspaceSelectorOption[]}
+                value={parentId || null}
+                onChange={(workspaceId) => onParentIdChange(workspaceId || '')}
+                placeholder={
+                  type === 'CUSTOM'
+                    ? 'Search Portfolio or Program workspaces…'
+                    : 'Search Portfolio workspaces…'
+                }
+                allowedTypes={type === 'CUSTOM' ? 'ANY' : 'PORTFOLIO'}
+                disabled={loading}
+                allowClear
+              />
+              <div style={{ fontSize: 12, color: '#667085', marginTop: 4 }}>
+                {type === 'CUSTOM'
+                  ? 'Attach under a Portfolio or Program. Blocked when activity type schemes share type keys.'
+                  : 'Optional. Select a Portfolio workspace as parent when you want hierarchy rollup.'}
+              </div>
+            </>
+          )}
         </div>
       )}
 
