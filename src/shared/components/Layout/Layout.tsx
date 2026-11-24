@@ -225,7 +225,7 @@ export default function Layout() {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((r) => r.json())
-        .then((data) => setBoards(data || []))
+        .then((data) => setBoards(Array.isArray(data) ? data : []))
         .catch(() => setBoards([]));
     }
   }, [selectedWorkspaceId]);
@@ -818,8 +818,8 @@ export default function Layout() {
             fetch(`${base}/api/workspaces/${effectiveSelected.id}/boards`, {
               headers: { Authorization: `Bearer ${token}` },
             })
-              .then(r => r.json())
-              .then((data) => setBoards(data || []))
+              .then((r) => r.json())
+              .then((data) => setBoards(Array.isArray(data) ? data : []))
               .catch(() => {});
             
             setShowCreateBoardModal(false);

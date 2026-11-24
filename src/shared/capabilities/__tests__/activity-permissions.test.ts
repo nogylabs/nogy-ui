@@ -51,6 +51,7 @@ const adminCaps: WorkspaceCapabilities = {
   const p = deriveActivityPermissions(guestCaps);
   expect(p.canView === true && p.canComment === true, 'guest view+comment');
   expect(p.canEdit === false && p.canCreate === false, 'guest no writes');
+  expect(p.canAttach === false, 'guest no attach');
 }
 
 {

@@ -78,7 +78,8 @@ export default function CreateWorkspaceModal({
     }
     return base;
   })();
-  const showOwnerPicker = allowedTypes.length > 1;
+  // NG-775-P8 — always show Owner on portfolio child create (locked parent).
+  const showOwnerPicker = allowedTypes.length > 1 || Boolean(lockedParentId);
 
   useEffect(() => {
     if (creationPolicyProp !== undefined) {
@@ -104,60 +105,105 @@ export default function CreateWorkspaceModal({
     setParentId(lockedParentId);
   }, [isOpen, lockedParentId]);
 
-  // Fetch current user and set as default owner
+  // Fetch current user + owner candidates (system users for admins; portfolio directory for child create).
   useEffect(() => {
-    if (isOpen) {
-      setIsPrivateWorkspace(false);
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const token = localStorage.getItem('token');
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-      
-      // Fetch current user
-      fetch(`${base}/api/auth/me`, { 
-        credentials: 'include',
-        headers,
-      })
-        .then(r => {
-          if (!r.ok) throw new Error('Unauthorized');
-          return r.json();
-        })
-        .then(user => {
-          if (user && user.id) {
-            setOwnerId(user.id);
-          }
-        })
-        .catch(err => {
-          console.error('Failed to fetch current user:', err);
-        });
-      
-      if (showOwnerPicker) {
-        fetch(`${base}/api/system/users`, { 
+    if (!isOpen) return;
+    let cancelled = false;
+    setIsPrivateWorkspace(false);
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const mergeMe = (
+      me: { id: string; email?: string; fullName?: string; avatarFileId?: string | null } | null,
+      list: UserSelectorOption[],
+    ): UserSelectorOption[] => {
+      if (!me?.id) return list;
+      if (list.some((u) => u.id === me.id)) return list;
+      return [
+        {
+          id: me.id,
+          email: me.email || '',
+          fullName: me.fullName,
+          avatarFileId: me.avatarFileId ?? null,
+        },
+        ...list,
+      ];
+    };
+
+    void (async () => {
+      let me: { id: string; email?: string; fullName?: string; avatarFileId?: string | null } | null =
+        null;
+      try {
+        const meRes = await fetch(`${base}/api/auth/me`, {
           credentials: 'include',
           headers,
-        })
-          .then(r => {
-            if (!r.ok) throw new Error('Failed to fetch users');
-            return r.json();
-          })
-          .then(data =>
-            setUsers(Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : []),
-          )
-          .catch(err => {
-            console.error('Failed to fetch users:', err);
-            setUsers([]);
-          });
-      } else {
-        setUsers([]);
+        });
+        if (meRes.ok) {
+          me = await meRes.json();
+          if (!cancelled && me?.id) setOwnerId(me.id);
+        }
+      } catch (err) {
+        console.error('Failed to fetch current user:', err);
       }
-      
-      // Parent candidates loaded in a separate effect by workspace type
-    }
-  }, [isOpen, showOwnerPicker]);
+
+      if (!showOwnerPicker) {
+        if (!cancelled) setUsers(me?.id ? mergeMe(me, []) : []);
+        return;
+      }
+
+      let list: UserSelectorOption[] = [];
+      try {
+        if (lockedParentId) {
+          // NG-775-P8 — non-admin portfolio managers cannot call /api/system/users.
+          const res = await fetch(
+            `${base}/api/workspaces/${lockedParentId}/members/directory-search?includeExisting=1&take=200`,
+            { credentials: 'include', headers },
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const items = Array.isArray(data?.items) ? data.items : [];
+            list = items.map(
+              (u: {
+                id: string;
+                email: string;
+                fullName?: string | null;
+                avatarFileId?: string | null;
+              }) => ({
+                id: u.id,
+                email: u.email,
+                fullName: u.fullName ?? undefined,
+                avatarFileId: u.avatarFileId ?? null,
+              }),
+            );
+          }
+        } else {
+          const res = await fetch(`${base}/api/system/users`, {
+            credentials: 'include',
+            headers,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            list = Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : [];
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch owner candidates:', err);
+        list = [];
+      }
+
+      if (!cancelled) setUsers(mergeMe(me, list));
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, showOwnerPicker, lockedParentId]);
 
   const needsPortfolioParent =
     type === 'DEVELOPMENT' || type === 'OPS' || type === 'BIZ_DEV' || type === 'MARKETING';

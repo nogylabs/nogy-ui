@@ -146,6 +146,9 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
 
   useEffect(() => {
     if (selectedWorkspaceId) {
+      setSelectedTypeId('');
+      setActivityTypes([]);
+      setScreenFields([]);
       fetchActivityTypes();
     } else {
       setActivityTypes([]);
@@ -168,11 +171,14 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
   }, [selectedWorkspaceId, selectedTypeId]);
 
   useEffect(() => {
-    if (activityTypes.length > 0 && selectedWorkspaceId && !selectedTypeId) {
-      const prefilledType = determinePrefilledType(selectedWorkspaceId, activityTypes);
-      if (prefilledType) {
-        setSelectedTypeId(prefilledType);
-      }
+    if (!selectedWorkspaceId || activityTypes.length === 0) return;
+    const selectionValid = Boolean(
+      selectedTypeId && activityTypes.some((t) => t.id === selectedTypeId),
+    );
+    if (selectionValid) return;
+    const prefilledType = determinePrefilledType(selectedWorkspaceId, activityTypes);
+    if (prefilledType) {
+      setSelectedTypeId(prefilledType);
     }
   }, [activityTypes, selectedWorkspaceId, selectedTypeId]);
 
@@ -199,8 +205,22 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
     return '';
   };
 
-  const determinePrefilledType = (_workspaceId: string, types: ActivityType[]): string =>
-    pickDefaultActivityTypeId(types);
+  /** Always pick a type when the list is non-empty: last (same WS, no usage yet) → most-used → A→Z. */
+  const determinePrefilledType = (workspaceId: string, types: ActivityType[]): string => {
+    if (types.length === 0) return '';
+    const anyUsage = types.some((t) => (t.usageCount ?? 0) > 0);
+    if (!anyUsage) {
+      const last = getLastActivity();
+      if (
+        last?.workspaceId === workspaceId &&
+        last.activityTypeId &&
+        types.some((t) => t.id === last.activityTypeId)
+      ) {
+        return last.activityTypeId;
+      }
+    }
+    return pickDefaultActivityTypeId(types);
+  };
 
   const fetchInitialData = async () => {
     setLoading(true);
