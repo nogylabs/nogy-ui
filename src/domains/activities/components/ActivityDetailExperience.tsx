@@ -39,7 +39,9 @@ import DoneTimeConfirmModal from './time/DoneTimeConfirmModal';
 import { useSharedBoardClock } from './time/useSharedBoardClock';
 import { fetchTimeSummary, type TimeSummary } from '../api/activity-time-api';
 import ActivityMoveModal from './ActivityMoveModal';
+import LinkSubworkspaceChildrenModal from './LinkSubworkspaceChildrenModal';
 import { useActivityPermissions } from '../../../shared/capabilities/ActivityPermissionsContext';
+import { showToast } from '../../../shared/components/toast';
 
 type UserOption = UserSelectorOption;
 
@@ -204,6 +206,7 @@ export default function ActivityDetailExperience({
   const childHasLiveSession = childActivities.some((c) => Boolean(c?.activeSessionStartedAt));
   const childNowMs = useSharedBoardClock(childHasLiveSession);
   const [isAddingChild, setIsAddingChild] = useState(false);
+  const [isLinkChildOpen, setIsLinkChildOpen] = useState(false);
   const [newChildSummary, setNewChildSummary] = useState('');
   const [creatingChild, setCreatingChild] = useState(false);
   const [createChildError, setCreateChildError] = useState<string | null>(null);
@@ -259,6 +262,7 @@ export default function ActivityDetailExperience({
   useEffect(() => {
     setChildActivities(Array.isArray(activity.children) ? activity.children : []);
     setIsAddingChild(false);
+    setIsLinkChildOpen(false);
     setNewChildSummary('');
     setCreatingChild(false);
     setCreateChildError(null);
@@ -269,7 +273,8 @@ export default function ActivityDetailExperience({
   useEffect(() => {
     if (!activity?.id) return;
     // Load for add-child picker and inline type changes on existing children
-    if (!isAddingChild && childActivities.length === 0) return;
+    const caps = (activity as { capabilities?: { canAddChild?: boolean } }).capabilities;
+    if (!isAddingChild && childActivities.length === 0 && !caps?.canAddChild) return;
     let cancelled = false;
     const load = async () => {
       try {
@@ -291,7 +296,12 @@ export default function ActivityDetailExperience({
     return () => {
       cancelled = true;
     };
-  }, [isAddingChild, activity?.id, childActivities.length]);
+  }, [
+    isAddingChild,
+    activity?.id,
+    childActivities.length,
+    (activity as { capabilities?: { canAddChild?: boolean } }).capabilities?.canAddChild,
+  ]);
 
   useEffect(() => {
     setLocalPlanningDates({
@@ -727,13 +737,22 @@ export default function ActivityDetailExperience({
     </div>
   );
 
-  const activitySchemeLevel = activity.activityTypeLevel;
-  const canCreateInWorkspaceChild =
-    typeof activitySchemeLevel === 'number' && activitySchemeLevel > 0;
+  const childCapabilities = (activity as {
+    capabilities?: {
+      canAddChild?: boolean;
+      canLinkChild?: boolean;
+      linkChildHasCandidates?: boolean;
+    };
+  }).capabilities;
+  const showAddChild =
+    Boolean(childCapabilities?.canAddChild) && perms.canCreate && !isArchived && !viewOnly;
+  const showLinkChild =
+    Boolean(childCapabilities?.canLinkChild) && perms.canEdit && !isArchived && !viewOnly;
+  const linkChildEnabled =
+    showLinkChild && childCapabilities?.linkChildHasCandidates !== false && !creatingChild;
   const hasChildRows = childActivities.length > 0;
-  const showChildrenSection = canCreateInWorkspaceChild || hasChildRows;
-  const childrenSectionLabel =
-    !canCreateInWorkspaceChild && hasChildRows ? 'Linked activities' : 'Child Activities';
+  const showChildrenSection = showAddChild || showLinkChild || hasChildRows;
+  const childrenSectionLabel = 'Child Activities';
 
   const mobileSectionStyle: CSSProperties = {
     marginBottom: 24,
@@ -746,18 +765,36 @@ export default function ActivityDetailExperience({
     <section style={sectionStyle}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <label style={{ ...detailLabelStyle, marginBottom: 0 }}>{childrenSectionLabel}</label>
-        {canCreateInWorkspaceChild && perms.canCreate ? (
-          <ActionButton
-            text="Add child"
-            icon={Plus}
-            color="gray"
-            enabled={!creatingChild}
-            onClick={() => setIsAddingChild(true)}
-          />
-        ) : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {showAddChild ? (
+            <ActionButton
+              text="Add child"
+              icon={Plus}
+              color="gray"
+              enabled={!creatingChild}
+              onClick={() => setIsAddingChild(true)}
+            />
+          ) : null}
+          {showLinkChild ? (
+            <ActionButton
+              text="Link child"
+              icon={Plus}
+              color="gray"
+              enabled={linkChildEnabled}
+              title={
+                childCapabilities?.linkChildHasCandidates === false
+                  ? 'No linkable activities'
+                  : undefined
+              }
+              onClick={() => {
+                if (linkChildEnabled) setIsLinkChildOpen(true);
+              }}
+            />
+          ) : null}
+        </div>
       </div>
       <div style={{ height: 8 }} />
-      {canCreateInWorkspaceChild && perms.canCreate && isAddingChild && (
+      {showAddChild && isAddingChild && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           {childTypeOptions.length > 1 ? (
             <div style={{ flexShrink: 0 }}>
@@ -1298,6 +1335,39 @@ export default function ActivityDetailExperience({
           }}
         />
       ) : null}
+      <LinkSubworkspaceChildrenModal
+        isOpen={isLinkChildOpen}
+        leafActivityId={activity.id}
+        leafKey={activity.key}
+        onClose={() => setIsLinkChildOpen(false)}
+        onLinked={(linked) => {
+          setChildActivities((prev) => {
+            const byId = new Map(prev.map((c) => [c.id, c]));
+            for (const row of linked) {
+              byId.set(row.id, {
+                ...row,
+                id: row.id,
+                key: row.key,
+                summary: row.summary,
+                workspaceId: row.workspaceId,
+                activityType: row.activityType,
+              });
+            }
+            // Newest links first — same as create-child prepend
+            const linkedIds = new Set(linked.map((r) => r.id));
+            const fresh = linked.map((r) => byId.get(r.id)).filter(Boolean);
+            const rest = prev.filter((c) => !linkedIds.has(c.id));
+            return [...fresh, ...rest];
+          });
+          setTimeRefreshKey((n) => n + 1);
+          const n = linked.length;
+          showToast({
+            variant: 'green',
+            message: n === 1 ? 'Child added' : `${n} children added`,
+            icon: { name: 'Link' },
+          });
+        }}
+      />
       <ActivityMoveModal
         open={Boolean(childMoveTarget?.activityId)}
         activityIds={childMoveTarget?.activityId ? [childMoveTarget.activityId] : []}

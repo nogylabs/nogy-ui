@@ -50,6 +50,8 @@ function toKanbanCard(card: MyWorkColumnCard) {
     workspaceName: card.workspaceName,
     statusName: card.statusName,
     statusCategory: card.statusCategory,
+    activityTypeIcon: card.activityType?.icon ?? null,
+    activityTypeColor: card.activityType?.color ?? null,
     priorityName: card.priorityName,
     priorityKey: card.priorityKey,
     dueDateIso: card.dueDateIso,

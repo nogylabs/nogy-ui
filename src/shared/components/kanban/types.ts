@@ -23,6 +23,10 @@ export type KanbanCardData = {
   workspaceName?: string;
   statusName?: string;
   statusCategory?: string;
+  /** Activity type Lucide icon name (My Work / shared card chrome). */
+  activityTypeIcon?: string | null;
+  /** Activity type color for the icon. */
+  activityTypeColor?: string | null;
   priorityName?: string | null;
   priorityKey?: string | null;
   dueDateIso?: string | null;

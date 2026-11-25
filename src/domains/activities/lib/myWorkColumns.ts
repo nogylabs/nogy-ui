@@ -81,6 +81,12 @@ export type MyWorkColumnCard = {
   statusKey: string;
   statusName: string;
   statusCategory: string;
+  activityType?: {
+    key: string;
+    name: string;
+    icon?: string | null;
+    color?: string | null;
+  } | null;
   assignee: { id: string; email: string; fullName?: string | null } | null;
   reporter: { id: string; email: string; fullName?: string | null } | null;
   reporterId: string | null;

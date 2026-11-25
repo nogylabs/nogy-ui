@@ -615,6 +615,8 @@ export default function MyWorkDesktopKanban() {
                     workspaceName: activeDragCard.workspaceName,
                     statusName: activeDragCard.statusName,
                     statusCategory: activeDragCard.statusCategory,
+                    activityTypeIcon: activeDragCard.activityType?.icon ?? null,
+                    activityTypeColor: activeDragCard.activityType?.color ?? null,
                     priorityName: activeDragCard.priorityName,
                     dueDateIso: activeDragCard.dueDateIso,
                     spentMinutes: activeDragCard.spentMinutes ?? 0,
