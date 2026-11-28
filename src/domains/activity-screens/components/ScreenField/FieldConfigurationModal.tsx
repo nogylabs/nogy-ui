@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import {
+  settingsModalCancelBtnStyle,
+  settingsModalSubmitBtnStyle,
+} from '../../../../shared/components/settings/SettingsModalFrame';
 import type { FieldDefinition, FieldConfiguration } from './SortableScreenField';
 
 interface FieldConfigurationModalProps {
@@ -105,8 +109,12 @@ export default function FieldConfigurationModal({
         </div>
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 }}>
-          <button onClick={onClose} style={cancelBtnStyle}>Cancel</button>
-          <button onClick={handleSave} style={saveBtnStyle}>Save Configuration</button>
+          <button type="button" onClick={onClose} style={settingsModalCancelBtnStyle}>
+            Cancel
+          </button>
+          <button type="button" onClick={handleSave} style={settingsModalSubmitBtnStyle}>
+            Save Configuration
+          </button>
         </div>
       </div>
     </div>
@@ -117,9 +125,8 @@ const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'colum
 const labelStyle: React.CSSProperties = { fontSize: 14, fontWeight: 500, color: '#344054' };
 const inputStyle: React.CSSProperties = { padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
 const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
-const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+/** Above ConfigurationEditorModal (2000) so field settings stack on top of the screen editor. */
+const overlayStyle: React.CSSProperties = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100 };
 const modalStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', borderRadius: 12, padding: 24, width: '90%', maxWidth: 600, boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' };
 const modalHeaderStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 };
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#667085', display: 'flex', alignItems: 'center' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer' };
-const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

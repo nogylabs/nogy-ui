@@ -11,16 +11,19 @@ type FieldDefinition = {
 interface AvailableFieldsPanelProps {
   fields: FieldDefinition[];
   onAddField: (field: FieldDefinition) => void;
+  /** Stretch to parent height; only the field list scrolls (modal layout). */
+  fillHeight?: boolean;
 }
 
 export default function AvailableFieldsPanel({
   fields,
   onAddField,
+  fillHeight = false,
 }: AvailableFieldsPanelProps) {
   return (
-    <div style={columnStyle}>
+    <div style={fillHeight ? columnFillStyle : columnStyle}>
       <h3 style={columnHeaderStyle}>Available Fields</h3>
-      <div style={fieldListStyle}>
+      <div style={fillHeight ? fieldListFillStyle : fieldListStyle}>
         {fields.map(field => (
           <div key={field.id} style={availableFieldItemStyle}>
             <div>
@@ -56,11 +59,23 @@ const columnStyle: React.CSSProperties = {
   background: 'var(--ng-surface-panel, #fff)',
 };
 
+const columnFillStyle: React.CSSProperties = {
+  ...columnStyle,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  height: '100%',
+  maxHeight: '100%',
+  overflow: 'hidden',
+  minWidth: 0,
+};
+
 const columnHeaderStyle: React.CSSProperties = {
   fontSize: 16,
   fontWeight: 600,
   marginBottom: 12,
   color: '#111827',
+  flexShrink: 0,
 };
 
 const fieldListStyle: React.CSSProperties = {
@@ -68,6 +83,15 @@ const fieldListStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   maxHeight: 500,
+  overflowY: 'auto',
+};
+
+const fieldListFillStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  flex: 1,
+  minHeight: 0,
   overflowY: 'auto',
 };
 

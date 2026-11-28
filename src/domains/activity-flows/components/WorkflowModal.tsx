@@ -267,7 +267,7 @@ const overlayStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  zIndex: 2000,
+  zIndex: 2150,
 };
 
 const modalStyle: React.CSSProperties = {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Pencil, Copy, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -21,6 +21,7 @@ import {
 import { showToast } from '../../../shared/components/toast';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 import { showNotice } from '../../../shared/components/notice';
+import FlowSchemeEditorModal from '../components/FlowSchemeEditorModal';
 
 type ActivityFlowSchema = {
   id: string;
@@ -48,7 +49,7 @@ type ActivityFlowSchema = {
 };
 
 export default function ActivityFlowSchemes() {
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [schemas, setSchemas] = useState<ActivityFlowSchema[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteModal, setDeleteModal] = useState<ActivityFlowSchema | null>(null);
@@ -59,6 +60,40 @@ export default function ActivityFlowSchemes() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorSchemaId, setEditorSchemaId] = useState<string | null>(null);
+
+  const openCreate = () => {
+    setEditorSchemaId(null);
+    setEditorOpen(true);
+  };
+
+  const openEdit = (id: string) => {
+    setEditorSchemaId(id);
+    setEditorOpen(true);
+  };
+
+  const closeEditor = () => {
+    setEditorOpen(false);
+    setEditorSchemaId(null);
+    if (searchParams.has('edit') || searchParams.has('create')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      next.delete('create');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (editId) {
+      openEdit(editId);
+      return;
+    }
+    if (searchParams.get('create') === '1') {
+      openCreate();
+    }
+  }, [searchParams]);
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return schemas;
@@ -112,8 +147,8 @@ export default function ActivityFlowSchemes() {
       if (!response.ok) throw new Error('Failed to clone flow schema');
 
       const cloned = await response.json();
-      // Navigate to edit page with cloned schema
-      navigate(`/settings/activity-flow-schemes/${cloned.id}`);
+      await fetchSchemas();
+      openEdit(cloned.id);
     } catch (error) {
       console.error('Failed to clone flow schema:', error);
       showNotice({ variant: 'warning', message: 'Failed to clone flow schema' });
@@ -224,7 +259,7 @@ export default function ActivityFlowSchemes() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Flow Schemes</h2>
-        <button type="button" onClick={() => navigate('/settings/activity-flow-schemes/new')} style={createBtnStyle}>
+        <button type="button" onClick={openCreate} style={createBtnStyle}>
           <Plus size={16} />
           Create Flow Scheme
         </button>
@@ -325,7 +360,7 @@ export default function ActivityFlowSchemes() {
                   </td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-flow-schemes/${schema.id}`)} title="Edit" />
+                      <ActionIconButton icon={Pencil} onClick={() => openEdit(schema.id)} title="Edit" />
                       <ActionIconButton icon={Copy} onClick={() => handleClone(schema.id)} title="Clone" />
                       <ActionIconButton
                         icon={Trash2}
@@ -400,6 +435,15 @@ export default function ActivityFlowSchemes() {
         loading={bulkLoading}
         onCancel={() => setBulkDeleteOpen(false)}
         onConfirm={() => void handleBulkDelete()}
+      />
+
+      <FlowSchemeEditorModal
+        isOpen={editorOpen}
+        schemaId={editorSchemaId}
+        onClose={closeEditor}
+        onSaved={() => {
+          void fetchSchemas();
+        }}
       />
     </div>
   );

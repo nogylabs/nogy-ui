@@ -15,8 +15,6 @@ interface ActivityFlowsStepProps {
 export default function ActivityFlowsStep({
   workspaceId,
   wizardState,
-  onNext,
-  onPrevious,
   updateData
 }: ActivityFlowsStepProps) {
   const [loading, setLoading] = useState(true);
@@ -59,11 +57,9 @@ export default function ActivityFlowsStep({
     }
   };
 
-  const handleNext = () => {
-    if (selectedSchemaId) {
-      updateData({ activityFlowSchemaId: selectedSchemaId });
-      onNext();
-    }
+  const handleSelect = (schemaId: string) => {
+    setSelectedSchemaId(schemaId);
+    updateData({ activityFlowSchemaId: schemaId || undefined });
   };
 
   const renderIcon = (iconName: string, color: string) => {
@@ -88,7 +84,7 @@ export default function ActivityFlowsStep({
         <label style={labelStyle}>Select your Activity Flow scheme</label>
         <select
           value={selectedSchemaId}
-          onChange={(e) => setSelectedSchemaId(e.target.value)}
+          onChange={(e) => handleSelect(e.target.value)}
           style={selectStyle}
         >
           <option value="">Choose a scheme...</option>
@@ -123,22 +119,6 @@ export default function ActivityFlowsStep({
         </div>
       )}
 
-      <div style={buttonContainerStyle}>
-        <button onClick={onPrevious} style={backButtonStyle}>
-          Back
-        </button>
-        <button 
-          onClick={handleNext} 
-          disabled={!selectedSchemaId}
-          style={{
-            ...nextButtonStyle,
-            opacity: !selectedSchemaId ? 0.5 : 1,
-            cursor: !selectedSchemaId ? 'not-allowed' : 'pointer'
-          }}
-        >
-          Next
-        </button>
-      </div>
     </div>
   );
 }
@@ -232,30 +212,5 @@ const flowNameStyle: React.CSSProperties = {
   fontWeight: 500
 };
 
-const buttonContainerStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  marginTop: 32,
-  paddingTop: 24,
-  borderTop: '1px solid #EAECF0'
-};
 
-const backButtonStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: 'var(--ng-surface-panel, #F9FAFB)',
-  border: '1px solid var(--ng-border, #EAECF0)',
-  borderRadius: 6,
-  fontSize: 14,
-  color: 'var(--ng-fg, #344054)',
-  cursor: 'pointer'
-};
 
-const nextButtonStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: 'var(--ng-primary, #111827)',
-  border: '1px solid var(--ng-primary, #111827)',
-  borderRadius: 6,
-  fontSize: 14,
-  color: 'var(--ng-primary-fg, #fff)',
-  cursor: 'pointer'
-};

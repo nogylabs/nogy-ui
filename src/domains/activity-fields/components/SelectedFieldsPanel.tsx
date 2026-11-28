@@ -24,6 +24,8 @@ interface SelectedFieldsPanelProps {
   onDragEnd: (event: DragEndEvent) => void;
   onRemove: (fieldId: string) => void;
   onToggleRequired: (fieldId: string) => void;
+  /** Stretch to parent height; only the field list scrolls (modal layout). */
+  fillHeight?: boolean;
 }
 
 export default function SelectedFieldsPanel({
@@ -31,6 +33,7 @@ export default function SelectedFieldsPanel({
   onDragEnd,
   onRemove,
   onToggleRequired,
+  fillHeight = false,
 }: SelectedFieldsPanelProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -41,32 +44,34 @@ export default function SelectedFieldsPanel({
   );
 
   return (
-    <div style={columnStyle}>
+    <div style={fillHeight ? columnFillStyle : columnStyle}>
       <h3 style={columnHeaderStyle}>Selected Fields ({selectedFields.length})</h3>
-      <p style={{ fontSize: 12, color: '#667085', marginBottom: 12 }}>
+      <p style={{ fontSize: 12, color: '#667085', marginBottom: 12, flexShrink: 0 }}>
         System fields are locked and cannot be removed. Drag to reorder.
       </p>
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={selectedFields.map(f => f.fieldId)} strategy={verticalListSortingStrategy}>
-          <div style={fieldListStyle}>
-            {selectedFields.map(selectedField => (
-              <SortableFieldItem
-                key={selectedField.fieldId}
-                selectedField={selectedField}
-                onRemove={onRemove}
-                onToggleRequired={onToggleRequired}
-              />
-            ))}
+      <div style={fillHeight ? listShellFillStyle : undefined}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={selectedFields.map(f => f.fieldId)} strategy={verticalListSortingStrategy}>
+            <div style={fillHeight ? fieldListFillStyle : fieldListStyle}>
+              {selectedFields.map(selectedField => (
+                <SortableFieldItem
+                  key={selectedField.fieldId}
+                  selectedField={selectedField}
+                  onRemove={onRemove}
+                  onToggleRequired={onToggleRequired}
+                />
+              ))}
 
-            {selectedFields.length === 0 && (
-              <div style={{ textAlign: 'center', padding: 24, color: '#667085', fontSize: 13 }}>
-                No fields selected. Add fields from the left column.
-              </div>
-            )}
-          </div>
-        </SortableContext>
-      </DndContext>
+              {selectedFields.length === 0 && (
+                <div style={{ textAlign: 'center', padding: 24, color: '#667085', fontSize: 13 }}>
+                  No fields selected. Add fields from the left column.
+                </div>
+              )}
+            </div>
+          </SortableContext>
+        </DndContext>
+      </div>
     </div>
   );
 }
@@ -149,11 +154,30 @@ const columnStyle: React.CSSProperties = {
   background: 'var(--ng-surface-panel, #fff)',
 };
 
+const columnFillStyle: React.CSSProperties = {
+  ...columnStyle,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  height: '100%',
+  maxHeight: '100%',
+  overflow: 'hidden',
+};
+
+const listShellFillStyle: React.CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+};
+
 const columnHeaderStyle: React.CSSProperties = {
   fontSize: 16,
   fontWeight: 600,
   marginBottom: 12,
   color: '#111827',
+  flexShrink: 0,
 };
 
 const fieldListStyle: React.CSSProperties = {
@@ -161,6 +185,15 @@ const fieldListStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   maxHeight: 500,
+  overflowY: 'auto',
+};
+
+const fieldListFillStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  flex: 1,
+  minHeight: 0,
   overflowY: 'auto',
 };
 

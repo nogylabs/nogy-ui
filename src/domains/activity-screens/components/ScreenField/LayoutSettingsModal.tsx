@@ -142,7 +142,7 @@ const overlayStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  zIndex: 1000,
+  zIndex: 2100,
 };
 
 const modalStyle: React.CSSProperties = {
@@ -251,11 +251,11 @@ const saveButtonStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '8px 16px',
+  padding: '10px 20px',
   border: 'none',
-  borderRadius: 6,
-  background: '#111827',
-  color: '#fff',
+  borderRadius: 8,
+  background: 'var(--ng-primary, #111827)',
+  color: 'var(--ng-primary-fg, #fff)',
   fontSize: 14,
   fontWeight: 500,
   cursor: 'pointer',

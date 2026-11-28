@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Edit, Trash2, Copy } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
@@ -20,6 +20,7 @@ import {
 import { showToast } from '../../../shared/components/toast';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 import { showNotice } from '../../../shared/components/notice';
+import TypeSchemeEditorModal from '../components/TypeSchemeEditorModal';
 
 type ActivityType = {
   id: string;
@@ -56,7 +57,7 @@ type ActivityTypeScheme = {
 export default function ActivityTypeSchemes() {
   const [schemes, setSchemes] = useState<ActivityTypeScheme[]>([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [deleteScheme, setDeleteScheme] = useState<ActivityTypeScheme | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteWarningBullets, setDeleteWarningBullets] = useState<Array<string | { label: string; href?: string }>>(
@@ -65,6 +66,8 @@ export default function ActivityTypeSchemes() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorSchemeId, setEditorSchemeId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return schemes;
@@ -103,13 +106,41 @@ export default function ActivityTypeSchemes() {
     }
   };
 
-  const handleCreate = () => {
-    navigate('/settings/activity-schemes/new');
+  const openCreate = () => {
+    setEditorSchemeId(null);
+    setEditorOpen(true);
   };
 
-  const handleEdit = (scheme: ActivityTypeScheme) => {
-    navigate(`/settings/activity-schemes/${scheme.id}`);
+  const openEdit = (id: string) => {
+    setEditorSchemeId(id);
+    setEditorOpen(true);
   };
+
+  const closeEditor = () => {
+    setEditorOpen(false);
+    setEditorSchemeId(null);
+    if (searchParams.has('edit') || searchParams.has('create')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      next.delete('create');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (editId) {
+      openEdit(editId);
+      return;
+    }
+    if (searchParams.get('create') === '1') {
+      openCreate();
+    }
+  }, [searchParams]);
+
+  const handleCreate = () => openCreate();
+
+  const handleEdit = (scheme: ActivityTypeScheme) => openEdit(scheme.id);
 
   const handleClone = async (scheme: ActivityTypeScheme) => {
     try {
@@ -131,7 +162,8 @@ export default function ActivityTypeSchemes() {
       }
 
       const cloned = await response.json();
-      navigate(`/settings/activity-schemes/${cloned.id}`);
+      await fetchSchemes();
+      openEdit(cloned.id);
     } catch (error) {
       console.error('Clone scheme error:', error);
       showNotice({ variant: 'warning', message: 'Failed to clone scheme' });
@@ -423,6 +455,15 @@ export default function ActivityTypeSchemes() {
         loading={bulkLoading}
         onCancel={() => setBulkDeleteOpen(false)}
         onConfirm={() => void handleBulkDelete()}
+      />
+
+      <TypeSchemeEditorModal
+        isOpen={editorOpen}
+        schemeId={editorSchemeId}
+        onClose={closeEditor}
+        onSaved={() => {
+          void fetchSchemes();
+        }}
       />
     </div>
   );

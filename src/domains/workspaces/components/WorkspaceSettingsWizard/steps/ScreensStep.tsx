@@ -75,12 +75,9 @@ export default function ScreensStep({
     }
   };
 
-  const handleNext = () => {
-    if (selectedSchemeId) {
-      updateData({ screenSchemeId: selectedSchemeId });
-      // Always call onNext - the parent will handle completion logic
-      onNext();
-    }
+  const handleSelect = (schemeId: string) => {
+    setSelectedSchemeId(schemeId);
+    updateData({ screenSchemeId: schemeId || undefined });
   };
 
   const renderIcon = (iconName: string, color: string) => {
@@ -114,7 +111,7 @@ export default function ScreensStep({
         <label style={labelStyle}>Select your activity screen scheme</label>
         <select
           value={selectedSchemeId}
-          onChange={(e) => setSelectedSchemeId(e.target.value)}
+          onChange={(e) => handleSelect(e.target.value)}
           style={selectStyle}
         >
           <option value="">Choose a scheme...</option>
@@ -173,22 +170,6 @@ export default function ScreensStep({
         </div>
       )}
 
-      <div style={buttonContainerStyle}>
-        <button onClick={onPrevious} style={backButtonStyle}>
-          Back
-        </button>
-        <button 
-          onClick={handleNext} 
-          disabled={!selectedSchemeId}
-          style={{
-            ...nextButtonStyle,
-            opacity: !selectedSchemeId ? 0.5 : 1,
-            cursor: !selectedSchemeId ? 'not-allowed' : 'pointer'
-          }}
-        >
-          Finish
-        </button>
-      </div>
     </div>
   );
 }
@@ -339,30 +320,5 @@ const systemTagStyle: React.CSSProperties = {
   fontWeight: 500
 };
 
-const buttonContainerStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  marginTop: 32,
-  paddingTop: 24,
-  borderTop: '1px solid #EAECF0'
-};
 
-const backButtonStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: 'var(--ng-surface-panel, #F9FAFB)',
-  border: '1px solid var(--ng-border, #EAECF0)',
-  borderRadius: 6,
-  fontSize: 14,
-  color: 'var(--ng-fg, #344054)',
-  cursor: 'pointer'
-};
 
-const nextButtonStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: 'var(--ng-primary, #111827)',
-  border: '1px solid var(--ng-primary, #111827)',
-  borderRadius: 6,
-  fontSize: 14,
-  color: 'var(--ng-primary-fg, #fff)',
-  cursor: 'pointer'
-};
