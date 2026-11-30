@@ -81,7 +81,26 @@ export default function SettingsLayout() {
         </div>
           {/* Global Settings Section */}
           <div style={sectionStyle}>
-            {!collapsed && <div style={sectionTitleStyle}>Global Settings</div>}
+            {!collapsed && (
+              <NavLink
+                to="/settings/global"
+                style={({ isActive }) => ({
+                  ...sectionTitleLinkStyle,
+                  color: isActive
+                    ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, #111827))'
+                    : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
+                  background: isActive ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
+                })}
+                title="Global Settings hub"
+              >
+                Global Settings
+              </NavLink>
+            )}
+            {collapsed ? (
+              <NavLink to="/settings/global" style={({ isActive }) => iconOnlyStyle(isActive)} title="Global Settings">
+                <Gauge size={18} />
+              </NavLink>
+            ) : null}
             <NavLink to="/settings/system" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="System settings">
               <Gauge size={18} />
               {!collapsed && <span>System settings</span>}
@@ -122,7 +141,30 @@ export default function SettingsLayout() {
 
           {/* Workspaces Settings Section */}
           <div style={sectionStyle}>
-            {!collapsed && <div style={sectionTitleStyle}>Workspaces Settings</div>}
+            {!collapsed && (
+              <NavLink
+                to="/settings/workspace-settings"
+                style={({ isActive }) => ({
+                  ...sectionTitleLinkStyle,
+                  color: isActive
+                    ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, #111827))'
+                    : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
+                  background: isActive ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
+                })}
+                title="Workspace Settings hub"
+              >
+                Workspaces Settings
+              </NavLink>
+            )}
+            {collapsed ? (
+              <NavLink
+                to="/settings/workspace-settings"
+                style={({ isActive }) => iconOnlyStyle(isActive)}
+                title="Workspace Settings"
+              >
+                <Briefcase size={18} />
+              </NavLink>
+            ) : null}
             <NavLink to="/settings/workspaces" style={({ isActive }) => (collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive))} title="Manage workspaces">
               <Briefcase size={18} />
               {!collapsed && <span>Manage workspaces</span>}
@@ -244,13 +286,16 @@ const sectionStyle: React.CSSProperties = {
   marginBottom: 24,
 };
 
-const sectionTitleStyle: React.CSSProperties = {
+const sectionTitleLinkStyle: React.CSSProperties = {
+  display: 'block',
   fontSize: 12,
   fontWeight: 600,
-  color: 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
   textTransform: 'uppercase',
   letterSpacing: '0.5px',
   padding: '8px 12px',
+  margin: '0 8px 4px',
+  borderRadius: 6,
+  textDecoration: 'none',
 };
 
 const mainStyle: React.CSSProperties = {

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -21,6 +20,7 @@ import {
 import { showToast } from '../../../shared/components/toast';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 import { showNotice } from '../../../shared/components/notice';
+import ScreenSchemeEditorModal from '../components/ScreenSchemeEditorModal';
 
 type ScreenScheme = {
   id: string;
@@ -39,7 +39,6 @@ type ScreenScheme = {
 };
 
 export default function ScreenSchemes() {
-  const navigate = useNavigate();
   const [schemes, setSchemes] = useState<ScreenScheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteModal, setDeleteModal] = useState<ScreenScheme | null>(null);
@@ -50,6 +49,23 @@ export default function ScreenSchemes() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorSchemeId, setEditorSchemeId] = useState<string | null>(null);
+
+  const openCreate = () => {
+    setEditorSchemeId(null);
+    setEditorOpen(true);
+  };
+
+  const openEdit = (id: string) => {
+    setEditorSchemeId(id);
+    setEditorOpen(true);
+  };
+
+  const closeEditor = () => {
+    setEditorOpen(false);
+    setEditorSchemeId(null);
+  };
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return schemes;
@@ -160,7 +176,7 @@ export default function ScreenSchemes() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>Activity Screen Schemes</h2>
-        <button type="button" onClick={() => navigate('/settings/activity-screen-schemes/new')} style={createBtnStyle}>
+        <button type="button" onClick={openCreate} style={createBtnStyle}>
           <Plus size={16} />
           Create Screen Scheme
         </button>
@@ -277,7 +293,7 @@ export default function ScreenSchemes() {
                   </td>
                   <td style={{ ...cellStyle, textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <ActionIconButton icon={Pencil} onClick={() => navigate(`/settings/activity-screen-schemes/${scheme.id}`)} title="Edit" />
+                      <ActionIconButton icon={Pencil} onClick={() => openEdit(scheme.id)} title="Edit" />
                       <ActionIconButton
                         icon={Trash2}
                         onClick={() => {
@@ -351,6 +367,16 @@ export default function ScreenSchemes() {
         loading={bulkLoading}
         onCancel={() => setBulkDeleteOpen(false)}
         onConfirm={() => void handleBulkDelete()}
+      />
+
+      <ScreenSchemeEditorModal
+        isOpen={editorOpen}
+        schemeId={editorSchemeId}
+        onClose={closeEditor}
+        onSaved={() => {
+          void fetchSchemes();
+          closeEditor();
+        }}
       />
     </div>
   );

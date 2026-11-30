@@ -25,6 +25,11 @@ type WorkspaceSelectorPropsSingle = {
   sheetTitle?: string;
   /** Sheet: top row that clears selection (e.g. All spaces) — NG-726-P20. */
   allOptionLabel?: string | null;
+  /**
+   * Dropdown list grows with option count up to this many rows visible without scroll
+   * (NG-775-P5.a link modal: ≥5). Default 5.
+   */
+  minVisibleOptions?: number;
 };
 
 type WorkspaceSelectorPropsMulti = {
@@ -40,6 +45,7 @@ type WorkspaceSelectorPropsMulti = {
   presentation?: 'dropdown' | 'sheet';
   sheetTitle?: string;
   allOptionLabel?: string | null;
+  minVisibleOptions?: number;
 };
 
 type WorkspaceSelectorProps = WorkspaceSelectorPropsSingle | WorkspaceSelectorPropsMulti;
@@ -74,6 +80,7 @@ export default function WorkspaceSelector({
   presentation = 'dropdown',
   sheetTitle = 'Select workspace',
   allOptionLabel = null,
+  minVisibleOptions = 5,
 }: WorkspaceSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -147,6 +154,20 @@ export default function WorkspaceSelector({
     setOpen(false);
   };
 
+  // Two-line option rows (~name+slug); grow with list, show up to minVisibleOptions without scroll.
+  const OPTION_ROW_PX = 56;
+  const visibleRowCount = Math.min(
+    Math.max(filtered.length + (allOptionLabel && !multiple && !query.trim() ? 1 : 0), 1),
+    Math.max(minVisibleOptions, 1),
+  );
+  const dynamicListStyle: React.CSSProperties =
+    presentation === 'sheet'
+      ? sheetListStyle
+      : {
+          ...listStyle,
+          maxHeight: visibleRowCount * OPTION_ROW_PX,
+        };
+
   const optionsContent = (
     <>
       <input
@@ -156,7 +177,7 @@ export default function WorkspaceSelector({
         style={presentation === 'sheet' ? sheetSearchStyle : searchStyle}
         autoFocus
       />
-      <div style={presentation === 'sheet' ? sheetListStyle : listStyle}>
+      <div style={dynamicListStyle}>
         {allOptionLabel && !multiple && !query.trim() ? (
           <button
             type="button"
@@ -422,7 +443,6 @@ const searchStyle: React.CSSProperties = {
 };
 
 const listStyle: React.CSSProperties = {
-  maxHeight: 220,
   overflowY: 'auto',
 };
 

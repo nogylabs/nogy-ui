@@ -28,6 +28,8 @@ import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
+import GlobalSettingsHub from '../../domains/identity/pages/GlobalSettingsHub';
+import WorkspaceSettingsHub from '../../domains/identity/pages/WorkspaceSettingsHub';
 import WorkingCalendarSettings from '../../domains/identity/pages/WorkingCalendarSettings';
 import SystemNotifications from '../../domains/identity/pages/SystemNotifications';
 import SystemWorkerHealth from '../../domains/identity/pages/SystemWorkerHealth';
@@ -66,6 +68,7 @@ import AccessRequests from '../../domains/identity/pages/AccessRequests';
 import PrivateRoute from '../../domains/identity/components/PrivateRoute';
 import AdminRoute from '../../domains/identity/components/AdminRoute';
 import RootRedirect from '../../domains/identity/components/RootRedirect';
+import GuestOnlyRoute from './GuestOnlyRoute';
 import SetupGate from '../../domains/setup/components/SetupGate';
 import Setup from '../../domains/setup/pages/Setup';
 import ChallengeAdminListPage from '../../domains/challenge/pages/ChallengeAdminListPage';
@@ -115,10 +118,12 @@ export default function AppRoutes() {
       <Route element={<SetupGate />}>
       {/* Public routes */}
       <Route path="/setup" element={<Setup />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      <Route element={<GuestOnlyRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
       <Route path="/access-request" element={<AccessRequest />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/activate/:token" element={<Activate />} />
       <Route path="/forbidden" element={<Forbidden />} />
@@ -212,6 +217,8 @@ export default function AppRoutes() {
       {/* Admin-only routes (System Admin) */}
       <Route element={<AdminRoute />}>
         <Route element={<SettingsLayout />}>
+          <Route path="/settings/global" element={<GlobalSettingsHub />} />
+          <Route path="/settings/workspace-settings" element={<WorkspaceSettingsHub />} />
           <Route path="/settings/system" element={<SystemSettings />} />
           <Route path="/settings/working-calendar" element={<WorkingCalendarSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />

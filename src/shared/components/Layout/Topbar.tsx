@@ -139,7 +139,7 @@ export default function Topbar({
                 <Folders size={16} /> Manage workspaces
               </div>
               {isAdminOrSystemAdmin ? (
-                <div style={menuItem} onClick={() => handleMenuClick('/settings/activity-types')}>
+                <div style={menuItem} onClick={() => handleMenuClick('/settings/workspace-settings')}>
                   <FolderCog size={16} /> Workspace settings
                 </div>
               ) : null}
@@ -147,8 +147,8 @@ export default function Topbar({
               {isAdminOrSystemAdmin && (
                 <>
                   <div style={{ ...menuDivider }} />
-                  <div style={menuItem} onClick={() => handleMenuClick('/settings/system')}>
-                    <Gauge size={16} /> System settings
+                  <div style={menuItem} onClick={() => handleMenuClick('/settings/global')}>
+                    <Gauge size={16} /> Global Settings
                   </div>
                   <div style={menuItem} onClick={() => handleMenuClick('/settings/users')}>
                     <Users size={16} /> Manage users

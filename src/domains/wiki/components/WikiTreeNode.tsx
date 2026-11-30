@@ -29,6 +29,7 @@ type Props = {
   onSelect: (pageId: string) => void;
   onNewSubPage: (parentId: string) => void;
   onChangeParent?: (pageId: string) => void;
+  onMove?: (pageId: string) => void;
   onDuplicate: (pageId: string) => void;
   onDelete: (pageId: string, title: string) => void;
   onPrefetchIntent?: (pageId: string) => void;
@@ -46,6 +47,7 @@ export default function WikiTreeNode({
   onSelect,
   onNewSubPage,
   onChangeParent,
+  onMove,
   onDuplicate,
   onDelete,
   onPrefetchIntent,
@@ -204,6 +206,19 @@ export default function WikiTreeNode({
                       Change parent
                     </button>
                   ) : null}
+                  {onMove && canManage && !isWikiHomeNode(node) ? (
+                    <button
+                      type="button"
+                      className="wiki-dropdown-item"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onMove(node.id);
+                      }}
+                    >
+                      <FolderInput size={16} />
+                      Move
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="wiki-dropdown-item"
@@ -261,6 +276,7 @@ export default function WikiTreeNode({
               onSelect={onSelect}
               onNewSubPage={onNewSubPage}
               onChangeParent={onChangeParent}
+              onMove={onMove}
               onDuplicate={onDuplicate}
               onDelete={onDelete}
               onPrefetchIntent={onPrefetchIntent}

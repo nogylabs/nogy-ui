@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Settings } from 'lucide-react';
+import { AlertCircle, Pencil, Settings } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import WorkspaceSettingsWizard from '../components/WorkspaceSettingsWizard/WorkspaceSettingsWizard';
 import WorkspaceMembersPanel from '../components/membership/WorkspaceMembersPanel';
@@ -11,6 +11,19 @@ import WorkspaceEstimationDefaults from '../components/estimation-defaults/Works
 import WorkspaceCatalogueSettingsPanel from '../components/WorkspaceCatalogueSettingsPanel';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import ActionButton from '../../../shared/components/ActionButton';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ContextualFieldSchemeEditModal from '../components/ContextualFieldSchemeEditModal';
+import ContextualScreenEditModal from '../components/ContextualScreenEditModal';
+import ContextualTypeSchemeEditModal from '../components/ContextualTypeSchemeEditModal';
+import ContextualFlowSchemeEditModal from '../components/ContextualFlowSchemeEditModal';
+import ContextualScreenSchemeEditModal from '../components/ContextualScreenSchemeEditModal';
+import {
+  configEditPencilTooltip,
+  isConfigEditPencilDisabled,
+  shouldShowConfigEditPencil,
+  type ConfigEditCapability,
+  type ConfigEditKind,
+} from '../lib/config-edit-capability';
 const VALID_SETTINGS_TABS = new Set([
   'access',
   'permissions',
@@ -64,6 +77,11 @@ export default function WorkspaceSettings() {
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [visibilityMsg, setVisibilityMsg] = useState('');
   const [caps, setCaps] = useState<WorkspaceCaps | null>(null);
+  const [fieldSchemeModalOpen, setFieldSchemeModalOpen] = useState(false);
+  const [screenModalScreenId, setScreenModalScreenId] = useState<string | null>(null);
+  const [typeSchemeModalOpen, setTypeSchemeModalOpen] = useState(false);
+  const [flowSchemaModalOpen, setFlowSchemaModalOpen] = useState(false);
+  const [screenSchemeModalOpen, setScreenSchemeModalOpen] = useState(false);
 
   const goToSettingsTab = (tab: SettingsTab) => {
     if (!workspaceId) {
@@ -102,12 +120,41 @@ export default function WorkspaceSettings() {
     }
   }, [workspace?.id, workspace?.visibility]);
 
+  const authHeaders = useCallback((): HeadersInit => {
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return headers;
+  }, []);
+
+  const refetchSchemes = useCallback(async () => {
+    if (!workspaceId) return;
+    try {
+      const headers = authHeaders();
+      const schemesRes = await fetch(`${base}/api/workspaces/${workspaceId}/schemes`, { headers });
+      if (schemesRes.ok) {
+        const data = await schemesRes.json();
+        setSchemes(data);
+
+        if (data.screenScheme?.id) {
+          const screenSchemeRes = await fetch(
+            `${base}/api/workspace-settings/screen-schemes/${data.screenScheme.id}`,
+            { headers },
+          );
+          if (screenSchemeRes.ok) {
+            setScreenSchemeDetails(await screenSchemeRes.json());
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to refetch schemes:', error);
+    }
+  }, [workspaceId, authHeaders, base]);
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const headers: HeadersInit = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const headers = authHeaders();
 
       const capRes = await fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
         headers,
@@ -140,27 +187,65 @@ export default function WorkspaceSettings() {
         setWorkspace(ws);
       }
 
-      const schemesRes = await fetch(`${base}/api/workspaces/${workspaceId}/schemes`, {
-        headers,
-      });
-      if (schemesRes.ok) {
-        const data = await schemesRes.json();
-        setSchemes(data);
-
-        if (data.screenScheme?.id) {
-          const screenSchemeRes = await fetch(`${base}/api/workspace-settings/screen-schemes/${data.screenScheme.id}`, {
-            headers,
-          });
-          if (screenSchemeRes.ok) {
-            setScreenSchemeDetails(await screenSchemeRes.json());
-          }
-        }
-      }
+      await refetchSchemes();
     } catch (error) {
       console.error('Failed to fetch data:', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const fieldSchemeEntity = schemes?.fieldScheme || schemes?.screenScheme?.fieldScheme;
+  const fieldSchemeCapability = fieldSchemeEntity as ConfigEditCapability | undefined;
+  const fieldSchemeId = fieldSchemeEntity?.id as string | undefined;
+  const workspaceFieldSchemeId =
+    schemes?.screenScheme?.fieldSchemeId || schemes?.screenScheme?.fieldScheme?.id || fieldSchemeId;
+
+  const activityTypeSchemeEntity =
+    schemes?.activityTypeScheme || schemes?.screenScheme?.activityTypeScheme;
+  const activityTypeSchemeCapability = activityTypeSchemeEntity as ConfigEditCapability | undefined;
+  const activityTypeSchemeId = activityTypeSchemeEntity?.id as string | undefined;
+
+  const activityFlowSchemaEntity = schemes?.activityFlowSchema;
+  const activityFlowSchemaCapability = activityFlowSchemaEntity as ConfigEditCapability | undefined;
+  const activityFlowSchemaId = activityFlowSchemaEntity?.id as string | undefined;
+
+  const screenSchemeEntity = schemes?.screenScheme;
+  const screenSchemeCapability = screenSchemeEntity as ConfigEditCapability | undefined;
+  const screenSchemeId = screenSchemeEntity?.id as string | undefined;
+
+  const screenCapabilityById = useMemo(() => {
+    const map = new Map<string, ConfigEditCapability>();
+    for (const assignment of schemes?.screenScheme?.assignments || []) {
+      const screen = assignment?.screen;
+      if (screen?.id) {
+        map.set(screen.id, screen as ConfigEditCapability);
+      }
+    }
+    return map;
+  }, [schemes]);
+
+  const renderConfigEditPencil = (
+    cap: ConfigEditCapability | undefined,
+    kind: ConfigEditKind,
+    resourceName: string,
+    onEdit: () => void,
+  ) => {
+    // Member/Guest: hide pencils entirely (Q570.4). Owner/Manager/Admin use CONFIGURE_WORKSPACE.
+    if (!caps?.canConfigureWorkspace) return null;
+    if (!cap || !shouldShowConfigEditPencil(cap)) return null;
+    const disabled = isConfigEditPencilDisabled(cap);
+    const ariaLabel = `Edit ${kind} ${resourceName}`;
+    return (
+      <ActionIconButton
+        icon={Pencil}
+        onClick={onEdit}
+        title={configEditPencilTooltip(cap, kind)}
+        ariaLabel={ariaLabel}
+        disabled={disabled}
+        size={14}
+      />
+    );
   };
 
   const saveVisibility = async () => {
@@ -443,50 +528,27 @@ export default function WorkspaceSettings() {
       {/* Activity Schemes — only when configured */}
       {isConfigured && (
         <div style={sectionStyle}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
+          <div style={{ marginBottom: 8 }}>
             <h3 style={{ ...sectionTitleStyle, marginBottom: 0 }}>Activity Schemes</h3>
-            <ActionButton
-              text="Configure"
-              icon={Settings}
-              color="black"
-              enabled={!settingsReadOnly && !isDisabled}
-              title={
-                settingsReadOnly
-                  ? 'Configure workspace permission required'
-                  : isDisabled
-                    ? 'Cannot change settings for workspace with existing activities'
-                    : 'Configure workspace'
-              }
-              onClick={() => {
-                if (!settingsReadOnly && !isDisabled) setShowWizard(true);
-              }}
-            />
           </div>
-
-        {isDisabled && (
-          <div style={warningBoxStyle}>
-            <AlertCircle size={16} />
-            <span>
-              Cannot change schemes for workspace with existing activities. Coming soon.
-            </span>
-          </div>
-        )}
-
 
         {/* 1. Activity Type Scheme */}
         {schemes?.screenScheme && (
           <div style={readOnlyFieldStyle}>
             <label style={labelStyle}>1. Activity Type Scheme</label>
-            <div style={readOnlyValueStyle}>
-              {schemes?.screenScheme?.activityTypeScheme?.name || schemes?.activityTypeScheme?.name || 'Not configured'}
+            <div style={{ ...readOnlyValueStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>
+                {schemes?.screenScheme?.activityTypeScheme?.name ||
+                  schemes?.activityTypeScheme?.name ||
+                  'Not configured'}
+              </span>
+              {activityTypeSchemeId &&
+                renderConfigEditPencil(
+                  activityTypeSchemeCapability,
+                  'activityTypeScheme',
+                  String(activityTypeSchemeEntity?.name || 'Activity type scheme'),
+                  () => setTypeSchemeModalOpen(true),
+                )}
             </div>
             <div style={helpTextStyle}>
               Shows the hierarchy of activity types organized by levels
@@ -521,8 +583,15 @@ export default function WorkspaceSettings() {
         {schemes?.activityFlowSchema && (
           <div style={readOnlyFieldStyle}>
             <label style={labelStyle}>2. Activity Flow Schema</label>
-            <div style={readOnlyValueStyle}>
-              {schemes?.activityFlowSchema?.name || 'Not configured'}
+            <div style={{ ...readOnlyValueStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>{schemes?.activityFlowSchema?.name || 'Not configured'}</span>
+              {activityFlowSchemaId &&
+                renderConfigEditPencil(
+                  activityFlowSchemaCapability,
+                  'activityFlowSchema',
+                  String(activityFlowSchemaEntity?.name || 'Activity flow schema'),
+                  () => setFlowSchemaModalOpen(true),
+                )}
             </div>
             <div style={helpTextStyle}>
               Workflow configuration for activity types
@@ -552,8 +621,15 @@ export default function WorkspaceSettings() {
         {schemes?.screenScheme && (
           <div style={readOnlyFieldStyle}>
             <label style={labelStyle}>3. Activity Field Scheme</label>
-            <div style={readOnlyValueStyle}>
-              {schemes?.screenScheme?.fieldScheme?.name || schemes?.fieldScheme?.name || 'Not configured'}
+            <div style={{ ...readOnlyValueStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>{schemes?.screenScheme?.fieldScheme?.name || schemes?.fieldScheme?.name || 'Not configured'}</span>
+              {fieldSchemeId &&
+                renderConfigEditPencil(
+                  fieldSchemeCapability,
+                  'fieldScheme',
+                  String(fieldSchemeEntity?.name || 'Field scheme'),
+                  () => setFieldSchemeModalOpen(true),
+                )}
             </div>
             <div style={helpTextStyle}>
               Fields available for activities in this workspace
@@ -597,8 +673,15 @@ export default function WorkspaceSettings() {
         {schemes?.screenScheme && (
           <div style={readOnlyFieldStyle}>
             <label style={labelStyle}>4. Activity Screen Scheme</label>
-            <div style={readOnlyValueStyle}>
-              {schemes?.screenScheme?.name || 'Not configured'}
+            <div style={{ ...readOnlyValueStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>{schemes?.screenScheme?.name || 'Not configured'}</span>
+              {screenSchemeId &&
+                renderConfigEditPencil(
+                  screenSchemeCapability,
+                  'screenScheme',
+                  String(screenSchemeEntity?.name || 'Screen scheme'),
+                  () => setScreenSchemeModalOpen(true),
+                )}
             </div>
             <div style={helpTextStyle}>
               Defines which screen (form) is used for each activity type
@@ -624,7 +707,16 @@ export default function WorkspaceSettings() {
                             <span style={{ fontWeight: 500 }}>{assignment.activityType?.name}</span>
                           </div>
                           <span style={{ color: '#667085' }}>→</span>
-                          <span style={{ fontWeight: 500 }}>{assignment.screen?.name}</span>
+                          <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            {assignment.screen?.name}
+                            {assignment.screen?.id &&
+                              renderConfigEditPencil(
+                                screenCapabilityById.get(assignment.screen.id),
+                                'screen',
+                                String(assignment.screen?.name || 'Screen'),
+                                () => setScreenModalScreenId(assignment.screen.id),
+                              )}
+                          </span>
                         </div>
                         
                         {/* Fields preview in 3 columns */}
@@ -708,6 +800,63 @@ export default function WorkspaceSettings() {
       ) : null}
       </div>
 
+      {workspaceId && fieldSchemeModalOpen && fieldSchemeId && fieldSchemeCapability && (
+        <ContextualFieldSchemeEditModal
+          isOpen={fieldSchemeModalOpen}
+          workspaceId={workspaceId}
+          schemeId={fieldSchemeId}
+          capability={fieldSchemeCapability}
+          onClose={() => setFieldSchemeModalOpen(false)}
+          onSaved={refetchSchemes}
+        />
+      )}
+
+      {workspaceId && screenModalScreenId && (
+        <ContextualScreenEditModal
+          isOpen={Boolean(screenModalScreenId)}
+          workspaceId={workspaceId}
+          screenId={screenModalScreenId}
+          fieldSchemeId={workspaceFieldSchemeId}
+          capability={screenCapabilityById.get(screenModalScreenId) || { canEdit: false }}
+          onClose={() => setScreenModalScreenId(null)}
+          onSaved={refetchSchemes}
+        />
+      )}
+
+      {workspaceId && typeSchemeModalOpen && activityTypeSchemeId && activityTypeSchemeCapability && (
+        <ContextualTypeSchemeEditModal
+          isOpen={typeSchemeModalOpen}
+          workspaceId={workspaceId}
+          schemeId={activityTypeSchemeId}
+          capability={activityTypeSchemeCapability}
+          onClose={() => setTypeSchemeModalOpen(false)}
+          onSaved={refetchSchemes}
+        />
+      )}
+
+      {workspaceId && flowSchemaModalOpen && activityFlowSchemaId && activityFlowSchemaCapability && (
+        <ContextualFlowSchemeEditModal
+          isOpen={flowSchemaModalOpen}
+          workspaceId={workspaceId}
+          schemaId={activityFlowSchemaId}
+          capability={activityFlowSchemaCapability}
+          onClose={() => setFlowSchemaModalOpen(false)}
+          onSaved={refetchSchemes}
+        />
+      )}
+
+      {workspaceId && screenSchemeModalOpen && screenSchemeId && screenSchemeCapability && (
+        <ContextualScreenSchemeEditModal
+          isOpen={screenSchemeModalOpen}
+          workspaceId={workspaceId}
+          schemeId={screenSchemeId}
+          typeSchemeId={activityTypeSchemeId}
+          capability={screenSchemeCapability}
+          onClose={() => setScreenSchemeModalOpen(false)}
+          onSaved={refetchSchemes}
+        />
+      )}
+
       {showWizard && caps?.canConfigureWorkspace && (
         <WorkspaceSettingsWizard
           workspaceId={workspaceId!}
@@ -731,7 +880,8 @@ export default function WorkspaceSettings() {
   );
 }
 
-const containerStyle: React.CSSProperties = { padding: '24px 32px', maxWidth: 1200 };
+/** Fluid shell — match Workspaces discovery gutters (padding 20); no artificial maxWidth. */
+const containerStyle: React.CSSProperties = { padding: 20 };
 /** Title + intro on the left, settings tabs on the right (wraps on narrow viewports). */
 const settingsHeaderRowStyle: React.CSSProperties = {
   display: 'flex',

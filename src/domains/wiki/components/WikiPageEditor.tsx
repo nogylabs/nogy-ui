@@ -82,6 +82,7 @@ type Props = {
   onDeletePage: () => void;
   onNewSubPage?: (parentId: string) => void;
   onChangeParent?: () => void;
+  onMove?: () => void;
   onDuplicate?: (pageId: string) => void;
   onRelationshipCreated?: () => void;
   /** Mobile opened-page edit. Desktop omits this and keeps the current view/edit header. */
@@ -228,6 +229,7 @@ export default function WikiPageEditor({
   onDeletePage,
   onNewSubPage,
   onChangeParent,
+  onMove,
   onDuplicate,
   onRelationshipCreated,
   presentation = 'desktop',
@@ -986,6 +988,7 @@ export default function WikiPageEditor({
         onExportPdf={canView ? handleExportPdf : undefined}
         onNewSubPage={onNewSubPage ? () => onNewSubPage(page.id) : undefined}
         onChangeParent={onChangeParent}
+        onMove={onMove}
         onDuplicate={onDuplicate ? () => onDuplicate(page.id) : undefined}
       />
       <WikiEditHandoffModal

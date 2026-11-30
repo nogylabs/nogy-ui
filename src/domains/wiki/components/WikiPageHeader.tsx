@@ -52,6 +52,7 @@ type Props = {
   onExportPdf?: () => void;
   onNewSubPage?: () => void;
   onChangeParent?: () => void;
+  onMove?: () => void;
   onDuplicate?: () => void;
 };
 
@@ -88,6 +89,7 @@ export default function WikiPageHeader({
   onExportPdf,
   onNewSubPage,
   onChangeParent,
+  onMove,
   onDuplicate,
 }: Props) {
   const pageId = crumbs[crumbs.length - 1]?.id ?? '';
@@ -101,7 +103,7 @@ export default function WikiPageHeader({
   const showPageTitleInCrumb = crumbs.length > 0;
   const showActionsMenu =
     canView &&
-    (onExportPdf || (canEdit && (onNewSubPage || onChangeParent || onDuplicate || canManage)));
+    (onExportPdf || (canEdit && (onNewSubPage || onChangeParent || onMove || onDuplicate || canManage)));
 
   return (
     <header className="wiki-page-header">
@@ -165,7 +167,7 @@ export default function WikiPageHeader({
                           {exportingPdf ? 'Exporting…' : 'Export to PDF'}
                         </button>
                       ) : null}
-                      {onExportPdf && (onNewSubPage || (onChangeParent && canManage) || onDuplicate || canManage) ? (
+                      {onExportPdf && (onNewSubPage || (onChangeParent && canManage) || (onMove && canManage) || onDuplicate || canManage) ? (
                         <div className="wiki-dropdown-divider" role="separator" />
                       ) : null}
                       {onNewSubPage ? (
@@ -192,6 +194,19 @@ export default function WikiPageHeader({
                         >
                           <FolderInput size={16} />
                           Change parent
+                        </button>
+                      ) : null}
+                      {onMove && canManage ? (
+                        <button
+                          type="button"
+                          className="wiki-dropdown-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onMove();
+                          }}
+                        >
+                          <FolderInput size={16} />
+                          Move
                         </button>
                       ) : null}
                       {onDuplicate ? (

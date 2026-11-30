@@ -11,6 +11,7 @@ import WikiTree, { WikiSidebarFooterNewPage } from '../components/WikiTree';
 import WikiPageEditor from '../components/WikiPageEditor';
 import WikiSidebarSearch from '../components/WikiSidebarSearch';
 import WikiChangeParentModal from '../components/WikiChangeParentModal';
+import WikiMoveModal from '../components/WikiMoveModal';
 import WikiCreatePageModal from '../components/WikiCreatePageModal';
 import WikiEmptyState from '../components/WikiEmptyState';
 import WikiSidebarResizeHandle from '../components/WikiSidebarResizeHandle';
@@ -23,6 +24,7 @@ import {
 } from '../lib/wiki-sidebar-width';
 import {
   changeWikiPageParent,
+  moveWikiPage,
   createWikiPage,
   deleteWikiPage,
   duplicateWikiPage,
@@ -45,6 +47,7 @@ import type { WikiTreeNode } from '../api/wiki-api';
 import { wikiPagePath } from '../utils/wiki-page-path';
 import { scheduleWikiEditorIdlePrefetch } from '../prefetch/wiki-prefetch';
 import { NgLoading } from '../../../shared/loading';
+import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import type { WorkspaceCapabilities } from '../../../shared/capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
@@ -108,6 +111,8 @@ function DesktopWorkspaceWikiPage() {
     title: string;
     versionNumber: number;
   } | null>(null);
+  const [moveTarget, setMoveTarget] = useState<{ pageId: string; title: string } | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
   const treeCollapsedTouchedRef = useRef(false);
   const redirectedToRootRef = useRef(false);
@@ -303,6 +308,44 @@ function DesktopWorkspaceWikiPage() {
   const requestDelete = (id: string, title: string) => {
     setDeleteTarget({ id, title });
   };
+
+  useEffect(() => {
+    const base =
+      (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || '';
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspaces`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        setWorkspaces(
+          list.map((workspace: WorkspaceSelectorOption) => ({
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+            type: workspace.type,
+          })),
+        );
+      })
+      .catch(() => setWorkspaces([]));
+  }, []);
+
+  const requestMove = useCallback(
+    (targetPageId: string) => {
+      const node = findWikiTreeNode(tree, targetPageId);
+      if (node) {
+        if (isWikiHomeNode(node)) return;
+        setMoveTarget({ pageId: node.id, title: node.title });
+        return;
+      }
+      if (page && page.id === targetPageId && !isWikiHomeNode(page)) {
+        setMoveTarget({ pageId: page.id, title: page.title });
+      }
+    },
+    [tree, page],
+  );
 
   const requestChangeParent = useCallback(
     (targetPageId: string) => {
@@ -509,6 +552,7 @@ function DesktopWorkspaceWikiPage() {
               onSelect={goToPage}
               onCreateChild={openCreate}
               onChangeParent={caps.canManageWiki ? requestChangeParent : undefined}
+              onMove={caps.canManageWiki ? requestMove : undefined}
               onWikiTreeMove={caps.canManageWiki ? handleWikiTreeMove : undefined}
               onRejectMessage={(message) => showToast({ variant: 'yellow', message })}
               onDuplicate={handleDuplicate}
@@ -566,6 +610,11 @@ function DesktopWorkspaceWikiPage() {
                 ? () => requestChangeParent(page.id)
                 : undefined
             }
+            onMove={
+              caps.canManageWiki && page && !isWikiHomeNode(page)
+                ? () => requestMove(page.id)
+                : undefined
+            }
           />
         )}
       </div>
@@ -599,6 +648,39 @@ function DesktopWorkspaceWikiPage() {
               await loadPage(changeParentTarget.pageId);
             }
             showToast({ variant: 'blue', message: 'Wiki page parent changed', icon: { name: 'BookOpen' } });
+          }}
+        />
+      ) : null}
+
+      {moveTarget && workspaceId ? (
+        <WikiMoveModal
+          open
+          pageId={moveTarget.pageId}
+          pageTitle={moveTarget.title}
+          currentWorkspaceId={workspaceId}
+          workspaces={workspaces}
+          onClose={() => setMoveTarget(null)}
+          onConfirm={async (targetWorkspaceId, parentPageId) => {
+            const oldParent = findParentId(tree, moveTarget.pageId);
+            const moved = await moveWikiPage(moveTarget.pageId, {
+              targetWorkspaceId,
+              parentPageId,
+            });
+            const movedId = moveTarget.pageId;
+            setMoveTarget(null);
+            if (moved.workspaceId !== workspaceId) {
+              navigate(wikiPagePath(moved.workspaceId, moved.id), { state: { wikiNav: true } });
+              showToast({ variant: 'blue', message: 'Wiki page moved', icon: { name: 'BookOpen' } });
+              return;
+            }
+            await invalidateAffectedParents([
+              oldParent === undefined ? null : oldParent,
+              parentPageId,
+            ]);
+            if (pageId === movedId) {
+              await loadPage(movedId);
+            }
+            showToast({ variant: 'blue', message: 'Wiki page moved', icon: { name: 'BookOpen' } });
           }}
         />
       ) : null}

@@ -14,6 +14,8 @@ type AvailableFieldsPanelProps = {
   availableForSelection: FieldDefinition[];
   onAddField: (field: FieldDefinition) => void;
   onIncludeAll: () => void;
+  /** Stretch to parent height; only the field list scrolls (modal layout). */
+  fillHeight?: boolean;
 };
 
 export default function AvailableFieldsPanel({
@@ -28,23 +30,30 @@ export default function AvailableFieldsPanel({
   availableForSelection,
   onAddField,
   onIncludeAll,
+  fillHeight = false,
 }: AvailableFieldsPanelProps) {
+  const showFilter = showSchemeDropdown || fieldSchemes.length > 0;
+
   return (
-    <div style={columnStyle}>
+    <div style={fillHeight ? columnFillStyle : columnStyle}>
       <h3 style={columnHeaderStyle}>Available Fields</h3>
 
-      <FieldSchemeFilter
-        fieldSchemeFilter={fieldSchemeFilter}
-        onFilterChange={onFilterChange}
-        showSchemeDropdown={showSchemeDropdown}
-        filteredSchemes={filteredSchemes}
-        selectedFieldSchemeId={selectedFieldSchemeId}
-        fieldSchemes={fieldSchemes}
-        onSchemeSelect={onSchemeSelect}
-        onClearFilter={onClearFilter}
-      />
+      {showFilter ? (
+        <div style={{ flexShrink: 0 }}>
+          <FieldSchemeFilter
+            fieldSchemeFilter={fieldSchemeFilter}
+            onFilterChange={onFilterChange}
+            showSchemeDropdown={showSchemeDropdown}
+            filteredSchemes={filteredSchemes}
+            selectedFieldSchemeId={selectedFieldSchemeId}
+            fieldSchemes={fieldSchemes}
+            onSchemeSelect={onSchemeSelect}
+            onClearFilter={onClearFilter}
+          />
+        </div>
+      ) : null}
 
-      <div style={fieldListStyle}>
+      <div style={fillHeight ? fieldListFillStyle : fieldListStyle}>
         {availableForSelection.map(field => (
           <AvailableFieldItem
             key={field.id}
@@ -54,7 +63,7 @@ export default function AvailableFieldsPanel({
         ))}
       </div>
       {availableForSelection.length > 0 && (
-        <button onClick={onIncludeAll} style={includeAllBtnStyle}>
+        <button type="button" onClick={onIncludeAll} style={includeAllBtnStyle}>
           Include All ({availableForSelection.length})
         </button>
       )}
@@ -62,7 +71,59 @@ export default function AvailableFieldsPanel({
   );
 }
 
-const columnStyle: React.CSSProperties = { border: '1px solid #EAECF0', borderRadius: 8, padding: 16, background: 'var(--ng-surface-panel, #fff)' };
-const columnHeaderStyle: React.CSSProperties = { fontSize: 16, fontWeight: 600, marginBottom: 12, color: '#111827' };
-const fieldListStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 900, overflowY: 'auto' };
-const includeAllBtnStyle: React.CSSProperties = { width: '100%', padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: '#F9FAFB', color: '#344054', fontSize: 14, fontWeight: 500, cursor: 'pointer', marginTop: 12 };
+const columnStyle: React.CSSProperties = {
+  border: '1px solid #EAECF0',
+  borderRadius: 8,
+  padding: 16,
+  background: 'var(--ng-surface-panel, #fff)',
+  minWidth: 0,
+};
+
+const columnFillStyle: React.CSSProperties = {
+  ...columnStyle,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  height: '100%',
+  maxHeight: '100%',
+  overflow: 'hidden',
+};
+
+const columnHeaderStyle: React.CSSProperties = {
+  fontSize: 16,
+  fontWeight: 600,
+  marginBottom: 12,
+  color: '#111827',
+  flexShrink: 0,
+};
+
+const fieldListStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  maxHeight: 900,
+  overflowY: 'auto',
+};
+
+const fieldListFillStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+};
+
+const includeAllBtnStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '8px 16px',
+  border: '1px solid #EAECF0',
+  borderRadius: 6,
+  background: '#F9FAFB',
+  color: '#344054',
+  fontSize: 14,
+  fontWeight: 500,
+  cursor: 'pointer',
+  marginTop: 12,
+  flexShrink: 0,
+};

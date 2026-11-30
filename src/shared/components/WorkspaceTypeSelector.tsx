@@ -1,18 +1,56 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, FolderClock, FolderCode, FolderDot, FolderRoot } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  FolderClock,
+  FolderCode,
+  FolderDot,
+  FolderGit2,
+  FolderKanban,
+  FolderRoot,
+  Megaphone,
+} from 'lucide-react';
 
-export type WorkspaceTypeSelectorValue = 'PORTFOLIO' | 'DEVELOPMENT' | 'CUSTOM';
+export type WorkspaceTypeSelectorValue =
+  | 'PORTFOLIO'
+  | 'DEVELOPMENT'
+  | 'CUSTOM'
+  | 'OPS'
+  | 'BIZ_DEV'
+  | 'MARKETING';
 
 type Option = {
   value: WorkspaceTypeSelectorValue;
   label: string;
+  description?: string;
   icon: React.ComponentType<{ size?: number }>;
 };
 
 const OPTIONS: Option[] = [
-  { value: 'PORTFOLIO', label: 'Portfolio', icon: FolderRoot },
-  { value: 'DEVELOPMENT', label: 'Development', icon: FolderCode },
-  { value: 'CUSTOM', label: 'Custom', icon: FolderDot },
+  { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: FolderRoot },
+  { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: FolderCode },
+  {
+    value: 'OPS',
+    label: 'Operations',
+    description:
+      'Day-to-day operations — requests, incidents, problems, and tasks. Entry-level ops template; richer ops templates may follow later.',
+    icon: FolderKanban,
+  },
+  {
+    value: 'BIZ_DEV',
+    label: 'Business Development',
+    description:
+      'Partners, opportunities, and follow-up. Entry-level BD template; richer CRM-style templates may follow later.',
+    icon: FolderGit2,
+  },
+  {
+    value: 'MARKETING',
+    label: 'Marketing & Community',
+    description:
+      'Campaigns, content, events, and community work. Entry-level marketing template; richer templates may follow later.',
+    icon: Megaphone,
+  },
+  { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: FolderDot },
 ];
 
 export default function WorkspaceTypeSelector({
@@ -24,7 +62,7 @@ export default function WorkspaceTypeSelector({
   value: WorkspaceTypeSelectorValue;
   onChange: (next: WorkspaceTypeSelectorValue) => void;
   disabled?: boolean;
-  /** When set, only these types are rendered (NGB-046). */
+  /** When set, only these types are rendered (NGB-046 / NG-775). */
   allowedTypes?: WorkspaceTypeSelectorValue[];
 }) {
   const [open, setOpen] = useState(false);
@@ -91,8 +129,32 @@ export default function WorkspaceTypeSelector({
           >
             <SelectedIcon size={16} />
           </span>
-          <span style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {selected.label}
+          <span style={{ minWidth: 0, textAlign: 'left' }}>
+            <span
+              style={{
+                display: 'block',
+                fontSize: 14,
+                fontWeight: 500,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {selected.label}
+            </span>
+            {selected.description ? (
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  color: '#667085',
+                  marginTop: 2,
+                  lineHeight: 1.35,
+                }}
+              >
+                {selected.description}
+              </span>
+            ) : null}
           </span>
         </span>
         <ChevronDown size={16} style={{ color: '#667085', flex: '0 0 auto' }} />
@@ -112,6 +174,8 @@ export default function WorkspaceTypeSelector({
             boxShadow: '0 12px 30px rgba(16,24,40,0.12)',
             overflow: 'hidden',
             zIndex: 50,
+            maxHeight: 360,
+            overflowY: 'auto',
           }}
         >
           {visibleOptions.map((opt) => {
@@ -130,15 +194,17 @@ export default function WorkspaceTypeSelector({
                 style={{
                   width: '100%',
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-start',
                   justifyContent: 'space-between',
+                  gap: 10,
                   padding: '10px 12px',
                   border: 'none',
                   background: isSelected ? '#F9FAFB' : '#FFFFFF',
                   cursor: 'pointer',
+                  textAlign: 'left',
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
                   <span
                     style={{
                       width: 28,
@@ -150,13 +216,28 @@ export default function WorkspaceTypeSelector({
                       alignItems: 'center',
                       justifyContent: 'center',
                       color: '#344054',
+                      flex: '0 0 auto',
+                      marginTop: 1,
                     }}
                   >
                     <Icon size={16} />
                   </span>
-                  <span style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{opt.label}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#111827' }}>
+                      {opt.label}
+                    </span>
+                    {opt.description ? (
+                      <span style={{ display: 'block', fontSize: 12, color: '#667085', marginTop: 2, lineHeight: 1.35 }}>
+                        {opt.description}
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
-                {isSelected ? <Check size={16} style={{ color: '#111827' }} /> : <span style={{ width: 16 }} />}
+                {isSelected ? (
+                  <Check size={16} style={{ color: '#111827', flex: '0 0 auto', marginTop: 4 }} />
+                ) : (
+                  <span style={{ width: 16 }} />
+                )}
               </button>
             );
           })}
@@ -165,4 +246,3 @@ export default function WorkspaceTypeSelector({
     </div>
   );
 }
-

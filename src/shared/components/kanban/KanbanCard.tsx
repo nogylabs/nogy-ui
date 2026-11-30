@@ -2,10 +2,18 @@ import type { DraggableAttributes } from '@dnd-kit/core';
 import type { SyntheticListenerMap } from '@dnd-kit/core/dist/hooks/utilities';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import * as LucideIcons from 'lucide-react';
 import StatusLabel from '../StatusLabel';
 import PriorityOptionLabel from '../PriorityOptionLabel';
 import CardSpentChip from '../../../domains/activities/components/time/CardSpentChip';
 import type { KanbanCardData, KanbanCardFieldKey } from './types';
+
+function renderActivityTypeIcon(iconName?: string | null, color?: string | null, size = 14) {
+  if (!iconName) return null;
+  const IconComponent = (LucideIcons as any)[iconName];
+  if (!IconComponent) return null;
+  return <IconComponent size={size} color={color || 'currentColor'} style={{ flexShrink: 0 }} />;
+}
 
 type KanbanCardProps = {
   card: KanbanCardData;
@@ -172,6 +180,9 @@ function CardBody({
       >
         <span
           style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
             fontSize: 12,
             fontWeight: 600,
             color: '#111827',
@@ -182,7 +193,17 @@ function CardBody({
             minWidth: 0,
           }}
         >
-          {card.activityKey}
+          {renderActivityTypeIcon(card.activityTypeIcon, card.activityTypeColor, 14)}
+          <span
+            style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+            }}
+          >
+            {card.activityKey}
+          </span>
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 0 }}>
           <CardSpentChip

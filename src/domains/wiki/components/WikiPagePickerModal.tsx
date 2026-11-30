@@ -4,6 +4,7 @@ import { useDebouncedSearch } from '../../search/hooks/useDebouncedSearch';
 import { searchWikiPages } from '../api/wiki-attachments-api';
 import { loadWikiPagePickerRecents } from '../utils/wiki-page-picker-recents';
 import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
+import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 
 export type WikiPagePickerItem = {
   pageId: string;
@@ -17,6 +18,10 @@ type Props = {
   title: string;
   subtitle: string;
   workspaceId: string;
+  /** When set, the dialog can switch or clear the workspace the parent search uses. */
+  workspaces?: WorkspaceSelectorOption[];
+  onWorkspaceChange?: (workspaceId: string | null) => void;
+  workspaceLabel?: string;
   confirmLabel?: string;
   excludePageIds?: Set<string>;
   validPageIds?: Set<string>;
@@ -31,6 +36,9 @@ export default function WikiPagePickerModal({
   title,
   subtitle,
   workspaceId,
+  workspaces,
+  onWorkspaceChange,
+  workspaceLabel = 'Current workspace',
   confirmLabel = 'Select page',
   excludePageIds,
   validPageIds,
@@ -85,7 +93,18 @@ export default function WikiPagePickerModal({
   }, [open, reset]);
 
   useEffect(() => {
+    setSelected(null);
+    setQuery('');
+  }, [workspaceId]);
+
+  useEffect(() => {
     if (!open) return;
+    if (!workspaceId) {
+      setRecentItems([]);
+      setRecentLoading(false);
+      setRecentError(null);
+      return;
+    }
     const controller = new AbortController();
     setRecentLoading(true);
     setRecentError(null);
@@ -112,17 +131,18 @@ export default function WikiPagePickerModal({
 
   const searchFn = useCallback(
     async (trimmed: string, signal: AbortSignal): Promise<WikiPagePickerItem[]> => {
+      if (!workspaceId) return [];
       const items = await searchWikiPages(workspaceId, trimmed, signal);
       return filterItems(
         items.map((item) => ({
           pageId: item.pageId,
           title: item.title,
-          workspaceName: 'Current workspace',
+          workspaceName: workspaceLabel,
           subtitle: item.snippet || item.slug,
         }))
       );
     },
-    [filterItems, workspaceId]
+    [filterItems, workspaceId, workspaceLabel]
   );
 
   const { loading, error, data } = useDebouncedSearch<WikiPagePickerItem[]>(
@@ -180,19 +200,34 @@ export default function WikiPagePickerModal({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {workspaces && workspaces.length > 0 && onWorkspaceChange ? (
+            <WorkspaceSelector
+              workspaces={workspaces}
+              value={workspaceId || null}
+              onChange={(id) => onWorkspaceChange(id)}
+              placeholder="Select workspace…"
+              allowedTypes="ANY"
+              allowClear
+              disabled={submitting}
+              sheetTitle="Target workspace"
+            />
+          ) : null}
           <div style={searchWrapStyle}>
             <Search size={16} style={searchIconStyle} />
             <input
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search wiki page..."
+              placeholder={workspaceId ? 'Search wiki page...' : 'Select a workspace first…'}
               style={searchInputStyle}
+              disabled={!workspaceId || submitting}
             />
           </div>
 
           <div style={resultsWrapStyle}>
-            {query.trim().length < 2 ? (
+            {!workspaceId ? (
+              <div style={emptyStateStyle}>Select a workspace to choose a parent page.</div>
+            ) : query.trim().length < 2 ? (
               <>
                 {visiblePinned.length > 0 ? (
                   <>
@@ -229,11 +264,11 @@ export default function WikiPagePickerModal({
             <button
               type="button"
               onClick={() => void handleConfirm()}
-              disabled={!selected || submitting}
+              disabled={!workspaceId || !selected || submitting}
               style={{
                 ...primaryButtonStyle,
-                opacity: !selected || submitting ? 0.6 : 1,
-                cursor: !selected || submitting ? 'not-allowed' : 'pointer',
+                opacity: !workspaceId || !selected || submitting ? 0.6 : 1,
+                cursor: !workspaceId || !selected || submitting ? 'not-allowed' : 'pointer',
               }}
             >
               {submitting ? 'Saving…' : confirmLabel}

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderCode, FolderRoot, Plus, Search } from 'lucide-react';
+import { FolderCode, FolderRoot, Link2, Plus, Search } from 'lucide-react';
 import CreateWorkspaceModal from './CreateWorkspaceModal';
+import LinkChildWorkspaceModal from './LinkChildWorkspaceModal';
 import EditWorkspaceModal from './EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from './WorkspaceEntityCard';
@@ -12,6 +13,7 @@ import {
   fetchWorkspaceCreationPolicy,
   type WorkspaceCreationPolicy,
 } from '../../../shared/lib/workspaceCreationPolicy';
+import type { WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
 
 export type DiscoveryWorkspace = {
   id: string;
@@ -44,7 +46,10 @@ export type WorkspacesDiscoveryViewProps = {
   showTypeTabs?: boolean;
   /** Portfolio child panel: load GET /api/workspaces/:portfolioId/child-workspaces */
   portfolioParentId?: string;
+  portfolioName?: string;
   showCreateButton?: boolean;
+  /** NG-775-P5.a — show Create + Link for portfolio child management */
+  showPortfolioChildActions?: boolean;
   searchPlaceholder?: string;
   emptyTitle?: string;
   emptyHint?: string;
@@ -55,7 +60,9 @@ export default function WorkspacesDiscoveryView({
   description,
   showTypeTabs = false,
   portfolioParentId,
+  portfolioName,
   showCreateButton = false,
+  showPortfolioChildActions = false,
   searchPlaceholder = 'Search workspaces...',
   emptyTitle = 'No workspaces found',
   emptyHint = 'Try adjusting your search query',
@@ -72,12 +79,17 @@ export default function WorkspacesDiscoveryView({
   const [deleteWorkspace, setDeleteWorkspace] = useState<DiscoveryWorkspace | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
+  const [canManagePortfolioChildren, setCanManagePortfolioChildren] = useState(false);
+  const [portfolioChildTypes, setPortfolioChildTypes] = useState<WorkspaceTypeSelectorValue[]>([]);
 
   const currentUser = getCurrentUser();
   const canManageWorkspace =
     currentUser?.globalRole === 'SYSTEM_ADMIN' || currentUser?.globalRole === 'ADMIN';
-  const canCreateWorkspace = showCreateButton && (creationPolicy?.canCreate ?? false);
+  const canCreateWorkspace =
+    (showCreateButton && (creationPolicy?.canCreate ?? false)) ||
+    (showPortfolioChildActions && canManagePortfolioChildren);
 
   const fetchWorkspaces = async () => {
     try {
@@ -109,6 +121,40 @@ export default function WorkspacesDiscoveryView({
       void fetchWorkspaceCreationPolicy().then(setCreationPolicy);
     }
   }, [portfolioParentId, showCreateButton]);
+
+  useEffect(() => {
+    if (!showPortfolioChildActions || !portfolioParentId) {
+      setCanManagePortfolioChildren(false);
+      setPortfolioChildTypes([]);
+      return;
+    }
+    const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+    const token = localStorage.getItem('token');
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    fetch(`${base}/api/workspaces/${portfolioParentId}/linkable-child-candidates`, {
+      credentials: 'include',
+      headers,
+    })
+      .then(async (r) => {
+        if (r.status === 403) {
+          setCanManagePortfolioChildren(false);
+          return;
+        }
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setCanManagePortfolioChildren(false);
+          return;
+        }
+        setCanManagePortfolioChildren(Boolean(data?.canManage));
+        const types = Array.isArray(data?.allowedChildTypes)
+          ? (data.allowedChildTypes as WorkspaceTypeSelectorValue[])
+          : (['DEVELOPMENT', 'CUSTOM', 'OPS', 'BIZ_DEV', 'MARKETING'] as WorkspaceTypeSelectorValue[]);
+        setPortfolioChildTypes(types);
+        setCreationPolicy({ canCreate: true, allowedTypes: types });
+      })
+      .catch(() => setCanManagePortfolioChildren(false));
+  }, [showPortfolioChildActions, portfolioParentId]);
 
   useEffect(() => {
     (async () => {
@@ -158,14 +204,38 @@ export default function WorkspacesDiscoveryView({
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {showCreateButton ? (
+      {canCreateWorkspace ? (
         <CreateWorkspaceModal
           isOpen={createModalOpen}
           onClose={() => setCreateModalOpen(false)}
-          creationPolicy={creationPolicy}
+          creationPolicy={
+            showPortfolioChildActions && portfolioChildTypes.length
+              ? { canCreate: true, allowedTypes: portfolioChildTypes }
+              : creationPolicy
+          }
+          lockedParentId={showPortfolioChildActions ? portfolioParentId : undefined}
+          lockedParentLabel={
+            showPortfolioChildActions
+              ? portfolioName || 'Current portfolio'
+              : undefined
+          }
+          excludePortfolioType={showPortfolioChildActions}
+          modalTitle={showPortfolioChildActions ? 'Create child workspace' : 'Create Workspace'}
           onCreated={() => {
             void fetchWorkspaces();
             setCreateModalOpen(false);
+          }}
+        />
+      ) : null}
+      {showPortfolioChildActions && portfolioParentId && canManagePortfolioChildren ? (
+        <LinkChildWorkspaceModal
+          isOpen={linkModalOpen}
+          portfolioId={portfolioParentId}
+          portfolioName={portfolioName}
+          onClose={() => setLinkModalOpen(false)}
+          onLinked={() => {
+            void fetchWorkspaces();
+            setLinkModalOpen(false);
           }}
         />
       ) : null}
@@ -228,11 +298,21 @@ export default function WorkspacesDiscoveryView({
       <div style={headerStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#111827' }}>{title}</div>
-          {canCreateWorkspace ? (
-            <button type="button" style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
-              <Plus size={16} />
-              Create Workspace
-            </button>
+          {canCreateWorkspace || (showPortfolioChildActions && canManagePortfolioChildren) ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {canCreateWorkspace ? (
+                <button type="button" style={createBtnStyle} onClick={() => setCreateModalOpen(true)}>
+                  <Plus size={16} />
+                  {showPortfolioChildActions ? 'Create child workspace' : 'Create Workspace'}
+                </button>
+              ) : null}
+              {showPortfolioChildActions && canManagePortfolioChildren ? (
+                <button type="button" style={secondaryBtnStyle} onClick={() => setLinkModalOpen(true)}>
+                  <Link2 size={16} />
+                  Link existing workspace
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
@@ -326,6 +406,20 @@ const createBtnStyle: React.CSSProperties = {
   fontSize: 14,
   fontWeight: 500,
   border: 'none',
+  cursor: 'pointer',
+};
+
+const secondaryBtnStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '10px 16px',
+  borderRadius: 8,
+  background: '#fff',
+  color: '#111827',
+  fontSize: 14,
+  fontWeight: 500,
+  border: '1px solid #D0D5DD',
   cursor: 'pointer',
 };
 

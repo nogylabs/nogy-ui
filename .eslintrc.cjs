@@ -42,6 +42,8 @@ module.exports = {
         'src/shared/components/Layout/Topbar.tsx',
         'src/domains/identity/pages/MyTimePage.tsx',
         'src/domains/identity/components/my-time/**/*.tsx',
+        'src/domains/workspaces/components/ContextualScreenEditModal.tsx',
+        'src/domains/workspaces/components/ContextualFieldSchemeEditModal.tsx',
       ],
       rules: {
         'boundaries/element-types': 'off',

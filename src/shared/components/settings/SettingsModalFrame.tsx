@@ -6,15 +6,17 @@ type Props = {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  maxWidth?: number;
+  maxWidth?: number | string;
 };
 
 export default function SettingsModalFrame({ isOpen, title, onClose, children, maxWidth = 500 }: Props) {
   if (!isOpen) return null;
 
+  const resolvedMaxWidth = typeof maxWidth === 'number' ? maxWidth : maxWidth;
+
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, maxWidth }} onClick={(e) => e.stopPropagation()}>
+      <div style={{ ...modalStyle, maxWidth: resolvedMaxWidth }} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{title}</h3>
           <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close">

@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import StatusLabel from './StatusLabel';
 
@@ -20,6 +21,8 @@ type Props = {
   onChange: (nextStatusId: string) => void;
 };
 
+type MenuPos = { top: number; left: number; width: number; maxHeight: number };
+
 export default function StatusSelector({
   currentStatusId,
   allStatuses,
@@ -30,14 +33,16 @@ export default function StatusSelector({
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const validIds = useMemo(() => new Set(validNextStatuses.map((s) => s.id)), [validNextStatuses]);
 
-  const current = useMemo(
-    () => allStatuses.find((s) => s.id === currentStatusId) || allStatuses[0] || null,
-    [allStatuses, currentStatusId],
-  );
+  const current = useMemo(() => {
+    if (!currentStatusId) return null;
+    return allStatuses.find((s) => s.id === currentStatusId) || null;
+  }, [allStatuses, currentStatusId]);
 
   const options = useMemo(() => {
     const rest = allStatuses.filter((s) => s.id !== currentStatusId);
@@ -71,15 +76,122 @@ export default function StatusSelector({
     flexShrink: 0,
   };
 
+  const updateMenuPos = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
+    const spaceAbove = rect.top - gap - 8;
+    const preferBelow = spaceBelow >= 160 || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(120, Math.min(280, preferBelow ? spaceBelow : spaceAbove));
+    const top = preferBelow ? rect.bottom + gap : Math.max(8, rect.top - gap - maxHeight);
+    setMenuPos({
+      top,
+      left: rect.left,
+      width: Math.max(rect.width, 180),
+      maxHeight,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPos();
+    const onReposition = () => updateMenuPos();
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+    return () => {
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDocMouseDown = (e: MouseEvent) => {
-      if (!rootRef.current) return;
-      if (!rootRef.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t)) return;
+      if (menuRef.current?.contains(t)) return;
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDocMouseDown);
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, [open]);
+
+  const menu =
+    open && !disabled && menuPos
+      ? createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            style={{
+              position: 'fixed',
+              top: menuPos.top,
+              left: menuPos.left,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+              overflowY: 'auto',
+              background: 'var(--ng-surface-panel, #fff)',
+              border: '1px solid #EAECF0',
+              borderRadius: 10,
+              boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
+              zIndex: 10050,
+            }}
+          >
+            {options.accessible.map((s, index) => (
+              <Fragment key={s.id}>
+                {showExplicitGlobalSeparator && index === explicitTransitionCount ? (
+                  <div style={separatorStyle} role="separator" aria-hidden />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onChange(s.id);
+                  }}
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    background: 'var(--ng-surface-panel, #fff)',
+                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
+                  <span style={{ fontSize: 12, color: '#667085' }}>available</span>
+                </button>
+              </Fragment>
+            ))}
+
+            {options.inaccessible.length > 0 && (
+              <div style={{ borderTop: '1px solid #EAECF0' }}>
+                {options.inaccessible.map((s) => (
+                  <div
+                    key={s.id}
+                    style={{
+                      padding: '10px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      opacity: 0.55,
+                    }}
+                  >
+                    <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
+                    <span style={{ fontSize: 12, color: '#667085' }}>{disabledHint}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <div ref={rootRef} style={{ position: 'relative', width: '100%' }}>
@@ -111,78 +223,12 @@ export default function StatusSelector({
               color={current.color}
             />
           ) : (
-            <span style={{ fontSize: 13, color: '#344054' }}>Select status</span>
+            <span style={{ fontSize: 13, color: '#98A2B3' }}>Select status</span>
           )}
         </div>
         <ChevronDown size={16} color="#667085" />
       </button>
-
-      {open && !disabled && (
-        <div
-          role="listbox"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: 0,
-            right: 0,
-            background: 'var(--ng-surface-panel, #fff)',
-            border: '1px solid #EAECF0',
-            borderRadius: 10,
-            boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
-            overflow: 'hidden',
-            zIndex: 50,
-          }}
-        >
-          {options.accessible.map((s, index) => (
-            <Fragment key={s.id}>
-              {showExplicitGlobalSeparator && index === explicitTransitionCount ? (
-                <div style={separatorStyle} role="separator" aria-hidden />
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onChange(s.id);
-                }}
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  background: 'var(--ng-surface-panel, #fff)',
-                  padding: '10px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                }}
-              >
-                <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
-                <span style={{ fontSize: 12, color: '#667085' }}>available</span>
-              </button>
-            </Fragment>
-          ))}
-
-          {options.inaccessible.length > 0 && (
-            <div style={{ borderTop: '1px solid #EAECF0' }}>
-              {options.inaccessible.map((s) => (
-                <div
-                  key={s.id}
-                  style={{
-                    padding: '10px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    opacity: 0.55,
-                  }}
-                >
-                  <StatusLabel statusName={s.name} statusCategory={s.category} color={s.color} />
-                  <span style={{ fontSize: 12, color: '#667085' }}>{disabledHint}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {menu}
     </div>
   );
 }
-

@@ -8,7 +8,7 @@ export function useScrumBoardActiveSprintMap(boards: BoardRow[]): Map<string, bo
   const [map, setMap] = useState<Map<string, boolean>>(new Map());
 
   useEffect(() => {
-    const scrumBoards = boards.filter((b) => b.type === 'SCRUM');
+    const scrumBoards = (Array.isArray(boards) ? boards : []).filter((b) => b.type === 'SCRUM');
     if (scrumBoards.length === 0) {
       setMap(new Map());
       return;
