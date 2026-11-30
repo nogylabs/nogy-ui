@@ -27,7 +27,6 @@ import {
 import {
   archiveWikiPage,
   branchItemToTreeNode,
-  changeWikiPageParent,
   createWikiPage,
   duplicateWikiPage,
   fetchWikiBranch,
@@ -49,7 +48,8 @@ import WikiPageMeta from './WikiPageMeta';
 import WikiPageEditor from './WikiPageEditor';
 import MobileWikiChildList from './MobileWikiChildList';
 import WikiCreatePageModal from './WikiCreatePageModal';
-import WikiChangeParentModal from './WikiChangeParentModal';
+import ResponsiveSheet from '../../../shared/components/ResponsiveSheet';
+import MobileWikiMovePanel from './MobileWikiMovePanel';
 import { useWikiExportPdfModal } from '../hooks/useWikiExportPdfModal';
 import WikiExportPdfModal from './WikiExportPdfModal';
 import { parseWikiAttachmentIdFromSrc } from '../utils/wiki-insert-markup';
@@ -84,7 +84,12 @@ export default function MobileWikiPage() {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [changeParentOpen, setChangeParentOpen] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<{
+    pageId: string;
+    pageTitle: string;
+    workspaceId: string;
+  } | null>(null);
+  const [parentSearchExpanded, setParentSearchExpanded] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
@@ -247,6 +252,8 @@ export default function MobileWikiPage() {
   const showChildren = Boolean(page && children.length > 0 && !hasChildPagesMacro(page.contentMarkdown));
   const allowEdit = Boolean(page && canEdit && !page.archivedAt);
   const allowManage = Boolean(page && canManage && !page.archivedAt && !isWikiHomeNode(page));
+  /** Same entry as swipe Move: non-home, not archived. Server still enforces manage. */
+  const allowMove = Boolean(page && workspaceId && !page.archivedAt && !isWikiHomeNode(page));
   const showActionsMenu = Boolean(page && canView);
 
   // NG-749-P4 — optional gated idle (skipped on Save-Data / slow cellular)
@@ -445,18 +452,23 @@ export default function MobileWikiPage() {
                       New sub-page
                     </button>
                   ) : null}
-                  {allowManage ? (
+                  {allowMove && page && workspaceId ? (
                     <button
                       type="button"
                       role="menuitem"
                       style={activityActionsMenuItemStyle}
                       onClick={() => {
                         setMenuOpen(false);
-                        setChangeParentOpen(true);
+                        setParentSearchExpanded(false);
+                        setMoveTarget({
+                          pageId: page.id,
+                          pageTitle: page.title,
+                          workspaceId,
+                        });
                       }}
                     >
                       <FolderInput size={16} color="#667085" />
-                      Change parent
+                      Move
                     </button>
                   ) : null}
                   {allowEdit ? (
@@ -566,30 +578,49 @@ export default function MobileWikiPage() {
         workspaces={workspaces}
         initialWorkspaceId={workspaceId}
       />
-      {page && workspaceId ? (
-        <WikiChangeParentModal
-          open={changeParentOpen}
-          workspaceId={workspaceId}
-          pageId={page.id}
-          pageTitle={page.title}
-          tree={tree}
-          onClose={() => setChangeParentOpen(false)}
-          onConfirm={async (newParentId) => {
-            const updated = await changeWikiPageParent(page.id, {
-              lastKnownVersionNumber: page.versionNumber,
-              parentPageId: newParentId,
-            });
-            setPage(updated);
-            showToast({ variant: 'green', message: 'Parent updated' });
-            setChangeParentOpen(false);
-            const [ancestorItems, childBranch] = await Promise.all([
-              fetchWikiPageAncestors(page.id),
-              fetchWikiBranch(workspaceId, { parentId: page.id, limit: 50 }),
-            ]);
-            setAncestors(ancestorItems);
-            setChildren(childBranch.items.map(branchItemToTreeNode));
+      {moveTarget ? (
+        <ResponsiveSheet
+          open
+          placement="bottom"
+          title="Move wiki page"
+          onClose={() => {
+            setParentSearchExpanded(false);
+            setMoveTarget(null);
           }}
-        />
+          maxHeight={parentSearchExpanded ? '98vh' : '94vh'}
+          zIndex={1100}
+        >
+          <MobileWikiMovePanel
+            pageId={moveTarget.pageId}
+            pageTitle={moveTarget.pageTitle}
+            currentWorkspaceId={moveTarget.workspaceId}
+            workspaces={workspaces}
+            onCancel={() => {
+              setParentSearchExpanded(false);
+              setMoveTarget(null);
+            }}
+            onParentSearchExpandChange={setParentSearchExpanded}
+            onMoved={(targetWorkspaceId, movedPageId) => {
+              const sourceWorkspaceId = moveTarget.workspaceId;
+              setParentSearchExpanded(false);
+              setMoveTarget(null);
+              if (targetWorkspaceId !== sourceWorkspaceId) {
+                navigate(wikiPagePath(targetWorkspaceId, movedPageId), { state: { wikiNav: true } });
+                return;
+              }
+              void (async () => {
+                const [ancestorItems, childBranch, refreshed] = await Promise.all([
+                  fetchWikiPageAncestors(movedPageId),
+                  fetchWikiBranch(sourceWorkspaceId, { parentId: movedPageId, limit: 50 }),
+                  fetchWikiPage(movedPageId),
+                ]);
+                setAncestors(ancestorItems);
+                setChildren(childBranch.items.map(branchItemToTreeNode));
+                if (!isWikiRestrictedAccess(refreshed)) setPage(refreshed);
+              })();
+            }}
+          />
+        </ResponsiveSheet>
       ) : null}
       <ConfirmDeleteModal
         isOpen={archiveOpen}

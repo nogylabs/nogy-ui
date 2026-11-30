@@ -36,6 +36,7 @@ type Props = {
   onSelect: (pageId: string) => void;
   onCreateChild: (parentPageId: string | null) => void;
   onChangeParent?: (pageId: string) => void;
+  onMove?: (pageId: string) => void;
   onWikiTreeMove?: (plan: WikiTreeMovePlan) => void | Promise<void>;
   onRejectMessage?: (message: string) => void;
   onDuplicate: (pageId: string) => void;
@@ -55,6 +56,7 @@ function WikiTreeNodes({
   onSelect,
   onCreateChild,
   onChangeParent,
+  onMove,
   onDuplicate,
   onDelete,
   onPrefetchIntent,
@@ -75,6 +77,7 @@ function WikiTreeNodes({
           onSelect={onSelect}
           onNewSubPage={onCreateChild}
           onChangeParent={onChangeParent}
+          onMove={onMove}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
           onPrefetchIntent={onPrefetchIntent}
@@ -95,6 +98,7 @@ export default function WikiTree({
   onSelect,
   onCreateChild,
   onChangeParent,
+  onMove,
   onWikiTreeMove,
   onRejectMessage,
   onDuplicate,
@@ -171,6 +175,7 @@ export default function WikiTree({
       onSelect={onSelect}
       onCreateChild={onCreateChild}
       onChangeParent={onChangeParent}
+      onMove={onMove}
       onDuplicate={onDuplicate}
       onDelete={onDelete}
       onPrefetchIntent={onPrefetchIntent}
