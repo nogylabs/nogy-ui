@@ -5,6 +5,7 @@ import { ToastProvider } from '../../shared/components/toast';
 import { NoticeProvider } from '../../shared/components/notice';
 import { registerWikiNavCacheClearer } from '../../shared/lib/wiki-nav-cache';
 import ThemeProvider from '../../shared/theme/ThemeProvider';
+import GaAnalyticsListener from './GaAnalyticsListener';
 
 const queryClient = new QueryClient();
 
@@ -25,6 +26,7 @@ export default function AppProviders({ children }: { children: React.ReactNode }
       <QueryClientProvider client={queryClient}>
         <WikiNavCacheBridge />
         <BrowserRouter>
+          <GaAnalyticsListener />
           <ToastProvider>
             <NoticeProvider>
               <ThemeProvider>{children}</ThemeProvider>
