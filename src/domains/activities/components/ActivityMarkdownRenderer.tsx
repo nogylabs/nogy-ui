@@ -1,4 +1,5 @@
 import type { Element } from 'hast';
+import { useNavigate } from 'react-router-dom';
 import ActivityAuthImage from './ActivityAuthImage';
 import RichMarkdownRendererCore, {
   hastDataAttr,
@@ -40,6 +41,8 @@ function resolveActivityImageSrcForView(
 }
 
 export default function ActivityMarkdownRenderer({ markdown, activityId, className }: Props) {
+  const navigate = useNavigate();
+
   return (
     <RichMarkdownRendererCore
       markdown={markdown}
@@ -47,6 +50,18 @@ export default function ActivityMarkdownRenderer({ markdown, activityId, classNa
       emptyPlaceholder="Click to add description..."
       contentClassName="wiki-content wiki-markdown-view activity-description-view"
       resolveImageSrcForView={(src, node) => resolveActivityImageSrcForView(src, node, activityId)}
+      onUserMentionClick={({ userId }) => {
+        navigate(`/account/${userId}`);
+      }}
+      onActivityMentionClick={({ activityId: targetId, workspaceId, key }) => {
+        if (workspaceId && key) {
+          navigate(`/workspaces/${workspaceId}/activities/${key}`);
+          return;
+        }
+        if (targetId || key) {
+          navigate(`/activities/${key || targetId}`);
+        }
+      }}
       renderAuthenticatedImage={({
         resolvedSrc,
         alt,

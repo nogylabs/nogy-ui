@@ -718,6 +718,7 @@ const WikiBlockEditor = forwardRef<WikiBlockEditorHandle, Props>(function WikiBl
       hints?: { persistSrc?: string; alt?: string }
     ) => activeTextEditorRef.current?.patchImageByAttachmentId(attachmentId, patch, hints),
     getSlashCommandContext: () => activeTextEditorRef.current?.getSlashCommandContext() ?? null,
+    getMentionTriggerContext: () => activeTextEditorRef.current?.getMentionTriggerContext() ?? null,
     removeSlashCommandAtCaret: () => activeTextEditorRef.current?.removeSlashCommandAtCaret(),
     splitMarkdownAtSlashCommand: () =>
       activeTextEditorRef.current?.splitMarkdownAtSlashCommand() ?? null,

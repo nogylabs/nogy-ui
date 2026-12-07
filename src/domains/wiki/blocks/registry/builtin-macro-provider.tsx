@@ -5,6 +5,8 @@ import ChildPagesMacro, { parseChildPagesDepth } from '../../macros/ChildPagesMa
 import TocMacro from '../../macros/TocMacro';
 import ActivityListMacro from '../../macros/ActivityListMacro';
 import InlineActivityReferenceCardResolved from '../../../../shared/rich-document/mentions/InlineActivityReferenceCardResolved';
+import InlineUserMentionPillResolved from '../../../../shared/rich-document/mentions/InlineUserMentionPillResolved';
+import { CANONICAL_MENTION_TOKEN_RE } from '../../../../shared/rich-document/mentions/canonical-mention-token';
 import {
   activityMentionPayloadFromTokenMatch,
   buildWhiteboardActivityMentionToken,
@@ -79,6 +81,13 @@ function serializeActivityMention(block: MacroBlock) {
   return payload ? buildWhiteboardActivityMentionToken(payload) : block.raw ?? '{{nogira-mention}}';
 }
 
+function parseCanonicalMentionRaw(raw?: string): { kind: 'user' | 'activity'; targetId: string } | null {
+  if (!raw) return null;
+  const m = new RegExp(`^${CANONICAL_MENTION_TOKEN_RE.source}$`).exec(raw.trim());
+  if (!m) return null;
+  return { kind: m[1] as 'user' | 'activity', targetId: m[2] };
+}
+
 function ActivityMentionMacroBlock({
   block,
   onOpenActivity,
@@ -86,6 +95,20 @@ function ActivityMentionMacroBlock({
   block: MacroBlock;
   onOpenActivity?: (activityId: string, workspaceId: string) => void;
 }) {
+  const canonical = parseCanonicalMentionRaw(block.raw);
+  if (canonical?.kind === 'user') {
+    return <InlineUserMentionPillResolved userId={canonical.targetId} />;
+  }
+  if (canonical?.kind === 'activity') {
+    return (
+      <InlineActivityReferenceCardResolved
+        activityId={canonical.targetId}
+        keyLabel="Activity"
+        title="…"
+      />
+    );
+  }
+
   const payload = activityMentionPayloadFromRawToken(block.raw);
 
   if (!payload) {

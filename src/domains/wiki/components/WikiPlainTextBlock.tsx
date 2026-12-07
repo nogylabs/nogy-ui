@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { autosizeTextarea } from '../../../shared/lib/autosize-textarea';
 import type { RichImageAlign, RichImageCrop } from '../../../shared/rich-document/types';
 import { splitMarkdownAtOffset } from '../../../shared/rich-document/editor/block-insert-split';
+import { parseMentionTriggerBeforeMarkdownOffset } from '../../../shared/rich-document/slash/toast-editor-mention-context';
 import type { WikiEditorHandle } from './wiki-block-editor-types';
 
 type Props = {
@@ -15,6 +16,15 @@ function slashMatchBeforeCaret(markdown: string, caret: number) {
   const direct = before.match(/\/([a-z][a-z-]*)?$/i);
   const loose = direct ? null : before.match(/\/([a-z][a-z-]*)?\s*$/i);
   return direct ?? loose;
+}
+
+function mentionTriggerMatchBeforeCaret(markdown: string, caret: number) {
+  const parsed = parseMentionTriggerBeforeMarkdownOffset(markdown, caret);
+  if (!parsed) return null;
+  const before = markdown.slice(0, caret);
+  const match = before.match(/([@#])([^\s@#{}]*)$/);
+  if (!match || match.index == null) return null;
+  return { index: match.index, end: caret, trigger: parsed.trigger, filter: parsed.filter };
 }
 
 function replaceSelection(
@@ -79,8 +89,9 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
     insertMentionMarkdown: (markdownBlock: string) => {
       const textarea = textareaRef.current;
       const caret = textarea?.selectionStart ?? markdownRef.current.length;
-      const match = slashMatchBeforeCaret(markdownRef.current, caret);
-      const insertAt = match?.index ?? caret;
+      const mentionMatch = mentionTriggerMatchBeforeCaret(markdownRef.current, caret);
+      const slashMatch = mentionMatch ? null : slashMatchBeforeCaret(markdownRef.current, caret);
+      const insertAt = mentionMatch?.index ?? slashMatch?.index ?? caret;
       const next = replaceSelection(
         markdownRef.current,
         insertAt,
@@ -112,6 +123,18 @@ const WikiPlainTextBlock = forwardRef<WikiEditorHandle, Props>(function WikiPlai
       if (!match) return null;
       return {
         filter: match[1] ?? '',
+        anchorRect: textarea.getBoundingClientRect(),
+      };
+    },
+    getMentionTriggerContext: () => {
+      const textarea = textareaRef.current;
+      if (!textarea) return null;
+      const caret = textarea.selectionStart;
+      const match = mentionTriggerMatchBeforeCaret(markdownRef.current, caret);
+      if (!match) return null;
+      return {
+        trigger: match.trigger,
+        filter: match.filter,
         anchorRect: textarea.getBoundingClientRect(),
       };
     },

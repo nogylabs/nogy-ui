@@ -1,24 +1,81 @@
-/* NG-719-P7 — inline activity reference label (icon · key · summary · status) */
+/* NG-788-P2B-FIX — shared compact chip height (activity baseline; user matches) */
+:root {
+  --mention-chip-height: 24px;
+  --mention-chip-padding-x: 8px;
+  --mention-chip-gap: 6px;
+  --mention-chip-radius: 999px;
+  --mention-chip-font-size: 13px;
+  --mention-chip-line-height: 1.2;
+  --mention-avatar-size: 14px;
+}
+
+.nogira-mention-avatar {
+  width: var(--mention-avatar-size);
+  height: var(--mention-avatar-size);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 var(--mention-avatar-size);
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nogira-mention-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* User mention chip — same outer height as activity ref */
+span.nogira-inline-user-mention,
+a.nogira-inline-user-mention {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--mention-chip-height);
+  max-width: min(100%, 320px);
+  margin: 0 2px;
+  padding: 0 var(--mention-chip-padding-x);
+  gap: var(--mention-chip-gap);
+  border-radius: var(--mention-chip-radius);
+  background: #f2f4f7;
+  vertical-align: middle;
+  line-height: var(--mention-chip-line-height);
+  font-size: 12px;
+  font-weight: 400;
+  color: #344054;
+  white-space: nowrap;
+  text-decoration: none !important;
+  overflow: hidden;
+}
+
+/* NG-719-P7 / NG-788 — inline activity reference label (icon · key · summary · status) */
 a.nogira-inline-activity-ref,
 a[data-nogira-mention='activity'].nogira-inline-activity-ref,
 span.nogira-inline-activity-ref {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--mention-chip-gap);
+  height: var(--mention-chip-height);
   max-width: min(100%, 520px);
   margin: 0 2px;
-  padding: 3px 10px 3px 8px;
+  padding: 0 var(--mention-chip-padding-x) 0 8px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--mention-chip-radius);
   background: #f2f4f7;
   box-sizing: border-box;
   vertical-align: middle;
-  line-height: 1.35;
+  line-height: var(--mention-chip-line-height);
   cursor: default;
   text-decoration: none !important;
   color: #344054;
   white-space: nowrap;
   font-weight: 400;
+  font-size: var(--mention-chip-font-size);
+  overflow: hidden;
 }
 
 /* Toast editor: outer <a> is the pill; inner hydrated card is layout-only */

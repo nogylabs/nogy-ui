@@ -39,6 +39,7 @@ import SystemFormsPage from '../../domains/forms/pages/SystemFormsPage';
 import WorkspaceFormsPage from '../../domains/forms/pages/WorkspaceFormsPage';
 import ManageApps from '../../domains/workspaces/pages/ManageApps';
 import ManageAccount from '../../domains/identity/pages/ManageAccount';
+import PeopleToAccountRedirect from '../../domains/identity/pages/PeopleToAccountRedirect';
 import MyTimePage from '../../domains/identity/pages/MyTimePage';
 import ConfigureLayout from '../../domains/identity/pages/ConfigureLayout';
 import ActivityTypes from '../../domains/activity-types/pages/ActivityTypes';
@@ -210,6 +211,7 @@ export default function AppRoutes() {
           <Route path="/account/time" element={<MyTimePage />} />
           <Route path="/account" element={<ManageAccount />} />
           <Route path="/account/:userId" element={<ManageAccount />} />
+          <Route path="/people/:userId" element={<PeopleToAccountRedirect />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
         </Route>
       </Route>

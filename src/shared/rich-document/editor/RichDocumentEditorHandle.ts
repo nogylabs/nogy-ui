@@ -5,6 +5,12 @@ export type RichDocumentSlashCommandContext = {
   anchorRect: DOMRect;
 };
 
+export type RichDocumentMentionTriggerContext = {
+  trigger: '@' | '#';
+  filter: string;
+  anchorRect: DOMRect;
+};
+
 export type RichDocumentSlashCommandSplit = {
   before: string;
   after: string;
@@ -40,6 +46,8 @@ export type RichDocumentEditorHandle = {
   ) => void;
   /** NG-721 P8-A — slash menu state from Toast markdown + ProseMirror caret. */
   getSlashCommandContext: () => RichDocumentSlashCommandContext | null;
+  /** NG-788-P2 — `@` / `#` mention trigger at caret. */
+  getMentionTriggerContext: () => RichDocumentMentionTriggerContext | null;
   /** NG-721 P8-B — remove `/` or `/filter` before modal insert or pick. */
   removeSlashCommandAtCaret: () => void;
   splitMarkdownAtSlashCommand: () => RichDocumentSlashCommandSplit | null;

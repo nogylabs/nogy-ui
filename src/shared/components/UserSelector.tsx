@@ -48,6 +48,44 @@ function labelFor(user: UserSelectorOption) {
   return user.fullName || user.email;
 }
 
+/** Compact assignee-style chip (avatar + name). Reused by mention pills (NG-788-P2A). */
+export function UserSelectorChip({
+  user,
+  onClick,
+}: {
+  user: Pick<UserSelectorOption, 'id' | 'email' | 'fullName' | 'avatarFileId' | 'lifecycleStatus'>;
+  onClick?: () => void;
+}) {
+  const interactive = Boolean(onClick);
+  return (
+    <span
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      className="nogira-inline-user-mention"
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+      style={{
+        cursor: interactive ? 'pointer' : 'default',
+      }}
+      title={labelFor(user as UserSelectorOption)}
+    >
+      <span className="nogira-mention-avatar">
+        <UserSelectorRowAvatar user={user as UserSelectorOption} size={14} />
+      </span>
+      <span className="nogira-mention-toast-widget-label">{labelFor(user as UserSelectorOption)}</span>
+    </span>
+  );
+}
+
 export type UserSelectorMenuProps = {
   users: UserSelectorOption[];
   value: string | string[] | null | undefined;

@@ -33,7 +33,7 @@ const NOTIFICATION_MATRIX_CATEGORY_LABELS: Record<NotificationMatrixCategoryId, 
   boards: 'Boards',
 };
 
-/** Human labels for persisted `recipientKey` values (NG-098). */
+/** Human labels for persisted `recipientKey` values (NG-098 / NG-788). */
 export const NOTIFICATION_RECIPIENT_COLUMN_LABELS: Record<string, string> = {
   affected_user: 'Affected user',
   managers: 'Managers',
@@ -41,6 +41,7 @@ export const NOTIFICATION_RECIPIENT_COLUMN_LABELS: Record<string, string> = {
   reporter: 'Reporter',
   assignee: 'Assignee',
   members: 'Members',
+  mentioned_user: 'Mentioned user',
 };
 
 function inferCategoryIdFromEventType(eventType: string): NotificationMatrixCategoryId {

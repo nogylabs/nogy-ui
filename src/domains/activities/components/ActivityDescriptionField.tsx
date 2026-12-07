@@ -4,6 +4,7 @@ import RichDocumentEditorTabs, {
   type RichDocumentEditorTab,
 } from '../../../shared/rich-document/editor/RichDocumentEditorTabs';
 import type { RichDocumentEditorHandle } from '../../../shared/rich-document/editor/RichDocumentEditorHandle';
+import { useMentionPickerController } from '../../../shared/rich-document/picker/useMentionPickerController';
 import LazyActivityEditor from './LazyActivityEditor';
 import ActivityMarkdownRenderer from './ActivityMarkdownRenderer';
 import ActivityFormatToolbar from './ActivityFormatToolbar';
@@ -45,6 +46,19 @@ export default function ActivityDescriptionField({
   const [mermaidModalOpen, setMermaidModalOpen] = useState(false);
   const editorHandleRef = useRef<RichDocumentEditorHandle>(null);
   const markdownTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorMountRef = useRef<HTMLDivElement>(null);
+
+  const {
+    picker: mentionPicker,
+    syncMentionFromEditor,
+    onEditorKeyDown: onMentionKeyDown,
+    onEditorKeyUp: onMentionKeyUp,
+  } = useMentionPickerController({
+    editorRef: editorHandleRef,
+    sourceKind: 'ACTIVITY',
+    sourceId: activityId,
+    enabled: mode === 'edit' && editTab === 'editor',
+  });
 
   useEffect(() => {
     const md = description ?? '';
@@ -53,6 +67,31 @@ export default function ActivityDescriptionField({
       setEditMarkdown(md);
     }
   }, [description, activityId]);
+
+  useEffect(() => {
+    if (mode !== 'edit' || editTab !== 'editor') return;
+    const isEditorEvent = (e: KeyboardEvent) => {
+      const root = editorMountRef.current;
+      if (!root) return false;
+      const target = e.target as Node | null;
+      const active = document.activeElement;
+      return Boolean((target && root.contains(target)) || (active && root.contains(active)));
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onMentionKeyDown(e);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!isEditorEvent(e)) return;
+      onMentionKeyUp(e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [mode, editTab, onMentionKeyDown, onMentionKeyUp]);
 
   useEffect(() => {
     const el = markdownTextareaRef.current;
@@ -165,13 +204,14 @@ export default function ActivityDescriptionField({
       )}
       {editTab === 'editor' ? (
         <div className="activity-description-editor-scroll">
-          <div className="activity-description-editor-mount">
+          <div className="activity-description-editor-mount" ref={editorMountRef}>
           <LazyActivityEditor
             key={`${activityId}-${editSession}`}
             ref={editorHandleRef}
             activityId={activityId}
             initialMarkdown={editorInitialMarkdown}
             onMarkdownChange={setEditMarkdown}
+            onEditorInput={syncMentionFromEditor}
           />
           </div>
         </div>
@@ -246,6 +286,7 @@ export default function ActivityDescriptionField({
           setMermaidModalOpen(false);
         }}
       />
+      {mentionPicker}
     </div>
   );
 }
