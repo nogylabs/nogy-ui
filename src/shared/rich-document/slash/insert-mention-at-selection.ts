@@ -8,6 +8,30 @@ import { isToastTabChromeMarkdown } from '../editor/toast-tab-chrome';
 
 export type { RichDocumentEditorSelection };
 
+function isMentionBoundary(ch: string | undefined): boolean {
+  if (ch == null || ch === '') return true;
+  return /[\s\n([{"'`]/.test(ch);
+}
+
+/** Remove `@filter` / `#filter` immediately before the selection start. */
+export function stripMentionTriggerBeforeSelection(
+  markdown: string,
+  selection: RichDocumentEditorSelection,
+  bridge?: ToastEditorSelectionBridge | null,
+): { markdown: string; removed: number } {
+  const start = markdownSelectionStartOffset(markdown, selection, bridge);
+  const end = markdownSelectionEndOffset(markdown, selection, bridge);
+  const before = markdown.slice(0, start);
+  const after = markdown.slice(Math.max(start, end));
+  const match = before.match(/([@#])([^\s@#{}]*)$/);
+  if (!match || match.index == null) return { markdown, removed: 0 };
+  const prev = match.index === 0 ? undefined : before[match.index - 1];
+  if (!isMentionBoundary(prev)) return { markdown, removed: 0 };
+  const stripped = before.slice(0, match.index);
+  const removed = before.length - stripped.length;
+  return { markdown: `${stripped}${after}`, removed };
+}
+
 /** Remove `/`, `/t`, `/toc`, … immediately before the selection start. */
 export function stripSlashCommandBeforeSelection(
   markdown: string,
@@ -27,7 +51,7 @@ export function stripSlashCommandBeforeSelection(
   return { markdown: `${stripped}${after}`, removed };
 }
 
-/** Insert inline mention HTML at cursor; strips trailing `/command` fragment before caret. */
+/** Insert inline mention token at cursor; strips `@`/`#` trigger or trailing `/command`. */
 export function insertMentionInlineAtSelection(
   markdown: string,
   selection: RichDocumentEditorSelection,
@@ -35,6 +59,12 @@ export function insertMentionInlineAtSelection(
   bridge?: ToastEditorSelectionBridge | null,
 ): string {
   const start = markdownSelectionStartOffset(markdown, selection, bridge);
+  const mentionStrip = stripMentionTriggerBeforeSelection(markdown, selection, bridge);
+  if (mentionStrip.removed > 0) {
+    const insertAt = start - mentionStrip.removed;
+    return `${mentionStrip.markdown.slice(0, insertAt)}${inlineHtml.trim()}${mentionStrip.markdown.slice(insertAt)}`;
+  }
+
   const { markdown: stripped, removed } = stripSlashCommandBeforeSelection(
     markdown,
     selection,

@@ -9,6 +9,7 @@ import {
   mergeTitleIntoMentionPayload,
   parseActivityMentionHref,
 } from './mention-href-codec';
+import { canonicalMentionTokensToViewSpans } from './canonical-mention-token';
 
 function escapeAttr(value: string): string {
   return value
@@ -271,8 +272,10 @@ export function stripWhiteboardMentionTokens(content: string): string {
 
 /** View-only: map stable tokens to legacy spans for ReactMarkdown card handler. */
 export function activityMentionTokensToViewSpans(markdown: string): string {
+  // Canonical two-UUID tokens first (NG-788), then legacy multi-field activity tokens.
+  const withCanonical = canonicalMentionTokensToViewSpans(markdown);
   const re = new RegExp(WHITEBOARD_MENTION_TOKEN_RE.source, 'g');
-  return markdown.replace(re, (full, ...groups) =>
+  return withCanonical.replace(re, (full, ...groups) =>
     mentionSpanFromPayload(
       activityMentionPayloadFromTokenMatch([full, ...groups] as unknown as RegExpExecArray),
     ),

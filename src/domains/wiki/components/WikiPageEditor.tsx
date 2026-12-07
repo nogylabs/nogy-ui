@@ -24,6 +24,7 @@ import WikiInsertMermaidModal, { type WikiMermaidModalMode } from './WikiInsertM
 import WikiTableContextBar from './WikiTableContextBar';
 import { createEmptyTableMarkdown } from '../blocks/table/wiki-table-model';
 import { useWikiSlashCommands } from './WikiSlashCommandHost';
+import { useMentionPickerController } from '../../../shared/rich-document/picker/useMentionPickerController';
 import WikiImageOverlay from './WikiImageOverlay';
 import WikiImageCropModal from './WikiImageCropModal';
 import WikiImageLightbox from './WikiImageLightbox';
@@ -372,6 +373,18 @@ export default function WikiPageEditor({
     onRelationshipCreated,
   });
 
+  const {
+    picker: mentionPicker,
+    syncMentionFromEditor,
+    onEditorKeyDown: onMentionKeyDown,
+    onEditorKeyUp: onMentionKeyUp,
+  } = useMentionPickerController({
+    editorRef: editorHandleRef,
+    sourceKind: 'WIKI_PAGE',
+    sourceId: page.id,
+    enabled: mode === 'edit' && editTab === 'editor',
+  });
+
   useEffect(() => {
     if (mode !== 'edit' || editTab !== 'editor') return;
     const isEditorEvent = (e: KeyboardEvent) => {
@@ -384,10 +397,12 @@ export default function WikiPageEditor({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isEditorEvent(e)) return;
+      onMentionKeyDown(e);
       onSlashKeyDown(e);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (!isEditorEvent(e)) return;
+      onMentionKeyUp(e);
       onSlashKeyUp(e);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -396,7 +411,7 @@ export default function WikiPageEditor({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [mode, editTab, onSlashKeyDown, onSlashKeyUp]);
+  }, [mode, editTab, onSlashKeyDown, onSlashKeyUp, onMentionKeyDown, onMentionKeyUp]);
 
   useEffect(() => {
     if (!activeTableCell && !activeImage) return;
@@ -1175,6 +1190,7 @@ export default function WikiPageEditor({
                       onMarkdownChange={handleEditorChange}
                       onEditorInput={() => {
                         markUserEdited();
+                        syncMentionFromEditor();
                         syncSlashFromEditor();
                       }}
                       onMacroConfigure={(blockId, macroType) => {
@@ -1381,6 +1397,7 @@ export default function WikiPageEditor({
         }}
       />
       {slashPicker}
+      {mentionPicker}
       <WikiImageCropModal
         open={!!cropTarget && !!cropModalSrc}
         src={cropModalSrc ?? ''}

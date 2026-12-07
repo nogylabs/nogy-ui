@@ -1,6 +1,13 @@
+import { CANONICAL_MENTION_TOKEN_RE } from '../../../shared/rich-document/mentions/canonical-mention-token';
 import { blockRegistry } from './registry/macro-registry';
 import { findGfmTable } from './table/wiki-table-model';
 import type { WikiBlock, WikiMacroToken } from './types';
+
+/** Canonical NG-788 tokens stay in text blocks (Toast/widgets + view renderer). */
+function isCanonicalNogiraMentionToken(raw: string): boolean {
+  const re = new RegExp(`^${CANONICAL_MENTION_TOKEN_RE.source}$`);
+  return re.test(raw.trim());
+}
 
 type SpecialMatch = {
   index: number;
@@ -84,8 +91,15 @@ function findNextSpecial(markdown: string, fromIndex: number, nextId: () => stri
     });
   }
 
-  const voidMacro = findRegexMatch(VOID_MACRO_RE, markdown, fromIndex);
-  if (voidMacro) {
+  // Skip canonical NG-788 tokens (keep them in text); still find later real macros.
+  let voidSearchFrom = fromIndex;
+  while (voidSearchFrom < markdown.length) {
+    const voidMacro = findRegexMatch(VOID_MACRO_RE, markdown, voidSearchFrom);
+    if (!voidMacro) break;
+    if (isCanonicalNogiraMentionToken(voidMacro[0])) {
+      voidSearchFrom = voidMacro.index + voidMacro[0].length;
+      continue;
+    }
     const token: WikiMacroToken = {
       macroType: voidMacro[1],
       attributes: parseAttributes(voidMacro[2]),
@@ -96,6 +110,7 @@ function findNextSpecial(markdown: string, fromIndex: number, nextId: () => stri
       end: voidMacro.index + voidMacro[0].length,
       block: createMacroBlock(nextId(), 0, token),
     });
+    break;
   }
 
   const codeFence = findRegexMatch(CODE_FENCE_RE, markdown, fromIndex);

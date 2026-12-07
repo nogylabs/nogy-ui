@@ -9,6 +9,7 @@ import {
 import { isAllowedExternalImageSrc } from '../serializer/image-markdown-helpers';
 import MermaidRenderer from '../mermaid/MermaidRenderer';
 import InlineActivityReferenceCardResolved from '../mentions/InlineActivityReferenceCardResolved';
+import InlineUserMentionPillResolved from '../mentions/InlineUserMentionPillResolved';
 import { activityMentionTokensToViewSpans } from '../mentions/mention-markdown';
 import MentionWikiCard from '../mentions/MentionWikiCard';
 import MentionWhiteboardCard from '../mentions/MentionWhiteboardCard';
@@ -50,6 +51,7 @@ type Props = {
     key: string;
     workspaceId: string;
   }) => void;
+  onUserMentionClick?: (payload: { userId: string }) => void;
   onWikiMentionClick?: (payload: { pageId: string; workspaceId: string }) => void;
   onWhiteboardMentionClick?: (payload: {
     whiteboardId: string;
@@ -77,6 +79,7 @@ export default function RichMarkdownRendererCore({
   renderAuthenticatedImage,
   onImageClick,
   onActivityMentionClick,
+  onUserMentionClick,
   onWikiMentionClick,
   onWhiteboardMentionClick,
 }: Props) {
@@ -154,7 +157,34 @@ export default function RichMarkdownRendererCore({
     const statusName = hastDataAttr(node, 'data-status');
     const statusCategory = hastDataAttr(node, 'data-status-category');
     const statusColor = hastDataAttr(node, 'data-status-color');
-    if (!activityId || !key || !title || !workspaceId) return null;
+    if (!activityId) return null;
+    // Canonical tokens may only carry activityId — resolve live card snapshot.
+    if (!key || !title || !workspaceId) {
+      return (
+        <InlineActivityReferenceCardResolved
+          activityId={activityId}
+          keyLabel={key || '…'}
+          title={title || 'Activity'}
+          workspaceId={workspaceId}
+          activityTypeIcon={activityTypeIcon || undefined}
+          activityTypeColor={activityTypeColor || undefined}
+          statusName={statusName || undefined}
+          statusCategory={statusCategory || undefined}
+          statusColor={statusColor || undefined}
+          block={legacyBlock}
+          onClick={
+            onActivityMentionClick
+              ? () =>
+                  onActivityMentionClick({
+                    activityId,
+                    key: key || activityId,
+                    workspaceId: workspaceId || '',
+                  })
+              : undefined
+          }
+        />
+      );
+    }
     return renderActivityMentionPayload(
       {
         kind: 'activity',
@@ -169,6 +199,17 @@ export default function RichMarkdownRendererCore({
         statusColor: statusColor || undefined,
       },
       legacyBlock,
+    );
+  };
+
+  const renderUserMention = (node: Element | undefined) => {
+    const userId = hastDataAttr(node, 'data-user-id');
+    if (!userId) return null;
+    return (
+      <InlineUserMentionPillResolved
+        userId={userId}
+        onClick={onUserMentionClick ? () => onUserMentionClick({ userId }) : undefined}
+      />
     );
   };
 
@@ -251,8 +292,12 @@ export default function RichMarkdownRendererCore({
             return <a href={url}>{children}</a>;
           },
           span: ({ node, children }) => {
-            if (hastDataAttr(node, 'data-nogira-mention') === 'activity') {
+            const mentionKind = hastDataAttr(node, 'data-nogira-mention');
+            if (mentionKind === 'activity') {
               return renderActivityMention(node, false);
+            }
+            if (mentionKind === 'user') {
+              return renderUserMention(node);
             }
             return <span>{children}</span>;
           },
@@ -260,6 +305,9 @@ export default function RichMarkdownRendererCore({
             const mentionKind = hastDataAttr(node, 'data-nogira-mention');
             if (mentionKind === 'activity') {
               return renderActivityMention(node, true);
+            }
+            if (mentionKind === 'user') {
+              return renderUserMention(node);
             }
             if (mentionKind === 'wiki') {
               const pageId = hastDataAttr(node, 'data-page-id');

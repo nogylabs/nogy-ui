@@ -17,11 +17,19 @@ import {
 import { mergeActivityMentionTokensInMarkdown } from '../mentions/mention-markdown-merge';
 import {
   canonicalizeActivityMentionsInMarkdown,
+  prepareMentionsForEditorDisplay,
   sanitizeActivityMentionsForLoad,
 } from '../mentions/mention-sanitize-load';
 import { parseActivityMentionBlocks } from '../mentions/mention-markdown';
+import {
+  bumpMentionWidgetLookupGeneration,
+  createMentionToastMarkdownRenderer,
+  createMentionToastWidgetRules,
+} from '../mentions/mention-toast-widgets';
 import { getSlashCommandContextFromToastEditor } from '../slash/toast-editor-slash-context';
+import { getMentionTriggerContextFromToastEditor } from '../slash/toast-editor-mention-context';
 import type {
+  RichDocumentMentionTriggerContext,
   RichDocumentSlashCommandContext,
   RichDocumentSlashCommandSplit,
 } from './RichDocumentEditorHandle';
@@ -117,7 +125,10 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
   const getInstance = () => editorRef.current?.getInstance();
 
   const toDisplayMarkdown = useCallback(
-    (canonical: string) => bridge.prepareEditorMarkdown?.(canonical) ?? canonical,
+    (canonical: string) => {
+      const prepared = bridge.prepareEditorMarkdown?.(canonical) ?? canonical;
+      return prepareMentionsForEditorDisplay(prepared);
+    },
     [bridge],
   );
 
@@ -170,9 +181,19 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
       await bridge.hydrateEditorImages(rootRef.current);
       await bridge.hydrateEditorMacros?.(rootRef.current, canonicalMarkdown);
       bridge.applyLayoutFromMarkdownToDom(rootRef.current, canonicalMarkdown);
+      // Mentions render via Toast widgetRules (NG-788-P2B); no unmanaged React hydrate.
     },
     [bridge],
   );
+
+  const mentionWidgetRules = useRef(createMentionToastWidgetRules()).current;
+  const mentionMarkdownRenderer = useRef(createMentionToastMarkdownRenderer()).current;
+
+  useEffect(() => {
+    return () => {
+      bumpMentionWidgetLookupGeneration();
+    };
+  }, []);
 
   const scheduleHydrateAndLayout = (canonicalMarkdown: string) => {
     requestAnimationFrame(() => {
@@ -518,6 +539,18 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
           fallbackEl: rootRef.current,
         });
       },
+      getMentionTriggerContext: (): RichDocumentMentionTriggerContext | null => {
+        const inst = getInstance() as ToastEditorInstance | undefined;
+        if (!inst) return null;
+        const markdown = getEditorDisplayMarkdown();
+        const selection = inst.getSelection() as RichDocumentEditorSelection;
+        return getMentionTriggerContextFromToastEditor({
+          markdown,
+          selection,
+          editorInstance: inst,
+          fallbackEl: rootRef.current,
+        });
+      },
       removeSlashCommandAtCaret: () => {
         runProgrammaticSync(() => {
           const inst = getInstance();
@@ -736,7 +769,8 @@ const RichDocumentEditor = forwardRef<RichDocumentEditorHandle, Props>(function 
         hideModeSwitch
         toolbarItems={[]}
         customHTMLSanitizer={sanitizePastedHtml}
-        widgetRules={bridge.editorWidgetRules ?? []}
+        widgetRules={[...mentionWidgetRules, ...(bridge.editorWidgetRules ?? [])]}
+        customMarkdownRenderer={mentionMarkdownRenderer}
         onLoad={onEditorLoad}
         onChange={() => {
           if (programmaticSyncRef.current) return;

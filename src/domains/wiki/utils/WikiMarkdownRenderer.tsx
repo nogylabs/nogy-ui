@@ -43,8 +43,15 @@ export default function WikiMarkdownRenderer({ markdown, className, onImageClick
       emptyPlaceholder="_Empty page_"
       resolveImageSrcForView={resolveWikiImageSrcForView}
       onImageClick={onImageClick}
+      onUserMentionClick={({ userId }) => {
+        navigate(`/account/${userId}`);
+      }}
       onActivityMentionClick={({ activityId, key, workspaceId }) => {
-        navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(key || activityId)}`);
+        if (workspaceId && key) {
+          navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(key)}`);
+          return;
+        }
+        navigate(`/activities/${encodeURIComponent(key || activityId)}`);
       }}
       onWikiMentionClick={({ pageId, workspaceId }) => {
         navigate(wikiPagePath(workspaceId, pageId));

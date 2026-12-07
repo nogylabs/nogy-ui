@@ -6,6 +6,7 @@ type Props = {
   activityId: string;
   initialMarkdown: string;
   onMarkdownChange: (markdown: string) => void;
+  onEditorInput?: () => void;
 };
 
 type EditorComponent = ComponentType<

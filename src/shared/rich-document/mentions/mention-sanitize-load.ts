@@ -5,6 +5,8 @@ import {
   buildWhiteboardActivityMentionToken,
 } from './mention-markdown';
 import { parseActivityMentionHref } from './mention-href-codec';
+import { convertActivityMentionEditorAnchorsToTokens } from './activity-mention-display';
+import { convertUserMentionAnchorsToTokens } from './user-mention-display';
 
 /** Strip React/hydration leakage and broken partial anchor tails (NGB-054 A7.6). */
 export function stripCorruptActivityMentionHtml(md: string): string {
@@ -52,10 +54,22 @@ export function convertActivityAnchorsToTokens(md: string): string {
 
 /** Load-time repair: tokens canonical; legacy anchors upgraded; corrupt HTML removed. */
 export function sanitizeActivityMentionsForLoad(md: string): string {
-  let out = stripCorruptActivityMentionHtml(md);
+  // Display anchors first — before stripCorrupt removes nested chip/card HTML (NG-788-P2A/P2B).
+  let out = convertUserMentionAnchorsToTokens(md);
+  out = convertActivityMentionEditorAnchorsToTokens(out);
+  out = stripCorruptActivityMentionHtml(out);
   out = convertActivityAnchorsToTokens(out);
   out = stripCorruptActivityMentionHtml(out);
   return out;
+}
+
+/**
+ * Editor display seed for Toast (NG-788-P2B).
+ * Keep canonical `{{nogira-mention:…}}` tokens so widgetRules can build inline atoms.
+ * Legacy HTML anchors are upgraded to tokens on load; do not re-emit placeholder anchors.
+ */
+export function prepareMentionsForEditorDisplay(md: string): string {
+  return sanitizeActivityMentionsForLoad(md);
 }
 
 export function extractActivityMentionTokenStrings(markdown: string): string[] {
@@ -68,9 +82,11 @@ export function extractActivityMentionTokenStrings(markdown: string): string[] {
   return tokens;
 }
 
-/** Canonical save shape: stable tokens only, no raw activity `<a>` HTML. */
+/** Canonical save shape: stable tokens only, no raw mention `<a>` HTML. */
 export function canonicalizeActivityMentionsInMarkdown(md: string): string {
   let out = sanitizeActivityMentionsForLoad(md);
+  out = convertUserMentionAnchorsToTokens(out);
+  out = convertActivityMentionEditorAnchorsToTokens(out);
   out = convertActivityAnchorsToTokens(out);
   return out;
 }

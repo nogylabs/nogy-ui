@@ -1,5 +1,6 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { RichDocumentEditorHandle } from '../../../shared/rich-document/editor/RichDocumentEditorHandle';
+import { useMentionPickerController } from '../../../shared/rich-document/picker/useMentionPickerController';
 import LazyActivityEditor from './LazyActivityEditor';
 import ActivityFormatToolbar from './ActivityFormatToolbar';
 import ActivityInsertLinkModal from './ActivityInsertLinkModal';
@@ -21,6 +22,7 @@ type Props = {
 /**
  * NG-768 — one lazy shared-rich-document host for create descriptions and comments.
  * Draft descriptions deliberately omit image upload until an Activity id exists.
+ * NG-788-P2 — @/# mention picker when activityId is a real UUID.
  */
 const ActivityRichTextComposer = forwardRef<ActivityRichTextComposerHandle, Props>(
   function ActivityRichTextComposer(
@@ -28,14 +30,50 @@ const ActivityRichTextComposer = forwardRef<ActivityRichTextComposerHandle, Prop
     ref,
   ) {
     const editorRef = useRef<RichDocumentEditorHandle>(null);
+    const editorMountRef = useRef<HTMLDivElement>(null);
     const [tableOpen, setTableOpen] = useState(false);
     const [linkOpen, setLinkOpen] = useState(false);
     const [mermaidOpen, setMermaidOpen] = useState(false);
+
+    const {
+      picker: mentionPicker,
+      syncMentionFromEditor,
+      onEditorKeyDown: onMentionKeyDown,
+      onEditorKeyUp: onMentionKeyUp,
+    } = useMentionPickerController({
+      editorRef,
+      sourceKind: 'ACTIVITY',
+      sourceId: activityId,
+    });
 
     useImperativeHandle(ref, () => ({
       flushMarkdown: async () =>
         (await editorRef.current?.flushMarkdownForTab()) ?? initialMarkdown,
     }), [initialMarkdown]);
+
+    useEffect(() => {
+      const isEditorEvent = (e: KeyboardEvent) => {
+        const root = editorMountRef.current;
+        if (!root) return false;
+        const target = e.target as Node | null;
+        const active = document.activeElement;
+        return Boolean((target && root.contains(target)) || (active && root.contains(active)));
+      };
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (!isEditorEvent(e)) return;
+        onMentionKeyDown(e);
+      };
+      const onKeyUp = (e: KeyboardEvent) => {
+        if (!isEditorEvent(e)) return;
+        onMentionKeyUp(e);
+      };
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+      return () => {
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('keyup', onKeyUp);
+      };
+    }, [onMentionKeyDown, onMentionKeyUp]);
 
     const compact = variant === 'comment';
 
@@ -48,12 +86,13 @@ const ActivityRichTextComposer = forwardRef<ActivityRichTextComposerHandle, Prop
           onInsertTable={compact ? undefined : () => setTableOpen(true)}
           onInsertMermaid={compact ? undefined : () => setMermaidOpen(true)}
         />
-        <div className="activity-rich-composer-editor">
+        <div className="activity-rich-composer-editor" ref={editorMountRef}>
           <LazyActivityEditor
             ref={editorRef}
             activityId={activityId}
             initialMarkdown={initialMarkdown}
             onMarkdownChange={onMarkdownChange}
+            onEditorInput={syncMentionFromEditor}
           />
         </div>
 
@@ -85,6 +124,7 @@ const ActivityRichTextComposer = forwardRef<ActivityRichTextComposerHandle, Prop
             }}
           />
         ) : null}
+        {mentionPicker}
       </div>
     );
   },

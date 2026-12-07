@@ -10,10 +10,11 @@ type Props = {
   activityId: string;
   initialMarkdown: string;
   onMarkdownChange: (markdown: string) => void;
+  onEditorInput?: () => void;
 };
 
 const ActivityEditor = forwardRef<ActivityEditorHandle, Props>(function ActivityEditor(
-  { activityId, initialMarkdown, onMarkdownChange },
+  { activityId, initialMarkdown, onMarkdownChange, onEditorInput },
   ref,
 ) {
   const bridge = useMemo(
@@ -27,6 +28,7 @@ const ActivityEditor = forwardRef<ActivityEditorHandle, Props>(function Activity
       bridge={bridge}
       initialMarkdown={initialMarkdown}
       onMarkdownChange={onMarkdownChange}
+      onEditorInput={onEditorInput}
       editorHeight="auto"
     />
   );
