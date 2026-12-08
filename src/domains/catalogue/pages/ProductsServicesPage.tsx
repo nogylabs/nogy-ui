@@ -9,6 +9,7 @@ import {
   archiveCatalogueEntity,
   createCatalogueEntity,
   createProductVersion,
+  fetchVersionActivitySummary,
   getCatalogueEntity,
   listCatalogueEntities,
   listProductVersions,
@@ -94,6 +95,8 @@ export default function ProductsServicesPage() {
   const [selected, setSelected] = useState<CatalogueEntity | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [versions, setVersions] = useState<ProductVersion[]>([]);
+  /** NG-790 — versionId → total activities linked via VERSION field */
+  const [versionActivityTotals, setVersionActivityTotals] = useState<Record<string, number>>({});
   const [nameById, setNameById] = useState<Record<string, { name: string; type: CatalogueKind }>>({});
 
   const [versionModalOpen, setVersionModalOpen] = useState(false);
@@ -200,12 +203,26 @@ export default function ProductsServicesPage() {
     });
     setDetailLoading(true);
     setVersions([]);
+    setVersionActivityTotals({});
     try {
       const full = await getCatalogueEntity(entity.type, entity.id);
       setSelected(full);
       if (entity.type === 'product') {
         const v = await listProductVersions(entity.id);
-        setVersions(v.items || []);
+        const items = v.items || [];
+        setVersions(items);
+        const totals: Record<string, number> = {};
+        await Promise.all(
+          items.map(async (row) => {
+            try {
+              const summary = await fetchVersionActivitySummary(entity.id, row.id);
+              totals[row.id] = Number(summary?.counts?.total || 0);
+            } catch {
+              totals[row.id] = 0;
+            }
+          }),
+        );
+        setVersionActivityTotals(totals);
       }
     } catch (e: unknown) {
       showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Failed to load details' });
@@ -290,7 +307,20 @@ export default function ProductsServicesPage() {
       setVersionModalOpen(false);
       setEditingVersion(null);
       const v = await listProductVersions(selected.id);
-      setVersions(v.items || []);
+      const items = v.items || [];
+      setVersions(items);
+      const totals: Record<string, number> = {};
+      await Promise.all(
+        items.map(async (row) => {
+          try {
+            const summary = await fetchVersionActivitySummary(selected.id, row.id);
+            totals[row.id] = Number(summary?.counts?.total || 0);
+          } catch {
+            totals[row.id] = 0;
+          }
+        }),
+      );
+      setVersionActivityTotals(totals);
     } finally {
       setVersionSaving(false);
     }
@@ -634,6 +664,7 @@ export default function ProductsServicesPage() {
                               <th style={thStyle}>Status</th>
                               <th style={thStyle}>Planned</th>
                               <th style={thStyle}>Actual</th>
+                              <th style={thStyle}>Activities</th>
                               <th style={{ ...thStyle, width: 72 }}>Actions</th>
                             </tr>
                           </thead>
@@ -646,6 +677,11 @@ export default function ProductsServicesPage() {
                                 <td style={tdStyle}>{v.status}</td>
                                 <td style={tdStyle}>{formatDate(v.plannedReleaseDate)}</td>
                                 <td style={tdStyle}>{formatDate(v.actualReleaseDate)}</td>
+                                <td style={tdStyle}>
+                                  {versionActivityTotals[v.id] !== undefined
+                                    ? versionActivityTotals[v.id]
+                                    : '—'}
+                                </td>
                                 <td style={tdStyle}>
                                   {(manageGlobal || selected.capabilities?.canEdit) && (
                                     <button

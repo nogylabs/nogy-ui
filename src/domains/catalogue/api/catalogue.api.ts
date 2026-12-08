@@ -240,6 +240,18 @@ export async function listProductVersions(productId: string): Promise<{ items: P
   return send(`/api/catalogue/products/${productId}/versions`);
 }
 
+/** NG-790 — per-version activity summary (VERSION field matches). */
+export type CatalogueVersionActivitySummary = {
+  counts: { total: number; open: number; completed: number };
+};
+
+export async function fetchVersionActivitySummary(
+  productId: string,
+  versionId: string,
+): Promise<CatalogueVersionActivitySummary> {
+  return send(`/api/catalogue/products/${productId}/versions/${versionId}/activity-summary`);
+}
+
 export type ProductVersionInput = {
   name: string;
   description?: string;
