@@ -11,5 +11,5 @@ export function normalizeWikiMarkdown(input: string): string {
 Shell:
 
 ```bash
-cd nogira-handbook && ./scripts/cicd-pipeline-local.sh --deploy
+docker compose up -d
 ```
