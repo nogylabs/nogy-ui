@@ -16,8 +16,9 @@ import SettingsDiscoveryView, {
 } from '../../../shared/components/settings/SettingsDiscoveryView';
 import { listForms } from '../../forms/api/forms.api';
 import type { EntityCardStat } from '../../../shared/components/entity-card/EntityCard';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
-const apiBase = () => (window as any)._env_?.REACT_APP_API_BASE_URL as string;
+const apiBase = () => getRuntimeApiBase();
 
 function authHeaders(): HeadersInit {
   const token = localStorage.getItem('token');

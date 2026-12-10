@@ -5,6 +5,7 @@ import SmtpConfigurationCard, { type SmtpSettingsSnapshot } from '../components/
 import NotificationJobsSection from '../components/NotificationJobsSection';
 import ToggleMatrixTable, { type ToggleMatrixRow } from '../../../shared/components/matrix/ToggleMatrixTable';
 import ActionButton from '../../../shared/components/ActionButton';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type CatalogEntry = {
   eventKey: string;
@@ -59,8 +60,7 @@ export default function SystemNotifications() {
   const isReadOnly = currentUser?.globalRole === 'ADMIN';
 
   const loadAll = useCallback(async () => {
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setLoading(true);
     setError('');
     try {
@@ -146,8 +146,7 @@ export default function SystemNotifications() {
 
   const savePolicy = async () => {
     if (!draftPolicy || isReadOnly) return;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setSaving(true);
     setError('');
     try {

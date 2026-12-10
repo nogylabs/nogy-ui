@@ -10,6 +10,7 @@ import {
   settingsTableContainerStyle,
   settingsTableStyle,
 } from '../../../shared/components/settings/settingsTableStyles';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type ModeRow = { mode: string; status: 'online' | 'degraded' | 'offline' | 'unknown' };
 type InstanceRow = {
@@ -126,9 +127,10 @@ export default function SystemWorkerHealth() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+    // Empty REACT_APP_API_BASE_URL = same-origin (single-host); non-empty keeps local/multi-host.
+    const base = getRuntimeApiBase();
     const token = localStorage.getItem('token');
-    if (!base || !token) {
+    if (!token) {
       setError('Sign in as a system administrator to view worker health.');
       setLoading(false);
       return;
