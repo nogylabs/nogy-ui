@@ -50,6 +50,7 @@ import { NgLoading } from '../../../shared/loading';
 import type { WorkspaceSelectorOption } from '../../../shared/components/WorkspaceSelector';
 import type { WorkspaceCapabilities } from '../../../shared/capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 /** Parent id if found in loaded tree; `null` = root child; `undefined` = not loaded. */
 function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | undefined {
@@ -123,7 +124,7 @@ function DesktopWorkspaceWikiPage() {
   const contentLoading = pageLoading;
   const error = navError || pageError;
 
-  const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+  const base = () => getRuntimeApiBase();
 
   // NG-749-P4 — desktop idle Editor prefetch after interactive when editing permitted
   useEffect(() => {

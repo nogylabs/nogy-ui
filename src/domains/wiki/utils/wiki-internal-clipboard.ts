@@ -5,11 +5,13 @@ import { stripWhitespaceTextFromInsertion } from '../editor/wiki-block-insert-no
 
 /** NG-772-P8B — lightweight versioned internal clipboard for wiki blocks. */
 
-export const NOGIRA_WIKI_BLOCKS_MIME = 'application/x-nogira-wiki-blocks';
-export const NOGIRA_WIKI_BLOCKS_VERSION = 1;
-export const NOGIRA_WIKI_BLOCKS_HTML_MARKER = '<!-- nogira-wiki-blocks:v1 -->';
+export const NOGY_WIKI_BLOCKS_MIME = 'application/x-nogy-wiki-blocks';
+const LEGACY_WIKI_BLOCKS_MIME = 'application/x-nogira-wiki-blocks';
+export const NOGY_WIKI_BLOCKS_VERSION = 1;
+export const NOGY_WIKI_BLOCKS_HTML_MARKER = '<!-- nogy-wiki-blocks:v1 -->';
+const LEGACY_WIKI_BLOCKS_HTML_MARKER = '<!-- nogira-wiki-blocks:v1 -->';
 
-export type NogiraWikiBlocksPayload = {
+export type NogyWikiBlocksPayload = {
   v: number;
   markdown: string;
 };
@@ -17,9 +19,9 @@ export type NogiraWikiBlocksPayload = {
 /** Same-tab fallback when ClipboardItem custom mime is unavailable (button Copy). */
 let memoryWikiBlocksMarkdown: string | null = null;
 
-export function packWikiBlocksClipboard(blocks: WikiBlock[]): NogiraWikiBlocksPayload {
+export function packWikiBlocksClipboard(blocks: WikiBlock[]): NogyWikiBlocksPayload {
   const markdown = blocksToMarkdown(blocks);
-  return { v: NOGIRA_WIKI_BLOCKS_VERSION, markdown };
+  return { v: NOGY_WIKI_BLOCKS_VERSION, markdown };
 }
 
 export function serializeWikiBlocksClipboardJson(blocks: WikiBlock[]): string {
@@ -31,14 +33,14 @@ export function wikiBlocksClipboardHtml(markdown: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  return `${NOGIRA_WIKI_BLOCKS_HTML_MARKER}<pre data-nogira-wiki-blocks="1">${escaped}</pre>`;
+  return `${NOGY_WIKI_BLOCKS_HTML_MARKER}<pre data-nogy-wiki-blocks="1">${escaped}</pre>`;
 }
 
-export function parseWikiBlocksClipboardJson(raw: string): NogiraWikiBlocksPayload | null {
+export function parseWikiBlocksClipboardJson(raw: string): NogyWikiBlocksPayload | null {
   try {
-    const parsed = JSON.parse(raw) as NogiraWikiBlocksPayload;
+    const parsed = JSON.parse(raw) as NogyWikiBlocksPayload;
     if (!parsed || typeof parsed !== 'object') return null;
-    if (parsed.v !== NOGIRA_WIKI_BLOCKS_VERSION) return null;
+    if (parsed.v !== NOGY_WIKI_BLOCKS_VERSION) return null;
     if (typeof parsed.markdown !== 'string' || !parsed.markdown.trim()) return null;
     return parsed;
   } catch {
@@ -47,9 +49,9 @@ export function parseWikiBlocksClipboardJson(raw: string): NogiraWikiBlocksPaylo
 }
 
 export function extractWikiBlocksMarkdownFromHtml(html: string): string | null {
-  if (!html || !html.includes('nogira-wiki-blocks')) return null;
-  if (html.includes(NOGIRA_WIKI_BLOCKS_HTML_MARKER)) {
-    const pre = /<pre[^>]*data-nogira-wiki-blocks="1"[^>]*>([\s\S]*?)<\/pre>/i.exec(html);
+  if (!html || !(html.includes('nogy-wiki-blocks') || html.includes('nogira-wiki-blocks'))) return null;
+  if (html.includes(NOGY_WIKI_BLOCKS_HTML_MARKER) || html.includes(LEGACY_WIKI_BLOCKS_HTML_MARKER)) {
+    const pre = /<pre[^>]*data-(?:nogy|nogira)-wiki-blocks="1"[^>]*>([\s\S]*?)<\/pre>/i.exec(html);
     if (pre?.[1]) {
       return pre[1]
         .replace(/&lt;/g, '<')
@@ -64,7 +66,8 @@ export function extractInternalWikiBlocksMarkdown(
   data: DataTransfer | null | undefined
 ): string | null {
   if (data) {
-    const mimeRaw = data.getData(NOGIRA_WIKI_BLOCKS_MIME);
+    const mimeRaw =
+      data.getData(NOGY_WIKI_BLOCKS_MIME) || data.getData(LEGACY_WIKI_BLOCKS_MIME);
     if (mimeRaw) {
       const parsed = parseWikiBlocksClipboardJson(mimeRaw);
       if (parsed) return parsed.markdown;
@@ -112,7 +115,7 @@ export function writeWikiBlocksToClipboardData(
   if (blocks.length === 0) return false;
   const payload = packWikiBlocksClipboard(blocks);
   const json = JSON.stringify(payload);
-  data.setData(NOGIRA_WIKI_BLOCKS_MIME, json);
+  data.setData(NOGY_WIKI_BLOCKS_MIME, json);
   data.setData('text/plain', payload.markdown);
   data.setData('text/html', wikiBlocksClipboardHtml(payload.markdown));
   memoryWikiBlocksMarkdown = payload.markdown;

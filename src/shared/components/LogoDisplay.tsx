@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import NogiraBrandMark from './NogiraBrandMark';
+import NogyBrandMark from './NogyBrandMark';
 
 interface LogoDisplayProps {
   className?: string;
@@ -21,7 +21,7 @@ type PublicBrand = {
 };
 
 function loadPublicBrand(): Promise<PublicBrand> {
-  const fallback: PublicBrand = { logo: null, applicationName: 'NoGira' };
+  const fallback: PublicBrand = { logo: null, applicationName: 'NoGy' };
   const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL;
   return fetch(`${base}/api/system/settings/logo/public`, { credentials: 'include' })
     .then(async (response) => {
@@ -30,7 +30,7 @@ function loadPublicBrand(): Promise<PublicBrand> {
         logo: data.success && data.logo?.data ? data.logo : null,
         applicationName: typeof data.applicationName === 'string' && data.applicationName.trim()
           ? data.applicationName.trim()
-          : 'NoGira',
+          : 'NoGy',
       } satisfies PublicBrand;
     })
     .catch((error) => {
@@ -40,7 +40,7 @@ function loadPublicBrand(): Promise<PublicBrand> {
 }
 
 export function usePublicBrand() {
-  const [brand, setBrand] = useState<PublicBrand>({ logo: null, applicationName: 'NoGira' });
+  const [brand, setBrand] = useState<PublicBrand>({ logo: null, applicationName: 'NoGy' });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -75,9 +75,9 @@ export function InstanceBrand({ size = 24 }: { size?: number }) {
       {logo?.data ? (
         <img src={logo.data} alt="" style={{ width: size, height: size, objectFit: 'contain', borderRadius: 6, flexShrink: 0 }} />
       ) : (
-        <NogiraBrandMark size={size} borderRadius={6} />
+        <NogyBrandMark size={size} borderRadius={6} />
       )}
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>{name || 'NoGira'}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>{name || 'NoGy'}</span>
     </span>
   );
 }

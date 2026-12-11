@@ -1,4 +1,4 @@
-/** NG-016 Phase A — sample-parity fixtures from `NoGiraSample (2)/WorkspaceDashboardPage.tsx` */
+/** NG-016 Phase A — sample-parity fixtures from `NoGySample (2)/WorkspaceDashboardPage.tsx` */
 
 export const agingActivities = [
   { id: '1', name: 'Implement OAuth login', status: 'In Progress', days: 8 },

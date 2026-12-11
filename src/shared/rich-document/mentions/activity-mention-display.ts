@@ -30,7 +30,7 @@ export type ActivityMentionEditorParts = {
 
 /**
  * Toast-safe editor display for an activity mention (NG-788-P2B).
- * Storage stays canonical `{{nogira-mention:activity:<id>:<occurrenceId>}}`.
+ * Storage stays canonical `{{nogy-mention:activity:<id>:<occurrenceId>}}`.
  * Uses ngm=activity (distinct from legacy ngm=1 enrich links).
  */
 export function buildActivityMentionEditorMarkup(params: ActivityMentionEditorParts): string {
@@ -40,7 +40,7 @@ export function buildActivityMentionEditorMarkup(params: ActivityMentionEditorPa
     `/workspaces/${encodeURIComponent(params.workspaceId)}/activities/${encodeURIComponent(key)}` +
     `?ngm=activity&aid=${encodeURIComponent(params.activityId)}&oid=${encodeURIComponent(params.occurrenceId)}`;
   const label = `${key}: ${title}`;
-  return `<a href="${escapeAttr(href)}" data-nogira-mention="activity" data-activity-id="${escapeAttr(params.activityId)}" data-occurrence-id="${escapeAttr(params.occurrenceId)}" class="nogira-inline-activity-ref">${escapeHtmlText(label)}</a>`;
+  return `<a href="${escapeAttr(href)}" data-nogy-mention="activity" data-activity-id="${escapeAttr(params.activityId)}" data-occurrence-id="${escapeAttr(params.occurrenceId)}" class="nogy-inline-activity-ref">${escapeHtmlText(label)}</a>`;
 }
 
 export function parseActivityMentionEditorHref(href: string): ActivityMentionEditorParts | null {

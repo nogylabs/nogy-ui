@@ -50,7 +50,7 @@ function rowCategoryId(row: RoleNotificationMatrixRow): NotificationMatrixCatego
 export type RoleNotificationMatrixRow = {
   eventType: string;
   label: string;
-  /** Mirrors nogira-core catalog; UI falls back to prefix inference when absent. */
+  /** Mirrors nogy-core catalog; UI falls back to prefix inference when absent. */
   categoryId?: NotificationMatrixCategoryId;
   guest: boolean;
   member: boolean;

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "Injecting runtime env vars for NoGira UI..."
+echo "Injecting runtime env vars for NoGy UI..."
 
 cat > /app/dist/env-config.js << 'ENVEOF'
 window._env_ = {

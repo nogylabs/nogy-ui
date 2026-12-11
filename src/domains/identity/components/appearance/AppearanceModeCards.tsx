@@ -46,13 +46,13 @@ const MODE_META: Array<{
   {
     id: 'light',
     title: 'Light',
-    description: 'The current NoGira layout with neutral surfaces and a light navigation.',
+    description: 'The current NoGy layout with neutral surfaces and a light navigation.',
     icon: Sun,
   },
   {
     id: 'standard',
     title: 'Standard',
-    description: 'Dark NoGira navigation, white content surfaces and green active menus.',
+    description: 'Dark NoGy navigation, white content surfaces and green active menus.',
     icon: MoonStar,
   },
   {
@@ -401,7 +401,7 @@ export function LayoutPreviewShell({ preferences }: { preferences: AppearanceShe
             >
               N
             </span>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>NoGira</span>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>NoGy</span>
           </div>
           {['Home', 'My work', 'Forms', 'Layout'].map((label, index) => (
             <div

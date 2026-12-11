@@ -95,7 +95,7 @@ export default function TaskReviewPhase({ tasks, team, onNext, onSkip }: Props) 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <UserBadge
-            email={current.email ?? `${current.name.replace(/\s+/g, '.').toLowerCase()}@nogira.local`}
+            email={current.email ?? `${current.name.replace(/\s+/g, '.').toLowerCase()}@nogy.local`}
             fullName={current.name}
             userId={current.userId}
             avatarFileId={current.avatarFileId}

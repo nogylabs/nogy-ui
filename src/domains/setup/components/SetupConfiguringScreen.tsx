@@ -7,7 +7,7 @@ export default function SetupConfiguringScreen({ onRetry }: { onRetry?: () => vo
     <div className="ng-install-page">
       <div className="ng-install-card">
         <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.08, color: '#6B7280', marginBottom: 8 }}>
-          NOGIRA
+          NOGY
         </div>
         <h1 style={{ margin: '0 0 12px', fontSize: 28, fontWeight: 700, color: '#111827' }}>
           {INSTALL_COPY.configuringTitle}

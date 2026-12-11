@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getToken } from '../../../shared/lib/auth';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import { showNotice } from '../../../shared/components/notice';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type Props = {
   boardId: string;
@@ -23,7 +24,7 @@ export default function BoardShareModal({ boardId, boardName, users, onClose }: 
     setSharing(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/boards/${boardId}/share`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

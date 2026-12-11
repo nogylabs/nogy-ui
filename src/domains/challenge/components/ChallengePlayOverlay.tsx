@@ -6,7 +6,7 @@ import ChallengeScoreToastStack from './attendee/ChallengeScoreToastStack';
 import { authHeaders, fetchParticipantLive, getApiBase } from '../api/challenges.api';
 import { useWorkspaceNavigationTelemetry } from '../hooks/useWorkspaceNavigationTelemetry';
 
-const CHALLENGE_SESSION_KEY = 'nogira_active_challenge_id';
+const CHALLENGE_SESSION_KEY = 'nogy_active_challenge_id';
 
 export function setActiveChallengeSession(challengeId: string | null) {
   if (challengeId) sessionStorage.setItem(CHALLENGE_SESSION_KEY, challengeId);

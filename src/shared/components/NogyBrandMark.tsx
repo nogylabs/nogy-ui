@@ -6,13 +6,13 @@ import {
   type BrandLogoPack,
 } from '../theme/brandLogo';
 
-type NogiraBrandMarkProps = {
+type NogyBrandMarkProps = {
   size?: number;
   borderRadius?: number;
 };
 
 /** Sidebar / header brand tile — light pack = black mark; default = white mark. */
-export default function NogiraBrandMark({ size = 24, borderRadius = 6 }: NogiraBrandMarkProps) {
+export default function NogyBrandMark({ size = 24, borderRadius = 6 }: NogyBrandMarkProps) {
   const [pack, setPack] = useState<BrandLogoPack>(() =>
     typeof document !== 'undefined' ? readBrandLogoPack() : 'default',
   );

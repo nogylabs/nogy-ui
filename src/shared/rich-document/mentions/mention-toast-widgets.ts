@@ -22,8 +22,7 @@ export type MentionToastWidgetRule = {
 };
 
 /** Non-global — Toast uses .test(); a shared /g RegExp leaves lastIndex dirty across editors. */
-const TOKEN_RULE =
-  /\{\{nogira-mention:(user|activity):([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})\}\}/;
+const TOKEN_RULE = new RegExp(CANONICAL_MENTION_TOKEN_RE.source);
 
 type ParsedMention = {
   kind: 'user' | 'activity';
@@ -88,20 +87,20 @@ function paintLucideIcon(host: HTMLElement, name: string | undefined, color: str
 
 function buildUserShell(parsed: ParsedMention): HTMLElement {
   const el = document.createElement('span');
-  el.className = 'nogira-inline-user-mention nogira-mention-toast-widget';
-  el.dataset.nogiraMention = 'user';
+  el.className = 'nogy-inline-user-mention nogy-mention-toast-widget';
+  el.dataset.nogyMention = 'user';
   el.dataset.userId = parsed.targetId;
   el.dataset.occurrenceId = parsed.occurrenceId;
 
   const avatarWrap = document.createElement('span');
-  avatarWrap.className = 'nogira-mention-avatar';
+  avatarWrap.className = 'nogy-mention-avatar';
   const avatar = document.createElement('img');
   avatar.alt = '';
   avatar.src = dicebearIdenticonUrl(parsed.targetId);
   avatarWrap.appendChild(avatar);
 
   const label = document.createElement('span');
-  label.className = 'nogira-mention-toast-widget-label';
+  label.className = 'nogy-mention-toast-widget-label';
   label.textContent = 'User';
 
   el.appendChild(avatarWrap);
@@ -111,29 +110,29 @@ function buildUserShell(parsed: ParsedMention): HTMLElement {
 
 function buildActivityShell(parsed: ParsedMention): HTMLElement {
   const el = document.createElement('span');
-  el.className = 'nogira-inline-activity-ref nogira-mention-toast-widget';
-  el.dataset.nogiraMention = 'activity';
+  el.className = 'nogy-inline-activity-ref nogy-mention-toast-widget';
+  el.dataset.nogyMention = 'activity';
   el.dataset.activityId = parsed.targetId;
   el.dataset.occurrenceId = parsed.occurrenceId;
 
   const icon = document.createElement('span');
-  icon.className = 'nogira-inline-activity-ref-icon';
+  icon.className = 'nogy-inline-activity-ref-icon';
   icon.setAttribute('aria-hidden', 'true');
   icon.textContent = '#';
 
   const text = document.createElement('span');
-  text.className = 'nogira-inline-activity-ref-text';
+  text.className = 'nogy-inline-activity-ref-text';
 
   const key = document.createElement('span');
-  key.className = 'nogira-inline-activity-ref-key';
+  key.className = 'nogy-inline-activity-ref-key';
   key.textContent = 'Activity';
 
   const sep = document.createElement('span');
-  sep.className = 'nogira-inline-activity-ref-sep';
+  sep.className = 'nogy-inline-activity-ref-sep';
   sep.textContent = ': ';
 
   const title = document.createElement('span');
-  title.className = 'nogira-inline-activity-ref-title';
+  title.className = 'nogy-inline-activity-ref-title';
   title.textContent = '…';
 
   text.appendChild(key);
@@ -141,7 +140,7 @@ function buildActivityShell(parsed: ParsedMention): HTMLElement {
   text.appendChild(title);
 
   const status = document.createElement('span');
-  status.className = 'nogira-mention-toast-widget-status';
+  status.className = 'nogy-mention-toast-widget-status';
   status.hidden = true;
 
   el.appendChild(icon);
@@ -151,14 +150,14 @@ function buildActivityShell(parsed: ParsedMention): HTMLElement {
 }
 
 function paintUserUnavailable(el: HTMLElement): void {
-  const label = el.querySelector('.nogira-mention-toast-widget-label');
+  const label = el.querySelector('.nogy-mention-toast-widget-label');
   if (label) label.textContent = 'Unavailable user';
   el.style.opacity = '0.75';
 }
 
 function paintActivityUnavailable(el: HTMLElement): void {
-  const key = el.querySelector('.nogira-inline-activity-ref-key');
-  const title = el.querySelector('.nogira-inline-activity-ref-title');
+  const key = el.querySelector('.nogy-inline-activity-ref-key');
+  const title = el.querySelector('.nogy-inline-activity-ref-title');
   if (key) key.textContent = 'Unavailable';
   if (title) title.textContent = 'activity';
   el.style.opacity = '0.75';
@@ -175,9 +174,9 @@ function scheduleUserResolve(el: HTMLElement, parsed: ParsedMention, generation:
         if (blob) objectUrl = URL.createObjectURL(blob);
       }
       applyIfCurrent(el, generation, () => {
-        const label = el.querySelector('.nogira-mention-toast-widget-label');
+        const label = el.querySelector('.nogy-mention-toast-widget-label');
         if (label) label.textContent = name;
-        const img = el.querySelector('.nogira-mention-avatar img') as HTMLImageElement | null;
+        const img = el.querySelector('.nogy-mention-avatar img') as HTMLImageElement | null;
         if (img) {
           if (objectUrl) {
             const prev = img.dataset.blobUrl;
@@ -241,16 +240,16 @@ function scheduleActivityResolve(el: HTMLElement, parsed: ParsedMention, generat
   void fetchActivityMentionCardSnapshot(parsed.targetId)
     .then((snap) => {
       applyIfCurrent(el, generation, () => {
-        const keyEl = el.querySelector('.nogira-inline-activity-ref-key');
-        const titleEl = el.querySelector('.nogira-inline-activity-ref-title');
+        const keyEl = el.querySelector('.nogy-inline-activity-ref-key');
+        const titleEl = el.querySelector('.nogy-inline-activity-ref-title');
         const key = snap.key?.trim() || 'Activity';
         const title = snap.title?.trim() || key;
         if (keyEl) keyEl.textContent = key;
         if (titleEl) titleEl.textContent = title;
         el.title = `${key}: ${title}`;
-        const status = el.querySelector('.nogira-mention-toast-widget-status') as HTMLElement | null;
+        const status = el.querySelector('.nogy-mention-toast-widget-status') as HTMLElement | null;
         if (status) paintOutlinedStatus(status, snap);
-        const icon = el.querySelector('.nogira-inline-activity-ref-icon') as HTMLElement | null;
+        const icon = el.querySelector('.nogy-inline-activity-ref-icon') as HTMLElement | null;
         if (icon) paintLucideIcon(icon, snap.activityTypeIcon, snap.activityTypeColor);
       });
     })

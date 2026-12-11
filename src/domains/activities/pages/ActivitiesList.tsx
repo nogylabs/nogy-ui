@@ -47,6 +47,7 @@ import { useActivityArchiveImpact } from '../hooks/useActivityArchiveImpact';
 import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
 
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type Activity = {
   id: string;
@@ -175,7 +176,7 @@ export default function ActivitiesList() {
     ff,
   } = filterUrl;
 
-  const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  const baseApi = getRuntimeApiBase();
 
   useEffect(() => {
     if (!workspaceId) return;

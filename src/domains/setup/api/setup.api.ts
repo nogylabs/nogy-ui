@@ -1,8 +1,12 @@
 const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || '';
 
-export const SETUP_SESSION_KEY = 'nogira.setupSession';
-export const INSTALL_JUST_COMPLETED_KEY = 'nogira.installJustCompleted';
-export const SETUP_SESSION_HEADER = 'X-Nogira-Setup-Session';
+/** Canonical sessionStorage keys (rebrand). Legacy keys dual-read below. */
+export const SETUP_SESSION_KEY = 'nogy.setupSession';
+export const INSTALL_JUST_COMPLETED_KEY = 'nogy.installJustCompleted';
+const LEGACY_SETUP_SESSION_KEY = 'nogira.setupSession';
+const LEGACY_INSTALL_JUST_COMPLETED_KEY = 'nogira.installJustCompleted';
+/** Canonical install-wizard header; core also accepts legacy X-Nogira-Setup-Session. */
+export const SETUP_SESSION_HEADER = 'X-Nogy-Setup-Session';
 
 export type SetupLifecycleState =
   | 'UNCONFIGURED'
@@ -35,7 +39,7 @@ export type SetupStatus = {
 };
 
 export class SetupNetworkError extends Error {
-  constructor(message = 'NoGira server is unavailable') {
+  constructor(message = 'Nogy server is unavailable') {
     super(message);
     this.name = 'SetupNetworkError';
   }
@@ -43,7 +47,10 @@ export class SetupNetworkError extends Error {
 
 function getSetupSession(): string | null {
   try {
-    return sessionStorage.getItem(SETUP_SESSION_KEY);
+    return (
+      sessionStorage.getItem(SETUP_SESSION_KEY) ||
+      sessionStorage.getItem(LEGACY_SETUP_SESSION_KEY)
+    );
   } catch {
     return null;
   }
@@ -51,10 +58,20 @@ function getSetupSession(): string | null {
 
 export function saveSetupSession(sessionId: string): void {
   sessionStorage.setItem(SETUP_SESSION_KEY, sessionId);
+  try {
+    sessionStorage.removeItem(LEGACY_SETUP_SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function clearSetupSession(): void {
   sessionStorage.removeItem(SETUP_SESSION_KEY);
+  try {
+    sessionStorage.removeItem(LEGACY_SETUP_SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function hasSetupSession(): boolean {
@@ -63,14 +80,31 @@ export function hasSetupSession(): boolean {
 
 export function markInstallJustCompleted(): void {
   sessionStorage.setItem(INSTALL_JUST_COMPLETED_KEY, '1');
+  try {
+    sessionStorage.removeItem(LEGACY_INSTALL_JUST_COMPLETED_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function clearInstallJustCompleted(): void {
   sessionStorage.removeItem(INSTALL_JUST_COMPLETED_KEY);
+  try {
+    sessionStorage.removeItem(LEGACY_INSTALL_JUST_COMPLETED_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function hasInstallJustCompleted(): boolean {
-  return sessionStorage.getItem(INSTALL_JUST_COMPLETED_KEY) === '1';
+  try {
+    return (
+      sessionStorage.getItem(INSTALL_JUST_COMPLETED_KEY) === '1' ||
+      sessionStorage.getItem(LEGACY_INSTALL_JUST_COMPLETED_KEY) === '1'
+    );
+  } catch {
+    return false;
+  }
 }
 
 function sessionHeaders(extra?: Record<string, string>): Record<string, string> {

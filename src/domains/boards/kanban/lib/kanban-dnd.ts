@@ -2,6 +2,7 @@ import { DragStartEvent, DragEndEvent, DragOverEvent } from '@dnd-kit/core';
 import { getToken } from '../../../../shared/lib/auth';
 import { showToast } from '../../../../shared/components/toast';
 import { showNotice } from '../../../../shared/components/notice';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 type ActivityStatus = {
   id: string;
@@ -297,7 +298,7 @@ export function createDndHandlers(deps: {
         });
 
         const token = getToken();
-        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+        const base = getRuntimeApiBase();
         try {
           const response = await fetch(`${base}/api/activities/reorder-bulk`, {
             method: 'PATCH',
@@ -355,7 +356,7 @@ export function createDndHandlers(deps: {
         category: (canonicalStatus as any)?.category || targetStatus.category,
         apply: async () => {
           const token = getToken();
-          const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+          const base = getRuntimeApiBase();
           const response = await fetch(`${base}/api/activities/${activity.id}/move-to-status`, {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

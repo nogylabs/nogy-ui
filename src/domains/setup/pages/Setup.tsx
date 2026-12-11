@@ -50,13 +50,13 @@ export default function Setup() {
 
   const defaultDbHost =
     (window as any)._env_?.REACT_APP_ENVIRONMENT === 'self-hosted'
-      ? 'nogira-deploy-postgres'
-      : 'nogira-postgres';
+      ? 'nogy-deploy-postgres'
+      : 'nogy-postgres';
   const [host, setHost] = useState(defaultDbHost);
   const [port, setPort] = useState('5432');
-  const [database, setDatabase] = useState('db_nogira');
-  const [dbUser, setDbUser] = useState('u_nogira');
-  const [dbPassword, setDbPassword] = useState('nogira_pass');
+  const [database, setDatabase] = useState('db_nogy');
+  const [dbUser, setDbUser] = useState('u_nogy');
+  const [dbPassword, setDbPassword] = useState('nogy_pass');
 
   const applyStatus = useCallback((s: SetupStatus) => {
     setStatus(s);
@@ -285,7 +285,7 @@ export default function Setup() {
       <>
         <ActionButton text="Back" color="gray" size="md" onClick={() => setStage('welcome')} />
         <ActionButton
-          text={busy ? 'Starting…' : 'Install NoGira'}
+          text={busy ? 'Starting…' : 'Install NoGy'}
           color="black"
           size="md"
           enabled={!busy && Boolean(fullName && email && password && confirmPassword)}
@@ -314,7 +314,7 @@ export default function Setup() {
     ) : (
       <>
         <div />
-        <ActionButton text="Log in to NoGira" color="black" size="md" trailingIcon={Zap} onClick={onLoginClick} />
+        <ActionButton text="Log in to NoGy" color="black" size="md" trailingIcon={Zap} onClick={onLoginClick} />
       </>
     );
 
@@ -345,7 +345,7 @@ export default function Setup() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#16A34A', marginBottom: 6 }}>Database</div>
             <h2 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 700 }}>Connect database</h2>
             <p style={{ margin: '0 0 16px', fontSize: 14, color: '#6B7280' }}>
-              PostgreSQL connection details for this NoGira instance.
+              PostgreSQL connection details for this NoGy instance.
             </p>
             <label style={settingsModalLabelStyle}>Host</label>
             <input value={host} onChange={(e) => setHost(e.target.value)} style={{ ...settingsModalInputStyle, marginBottom: 10 }} />

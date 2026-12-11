@@ -37,7 +37,7 @@ export default function OnboardingWizardMobileHeader({ step }: Props) {
         >
           <Zap size={14} style={{ color: 'var(--ng-primary-fg, #fff)' }} />
         </div>
-        <span style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>NoGira</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>NoGy</span>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} aria-label={`Step ${visualIndex + 1} of ${total}`}>

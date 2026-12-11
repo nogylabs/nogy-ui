@@ -9,9 +9,10 @@ import {
   authLink,
   authSuccessText,
 } from '../components/auth/AuthStyles';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 export default function AccessRequest() {

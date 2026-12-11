@@ -1,6 +1,6 @@
 import type { PlanMilestone, PlanRoadmapActivity } from '../model/planView.types';
 
-/** Sample-parity mock tree (NG-071 Phase A) — from `example/NoGiraSample (2)/RoadmapView.tsx` */
+/** Sample-parity mock tree (NG-071 Phase A) — from `example/NoGySample (2)/RoadmapView.tsx` */
 export const mockRoadmapActivities: PlanRoadmapActivity[] = [
   {
     id: '1',

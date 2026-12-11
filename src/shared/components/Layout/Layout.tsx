@@ -10,7 +10,7 @@ import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import { InstanceBrand, usePublicBrand } from '../LogoDisplay';
-import PoweredByNoGira, { appVersionLabel } from '../PoweredByNoGira';
+import PoweredByNoGy, { appVersionLabel } from '../PoweredByNoGy';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
 import WorkspaceSelector from '../WorkspaceSelector';
 import useMediaQuery from '../../hooks/useMediaQuery';
@@ -39,8 +39,9 @@ import { setDailyHoursMinutes } from '../../../domains/activities/components/tim
 import { fetchWorkingCalendar } from '../../../domains/identity/api/working-calendar-api';
 import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../capabilities/useWorkspaceCapabilities';
+import { getRuntimeApiBase } from '../../lib/runtime-api-base';
 
-const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
+const SELECTED_WS_KEY = 'nogy.selectedWorkspaceId';
 
 type Workspace = {
   id: string;
@@ -136,7 +137,7 @@ export default function Layout() {
     : dicebearIdenticonUrl('anonymous');
 
   useEffect(() => {
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+    const base = getRuntimeApiBase();
     const token = localStorage.getItem('token');
     const headers: HeadersInit = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -219,7 +220,7 @@ export default function Layout() {
 
   useEffect(() => {
     if (selectedWorkspaceId) {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const token = localStorage.getItem('token');
       fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -239,7 +240,7 @@ export default function Layout() {
     if (selectedWorkspaceId) {
       try {
         sessionStorage.setItem(SELECTED_WS_KEY, selectedWorkspaceId);
-        window.dispatchEvent(new Event('nogira-workspace-changed'));
+        window.dispatchEvent(new Event('nogy-workspace-changed'));
       } catch {
         /* ignore */
       }
@@ -275,7 +276,7 @@ export default function Layout() {
       return;
     }
     let cancelled = false;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+    const base = getRuntimeApiBase();
     const token = localStorage.getItem('token');
     const headers: HeadersInit = { ...(token ? { Authorization: `Bearer ${token}` } : {}) };
     fetch(`${base}/api/workspaces/${routeWorkspaceId}`, { credentials: 'include', headers })
@@ -327,7 +328,7 @@ export default function Layout() {
       if (!workspaceId) {
         try {
           sessionStorage.removeItem(SELECTED_WS_KEY);
-          window.dispatchEvent(new Event('nogira-workspace-changed'));
+          window.dispatchEvent(new Event('nogy-workspace-changed'));
         } catch {
           /* ignore */
         }
@@ -346,7 +347,7 @@ export default function Layout() {
     }
     try {
       sessionStorage.removeItem(SELECTED_WS_KEY);
-      window.dispatchEvent(new Event('nogira-workspace-changed'));
+      window.dispatchEvent(new Event('nogy-workspace-changed'));
     } catch {
       /* ignore */
     }
@@ -592,7 +593,7 @@ export default function Layout() {
                 </>
               )}
             </Section>
-            <PoweredByNoGira />
+            <PoweredByNoGy />
           </>
         )}
         
@@ -628,7 +629,7 @@ export default function Layout() {
       <div key="route-content" style={{ display: 'grid', gridTemplateRows: isMobileShell ? 'auto minmax(0, 1fr)' : '56px minmax(0, 1fr)', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
         {isMobileShell ? (
           <MobileAppBar
-            title={`${publicAppName || 'NoGira'} • ${effectiveSelected?.name || 'All Workspaces'}`}
+            title={`${publicAppName || 'NoGy'} • ${effectiveSelected?.name || 'All Workspaces'}`}
             onMenu={() => setMobileDrawerOpen(true)}
             action={
               <button
@@ -813,7 +814,7 @@ export default function Layout() {
           onClose={() => setShowCreateBoardModal(false)}
           onSuccess={(boardId) => {
             // Fetch updated boards list
-            const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+            const base = getRuntimeApiBase();
             const token = localStorage.getItem('token');
             fetch(`${base}/api/workspaces/${effectiveSelected.id}/boards`, {
               headers: { Authorization: `Bearer ${token}` },

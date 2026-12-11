@@ -64,10 +64,10 @@ export default function ServiceUnavailableErrorPage({
             type="button"
             className="ng-svc-error__brand"
             onClick={() => navigate('/login')}
-            aria-label="Go to NoGira login"
+            aria-label="Go to NoGy login"
           >
             <span className="ng-svc-error__mark">N</span>
-            <span className="ng-svc-error__brand-name">NoGira</span>
+            <span className="ng-svc-error__brand-name">NoGy</span>
           </button>
 
           <div className="ng-svc-error__status">
@@ -135,7 +135,7 @@ export default function ServiceUnavailableErrorPage({
                     <span className="ng-svc-error__x">×</span>
                     <span className="ng-svc-error__dash" />
                   </div>
-                  <ServiceNode icon={Server} label="NoGira app" />
+                  <ServiceNode icon={Server} label="NoGy app" />
                 </div>
 
                 <div className="ng-svc-error__tip">

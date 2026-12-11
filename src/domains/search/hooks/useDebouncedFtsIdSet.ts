@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { getToken } from '../../../shared/lib/auth';
 import { useDebouncedSearch, MIN_SEARCH_QUERY_LEN } from './useDebouncedSearch';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
-const apiBase = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+const apiBase = () => getRuntimeApiBase();
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');

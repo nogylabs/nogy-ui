@@ -350,7 +350,7 @@ export default function ProductsServicesPage() {
           </div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Products &amp; Services</h1>
           <p style={{ margin: '6px 0 0', color: 'var(--ng-text-muted, #64748b)', fontSize: 14 }}>
-            Manage the products, operational services and reusable components shared across NoGira.
+            Manage the products, operational services and reusable components shared across NoGy.
           </p>
         </div>
         {manageGlobal ? (

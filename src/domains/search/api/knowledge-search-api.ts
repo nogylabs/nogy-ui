@@ -1,3 +1,4 @@
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 export type KnowledgeWorkspace = { id: string; name: string; slug: string };
 
 export type WikiSearchFeedItem = {
@@ -26,7 +27,7 @@ type FeedResponse<T> = {
 };
 
 function apiBase() {
-  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 async function fetchFeed<T>(path: string, params: URLSearchParams, signal: AbortSignal): Promise<FeedResponse<T>> {

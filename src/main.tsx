@@ -4,8 +4,10 @@ import App from './App';
 import './index.css';
 import { setupAuthInterceptor } from './shared/lib/auth';
 import { bootPublicAppearance } from './shared/theme/publicAppearance';
+import { migrateLegacyBrowserStorage } from './shared/lib/legacy-storage-migrate';
 
 setupAuthInterceptor();
+migrateLegacyBrowserStorage();
 // NGDEV-369-P1 / Q369.8 — apply org appearance before first paint when logged out
 bootPublicAppearance();
 

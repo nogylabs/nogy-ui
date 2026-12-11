@@ -12,6 +12,7 @@ import {
   buildWhiteboardMentionMarkdown,
   buildWikiMentionMarkdown,
 } from '../../../shared/rich-document/mentions/mention-markdown';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export type WikiEntityInsertMode =
   | 'mention-activity'
@@ -73,7 +74,7 @@ const TYPE_DESCRIPTIONS: Record<RelationshipType, string> = {
 };
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+  return getRuntimeApiBase();
 }
 
 function modeTitle(mode: WikiEntityInsertMode): string {

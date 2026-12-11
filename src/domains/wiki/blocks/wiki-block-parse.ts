@@ -4,7 +4,7 @@ import { findGfmTable } from './table/wiki-table-model';
 import type { WikiBlock, WikiMacroToken } from './types';
 
 /** Canonical NG-788 tokens stay in text blocks (Toast/widgets + view renderer). */
-function isCanonicalNogiraMentionToken(raw: string): boolean {
+function isCanonicalNogyMentionToken(raw: string): boolean {
   const re = new RegExp(`^${CANONICAL_MENTION_TOKEN_RE.source}$`);
   return re.test(raw.trim());
 }
@@ -56,15 +56,15 @@ function getHtmlAttr(raw: string, attr: string): string | undefined {
 }
 
 function getImageAlign(raw: string) {
-  const match = /nogira-img-align-(left|center|right)/i.exec(raw);
+  const match = /(?:nogy|nogira)-img-align-(left|center|right)/i.exec(raw);
   return match?.[1] as 'left' | 'center' | 'right' | undefined;
 }
 
 function getImageCrop(raw: string) {
-  const x = Number(getHtmlAttr(raw, 'data-nogira-crop-x'));
-  const y = Number(getHtmlAttr(raw, 'data-nogira-crop-y'));
-  const width = Number(getHtmlAttr(raw, 'data-nogira-crop-width'));
-  const height = Number(getHtmlAttr(raw, 'data-nogira-crop-height'));
+  const x = Number(getHtmlAttr(raw, 'data-(?:nogy|nogira)-crop-x'));
+  const y = Number(getHtmlAttr(raw, 'data-(?:nogy|nogira)-crop-y'));
+  const width = Number(getHtmlAttr(raw, 'data-(?:nogy|nogira)-crop-width'));
+  const height = Number(getHtmlAttr(raw, 'data-(?:nogy|nogira)-crop-height'));
   if (![x, y, width, height].every((value) => Number.isFinite(value))) return undefined;
   return { x, y, width, height };
 }
@@ -96,7 +96,7 @@ function findNextSpecial(markdown: string, fromIndex: number, nextId: () => stri
   while (voidSearchFrom < markdown.length) {
     const voidMacro = findRegexMatch(VOID_MACRO_RE, markdown, voidSearchFrom);
     if (!voidMacro) break;
-    if (isCanonicalNogiraMentionToken(voidMacro[0])) {
+    if (isCanonicalNogyMentionToken(voidMacro[0])) {
       voidSearchFrom = voidMacro.index + voidMacro[0].length;
       continue;
     }

@@ -50,7 +50,7 @@ export default function OnboardingWizardLeftPanel({ step, pmTool }: Props) {
           >
             <Zap size={18} style={{ color: WIZARD_BLACK }} />
           </div>
-          <span style={{ color: '#fff', fontSize: 14, fontWeight: 600, letterSpacing: '0.02em' }}>NoGira</span>
+          <span style={{ color: '#fff', fontSize: 14, fontWeight: 600, letterSpacing: '0.02em' }}>NoGy</span>
         </div>
 
         <div className="ng-onboarding-wizard__steps-list" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -2,7 +2,7 @@ import type { UserSelectorOption } from '../../../../shared/components/UserSelec
 import type { ScrumTask } from './scrum-types';
 
 /** Sentinel id for the unassigned filter chip (not a real user). */
-export const UNASSIGNED_FILTER_ID = '__nogira_unassigned__';
+export const UNASSIGNED_FILTER_ID = '__nogy_unassigned__';
 
 export function withUnassignedFilterOption(options: UserSelectorOption[]): UserSelectorOption[] {
   return [

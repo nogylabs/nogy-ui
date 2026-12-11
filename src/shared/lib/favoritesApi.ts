@@ -1,4 +1,5 @@
 import { getToken } from './auth';
+import { getRuntimeApiBase } from './runtime-api-base';
 
 export type FavoriteTargetType = 'WORKSPACE' | 'SAVED_FILTER' | 'BOARD' | 'WHITEBOARD';
 
@@ -81,7 +82,7 @@ function toError(message: string, status?: number): ApiError {
 }
 
 function getApiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 function authHeaders(): HeadersInit {

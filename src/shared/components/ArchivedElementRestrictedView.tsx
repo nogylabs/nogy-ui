@@ -59,7 +59,7 @@ function formatArchivedMeta(archivedAt?: string | null, archivedBy?: string | nu
   return `This item was archived on ${when}.`;
 }
 
-/** Shared archived / no-access shell — sample `NoGiraSample-archive` (NG-715-P18). */
+/** Shared archived / no-access shell — sample `NoGySample-archive` (NG-715-P18). */
 export default function ArchivedElementRestrictedView({
   kind,
   elementLabel,

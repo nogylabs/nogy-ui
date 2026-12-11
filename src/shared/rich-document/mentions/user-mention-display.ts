@@ -26,7 +26,7 @@ export function buildUserMentionEditorMarkup(params: {
 }): string {
   const label = params.label.trim() || 'User';
   const href = `/account/${encodeURIComponent(params.userId)}?ngm=user&oid=${encodeURIComponent(params.occurrenceId)}`;
-  return `<a href="${escapeAttr(href)}" data-nogira-mention="user" data-user-id="${escapeAttr(params.userId)}" data-occurrence-id="${escapeAttr(params.occurrenceId)}" class="nogira-inline-user-mention">@${escapeHtmlText(label)}</a>`;
+  return `<a href="${escapeAttr(href)}" data-nogy-mention="user" data-user-id="${escapeAttr(params.userId)}" data-occurrence-id="${escapeAttr(params.occurrenceId)}" class="nogy-inline-user-mention">@${escapeHtmlText(label)}</a>`;
 }
 
 export function parseUserMentionHref(href: string): { userId: string; occurrenceId: string } | null {

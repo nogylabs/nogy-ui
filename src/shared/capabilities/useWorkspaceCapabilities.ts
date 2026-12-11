@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { WorkspaceCapabilities } from './workspace-capabilities.types';
+import { getRuntimeApiBase } from '../lib/runtime-api-base';
 
 const TTL_MS = 60_000;
 
@@ -12,7 +13,7 @@ const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<WorkspaceCapabilities | undefined>>();
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+  return getRuntimeApiBase();
 }
 
 export function invalidateWorkspaceCapabilitiesCache(workspaceId?: string): void {
@@ -115,8 +116,8 @@ export function useWorkspaceCapabilities(workspaceId: string | undefined | null)
 
   useEffect(() => {
     const onWorkspaceChange = () => invalidateWorkspaceCapabilitiesCache();
-    window.addEventListener('nogira-workspace-changed', onWorkspaceChange);
-    return () => window.removeEventListener('nogira-workspace-changed', onWorkspaceChange);
+    window.addEventListener('nogy-workspace-changed', onWorkspaceChange);
+    return () => window.removeEventListener('nogy-workspace-changed', onWorkspaceChange);
   }, []);
 
   return { caps, loading, refresh, invalidate };

@@ -1,7 +1,7 @@
 import { clearWikiNavigationQueryCache } from './wiki-nav-cache';
 
 /** Fired after `refreshCurrentUserFromServer` updates `sessionStorage.currentUser`. */
-export const IDENTITY_USER_UPDATED_EVENT = 'nogira-identity-user-updated';
+export const IDENTITY_USER_UPDATED_EVENT = 'nogy-identity-user-updated';
 
 export async function refreshCurrentUserFromServer(): Promise<Record<string, unknown> | null> {
   const token = localStorage.getItem('token');

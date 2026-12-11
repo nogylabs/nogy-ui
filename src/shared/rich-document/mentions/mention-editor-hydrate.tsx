@@ -54,7 +54,7 @@ export function hydrateActivityMentionSpans(editorRoot: HTMLElement | null): voi
   if (!editorRoot) return;
 
   const anchors = editorRoot.querySelectorAll<HTMLAnchorElement>(
-    'a[href*="/activities/"]:not([data-nogira-mention-hydrated="1"])',
+    'a[href*="/activities/"]:not([data-nogy-mention-hydrated="1"])',
   );
 
   anchors.forEach((el) => {
@@ -73,8 +73,8 @@ export function hydrateActivityMentionSpans(editorRoot: HTMLElement | null): voi
     if (!payload) return;
 
     payload = mergeTitleIntoMentionPayload(payload, text);
-    el.setAttribute('data-nogira-mention-hydrated', '1');
-    el.classList.add('nogira-inline-activity-ref');
+    el.setAttribute('data-nogy-mention-hydrated', '1');
+    el.classList.add('nogy-inline-activity-ref');
     el.setAttribute('contenteditable', 'false');
     renderCard(el, payload);
 
@@ -129,7 +129,7 @@ export function hydrateUserMentionSpans(editorRoot: HTMLElement | null): void {
   if (!editorRoot) return;
 
   const anchors = editorRoot.querySelectorAll<HTMLAnchorElement>(
-    'a[href*="/account/"]:not([data-nogira-user-mention-hydrated="1"])',
+    'a[href*="/account/"]:not([data-nogy-user-mention-hydrated="1"])',
   );
 
   anchors.forEach((el) => {
@@ -137,9 +137,9 @@ export function hydrateUserMentionSpans(editorRoot: HTMLElement | null): void {
     const parsed = parseUserMentionHref(href);
     if (!parsed) return;
 
-    el.setAttribute('data-nogira-user-mention-hydrated', '1');
+    el.setAttribute('data-nogy-user-mention-hydrated', '1');
     el.setAttribute('contenteditable', 'false');
-    el.classList.add('nogira-inline-user-mention');
+    el.classList.add('nogy-inline-user-mention');
 
     const cached = userLabelCache.get(parsed.userId);
     const initialLabel =

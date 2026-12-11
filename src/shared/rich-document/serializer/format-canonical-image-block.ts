@@ -16,7 +16,7 @@ export function formatCanonicalImageBlock(params: {
   const width = Math.round(params.width ?? RICH_IMAGE_DEFAULT_WIDTH);
   const alt = escapeAttr(params.alt.trim() || 'image');
   const src = escapeAttr(params.src.trim());
-  const alignClass = `nogira-img-align-${params.align}`;
+  const alignClass = `nogy-img-align-${params.align}`;
 
   const lines: string[] = [];
   lines.push(`<figure class="${alignClass}">`);
@@ -25,10 +25,10 @@ export function formatCanonicalImageBlock(params: {
   lines.push(`    width="${width}"`);
   lines.push(`    alt="${alt}"`);
   if (params.crop && hasActiveCrop(params.crop)) {
-    lines.push(`    data-nogira-crop-x="${roundCropPercent(params.crop.x)}"`);
-    lines.push(`    data-nogira-crop-y="${roundCropPercent(params.crop.y)}"`);
-    lines.push(`    data-nogira-crop-width="${roundCropPercent(params.crop.width)}"`);
-    lines.push(`    data-nogira-crop-height="${roundCropPercent(params.crop.height)}"`);
+    lines.push(`    data-nogy-crop-x="${roundCropPercent(params.crop.x)}"`);
+    lines.push(`    data-nogy-crop-y="${roundCropPercent(params.crop.y)}"`);
+    lines.push(`    data-nogy-crop-width="${roundCropPercent(params.crop.width)}"`);
+    lines.push(`    data-nogy-crop-height="${roundCropPercent(params.crop.height)}"`);
   }
   lines.push('  />');
   lines.push('</figure>');

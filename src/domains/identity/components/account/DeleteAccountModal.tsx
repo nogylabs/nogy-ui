@@ -80,7 +80,7 @@ export default function DeleteAccountModal({ onClose }: { onClose: () => void })
       <div style={{ fontSize: 14, color: '#344054', lineHeight: 1.55, marginBottom: 16 }}>
         <p style={{ margin: '0 0 12px' }}>Your account will be permanently deleted.</p>
         <p style={{ margin: '0 0 12px' }}>
-          You will lose access to NoGira and will no longer be able to sign in with your current
+          You will lose access to NoGy and will no longer be able to sign in with your current
           password on this account.
         </p>
         <p style={{ margin: 0 }}>This action cannot be undone.</p>

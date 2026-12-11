@@ -47,6 +47,7 @@ import {
 import { NgLoading } from '../../../../shared/loading';
 import { useWorkspaceCapabilities } from '../../../../shared/capabilities/useWorkspaceCapabilities';
 import { deriveActivityPermissions } from '../../../../shared/capabilities/activity-permissions';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -171,7 +172,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     if (!opts?.silent) setLoading(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/workspaces/${workspaceId}/activities?listMode=flat&limit=1000`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -301,7 +302,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
     setSearchOptionsLoading(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const { users, types, statuses, workflowStatuses } = await fetchBoardToolbarFilterOptions(base, workspaceId, token);
       setCatalogUsers(users);
       setCatalogTypes(types);
@@ -325,7 +326,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
 
   const getValidTransitions = async (activityId: string) => {
     const token = getToken();
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+    const base = getRuntimeApiBase();
     try {
       const response = await fetch(`${base}/api/activities/${activityId}/valid-transitions`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -658,7 +659,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           onBoardUpdated={() => {
             setShowSettings(false);
             const token = getToken();
-            const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+            const base = getRuntimeApiBase();
             fetch(`${base}/api/boards/${boardId}`, { headers: { Authorization: `Bearer ${token}` } })
               .then((r) => r.json())
               .then(setBoard)

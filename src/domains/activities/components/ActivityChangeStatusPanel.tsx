@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
 import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
 import { showToast } from '../../../shared/components/toast';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export type ChangeStatusActivity = {
   id: string;
@@ -29,7 +30,7 @@ type Props = {
 };
 
 function apiBase(): string {
-  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 function intersectStatuses(lists: ValidStatus[][]): ValidStatus[] {

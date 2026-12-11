@@ -5,6 +5,7 @@ import {
   type ToastEditorSelectionBridge,
 } from '../editor/editor-selection-offset';
 import { isToastTabChromeMarkdown } from '../editor/toast-tab-chrome';
+import { MENTION_PREFIX_GROUP } from '../mentions/mention-token-prefix';
 
 export type { RichDocumentEditorSelection };
 
@@ -86,11 +87,13 @@ export function insertMentionInlineAtSelection(
 export function isCorruptedEditorMarkdown(md: string): boolean {
   return (
     isToastTabChromeMarkdown(md) ||
-    md.includes('nogira-inline-activity-ref-icon') ||
+    md.includes('nogy-inline-activity-ref-icon') ||
     md.includes('role="button"') ||
     md.includes('lucide lucide-') ||
     md.includes('<<a href=') ||
     /<a\s+[^>]*href="[^"]*\n/.test(md) ||
-    (/\bngm=1\b/.test(md) && /\/activities\//.test(md) && !/\{\{nogira-mention:activity:/.test(md))
+    (/\bngm=1\b/.test(md) &&
+      /\/activities\//.test(md) &&
+      !new RegExp(`\\{\\{${MENTION_PREFIX_GROUP}:activity:`).test(md))
   );
 }

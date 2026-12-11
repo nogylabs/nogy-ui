@@ -39,7 +39,7 @@ export default function InlineActivityReferenceCard({
     <span
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      className={`nogira-inline-activity-ref${block ? ' nogira-inline-activity-ref--block' : ''}`}
+      className={`nogy-inline-activity-ref${block ? ' nogy-inline-activity-ref--block' : ''}`}
       data-activity-id={activityId}
       data-workspace-id={workspaceId}
       onClick={onClick}
@@ -55,17 +55,17 @@ export default function InlineActivityReferenceCard({
       }
       title={label}
     >
-      <span className="nogira-inline-activity-ref-icon" aria-hidden>
+      <span className="nogy-inline-activity-ref-icon" aria-hidden>
         <LucideGlyph
           name={activityTypeIcon}
           size={14}
           color={activityTypeColor || '#667085'}
         />
       </span>
-      <span className="nogira-inline-activity-ref-text">
-        <span className="nogira-inline-activity-ref-key">{keyLabel}</span>
-        <span className="nogira-inline-activity-ref-sep">: </span>
-        <span className="nogira-inline-activity-ref-title">{title}</span>
+      <span className="nogy-inline-activity-ref-text">
+        <span className="nogy-inline-activity-ref-key">{keyLabel}</span>
+        <span className="nogy-inline-activity-ref-sep">: </span>
+        <span className="nogy-inline-activity-ref-title">{title}</span>
       </span>
       {statusName ? (
         <PlanStatusChip

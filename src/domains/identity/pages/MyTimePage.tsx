@@ -36,7 +36,7 @@ import EditWorklogModal from '../../activities/components/time/EditWorklogModal'
 import { getCurrentUser } from '../../../shared/lib/auth';
 import ActionButton from '../../../shared/components/ActionButton';
 
-const LAST_ACTIVITY_KEY = 'nogira.myTime.lastActivityId';
+const LAST_ACTIVITY_KEY = 'nogy.myTime.lastActivityId';
 
 type LogModalState = {
   activityId: string;

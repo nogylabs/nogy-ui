@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export type MyWorkQuickFilterCounts = {
   dueToday: number;
@@ -19,7 +20,7 @@ export function useMyWorkQuickFilterCounts() {
   const [loading, setLoading] = useState(true);
 
   const fetchCounts = useCallback(async () => {
-    const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+    const baseApi = getRuntimeApiBase();
     try {
       const token = localStorage.getItem('token');
       const res = await fetch(`${baseApi}/api/my-work/quick-filter-counts`, {

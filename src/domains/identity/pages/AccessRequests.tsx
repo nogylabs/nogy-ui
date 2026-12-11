@@ -210,7 +210,7 @@ export default function AccessRequests() {
       </div>
 
       <div style={{ fontSize: 13, color: '#667085', marginBottom: 14, maxWidth: 720, lineHeight: 1.5 }}>
-        Review people who requested access to this NoGira instance. Approve to invite them, deny with an optional note,
+        Review people who requested access to this NoGy instance. Approve to invite them, deny with an optional note,
         or delete stale requests.
       </div>
 

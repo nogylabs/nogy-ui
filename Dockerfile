@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Frontend Dockerfile for NoGira UI
+# Frontend Dockerfile for NoGy UI
 FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 
 WORKDIR /app

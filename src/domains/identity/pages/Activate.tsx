@@ -174,8 +174,8 @@ export default function Activate() {
         <h2 style={titleStyle}>Activate Your Account</h2>
         <p style={{ textAlign: 'center', color: '#667085', marginBottom: 24 }}>
           {hasPassword 
-            ? 'Confirm your email to activate your NoGira account'
-            : 'Set your password to activate your NoGira account'
+            ? 'Confirm your email to activate your NoGy account'
+            : 'Set your password to activate your NoGy account'
           }
         </p>
 
@@ -256,13 +256,13 @@ export default function Activate() {
               <div style={successIconStyle}>
                 <CheckCircle size={48} />
               </div>
-              <h3 style={modalTitleStyle}>Welcome to NoGira!</h3>
+              <h3 style={modalTitleStyle}>Welcome to NoGy!</h3>
             </div>
             
             <div style={modalContentStyle}>
               <p style={modalTextStyle}>
                 Your account has been successfully activated and you're now logged in. 
-                Welcome to NoGira!
+                Welcome to NoGy!
               </p>
             </div>
             

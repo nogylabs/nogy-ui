@@ -1,4 +1,4 @@
-/** NG-016 — mirrors `getWorkspaceInsightsV1` in nogira-core. */
+/** NG-016 — mirrors `getWorkspaceInsightsV1` in nogy-core. */
 export type InsightsV1 = {
   version: 'insights.v1';
   aggregationTimezone: string;

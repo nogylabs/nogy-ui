@@ -1,7 +1,7 @@
 import type { WikiNavBranchItem } from '../api/wiki-api';
 
 export const WIKI_TREE_CACHE_SCHEMA = 1;
-export const WIKI_TREE_CACHE_CHANNEL = 'nogira-wiki-tree-cache';
+export const WIKI_TREE_CACHE_CHANNEL = 'nogy-wiki-tree-cache';
 export const WIKI_TREE_CACHE_MAX_BRANCHES = 200;
 
 export type WikiTreeCacheKeyParts = {

@@ -1,4 +1,4 @@
-### NoGira UI (Frontend)
+### NoGy UI (Frontend)
 
 React + TypeScript app (Vite).
 
@@ -39,10 +39,10 @@ Optional Vite env (`.env` / shell):
 #### Quick Start (Docker image)
 
 ```bash
-docker build -t nogira-ui:local .
+docker build -t nogy-ui:local .
 docker run --rm -p 3000:3000 \
   -e REACT_APP_API_BASE_URL=http://localhost:4000 \
-  nogira-ui:local
+  nogy-ui:local
 ```
 
 At container start, `docker-entrypoint.d/30-inject-env-vars.sh` injects the `REACT_APP_*` values into the static bundle.

@@ -67,7 +67,7 @@ export default function MobileActivityToolbar({
               cursor: refreshing ? 'wait' : 'pointer',
             }}
           >
-            <RefreshCw size={14} aria-hidden style={refreshing ? { animation: 'nogira-spin 0.8s linear infinite' } : undefined} />
+            <RefreshCw size={14} aria-hidden style={refreshing ? { animation: 'nogy-spin 0.8s linear infinite' } : undefined} />
           </button>
         ) : null}
         <button type="button" onClick={onOpenFilters} aria-label="Open filters" style={iconButtonStyle}>
@@ -97,7 +97,7 @@ export default function MobileActivityToolbar({
         ]}
         style={{ width: '100%', overflowX: 'auto' }}
       />
-      <style>{`@keyframes nogira-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+      <style>{`@keyframes nogy-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }

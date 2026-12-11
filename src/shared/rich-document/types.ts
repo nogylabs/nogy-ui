@@ -18,7 +18,7 @@ export type RichImageNode = {
   crop?: RichImageCrop | null;
   /** Adapter hint only — not required to patch markdown */
   attachmentId?: string;
-  /** Future: `data-nogira-image-id` */
+  /** Future: `data-nogy-image-id` */
   imageNodeId?: string;
 };
 

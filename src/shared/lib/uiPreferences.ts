@@ -82,8 +82,8 @@ export type UiPreferencesV1 = {
   };
 };
 
-const STORAGE_KEY = 'nogira.ui.preferences.v1';
-const LEGACY_MY_WORK_KEY = 'nogira.ui.myWork.status-mapping.v1';
+const STORAGE_KEY = 'nogy.ui.preferences.v1';
+const LEGACY_MY_WORK_KEY = 'nogy.ui.myWork.status-mapping.v1';
 
 function safeJsonParse(value: string): unknown {
   try {

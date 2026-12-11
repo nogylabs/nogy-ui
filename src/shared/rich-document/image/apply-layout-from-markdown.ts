@@ -80,7 +80,7 @@ function applyLayoutToImage(
     img.setAttribute(RICH_IMG_ALIGN_ATTR, layout.align);
     const figure = img.closest('figure');
     if (figure) {
-      figure.className = `nogira-img-align-${layout.align}`;
+      figure.className = `nogy-img-align-${layout.align}`;
     }
   }
   if (layout.crop !== undefined) {

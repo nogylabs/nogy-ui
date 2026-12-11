@@ -4,7 +4,7 @@ type LastActivity = {
   timestamp: number;
 };
 
-const STORAGE_KEY = 'nogira_last_activity';
+const STORAGE_KEY = 'nogy_last_activity';
 
 /**
  * Save the last created activity to localStorage

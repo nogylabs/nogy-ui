@@ -42,7 +42,7 @@ export type { RichDocumentEditorHandle };
 function sanitizePastedHtml(html: string): string {
   const result = sanitizePastedHtmlDetailed(html);
   if (result.removedSomething && typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('nogira:wiki-paste-sanitized'));
+    window.dispatchEvent(new CustomEvent('nogy:wiki-paste-sanitized'));
   }
   return result.html;
 }

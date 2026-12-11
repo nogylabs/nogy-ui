@@ -87,16 +87,16 @@ export function richImageNodeFromMarkdownImgTag(
   const widthMatch = /width="(\d+)"/i.exec(tag);
   const altMatch = /alt="([^"]*)"/i.exec(tag);
   const align = (() => {
-    const figureClass = /class="[^"]*(?:nogira|wiki)-img-align-(left|center|right)/i.exec(tag);
+    const figureClass = /class="[^"]*(?:nogy|nogira|wiki)-img-align-(left|center|right)/i.exec(tag);
     if (figureClass) return figureClass[1].toLowerCase() as RichImageAlign;
     return 'center' as RichImageAlign;
   })();
 
   const crop = ((): RichImageCrop | null => {
-    const x = /data-nogira-crop-x="([^"]+)"/i.exec(tag);
-    const y = /data-nogira-crop-y="([^"]+)"/i.exec(tag);
-    const w = /data-nogira-crop-width="([^"]+)"/i.exec(tag);
-    const h = /data-nogira-crop-height="([^"]+)"/i.exec(tag);
+    const x = /data-(?:nogy|nogira)-crop-x="([^"]+)"/i.exec(tag);
+    const y = /data-(?:nogy|nogira)-crop-y="([^"]+)"/i.exec(tag);
+    const w = /data-(?:nogy|nogira)-crop-width="([^"]+)"/i.exec(tag);
+    const h = /data-(?:nogy|nogira)-crop-height="([^"]+)"/i.exec(tag);
     if (!x || !y || !w || !h) return null;
     return {
       x: Number(x[1]),

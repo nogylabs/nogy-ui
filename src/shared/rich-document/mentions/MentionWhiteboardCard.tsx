@@ -10,7 +10,7 @@ type Props = {
 export default function MentionWhiteboardCard({ title, whiteboardId, workspaceId, onClick }: Props) {
   return (
     <div
-      className="nogira-mention-whiteboard-card"
+      className="nogy-mention-whiteboard-card"
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
@@ -27,8 +27,8 @@ export default function MentionWhiteboardCard({ title, whiteboardId, workspaceId
       data-whiteboard-id={whiteboardId}
       data-workspace-id={workspaceId}
     >
-      <Presentation size={14} className="nogira-mention-whiteboard-card-icon" aria-hidden />
-      <span className="nogira-mention-whiteboard-card-title">{title}</span>
+      <Presentation size={14} className="nogy-mention-whiteboard-card-icon" aria-hidden />
+      <span className="nogy-mention-whiteboard-card-title">{title}</span>
     </div>
   );
 }

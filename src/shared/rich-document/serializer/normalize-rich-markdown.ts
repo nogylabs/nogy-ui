@@ -16,7 +16,7 @@ export function protectLayoutMacros(markdown: string): {
     const index = layouts.length;
     layouts.push(full);
     // Keep surrounding whitespace unchanged so normalize stays idempotent.
-    return `%%NOGIRA_LAYOUT_PLACEHOLDER_${index}%%`;
+    return `%%NOGY_LAYOUT_PLACEHOLDER_${index}%%`;
   });
   return { markdown: next, layouts };
 }
@@ -24,7 +24,7 @@ export function protectLayoutMacros(markdown: string): {
 export function restoreLayoutMacros(markdown: string, layouts: string[]): string {
   let md = markdown;
   for (let i = 0; i < layouts.length; i += 1) {
-    const token = `%%NOGIRA_LAYOUT_PLACEHOLDER_${i}%%`;
+    const token = `%%NOGY_LAYOUT_PLACEHOLDER_${i}%%`;
     md = md.split(token).join(layouts[i]);
   }
   return md;
@@ -37,7 +37,7 @@ export function normalizeRichMarkdown(input: string): string {
   md = protectedLayouts.markdown;
   const lines = md.split('\n').map((line) => line.replace(/[ \t]+$/, ''));
   md = lines.join('\n');
-  md = md.replace(/wiki-img-align-(left|center|right)/gi, 'nogira-img-align-$1');
+  md = md.replace(/wiki-img-align-(left|center|right)/gi, 'nogy-img-align-$1');
   md = scrubEphemeralImageSrcInMarkdown(md);
   md = promoteMarkdownImagesToFigureBlocks(md);
   md = ensureFigureBlockSpacing(md);

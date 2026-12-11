@@ -11,6 +11,7 @@ import ActivityCloneModal from './ActivityCloneModal';
 import ActivityMovePanel from './ActivityMovePanel';
 import { ARCHIVE_ITEM_COLOR, activityActionsMenuItemStyle } from './activity-actions-menu.constants';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type ValidStatus = { id: string; name: string; color?: string | null; category?: string | null };
 
@@ -22,7 +23,7 @@ type Props = {
 };
 
 function apiBase(): string {
-  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 export default function MobileActivityActionsSheet({ activity, users, onClose, onChanged }: Props) {
@@ -43,7 +44,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
 
   useEffect(() => {
     if (!open) return;
-    const marker = { nogiraMobileSheet: layer };
+    const marker = { nogyMobileSheet: layer };
     if (layer === 'actions') window.history.pushState(marker, '');
     else window.history.replaceState(marker, '');
     const onPop = () => {
@@ -84,7 +85,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
   const closeSheet = () => {
     ignorePopRef.current = true;
     onClose();
-    if (window.history.state?.nogiraMobileSheet) window.history.back();
+    if (window.history.state?.nogyMobileSheet) window.history.back();
   };
 
   const patch = async (path: string, body: unknown) => {

@@ -1,6 +1,6 @@
 /**
  * Shared wiki body typography — view (.wiki-content) and edit (Toast ProseMirror).
- * NG-514: single visual source of truth (NoGiraSample-v2 WIKI_CSS).
+ * NG-514: single visual source of truth (NoGy sample-v2 WIKI_CSS).
  * NG-772-P10: fenced code panes via wiki-code-block.css.
  */
 @import './wiki-code-block.css';

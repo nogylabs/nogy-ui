@@ -97,8 +97,8 @@ export function normalizeAttachmentUrlsInMarkdown(markdown: string): string {
     'src="$1"'
   );
   md = md.replace(
-    /data-nogira-persist-src="https?:\/\/[^/]+(\/api\/activities\/[^"]+)"/gi,
-    'data-nogira-persist-src="$1"'
+    /data-(?:nogy|nogira)-persist-src="https?:\/\/[^/]+(\/api\/activities\/[^"]+)"/gi,
+    'data-nogy-persist-src="$1"'
   );
   md = md.replace(
     /]\(https?:\/\/[^/]+(\/api\/activities\/[^/]+\/attachments\/[^)]+)\)/gi,

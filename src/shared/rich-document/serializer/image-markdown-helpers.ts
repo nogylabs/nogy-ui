@@ -67,7 +67,7 @@ function escapeAttr(value: string): string {
 }
 
 export function parseAlignFromFragment(fragment: string): RichImageAlign {
-  const m = /(?:nogira|wiki)-img-align-(left|center|right)/i.exec(fragment);
+  const m = /(?:nogy|nogira|wiki)-img-align-(left|center|right)/i.exec(fragment);
   if (!m) return 'center';
   return m[1].toLowerCase() as RichImageAlign;
 }
@@ -86,10 +86,10 @@ function readAltFromFragment(fragment: string, fallback?: string): string {
 }
 
 export function readCropFromFragment(fragment: string): import('../types').RichImageCrop | undefined {
-  const x = /data-nogira-crop-x="([^"]+)"/i.exec(fragment);
-  const y = /data-nogira-crop-y="([^"]+)"/i.exec(fragment);
-  const w = /data-nogira-crop-width="([^"]+)"/i.exec(fragment);
-  const h = /data-nogira-crop-height="([^"]+)"/i.exec(fragment);
+  const x = /data-(?:nogy|nogira)-crop-x="([^"]+)"/i.exec(fragment);
+  const y = /data-(?:nogy|nogira)-crop-y="([^"]+)"/i.exec(fragment);
+  const w = /data-(?:nogy|nogira)-crop-width="([^"]+)"/i.exec(fragment);
+  const h = /data-(?:nogy|nogira)-crop-height="([^"]+)"/i.exec(fragment);
   if (!x || !y || !w || !h) return undefined;
   return {
     x: Number(x[1]),
@@ -113,11 +113,11 @@ export function buildCanonicalFigureFromFragment(
 }
 
 const FIGURE_BLOCK_RE =
-  /<figure\s+class="(?:nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/>\s*<\/figure>/gi;
+  /<figure\s+class="(?:nogy|nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/>\s*<\/figure>/gi;
 
 export function ensureFigureBlockSpacing(markdown: string): string {
   let md = markdown;
-  md = md.replace(/([^\n])\s*(<figure class="(?:nogira|wiki)-img-align-)/gi, '$1\n\n$2');
+  md = md.replace(/([^\n])\s*(<figure class="(?:nogy|nogira|wiki)-img-align-)/gi, '$1\n\n$2');
   md = md.replace(/(<\/figure>)\s*([^\n])/gi, '$1\n\n$2');
   return md;
 }
@@ -253,7 +253,7 @@ function findFigureWrappedImg(
   predicate: (fragment: string) => boolean
 ): { index: number; length: number; fragment: string } | null {
   const figureRe =
-    /<figure\s+class="(?:nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/?>\s*<\/figure>/gi;
+    /<figure\s+class="(?:nogy|nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/?>\s*<\/figure>/gi;
   let m: RegExpExecArray | null;
   while ((m = figureRe.exec(markdown)) !== null) {
     if (predicate(m[0])) {
@@ -487,7 +487,7 @@ export function collectImageLayoutFromMarkdown(markdown: string): RichImageLayou
   const seen = new Set<string>();
 
   const figureRe =
-    /<figure\s+class="(?:nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/?>\s*<\/figure>/gi;
+    /<figure\s+class="(?:nogy|nogira|wiki)-img-align-(?:left|center|right)"[^>]*>\s*<img\b[^>]*\/?>\s*<\/figure>/gi;
   let m: RegExpExecArray | null;
   while ((m = figureRe.exec(markdown)) !== null) {
     const fragment = m[0];

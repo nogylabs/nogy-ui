@@ -6,6 +6,7 @@ import {
   isCardFieldSelectable,
   type BoardCardExtraFieldsV1,
 } from '../lib/board-card-extra-fields';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 type FieldOption = {
   id: string;
@@ -31,7 +32,7 @@ export default function BoardCardExtraFieldsPicker({ workspaceId, value, onChang
       setLoading(true);
       try {
         const token = getToken();
-        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+        const base = getRuntimeApiBase();
         const res = await fetch(`${base}/api/workspaces/${workspaceId}/field-scheme`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           credentials: 'include',

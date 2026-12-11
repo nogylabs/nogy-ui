@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { fetchFormLogoObjectUrl, formsApiBase } from '../api/forms.api';
 import FormFieldInputs, { type PublicField } from '../components/FormFieldInputs';
 import PrivacyPolicyModal from '../components/PrivacyPolicyModal';
-import PoweredByNoGira from '../../../shared/components/PoweredByNoGira';
+import PoweredByNoGy from '../../../shared/components/PoweredByNoGy';
 import '../content/public-form.css';
 
 type FormPayload = {
@@ -276,7 +276,7 @@ export default function PublicFormPage() {
                       {thirdPartySharing ? <CheckMark /> : null}
                     </span>
                     <span>
-                      I agree that NoGira may share my contact information with the sponsors and partners identified in the{' '}
+                      I agree that NoGy may share my contact information with the sponsors and partners identified in the{' '}
                       <button type="button" className="ng-public-form__policy-link" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShowPolicy(true); }}>
                         Privacy Policy
                       </button>
@@ -310,7 +310,7 @@ export default function PublicFormPage() {
           </form>
         </div>
       </div>
-      <PoweredByNoGira />
+      <PoweredByNoGy />
     </main>
   );
 }

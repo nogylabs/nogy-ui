@@ -255,7 +255,7 @@ export default function SMTPConfigModal({ isOpen, onClose, onSaved, currentConfi
               type="text"
               value={fromName}
               onChange={(e) => setFromName(e.target.value)}
-              placeholder="NoGira"
+              placeholder="NoGy"
               style={inputStyle}
             />
           </div>

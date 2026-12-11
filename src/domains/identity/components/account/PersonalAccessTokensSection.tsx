@@ -5,6 +5,7 @@ import ConfirmActionModal from '../../../../shared/components/ConfirmActionModal
 import ModalShell from './ModalShell';
 import PersonalAccessTokenRevealModal from './PersonalAccessTokenRevealModal';
 import { showToast } from '../../../../shared/components/toast';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 type PatRow = {
   id: string;
@@ -18,7 +19,7 @@ type PatRow = {
 };
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 function sessionHeaders(): HeadersInit {

@@ -13,6 +13,7 @@ import {
   type BoardDataSourceMode,
   type BoardDataSourceV1,
 } from '../lib/board-data-source';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 type ActivityTypeOption = {
   id: string;
@@ -61,7 +62,7 @@ export default function BoardDataSourceFields({ workspaceId, value, onChange, co
       setLoading(true);
       try {
         const token = getToken();
-        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+        const base = getRuntimeApiBase();
         const [typesRes, saved] = await Promise.all([
           fetch(`${base}/api/workspaces/${workspaceId}/activity-type-options`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},

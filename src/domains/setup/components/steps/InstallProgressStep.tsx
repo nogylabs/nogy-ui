@@ -19,7 +19,7 @@ export default function InstallProgressStep({
       </h2>
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#6B7280', lineHeight: 1.5 }}>
         {connectionLost
-          ? 'Connection to NoGira Core was lost. Retry to resume progress — installation may still be running on the server.'
+          ? 'Connection to NoGy Core was lost. Retry to resume progress — installation may still be running on the server.'
           : INSTALL_COPY.progressBody}
       </p>
       <div>

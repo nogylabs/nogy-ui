@@ -11,6 +11,7 @@ import {
 } from '../components/auth/AuthStyles';
 import PasswordValidator from '../components/auth/PasswordValidator';
 import { isPasswordValid } from '../lib/passwordRules';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export default function ResetPassword() {
   const { token } = useParams<{ token: string }>();
@@ -34,7 +35,7 @@ export default function ResetPassword() {
       }
 
       try {
-        const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+        const base = getRuntimeApiBase();
         const res = await fetch(`${base}/api/auth/validate-reset-token/${token}`, {
           credentials: 'include',
         });
@@ -85,7 +86,7 @@ export default function ResetPassword() {
     }
 
     try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+      const base = getRuntimeApiBase();
       const res = await fetch(`${base}/api/auth/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

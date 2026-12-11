@@ -187,17 +187,17 @@
 }
 
 /* NG-721 P8-B — block macro React hosts inside Toast ProseMirror */
-.wiki-editor-root .ProseMirror .nogira-wiki-macro-host {
+.wiki-editor-root .ProseMirror .nogy-wiki-macro-host {
   display: block;
   margin: 16px 0;
   user-select: none;
 }
 
-.wiki-editor-root .ProseMirror .nogira-wiki-macro-host .wiki-macro-wrapper {
+.wiki-editor-root .ProseMirror .nogy-wiki-macro-host .wiki-macro-wrapper {
   margin: 0;
 }
 
-.wiki-editor-root .ProseMirror .nogira-wiki-macro-host .wiki-macro-configure-btn {
+.wiki-editor-root .ProseMirror .nogy-wiki-macro-host .wiki-macro-configure-btn {
   opacity: 1;
 }
 

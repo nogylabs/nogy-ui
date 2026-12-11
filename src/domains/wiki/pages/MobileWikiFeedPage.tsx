@@ -53,7 +53,7 @@ export default function MobileWikiFeedPage() {
   const selectedWorkspaceId = (() => {
     if (singleWorkspaceId) return singleWorkspaceId;
     try {
-      return sessionStorage.getItem('nogira.selectedWorkspaceId');
+      return sessionStorage.getItem('nogy.selectedWorkspaceId');
     } catch {
       return null;
     }

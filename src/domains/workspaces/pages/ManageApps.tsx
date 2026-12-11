@@ -3,7 +3,7 @@ export default function ManageApps() {
     <div>
       <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12 }}>Manage Apps</h2>
       <p style={{ fontSize: 14, color: '#667085', marginBottom: 20 }}>
-        Apps extend NoGira with integrations and marketplace capabilities. Configure installed apps, permissions, and
+        Apps extend NoGy with integrations and marketplace capabilities. Configure installed apps, permissions, and
         workspace-level app defaults from this area once the apps surface is available.
       </p>
       <div style={placeholderStyle}>

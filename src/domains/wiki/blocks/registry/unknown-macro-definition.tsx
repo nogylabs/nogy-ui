@@ -37,7 +37,7 @@ export const unknownMacroDefinition: MacroDefinition = {
   configure({ block }: MacroConfigProps) {
     return (
       <div style={{ fontSize: 13, color: '#667085' }}>
-        This macro is not registered in this NoGira build. It will be preserved exactly
+        This macro is not registered in this NoGy build. It will be preserved exactly
         on save.
         <pre style={{ whiteSpace: 'pre-wrap' }}>{block.raw}</pre>
       </div>

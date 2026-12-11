@@ -1,7 +1,7 @@
 /** Query token for “assigned to the signed-in user” (Search / Activities). */
 export const CURRENT_USER_ASSIGNEE_TOKEN = 'currentUser';
 
-const MOBILE_ACTIVITY_QUERY_KEY = 'nogira.mobileActivityListQuery';
+const MOBILE_ACTIVITY_QUERY_KEY = 'nogy.mobileActivityListQuery';
 
 export function isMobileOwnWorkAssignee(assigneeIds: string | null | undefined): boolean {
   const parts = (assigneeIds || '')

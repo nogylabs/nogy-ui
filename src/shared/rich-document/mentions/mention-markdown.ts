@@ -10,6 +10,7 @@ import {
   parseActivityMentionHref,
 } from './mention-href-codec';
 import { canonicalMentionTokensToViewSpans } from './canonical-mention-token';
+import { MENTION_PREFIX_GROUP, MENTION_TOKEN_PREFIX } from './mention-token-prefix';
 
 function escapeAttr(value: string): string {
   return value
@@ -34,7 +35,7 @@ export const ACTIVITY_MENTION_ANCHOR_RE = new RegExp(
 
 /** Legacy data-attr mentions (span/div/anchor). */
 export const LEGACY_MENTION_TAG_RE =
-  /<(?:a|span|div)[^>]*data-nogira-mention="(activity|wiki|whiteboard)"[^>]*>[\s\S]*?<\/(?:a|span|div)>/gi;
+  /<(?:a|span|div)[^>]*data-nogy-mention="(activity|wiki|whiteboard)"[^>]*>[\s\S]*?<\/(?:a|span|div)>/gi;
 
 export const MENTION_TAG_RE = LEGACY_MENTION_TAG_RE;
 
@@ -48,11 +49,11 @@ export function buildActivityMentionMarkdown(payload: ActivityMentionPayload): s
 export const buildActivityMentionToken = buildActivityMentionMarkdown;
 
 export function buildWikiMentionMarkdown(payload: WikiMentionPayload): string {
-  return `<div data-nogira-mention="wiki" data-page-id="${escapeAttr(payload.pageId)}" data-page-title="${escapeAttr(payload.title)}" data-workspace-id="${escapeAttr(payload.workspaceId)}" class="nogira-mention-wiki"></div>`;
+  return `<div data-nogy-mention="wiki" data-page-id="${escapeAttr(payload.pageId)}" data-page-title="${escapeAttr(payload.title)}" data-workspace-id="${escapeAttr(payload.workspaceId)}" class="nogy-mention-wiki"></div>`;
 }
 
 export function buildWhiteboardMentionMarkdown(payload: WhiteboardMentionPayload): string {
-  return `<div data-nogira-mention="whiteboard" data-whiteboard-id="${escapeAttr(payload.whiteboardId)}" data-whiteboard-title="${escapeAttr(payload.title)}" data-workspace-id="${escapeAttr(payload.workspaceId)}" class="nogira-mention-whiteboard"></div>`;
+  return `<div data-nogy-mention="whiteboard" data-whiteboard-id="${escapeAttr(payload.whiteboardId)}" data-whiteboard-title="${escapeAttr(payload.title)}" data-workspace-id="${escapeAttr(payload.workspaceId)}" class="nogy-mention-whiteboard"></div>`;
 }
 
 function readAttr(attrs: string, name: string): string {
@@ -62,7 +63,7 @@ function readAttr(attrs: string, name: string): string {
 }
 
 function parseLegacyMentionTag(match: string): MentionPayload | null {
-  const kindMatch = match.match(/data-nogira-mention="(activity|wiki|whiteboard)"/i);
+  const kindMatch = match.match(/data-nogy-mention="(activity|wiki|whiteboard)"/i);
   const kind = kindMatch?.[1];
   if (kind === 'activity') {
     const activityId = readAttr(match, 'data-activity-id');
@@ -194,8 +195,10 @@ export function markdownHasExplicitMentionBlocks(markdown: string): boolean {
   return parseActivityMentionBlocks(markdown).length > 0 || LEGACY_MENTION_TAG_RE.test(markdown);
 }
 
-export const WHITEBOARD_MENTION_TOKEN_RE =
-  /\{\{nogira-mention:activity:([^:{}]+):([^:{}]+):([^:{}]+):([^:{}]+)(?::([^:]*):([^:]*):([^:]*):([^:]*):([^:]*))?\}\}/g;
+export const WHITEBOARD_MENTION_TOKEN_RE = new RegExp(
+  `\\{\\{${MENTION_PREFIX_GROUP}:activity:([^:{}]+):([^:{}]+):([^:{}]+):([^:{}]+)(?::([^:]*):([^:]*):([^:]*):([^:]*):([^:]*))?\\}\\}`,
+  'g',
+);
 
 function encodeTokenMetaPart(value?: string): string {
   return encodeURIComponent(value ?? '');
@@ -226,7 +229,7 @@ export function activityMentionPayloadFromTokenMatch(match: RegExpExecArray): Ac
 }
 
 export function buildWhiteboardActivityMentionToken(payload: ActivityMentionPayload): string {
-  const base = `{{nogira-mention:activity:${payload.activityId}:${payload.key}:${payload.title}:${payload.workspaceId}`;
+  const base = `{{${MENTION_TOKEN_PREFIX}:activity:${payload.activityId}:${payload.key}:${payload.title}:${payload.workspaceId}`;
   const hasMeta =
     payload.activityTypeIcon ||
     payload.activityTypeColor ||
@@ -239,7 +242,7 @@ export function buildWhiteboardActivityMentionToken(payload: ActivityMentionPayl
 
 function mentionSpanFromPayload(payload: ActivityMentionPayload): string {
   const attrs = [
-    ['data-nogira-mention', 'activity'],
+    ['data-nogy-mention', 'activity'],
     ['data-activity-id', payload.activityId],
     ['data-activity-key', payload.key],
     ['data-activity-title', payload.title],
