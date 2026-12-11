@@ -108,7 +108,7 @@ export function patchMarkdownImageBySrc(
 }
 
 export function parseAlignFromFigureHtml(html: string): WikiImageAlign {
-  const m = /(?:nogira|wiki)-img-align-(left|center|right)/i.exec(html);
+  const m = /(?:nogy|nogira|wiki)-img-align-(left|center|right)/i.exec(html);
   if (!m) return 'center';
   return m[1].toLowerCase() as WikiImageAlign;
 }

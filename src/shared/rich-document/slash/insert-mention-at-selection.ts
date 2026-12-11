@@ -87,7 +87,7 @@ export function insertMentionInlineAtSelection(
 export function isCorruptedEditorMarkdown(md: string): boolean {
   return (
     isToastTabChromeMarkdown(md) ||
-    md.includes('nogira-inline-activity-ref-icon') ||
+    md.includes('nogy-inline-activity-ref-icon') ||
     md.includes('role="button"') ||
     md.includes('lucide lucide-') ||
     md.includes('<<a href=') ||

@@ -2,7 +2,8 @@
 
 import { buildWikiDraftIdbKey } from './wiki-draft-identities';
 
-const DB_NAME = 'nogira-wiki-draft';
+const DB_NAME = 'nogy-wiki-draft';
+const LEGACY_DB_NAME = 'nogira-wiki-draft';
 const SCHEMA_VERSION = 1;
 const STORE = 'snapshots';
 
@@ -24,9 +25,12 @@ function canUseIdb(): boolean {
   return typeof indexedDB !== 'undefined';
 }
 
-function openDb(): Promise<IDBDatabase> {
+
+let draftLegacyMigrated = false;
+
+function openNamedDb(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, SCHEMA_VERSION);
+    const req = indexedDB.open(name, SCHEMA_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) {
@@ -36,6 +40,70 @@ function openDb(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
   });
+}
+
+async function migrateLegacyWikiDraftDb(): Promise<void> {
+  if (draftLegacyMigrated || !canUseIdb()) return;
+  draftLegacyMigrated = true;
+  try {
+    if (typeof indexedDB.databases === 'function') {
+      const names = (await indexedDB.databases()).map((d) => d.name);
+      if (!names.includes(LEGACY_DB_NAME)) return;
+    }
+    const legacy = await new Promise<IDBDatabase | null>((resolve) => {
+      const req = indexedDB.open(LEGACY_DB_NAME);
+      let created = false;
+      req.onupgradeneeded = () => {
+        created = true;
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (created) {
+          db.close();
+          indexedDB.deleteDatabase(LEGACY_DB_NAME);
+          resolve(null);
+          return;
+        }
+        resolve(db);
+      };
+      req.onerror = () => resolve(null);
+    });
+    if (!legacy) return;
+    if (!legacy.objectStoreNames.contains(STORE)) {
+      legacy.close();
+      indexedDB.deleteDatabase(LEGACY_DB_NAME);
+      return;
+    }
+    const rows: Array<{ cacheKey: string; snapshot: WikiDraftIdbSnapshot }> = await new Promise((resolve, reject) => {
+      const tx = legacy.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = () => resolve((req.result as Array<{ cacheKey: string; snapshot: WikiDraftIdbSnapshot }>) || []);
+      req.onerror = () => reject(req.error);
+    });
+    legacy.close();
+    if (rows.length) {
+      const next = await openNamedDb(DB_NAME);
+      await new Promise<void>((resolve, reject) => {
+        const tx = next.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        for (const row of rows) {
+          store.put(row);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      next.close();
+    }
+    indexedDB.deleteDatabase(LEGACY_DB_NAME);
+  } catch {
+    /* best-effort */
+  }
+}
+
+
+async function openDb(): Promise<IDBDatabase> {
+  await migrateLegacyWikiDraftDb();
+  return openNamedDb(DB_NAME);
 }
 
 export async function putWikiDraftIdbSnapshot(

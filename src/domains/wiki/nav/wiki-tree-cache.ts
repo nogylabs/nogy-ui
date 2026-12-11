@@ -9,11 +9,23 @@ import {
   type WikiTreeSnapshot,
 } from './wiki-tree-cache-types';
 
-const DB_NAME = 'nogira-wiki-tree';
+const DB_NAME = 'nogy-wiki-tree';
+const LEGACY_DB_NAME = 'nogira-wiki-tree';
 const STORE = 'snapshots';
 
 function canUseIdb(): boolean {
   return typeof indexedDB !== 'undefined';
+}
+
+let legacyTreeDbDeleted = false;
+function deleteLegacyWikiTreeDb(): void {
+  if (legacyTreeDbDeleted || !canUseIdb()) return;
+  legacyTreeDbDeleted = true;
+  try {
+    indexedDB.deleteDatabase(LEGACY_DB_NAME);
+  } catch {
+    /* ignore */
+  }
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -43,6 +55,7 @@ export function wikiTreeCacheKey(parts: WikiTreeCacheKeyParts): string {
 
 export async function getWikiTreeSnapshot(cacheKey: string): Promise<WikiTreeSnapshot | null> {
   if (!canUseIdb()) return null;
+  deleteLegacyWikiTreeDb();
   try {
     const db = await openDb();
     return await new Promise((resolve, reject) => {
@@ -68,6 +81,7 @@ export async function putWikiTreeSnapshot(
   snapshot: WikiTreeSnapshot
 ): Promise<void> {
   if (!canUseIdb()) return;
+  deleteLegacyWikiTreeDb();
   try {
     const db = await openDb();
     const next: WikiTreeSnapshot = {

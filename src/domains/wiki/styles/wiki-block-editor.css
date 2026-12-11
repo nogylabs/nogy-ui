@@ -367,11 +367,11 @@
   opacity: 1;
 }
 
-.wiki-image-block.nogira-img-align-left {
+.wiki-image-block.nogy-img-align-left, .nogira-img-align-left {
   text-align: left;
 }
 
-.wiki-image-block.nogira-img-align-right {
+.wiki-image-block.nogy-img-align-right, .nogira-img-align-right {
   text-align: right;
 }
 

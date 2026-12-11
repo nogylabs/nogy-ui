@@ -44,7 +44,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
 
   useEffect(() => {
     if (!open) return;
-    const marker = { nogiraMobileSheet: layer };
+    const marker = { nogyMobileSheet: layer };
     if (layer === 'actions') window.history.pushState(marker, '');
     else window.history.replaceState(marker, '');
     const onPop = () => {
@@ -85,7 +85,7 @@ export default function MobileActivityActionsSheet({ activity, users, onClose, o
   const closeSheet = () => {
     ignorePopRef.current = true;
     onClose();
-    if (window.history.state?.nogiraMobileSheet) window.history.back();
+    if (window.history.state?.nogyMobileSheet) window.history.back();
   };
 
   const patch = async (path: string, body: unknown) => {

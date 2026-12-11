@@ -116,8 +116,8 @@ export function useWorkspaceCapabilities(workspaceId: string | undefined | null)
 
   useEffect(() => {
     const onWorkspaceChange = () => invalidateWorkspaceCapabilitiesCache();
-    window.addEventListener('nogira-workspace-changed', onWorkspaceChange);
-    return () => window.removeEventListener('nogira-workspace-changed', onWorkspaceChange);
+    window.addEventListener('nogy-workspace-changed', onWorkspaceChange);
+    return () => window.removeEventListener('nogy-workspace-changed', onWorkspaceChange);
   }, []);
 
   return { caps, loading, refresh, invalidate };

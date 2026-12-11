@@ -61,7 +61,7 @@ export function UserSelectorChip({
     <span
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      className="nogira-inline-user-mention"
+      className="nogy-inline-user-mention"
       onClick={onClick}
       onKeyDown={
         interactive
@@ -78,10 +78,10 @@ export function UserSelectorChip({
       }}
       title={labelFor(user as UserSelectorOption)}
     >
-      <span className="nogira-mention-avatar">
+      <span className="nogy-mention-avatar">
         <UserSelectorRowAvatar user={user as UserSelectorOption} size={14} />
       </span>
-      <span className="nogira-mention-toast-widget-label">{labelFor(user as UserSelectorOption)}</span>
+      <span className="nogy-mention-toast-widget-label">{labelFor(user as UserSelectorOption)}</span>
     </span>
   );
 }

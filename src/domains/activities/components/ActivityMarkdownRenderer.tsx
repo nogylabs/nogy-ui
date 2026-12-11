@@ -25,10 +25,10 @@ function resolveActivityImageSrcForView(
 ): string | null {
   if (isInternalActivityAttachmentSrc(src)) return src;
 
-  const persist = hastDataAttr(node, 'data-nogira-persist-src');
+  const persist = hastDataAttr(node, 'data-(?:nogy|nogira)-persist-src');
   if (persist && isInternalActivityAttachmentSrc(persist)) return persist;
 
-  const attachmentId = hastDataAttr(node, 'data-nogira-attachment-id');
+  const attachmentId = hastDataAttr(node, 'data-(?:nogy|nogira)-attachment-id');
   if (attachmentId) {
     return activityPersistSrcForAttachment(activityId, attachmentId);
   }

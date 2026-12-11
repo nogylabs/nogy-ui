@@ -51,8 +51,8 @@ export function canonicalMentionTokensToViewSpans(markdown: string): string {
   const re = new RegExp(CANONICAL_MENTION_TOKEN_RE.source, 'g');
   return markdown.replace(re, (_full, kind: string, targetId: string, occurrenceId: string) => {
     if (kind === 'user') {
-      return `<span data-nogira-mention="user" data-user-id="${escapeAttr(targetId)}" data-occurrence-id="${escapeAttr(occurrenceId)}"></span>`;
+      return `<span data-nogy-mention="user" data-user-id="${escapeAttr(targetId)}" data-occurrence-id="${escapeAttr(occurrenceId)}"></span>`;
     }
-    return `<span data-nogira-mention="activity" data-activity-id="${escapeAttr(targetId)}" data-occurrence-id="${escapeAttr(occurrenceId)}"></span>`;
+    return `<span data-nogy-mention="activity" data-activity-id="${escapeAttr(targetId)}" data-occurrence-id="${escapeAttr(occurrenceId)}"></span>`;
   });
 }

@@ -99,7 +99,7 @@ export default function WikiImageBlock({
                   ? `${crop.x + crop.width / 2}% ${crop.y + crop.height / 2}%`
                   : undefined,
               }}
-              className={crop ? 'nogira-img-cropped' : undefined}
+              className={crop ? 'nogy-img-cropped' : undefined}
               {...{
                 [WIKI_IMAGE_BLOCK_ID_ATTR]: blockId,
                 [RICH_IMG_PERSIST_SRC_ATTR]: src,

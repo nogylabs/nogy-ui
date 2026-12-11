@@ -5,10 +5,10 @@ import { cropToObjectPosition, snapImageWidth } from './rich-image-layout';
 export const RICH_IMG_PERSIST_SRC_ATTR = 'data-wiki-persist-src';
 export const RICH_IMG_ATTACHMENT_ID_ATTR = 'data-wiki-attachment-id';
 export const RICH_IMG_ALIGN_ATTR = 'data-wiki-align';
-export const RICH_IMG_CROP_X = 'data-nogira-crop-x';
-export const RICH_IMG_CROP_Y = 'data-nogira-crop-y';
-export const RICH_IMG_CROP_W = 'data-nogira-crop-width';
-export const RICH_IMG_CROP_H = 'data-nogira-crop-height';
+export const RICH_IMG_CROP_X = 'data-nogy-crop-x';
+export const RICH_IMG_CROP_Y = 'data-nogy-crop-y';
+export const RICH_IMG_CROP_W = 'data-nogy-crop-width';
+export const RICH_IMG_CROP_H = 'data-nogy-crop-height';
 
 function isEditorChromeImage(img: HTMLImageElement): boolean {
   return (
@@ -26,17 +26,17 @@ export function parseAlignFromElement(img: HTMLImageElement): RichImageAlign | u
   if (isWikiImageAlign(dataAlign)) return dataAlign;
   const figure = img.closest('figure');
   const cls = figure?.className || '';
-  if (cls.includes('nogira-img-align-left') || cls.includes('wiki-img-align-left')) return 'left';
-  if (cls.includes('nogira-img-align-right') || cls.includes('wiki-img-align-right')) return 'right';
-  if (cls.includes('nogira-img-align-center') || cls.includes('wiki-img-align-center')) return 'center';
+  if (cls.includes('nogy-img-align-left') || cls.includes('nogira-img-align-left') || cls.includes('wiki-img-align-left')) return 'left';
+  if (cls.includes('nogy-img-align-right') || cls.includes('nogira-img-align-right') || cls.includes('wiki-img-align-right')) return 'right';
+  if (cls.includes('nogy-img-align-center') || cls.includes('nogira-img-align-center') || cls.includes('wiki-img-align-center')) return 'center';
   return undefined;
 }
 
 export function parseCropFromElement(img: HTMLImageElement): RichImageCrop | undefined {
-  const x = img.getAttribute(RICH_IMG_CROP_X);
-  const y = img.getAttribute(RICH_IMG_CROP_Y);
-  const w = img.getAttribute(RICH_IMG_CROP_W);
-  const h = img.getAttribute(RICH_IMG_CROP_H);
+  const x = img.getAttribute(RICH_IMG_CROP_X) ?? img.getAttribute('data-nogira-crop-x');
+  const y = img.getAttribute(RICH_IMG_CROP_Y) ?? img.getAttribute('data-nogira-crop-y');
+  const w = img.getAttribute(RICH_IMG_CROP_W) ?? img.getAttribute('data-nogira-crop-width');
+  const h = img.getAttribute(RICH_IMG_CROP_H) ?? img.getAttribute('data-nogira-crop-height');
   if (x == null || y == null || w == null || h == null) return undefined;
   return { x: Number(x), y: Number(y), width: Number(w), height: Number(h) };
 }
@@ -113,7 +113,7 @@ export function applyCropStylesToElement(img: HTMLImageElement, crop: RichImageC
     img.removeAttribute(RICH_IMG_CROP_H);
     img.style.objectFit = '';
     img.style.objectPosition = '';
-    img.classList.remove('nogira-img-cropped');
+    img.classList.remove('nogy-img-cropped');
     return;
   }
   img.setAttribute(RICH_IMG_CROP_X, String(crop.x));
@@ -122,5 +122,5 @@ export function applyCropStylesToElement(img: HTMLImageElement, crop: RichImageC
   img.setAttribute(RICH_IMG_CROP_H, String(crop.height));
   img.style.objectFit = 'cover';
   img.style.objectPosition = cropToObjectPosition(crop);
-  img.classList.add('nogira-img-cropped');
+  img.classList.add('nogy-img-cropped');
 }

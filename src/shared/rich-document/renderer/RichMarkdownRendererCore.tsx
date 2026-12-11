@@ -99,10 +99,10 @@ export default function RichMarkdownRendererCore({
     if (!resolved) return null;
 
     const cropProps = {
-      cropX: hastDataAttr(node, 'data-nogira-crop-x'),
-      cropY: hastDataAttr(node, 'data-nogira-crop-y'),
-      cropWidth: hastDataAttr(node, 'data-nogira-crop-width'),
-      cropHeight: hastDataAttr(node, 'data-nogira-crop-height'),
+      cropX: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-x'),
+      cropY: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-y'),
+      cropWidth: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-width'),
+      cropHeight: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-height'),
     };
 
     const ctx: RichMarkdownImageViewContext = {
@@ -279,7 +279,7 @@ export default function RichMarkdownRendererCore({
             if (payload) {
               return renderActivityMentionPayload(payload, false);
             }
-            if (hastDataAttr(node, 'data-nogira-mention') === 'activity') {
+            if (hastDataAttr(node, 'data-(?:nogy|nogira)-mention') === 'activity') {
               return renderActivityMention(node, false);
             }
             if (isExternalHref(url)) {
@@ -292,7 +292,7 @@ export default function RichMarkdownRendererCore({
             return <a href={url}>{children}</a>;
           },
           span: ({ node, children }) => {
-            const mentionKind = hastDataAttr(node, 'data-nogira-mention');
+            const mentionKind = hastDataAttr(node, 'data-(?:nogy|nogira)-mention');
             if (mentionKind === 'activity') {
               return renderActivityMention(node, false);
             }
@@ -302,7 +302,7 @@ export default function RichMarkdownRendererCore({
             return <span>{children}</span>;
           },
           div: ({ node }) => {
-            const mentionKind = hastDataAttr(node, 'data-nogira-mention');
+            const mentionKind = hastDataAttr(node, 'data-(?:nogy|nogira)-mention');
             if (mentionKind === 'activity') {
               return renderActivityMention(node, true);
             }

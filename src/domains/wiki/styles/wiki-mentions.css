@@ -9,7 +9,7 @@
   --mention-avatar-size: 14px;
 }
 
-.nogira-mention-avatar {
+.nogy-mention-avatar {
   width: var(--mention-avatar-size);
   height: var(--mention-avatar-size);
   aspect-ratio: 1 / 1;
@@ -21,7 +21,7 @@
   justify-content: center;
 }
 
-.nogira-mention-avatar img {
+.nogy-mention-avatar img {
   display: block;
   width: 100%;
   height: 100%;
@@ -30,8 +30,8 @@
 }
 
 /* User mention chip — same outer height as activity ref */
-span.nogira-inline-user-mention,
-a.nogira-inline-user-mention {
+span.nogy-inline-user-mention,
+a.nogy-inline-user-mention {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
@@ -53,9 +53,9 @@ a.nogira-inline-user-mention {
 }
 
 /* NG-719-P7 / NG-788 — inline activity reference label (icon · key · summary · status) */
-a.nogira-inline-activity-ref,
-a[data-nogira-mention='activity'].nogira-inline-activity-ref,
-span.nogira-inline-activity-ref {
+a.nogy-inline-activity-ref,
+a[data-nogira-mention='activity'].nogy-inline-activity-ref,
+span.nogy-inline-activity-ref {
   display: inline-flex;
   align-items: center;
   gap: var(--mention-chip-gap);
@@ -79,8 +79,8 @@ span.nogira-inline-activity-ref {
 }
 
 /* Toast editor: outer <a> is the pill; inner hydrated card is layout-only */
-a.nogira-inline-activity-ref > .nogira-inline-activity-ref,
-a[data-nogira-mention='activity'] > .nogira-inline-activity-ref {
+a.nogy-inline-activity-ref > .nogy-inline-activity-ref,
+a[data-nogira-mention='activity'] > .nogy-inline-activity-ref {
   margin: 0;
   padding: 0;
   border: none;
@@ -89,24 +89,24 @@ a[data-nogira-mention='activity'] > .nogira-inline-activity-ref {
   max-width: none;
 }
 
-.wiki-markdown-view a.nogira-inline-activity-ref,
-.wiki-editor-root a.nogira-inline-activity-ref,
+.wiki-markdown-view a.nogy-inline-activity-ref,
+.wiki-editor-root a.nogy-inline-activity-ref,
 .wiki-editor-root a[data-nogira-mention='activity'] {
   text-decoration: none !important;
   color: #344054;
 }
 
-.nogira-inline-activity-ref[role='button'],
-a.nogira-inline-activity-ref[data-nogira-mention='activity'] {
+.nogy-inline-activity-ref[role='button'],
+a.nogy-inline-activity-ref[data-nogira-mention='activity'] {
   cursor: pointer;
 }
 
-.nogira-inline-activity-ref[role='button']:hover,
-a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
+.nogy-inline-activity-ref[role='button']:hover,
+a.nogy-inline-activity-ref[data-nogira-mention='activity']:hover {
   background: #eaecf0;
 }
 
-.nogira-inline-activity-ref--block {
+.nogy-inline-activity-ref--block {
   display: flex;
   width: 100%;
   max-width: 100%;
@@ -115,7 +115,7 @@ a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
   border-radius: 10px;
 }
 
-.nogira-inline-activity-ref-icon {
+.nogy-inline-activity-ref-icon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -123,7 +123,7 @@ a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
   line-height: 0;
 }
 
-.nogira-inline-activity-ref-text {
+.nogy-inline-activity-ref-text {
   display: inline-flex;
   min-width: 0;
   align-items: baseline;
@@ -131,20 +131,20 @@ a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
   overflow: hidden;
 }
 
-.nogira-inline-activity-ref-key {
+.nogy-inline-activity-ref-key {
   font-weight: 700;
   font-size: 13px;
   color: #101828;
   flex-shrink: 0;
 }
 
-.nogira-inline-activity-ref-sep {
+.nogy-inline-activity-ref-sep {
   font-size: 13px;
   color: #344054;
   flex-shrink: 0;
 }
 
-.nogira-inline-activity-ref-title {
+.nogy-inline-activity-ref-title {
   font-size: 13px;
   font-weight: 400;
   color: #475467;
@@ -155,9 +155,9 @@ a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
 }
 
 /* Legacy block cards + wiki/whiteboard embeds */
-.nogira-mention-activity-card,
-.nogira-mention-wiki-card,
-.nogira-mention-whiteboard-card {
+.nogy-mention-activity-card,
+.nogy-mention-wiki-card,
+.nogy-mention-whiteboard-card {
   display: inline-block;
   min-width: 280px;
   max-width: 100%;
@@ -170,54 +170,54 @@ a.nogira-inline-activity-ref[data-nogira-mention='activity']:hover {
   cursor: default;
 }
 
-.nogira-mention-activity-card[role='button'],
-.nogira-mention-wiki-card[role='button'],
-.nogira-mention-whiteboard-card[role='button'] {
+.nogy-mention-activity-card[role='button'],
+.nogy-mention-wiki-card[role='button'],
+.nogy-mention-whiteboard-card[role='button'] {
   cursor: pointer;
 }
 
-.nogira-mention-activity-card[role='button']:hover,
-.nogira-mention-wiki-card[role='button']:hover,
-.nogira-mention-whiteboard-card[role='button']:hover {
+.nogy-mention-activity-card[role='button']:hover,
+.nogy-mention-wiki-card[role='button']:hover,
+.nogy-mention-whiteboard-card[role='button']:hover {
   background: #f1f5f9;
   border-color: #cbd5e1;
 }
 
-.nogira-mention-activity-card-header {
+.nogy-mention-activity-card-header {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.nogira-mention-activity-card-icon,
-.nogira-mention-wiki-card-icon,
-.nogira-mention-whiteboard-card-icon {
+.nogy-mention-activity-card-icon,
+.nogy-mention-wiki-card-icon,
+.nogy-mention-whiteboard-card-icon {
   color: #64748b;
   flex-shrink: 0;
 }
 
-.nogira-mention-activity-card-key {
+.nogy-mention-activity-card-key {
   font-weight: 600;
   color: #0f172a;
   font-size: 14px;
 }
 
-.nogira-mention-activity-card-title,
-.nogira-mention-wiki-card-title,
-.nogira-mention-whiteboard-card-title {
+.nogy-mention-activity-card-title,
+.nogy-mention-wiki-card-title,
+.nogy-mention-whiteboard-card-title {
   color: #64748b;
   font-size: 14px;
 }
 
-.nogira-mention-activity-card-meta {
+.nogy-mention-activity-card-meta {
   margin-top: 4px;
   font-size: 12px;
   color: #64748b;
 }
 
-.nogira-mention-wiki-card,
-.nogira-mention-whiteboard-card {
+.nogy-mention-wiki-card,
+.nogy-mention-whiteboard-card {
   display: inline-flex;
   align-items: center;
   gap: 8px;

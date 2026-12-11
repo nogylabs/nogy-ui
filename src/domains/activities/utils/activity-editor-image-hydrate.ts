@@ -120,7 +120,7 @@ export function createActivityEditorImageHydrate(activityId: string) {
       img.setAttribute(RICH_IMG_ALIGN_ATTR, align);
       const figure = img.closest('figure');
       if (figure) {
-        figure.className = `nogira-img-align-${align}`;
+        figure.className = `nogy-img-align-${align}`;
       }
     },
     setImageCropOnElement(img: HTMLImageElement, crop: ActivityImageCrop | null) {

@@ -41,7 +41,7 @@ import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabil
 import { useWorkspaceCapabilities } from '../../capabilities/useWorkspaceCapabilities';
 import { getRuntimeApiBase } from '../../lib/runtime-api-base';
 
-const SELECTED_WS_KEY = 'nogira.selectedWorkspaceId';
+const SELECTED_WS_KEY = 'nogy.selectedWorkspaceId';
 
 type Workspace = {
   id: string;
@@ -240,7 +240,7 @@ export default function Layout() {
     if (selectedWorkspaceId) {
       try {
         sessionStorage.setItem(SELECTED_WS_KEY, selectedWorkspaceId);
-        window.dispatchEvent(new Event('nogira-workspace-changed'));
+        window.dispatchEvent(new Event('nogy-workspace-changed'));
       } catch {
         /* ignore */
       }
@@ -328,7 +328,7 @@ export default function Layout() {
       if (!workspaceId) {
         try {
           sessionStorage.removeItem(SELECTED_WS_KEY);
-          window.dispatchEvent(new Event('nogira-workspace-changed'));
+          window.dispatchEvent(new Event('nogy-workspace-changed'));
         } catch {
           /* ignore */
         }
@@ -347,7 +347,7 @@ export default function Layout() {
     }
     try {
       sessionStorage.removeItem(SELECTED_WS_KEY);
-      window.dispatchEvent(new Event('nogira-workspace-changed'));
+      window.dispatchEvent(new Event('nogy-workspace-changed'));
     } catch {
       /* ignore */
     }

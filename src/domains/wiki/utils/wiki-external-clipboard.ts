@@ -205,7 +205,7 @@ export function extractWikiImageFromHtml(html: string): WikiImagePastePayload | 
     'image';
   const widthRaw = /(?:\swidth="(\d+)"|width:\s*(\d+)px)/i.exec(html);
   const width = widthRaw ? Number(widthRaw[1] || widthRaw[2]) : undefined;
-  const alignMatch = /nogira-img-align-(left|center|right)/i.exec(html);
+  const alignMatch = /(?:nogy|nogira)-img-align-(left|center|right)/i.exec(html);
   const align = (alignMatch?.[1]?.toLowerCase() as WikiImagePastePayload['align']) || 'center';
   return {
     src,

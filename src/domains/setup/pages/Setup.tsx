@@ -50,13 +50,13 @@ export default function Setup() {
 
   const defaultDbHost =
     (window as any)._env_?.REACT_APP_ENVIRONMENT === 'self-hosted'
-      ? 'nogira-deploy-postgres'
-      : 'nogira-postgres';
+      ? 'nogy-deploy-postgres'
+      : 'nogy-postgres';
   const [host, setHost] = useState(defaultDbHost);
   const [port, setPort] = useState('5432');
-  const [database, setDatabase] = useState('db_nogira');
-  const [dbUser, setDbUser] = useState('u_nogira');
-  const [dbPassword, setDbPassword] = useState('nogira_pass');
+  const [database, setDatabase] = useState('db_nogy');
+  const [dbUser, setDbUser] = useState('u_nogy');
+  const [dbPassword, setDbPassword] = useState('nogy_pass');
 
   const applyStatus = useCallback((s: SetupStatus) => {
     setStatus(s);

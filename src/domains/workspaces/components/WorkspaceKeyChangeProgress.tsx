@@ -90,7 +90,7 @@ export default function WorkspaceKeyChangeProgress({
                         size={20}
                         style={{
                           color: isActive ? '#3B82F6' : '#98A2B3',
-                          ...(isActive ? { animation: 'nogira-spin 0.8s linear infinite' } : null),
+                          ...(isActive ? { animation: 'nogy-spin 0.8s linear infinite' } : null),
                         }}
                       />
                     )}
@@ -112,7 +112,7 @@ export default function WorkspaceKeyChangeProgress({
             </button>
           ) : null}
         </div>
-        <style>{`@keyframes nogira-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+        <style>{`@keyframes nogy-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       </div>
     </div>
   );

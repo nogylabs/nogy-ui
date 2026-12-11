@@ -286,8 +286,8 @@ export default function WikiPageEditor({
         message: 'Some pasted formatting was removed',
       });
     };
-    window.addEventListener('nogira:wiki-paste-sanitized', onPasteSanitized);
-    return () => window.removeEventListener('nogira:wiki-paste-sanitized', onPasteSanitized);
+    window.addEventListener('nogy:wiki-paste-sanitized', onPasteSanitized);
+    return () => window.removeEventListener('nogy:wiki-paste-sanitized', onPasteSanitized);
   }, []);
   const [error, setError] = useState<string | null>(null);
   const {

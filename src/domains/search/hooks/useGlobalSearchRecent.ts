@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-const RECENT_QUERIES_KEY = 'nogira.globalSearch.recentQueries';
-const RECENT_ITEMS_KEY = 'nogira.globalSearch.recentItems';
+const RECENT_QUERIES_KEY = 'nogy.globalSearch.recentQueries';
+const RECENT_ITEMS_KEY = 'nogy.globalSearch.recentItems';
 const MAX_RECENT_QUERIES = 5;
 const MAX_RECENT_ITEMS = 10;
 

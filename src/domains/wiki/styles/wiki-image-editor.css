@@ -180,25 +180,25 @@
   text-align: right;
 }
 
-.wiki-content figure.nogira-img-align-left,
-.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogira-img-align-left {
+.wiki-content figure.nogy-img-align-left, .nogira-img-align-left,
+.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogy-img-align-left, .nogira-img-align-left {
   margin: 0.5rem 0;
   text-align: left;
 }
 
-.wiki-content figure.nogira-img-align-center,
-.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogira-img-align-center {
+.wiki-content figure.nogy-img-align-center, .nogira-img-align-center,
+.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogy-img-align-center, .nogira-img-align-center {
   margin: 0.5rem auto;
   text-align: center;
 }
 
-.wiki-content figure.nogira-img-align-right,
-.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogira-img-align-right {
+.wiki-content figure.nogy-img-align-right, .nogira-img-align-right,
+.wiki-editor-root.wiki-editor-embedded .ProseMirror figure.nogy-img-align-right, .nogira-img-align-right {
   margin: 0.5rem 0 0.5rem auto;
   text-align: right;
 }
 
-.wiki-editor-root.wiki-editor-embedded .ProseMirror img.nogira-img-cropped {
+.wiki-editor-root.wiki-editor-embedded .ProseMirror img.nogy-img-cropped {
   object-fit: cover;
 }
 

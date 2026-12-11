@@ -157,7 +157,7 @@ export default function KanbanToolbar({
               <RefreshCw
                 size={14}
                 aria-hidden
-                style={refreshing ? { animation: 'nogira-spin 0.8s linear infinite' } : undefined}
+                style={refreshing ? { animation: 'nogy-spin 0.8s linear infinite' } : undefined}
               />
             </button>
           ) : null}
@@ -364,7 +364,7 @@ export default function KanbanToolbar({
         </div>
       </div>
       {showRefresh ? (
-        <style>{`@keyframes nogira-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+        <style>{`@keyframes nogy-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       ) : null}
     </div>
   );

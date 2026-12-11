@@ -45,13 +45,13 @@ export function initGa4IfConfigured(): string | null {
   window.gtag!('config', id, { send_page_view: false });
 
   const existing = document.querySelector<HTMLScriptElement>(
-    `script[data-nogira-ga4="${id}"]`
+    `script[data-nogy-ga4="${id}"]`
   );
   if (!existing) {
     const script = document.createElement('script');
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
-    script.dataset.nogiraGa4 = id;
+    script.dataset.nogyGa4 = id;
     document.head.appendChild(script);
   }
 

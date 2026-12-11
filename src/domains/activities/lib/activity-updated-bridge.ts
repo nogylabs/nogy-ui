@@ -4,7 +4,7 @@ export type ActivityUpdatedDetail = {
   activityId: string;
 };
 
-const EVENT_NAME = 'nogira:activity-updated';
+const EVENT_NAME = 'nogy:activity-updated';
 
 export function emitActivityUpdated(detail: ActivityUpdatedDetail): void {
   if (typeof window === 'undefined') return;

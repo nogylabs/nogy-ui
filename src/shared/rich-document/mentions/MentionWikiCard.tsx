@@ -10,7 +10,7 @@ type Props = {
 export default function MentionWikiCard({ title, pageId, workspaceId, onClick }: Props) {
   return (
     <div
-      className="nogira-mention-wiki-card"
+      className="nogy-mention-wiki-card"
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
@@ -27,8 +27,8 @@ export default function MentionWikiCard({ title, pageId, workspaceId, onClick }:
       data-page-id={pageId}
       data-workspace-id={workspaceId}
     >
-      <FileCode size={14} className="nogira-mention-wiki-card-icon" aria-hidden />
-      <span className="nogira-mention-wiki-card-title">{title}</span>
+      <FileCode size={14} className="nogy-mention-wiki-card-icon" aria-hidden />
+      <span className="nogy-mention-wiki-card-title">{title}</span>
     </div>
   );
 }
