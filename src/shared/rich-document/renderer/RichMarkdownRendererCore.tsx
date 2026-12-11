@@ -70,6 +70,12 @@ export function hastDataAttr(node: Element | undefined, name: string): string | 
   return undefined;
 }
 
+/** Prefer `data-nogy-*`; fall back to legacy `data-nogira-*` for one release. */
+export function hastBrandDataAttr(node: Element | undefined, nogyName: string): string | undefined {
+  const legacy = nogyName.replace(/^data-nogy-/, 'data-nogira-');
+  return hastDataAttr(node, nogyName) ?? (legacy !== nogyName ? hastDataAttr(node, legacy) : undefined);
+}
+
 export default function RichMarkdownRendererCore({
   markdown,
   className,
@@ -99,10 +105,10 @@ export default function RichMarkdownRendererCore({
     if (!resolved) return null;
 
     const cropProps = {
-      cropX: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-x'),
-      cropY: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-y'),
-      cropWidth: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-width'),
-      cropHeight: hastDataAttr(node, 'data-(?:nogy|nogira)-crop-height'),
+      cropX: hastBrandDataAttr(node, 'data-nogy-crop-x'),
+      cropY: hastBrandDataAttr(node, 'data-nogy-crop-y'),
+      cropWidth: hastBrandDataAttr(node, 'data-nogy-crop-width'),
+      cropHeight: hastBrandDataAttr(node, 'data-nogy-crop-height'),
     };
 
     const ctx: RichMarkdownImageViewContext = {
@@ -279,7 +285,7 @@ export default function RichMarkdownRendererCore({
             if (payload) {
               return renderActivityMentionPayload(payload, false);
             }
-            if (hastDataAttr(node, 'data-(?:nogy|nogira)-mention') === 'activity') {
+            if (hastBrandDataAttr(node, 'data-nogy-mention') === 'activity') {
               return renderActivityMention(node, false);
             }
             if (isExternalHref(url)) {
@@ -292,7 +298,7 @@ export default function RichMarkdownRendererCore({
             return <a href={url}>{children}</a>;
           },
           span: ({ node, children }) => {
-            const mentionKind = hastDataAttr(node, 'data-(?:nogy|nogira)-mention');
+            const mentionKind = hastBrandDataAttr(node, 'data-nogy-mention');
             if (mentionKind === 'activity') {
               return renderActivityMention(node, false);
             }
@@ -302,7 +308,7 @@ export default function RichMarkdownRendererCore({
             return <span>{children}</span>;
           },
           div: ({ node }) => {
-            const mentionKind = hastDataAttr(node, 'data-(?:nogy|nogira)-mention');
+            const mentionKind = hastBrandDataAttr(node, 'data-nogy-mention');
             if (mentionKind === 'activity') {
               return renderActivityMention(node, true);
             }

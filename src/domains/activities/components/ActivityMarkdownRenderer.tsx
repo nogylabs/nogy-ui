@@ -2,7 +2,7 @@ import type { Element } from 'hast';
 import { useNavigate } from 'react-router-dom';
 import ActivityAuthImage from './ActivityAuthImage';
 import RichMarkdownRendererCore, {
-  hastDataAttr,
+  hastBrandDataAttr,
 } from '../../../shared/rich-document/renderer/RichMarkdownRendererCore';
 import {
   isInternalActivityAttachmentSrc,
@@ -25,10 +25,10 @@ function resolveActivityImageSrcForView(
 ): string | null {
   if (isInternalActivityAttachmentSrc(src)) return src;
 
-  const persist = hastDataAttr(node, 'data-(?:nogy|nogira)-persist-src');
+  const persist = hastBrandDataAttr(node, 'data-nogy-persist-src');
   if (persist && isInternalActivityAttachmentSrc(persist)) return persist;
 
-  const attachmentId = hastDataAttr(node, 'data-(?:nogy|nogira)-attachment-id');
+  const attachmentId = hastBrandDataAttr(node, 'data-nogy-attachment-id');
   if (attachmentId) {
     return activityPersistSrcForAttachment(activityId, attachmentId);
   }
