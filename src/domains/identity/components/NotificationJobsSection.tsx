@@ -16,6 +16,7 @@ import { SETTINGS_PAGE_SIZE_OPTIONS } from '../../../shared/components/settings/
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
 import { showNotice } from '../../../shared/components/notice';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import {
   settingsBadgeStyle,
   settingsCellStyle,
@@ -85,8 +86,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
   const selection = useSettingsListSelection(jobs);
 
   const fetchJobs = useCallback(async (pageNum: number, size: number, tab: StatusTab) => {
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setLoading(true);
     setError('');
     try {
@@ -138,8 +138,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
 
   const retry = async (id: string) => {
     if (isReadOnly) return;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setBusy(true);
     try {
       const res = await fetch(`${base}/api/system/notifications/jobs/${id}/retry`, {
@@ -163,8 +162,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
 
   const deleteOne = async (job: NotificationJobRow) => {
     if (isReadOnly) return;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setBusy(true);
     setError('');
     try {
@@ -191,8 +189,7 @@ export default function NotificationJobsSection({ isReadOnly }: { isReadOnly: bo
 
   const executeClearJobs = async (scope: 'sent' | 'unsent' | 'selected') => {
     if (isReadOnly) return;
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
-    if (!base) return;
+    const base = getRuntimeApiBase();
     setBusy(true);
     setError('');
     try {

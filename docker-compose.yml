@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   nogira-ui:
-    image: ${NOGIRA_UI_IMAGE:-nogira/nogira-ui:latest}
+    image: ${NOGY_UI_IMAGE:-nogira/nogira-ui:latest}
     container_name: nogira-ui
     ports:
       - "${UI_EXTERNAL_PORT:-3003}:${UI_PORT:-3000}"

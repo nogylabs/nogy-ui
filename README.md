@@ -3,26 +3,46 @@
 React + TypeScript app (Vite).
 
 #### Prerequisites
-- Node.js 18+
 
-#### Setup
+- Node.js 20+
+
+#### Build and run standalone
+
 ```bash
-npm install
+npm ci
+npm run build
+npm start
 ```
 
-Local Docker and `REACT_APP_*`: **`nogira-handbook/.env.example`** + `./scripts/cicd-pipeline-local.sh --deploy`.
+Dev server (hot reload):
 
-#### Scripts
-- `npm run dev`: Start Vite dev server on port 3001
-- `npm run build`: Type-check and build to `dist/`
-- `npm start`: Serve `dist/` with `serve` on `${PORT:-3001}`
-
-#### Local Run
 ```bash
 npm run dev
 ```
 
-#### Quick Start (Docker)
+Optional Vite env (`.env` / shell):
+
+| Variable | Purpose |
+|----------|---------|
+| `REACT_APP_API_BASE_URL` | Core API base URL (required for a working login against a local/remote core) |
+| `REACT_APP_APP_NAME` | Product display name override |
+| `REACT_APP_ENVIRONMENT` | Environment label |
+| `REACT_APP_GA_MEASUREMENT_ID` | Optional GA4 measurement ID (empty = no-op) |
+
+#### Scripts
+
+- `npm run dev`: Start Vite on port 3001
+- `npm run build`: Type-check and build to `dist/`
+- `npm start`: Serve `dist/` with `serve` on `${PORT:-3001}`
+- `npm test`: Unit tests
+
+#### Quick Start (Docker image)
+
 ```bash
-docker compose up -d
+docker build -t nogira-ui:local .
+docker run --rm -p 3000:3000 \
+  -e REACT_APP_API_BASE_URL=http://localhost:4000 \
+  nogira-ui:local
 ```
+
+At container start, `docker-entrypoint.d/30-inject-env-vars.sh` injects the `REACT_APP_*` values into the static bundle.
