@@ -1,4 +1,4 @@
-/** Same rules as `nogira-core` reset-password and account flows. */
+/** Same rules as `nogy-core` reset-password and account flows. */
 export function isPasswordValid(pwd: string): boolean {
   return (
     pwd.length >= 8 &&

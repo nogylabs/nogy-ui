@@ -5,6 +5,7 @@ import {
   type ToastEditorSelectionBridge,
 } from '../editor/editor-selection-offset';
 import { isToastTabChromeMarkdown } from '../editor/toast-tab-chrome';
+import { MENTION_PREFIX_GROUP } from '../mentions/mention-token-prefix';
 
 export type { RichDocumentEditorSelection };
 
@@ -91,6 +92,8 @@ export function isCorruptedEditorMarkdown(md: string): boolean {
     md.includes('lucide lucide-') ||
     md.includes('<<a href=') ||
     /<a\s+[^>]*href="[^"]*\n/.test(md) ||
-    (/\bngm=1\b/.test(md) && /\/activities\//.test(md) && !/\{\{nogira-mention:activity:/.test(md))
+    (/\bngm=1\b/.test(md) &&
+      /\/activities\//.test(md) &&
+      !new RegExp(`\\{\\{${MENTION_PREFIX_GROUP}:activity:`).test(md))
   );
 }

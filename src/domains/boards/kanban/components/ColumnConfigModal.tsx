@@ -18,6 +18,7 @@ import DraggableStatusChip from '../../../../shared/components/DraggableStatusCh
 import { getToken } from '../../../../shared/lib/auth';
 import { KANBAN_COLUMN_COLOR_OPTIONS } from '../../../../shared/lib/kanbanColumnColors';
 import { showNotice } from '../../../../shared/components/notice';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 type BoardColumn = {
   id: string;
@@ -127,7 +128,7 @@ export default function ColumnConfigModal({
     setSaving(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/boards/${boardId}/columns/${column.id}`, {
         method: 'PATCH',
         headers: {

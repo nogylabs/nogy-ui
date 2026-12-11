@@ -11,6 +11,7 @@ import ActivityCloneModal from './ActivityCloneModal';
 import ActivityMovePanel from './ActivityMovePanel';
 import { ARCHIVE_ITEM_COLOR, activityActionsMenuItemStyle } from './activity-actions-menu.constants';
 import type { MobileActivityCardModel } from './mobileActivityCardModel';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type ValidStatus = { id: string; name: string; color?: string | null; category?: string | null };
 
@@ -22,7 +23,7 @@ type Props = {
 };
 
 function apiBase(): string {
-  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 export default function MobileActivityActionsSheet({ activity, users, onClose, onChanged }: Props) {

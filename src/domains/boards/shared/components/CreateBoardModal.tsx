@@ -11,6 +11,7 @@ import BoardDataSourceFields, {
   validateBoardDataSourceForSubmit,
 } from './BoardDataSourceFields';
 import type { BoardDataSourceV1 } from '../lib/board-data-source';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 export default function CreateBoardModal({
   workspaceId,
@@ -62,7 +63,7 @@ export default function CreateBoardModal({
 
     try {
       const token = localStorage.getItem('token');
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
 
       const response = await fetch(`${base}/api/boards`, {
         method: 'POST',

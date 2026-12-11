@@ -166,7 +166,7 @@ export function htmlTableToTableData(html: string): TableData | null {
 }
 
 /**
- * Recover a NoGira wiki image from copied editor chrome / figure HTML
+ * Recover a NoGy wiki image from copied editor chrome / figure HTML
  * (data-wiki-persist-src, attachment id, or canonical /api/wiki/attachments src).
  */
 export function extractWikiImageFromHtml(html: string): WikiImagePastePayload | null {

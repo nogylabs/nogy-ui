@@ -21,6 +21,7 @@ import {
   loadRelationshipLinkRecents,
   type RelationshipLinkSearchResult,
 } from '../utils/relationship-link-recents';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type RelationshipSearchResult = RelationshipLinkSearchResult;
 
@@ -86,7 +87,7 @@ const RELATIONSHIP_OPTIONS: Record<
 };
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+  return getRuntimeApiBase();
 }
 
 export default function AddRelationshipModal({

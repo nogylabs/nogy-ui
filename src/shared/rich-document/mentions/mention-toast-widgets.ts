@@ -22,8 +22,7 @@ export type MentionToastWidgetRule = {
 };
 
 /** Non-global — Toast uses .test(); a shared /g RegExp leaves lastIndex dirty across editors. */
-const TOKEN_RULE =
-  /\{\{nogira-mention:(user|activity):([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})\}\}/;
+const TOKEN_RULE = new RegExp(CANONICAL_MENTION_TOKEN_RE.source);
 
 type ParsedMention = {
   kind: 'user' | 'activity';

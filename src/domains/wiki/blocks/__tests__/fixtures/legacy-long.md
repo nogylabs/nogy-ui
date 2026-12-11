@@ -1,6 +1,6 @@
 # Identity platform architecture
 
-NoGira identity provides secure access across **web**, *mobile*, and `api` clients. See [the runbook](https://example.com/runbook).
+NoGy identity provides secure access across **web**, *mobile*, and `api` clients. See [the runbook](https://example.com/runbook).
 
 ## Architecture overview
 

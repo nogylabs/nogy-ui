@@ -16,6 +16,7 @@ import BoardEntityCard, { type BoardEntityCardBoard } from '../shared/components
 import { BOARD_TYPE_CATALOG, type BoardTypeKey } from '../shared/boardTypeCatalog';
 import { workspaceBoardNavPath } from '../scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../scrum/hooks/useScrumBoardActiveSprintMap';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type SettingsBoard = {
   id: string;
@@ -58,7 +59,7 @@ export default function HomeBoards() {
   const [settingsBoard, setSettingsBoard] = useState<SettingsBoard | null>(null);
   const [settingsStatuses, setSettingsStatuses] = useState<ActivityStatusRow[]>([]);
 
-  const apiBase = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  const apiBase = () => getRuntimeApiBase();
 
   const loadHubBoardsAndFavorites = useCallback(async () => {
     const token = getToken();

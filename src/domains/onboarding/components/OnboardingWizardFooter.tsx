@@ -62,7 +62,7 @@ export default function OnboardingWizardFooter({
           </button>
         ) : null}
         <ActionButton
-          text={isLast ? ONBOARDING_FOOTER_COPY.goToNoGira : ONBOARDING_FOOTER_COPY.continue}
+          text={isLast ? ONBOARDING_FOOTER_COPY.goToNoGy : ONBOARDING_FOOTER_COPY.continue}
           trailingIcon={isLast ? Zap : ChevronRight}
           color="black"
           size="md"

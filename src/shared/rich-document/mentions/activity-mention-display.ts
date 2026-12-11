@@ -30,7 +30,7 @@ export type ActivityMentionEditorParts = {
 
 /**
  * Toast-safe editor display for an activity mention (NG-788-P2B).
- * Storage stays canonical `{{nogira-mention:activity:<id>:<occurrenceId>}}`.
+ * Storage stays canonical `{{nogy-mention:activity:<id>:<occurrenceId>}}`.
  * Uses ngm=activity (distinct from legacy ngm=1 enrich links).
  */
 export function buildActivityMentionEditorMarkup(params: ActivityMentionEditorParts): string {

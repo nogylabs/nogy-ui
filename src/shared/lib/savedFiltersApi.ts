@@ -1,3 +1,4 @@
+import { getRuntimeApiBase } from './runtime-api-base';
 export type SavedFilterVisibility = 'PRIVATE' | 'SHARED' | 'ALL_USERS';
 
 export type SavedFilterQueryV1 = {
@@ -75,7 +76,7 @@ function toError(message: string, status?: number): ApiError {
 }
 
 function getApiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 export async function listSavedFilters(): Promise<SavedFiltersListResponse> {

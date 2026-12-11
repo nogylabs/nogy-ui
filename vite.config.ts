@@ -13,7 +13,7 @@ export default defineConfig({
           visualizer({
             filename: path.resolve(
               __dirname,
-              '../nogira-testing/performance/ngb097-wiki-open/ph0-stats.html'
+              '../nogy-testing/performance/ngb097-wiki-open/ph0-stats.html'
             ),
             gzipSize: true,
             brotliSize: true,
@@ -22,7 +22,7 @@ export default defineConfig({
           visualizer({
             filename: path.resolve(
               __dirname,
-              '../nogira-testing/performance/ngb097-wiki-open/ph0-rollup-raw.json'
+              '../nogy-testing/performance/ngb097-wiki-open/ph0-rollup-raw.json'
             ),
             gzipSize: true,
             template: 'raw-data',

@@ -23,11 +23,11 @@ export function appVersionLabel(raw = readAppVersion()): string {
   return /^v/i.test(raw) ? raw : `v${raw}`;
 }
 
-export default function PoweredByNoGira({ padding = '0 16px 32px' }: { padding?: string }) {
+export default function PoweredByNoGy({ padding = '0 16px 32px' }: { padding?: string }) {
   const label = appVersionLabel();
   return (
     <p className="ng-public-form__powered" style={{ ...poweredStyle, padding }}>
-      Powered by <strong style={strongStyle}>NoGira{label ? ` ${label}` : ''}</strong>
+      Powered by <strong style={strongStyle}>NoGy{label ? ` ${label}` : ''}</strong>
     </p>
   );
 }

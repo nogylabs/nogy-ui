@@ -1,15 +1,15 @@
 version: '3.8'
 
 services:
-  nogira-ui:
-    image: ${NOGY_UI_IMAGE:-nogira/nogira-ui:latest}
-    container_name: nogira-ui
+  nogy-ui:
+    image: ${NOGY_UI_IMAGE:-nogylabs/nogy-ui:latest}
+    container_name: nogy-ui
     ports:
       - "${UI_EXTERNAL_PORT:-3003}:${UI_PORT:-3000}"
     environment:
       PORT: ${UI_PORT:-3000}
       REACT_APP_API_BASE_URL: ${REACT_APP_API_BASE_URL:-http://localhost:4003}
-      REACT_APP_APP_NAME: ${REACT_APP_APP_NAME:-NoGira}
+      REACT_APP_APP_NAME: ${REACT_APP_APP_NAME:-NoGy}
       REACT_APP_VERSION: ${REACT_APP_VERSION:-0.1.0}
       REACT_APP_ENVIRONMENT: ${REACT_APP_ENVIRONMENT:-development}
     restart: unless-stopped

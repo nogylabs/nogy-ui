@@ -1,12 +1,17 @@
 /**
- * Canonical tagging tokens (NG-788 / NGF-018).
- * Form: {{nogira-mention:user|activity:<targetId>:<occurrenceId>}}
+ * Canonical tagging tokens.
+ * Form: {{nogy-mention:user|activity:<targetId>:<occurrenceId>}}
+ * Parsers also accept legacy `nogira-mention` for one release.
  */
+
+import { MENTION_PREFIX_GROUP, MENTION_TOKEN_PREFIX } from './mention-token-prefix';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const CANONICAL_MENTION_TOKEN_RE =
-  /\{\{nogira-mention:(user|activity):([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})\}\}/g;
+export const CANONICAL_MENTION_TOKEN_RE = new RegExp(
+  `\\{\\{${MENTION_PREFIX_GROUP}:(user|activity):([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})\\}\\}`,
+  'g',
+);
 
 export function isUuid(value: string): boolean {
   return UUID_RE.test(value);
@@ -20,7 +25,7 @@ export function buildCanonicalUserMentionToken(userId: string, occurrenceId = ne
   if (!isUuid(userId) || !isUuid(occurrenceId)) {
     throw new Error('user mention token requires UUID userId and occurrenceId');
   }
-  return `{{nogira-mention:user:${userId}:${occurrenceId}}}`;
+  return `{{${MENTION_TOKEN_PREFIX}:user:${userId}:${occurrenceId}}}`;
 }
 
 export function buildCanonicalActivityMentionToken(
@@ -30,7 +35,7 @@ export function buildCanonicalActivityMentionToken(
   if (!isUuid(activityId) || !isUuid(occurrenceId)) {
     throw new Error('activity mention token requires UUID activityId and occurrenceId');
   }
-  return `{{nogira-mention:activity:${activityId}:${occurrenceId}}}`;
+  return `{{${MENTION_TOKEN_PREFIX}:activity:${activityId}:${occurrenceId}}}`;
 }
 
 function escapeAttr(value: string): string {

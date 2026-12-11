@@ -15,6 +15,7 @@ import {
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export default function Filters() {
   const navigate = useNavigate();
@@ -83,7 +84,7 @@ export default function Filters() {
   useEffect(() => {
     (async () => {
       try {
-        const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+        const baseApi = getRuntimeApiBase();
         const res = await fetch(`${baseApi}/api/search/options`);
         if (!res.ok) return;
         const data = (await res.json()) as { users?: UserSelectorOption[] };

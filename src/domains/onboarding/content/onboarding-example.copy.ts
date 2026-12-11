@@ -21,10 +21,10 @@ export const ONBOARDING_PM_TOOLS = [
 export const ONBOARDING_VOCAB_PAGES = [
   {
     step: 'vocab-1' as const,
-    badge: 'What is NoGira?',
+    badge: 'What is NoGy?',
     title: 'Your work hub, redesigned.',
-    desc: 'NoGira is a unified workspace where issues, tasks, docs, and goals come together — built for teams that move fast and think clearly.',
-    image: '/onboarding/nogira-onboarding-excel-1.jpg',
+    desc: 'NoGy is a unified workspace where issues, tasks, docs, and goals come together — built for teams that move fast and think clearly.',
+    image: '/onboarding/nogy-onboarding-excel-1.jpg',
     sub: 1,
   },
   {
@@ -32,7 +32,7 @@ export const ONBOARDING_VOCAB_PAGES = [
     badge: 'How you can use it',
     title: 'Plan, track, and ship together.',
     desc: 'Create issues in seconds, organize sprints on a board, set team priorities, and track progress — all without switching tools.',
-    image: '/onboarding/nogira-onboarding-excel-2.jpg',
+    image: '/onboarding/nogy-onboarding-excel-2.jpg',
     sub: 2,
   },
   {
@@ -40,7 +40,7 @@ export const ONBOARDING_VOCAB_PAGES = [
     badge: 'Core Features',
     title: 'Everything your team needs.',
     desc: 'Cycles for sprints, roadmaps for strategy, projects for ownership, workflows for automation — and an AI layer that actually helps.',
-    image: '/onboarding/nogira-onboarding-excel-3.jpg',
+    image: '/onboarding/nogy-onboarding-excel-3.jpg',
     sub: 3,
   },
 ];
@@ -73,7 +73,7 @@ export const ONBOARDING_LEFT_META: Record<
 > = {
   profile: {
     iconKey: 'sparkles',
-    heading: 'Welcome to NoGira',
+    heading: 'Welcome to NoGy',
     sub: "Let's get your account ready in just a few steps.",
   },
   'pm-tool': {
@@ -100,7 +100,7 @@ export const ONBOARDING_LEARN_LEFT_META: Record<
 > = {
   'vocab-1': {
     iconKey: 'lightbulb',
-    heading: 'Discover NoGira',
+    heading: 'Discover NoGy',
     sub: 'Workspaces, activities, and boards in one place — a quick tour of how teams organize work.',
   },
   'vocab-2': {
@@ -118,7 +118,7 @@ export const ONBOARDING_LEARN_LEFT_META: Record<
 export const ONBOARDING_PROFILE_COPY = {
   stepLabel: 'Step 1 of 5',
   title: 'Set up your profile',
-  subtitle: 'This is how your team will see you in NoGira.',
+  subtitle: 'This is how your team will see you in NoGy.',
   photoLabel: 'Profile photo',
   uploadLabel: 'Upload image',
   fullNameLabel: 'Full name',
@@ -139,7 +139,7 @@ export const ONBOARDING_UNDERSTAND_COPY = {
   stepLabel: 'Step 4 of 5',
   title: 'Help us understand you',
   subtitle: "We'll personalize your onboarding based on your answers.",
-  goalsPrompt: 'What will you use NoGira for?',
+  goalsPrompt: 'What will you use NoGy for?',
   teamsPrompt: 'Which teams do you work in?',
 };
 
@@ -147,16 +147,16 @@ export const ONBOARDING_TASKS_COPY = {
   stepLabel: 'Step 5 of 5 · Getting started',
   titlePrefix: "You're set,",
   titleSuffix: '!',
-  subtitle: "Based on your answers, here's your recommended checklist to get the most out of NoGira.",
+  subtitle: "Based on your answers, here's your recommended checklist to get the most out of NoGy.",
   footnote:
-    'These tasks will appear in your onboarding checklist inside NoGira. You can dismiss or complete them at any time.',
+    'These tasks will appear in your onboarding checklist inside NoGy. You can dismiss or complete them at any time.',
 };
 
 export const ONBOARDING_FOOTER_COPY = {
   back: 'Back',
   skip: 'Skip',
   continue: 'Continue',
-  goToNoGira: 'Go to NoGira',
+  goToNoGy: 'Go to NoGy',
 };
 
 export const ONBOARDING_REPEAT_INITIAL_STEP: OnboardingWizardStep = welcomeV1Registry.repeatInitialStep;

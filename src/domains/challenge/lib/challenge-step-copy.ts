@@ -19,7 +19,7 @@ export const MISSION_STEPS = [
   },
   {
     key: 'EXPLORE_WORKSPACE',
-    title: 'Explore NoGira',
+    title: 'Explore NoGy',
     description: 'Visit workspace surfaces and earn first-touch exploration points.',
     caption: 'Use the sidebar to explore Activities, Plan, Wiki, and Insights.',
     imageUrl: '/challenge/templates/default/step-3.gif',

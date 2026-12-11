@@ -352,7 +352,7 @@ export default function WorkingCalendarSettings() {
                 <div style={{ ...cardTitleStyle, marginBottom: 0, fontSize: 14 }}>Working hours</div>
               </div>
               <div style={{ ...cardSubtitleStyle, marginTop: 6 }}>
-                Global defaults used to calculate automatic time suggestions across NoGira.
+                Global defaults used to calculate automatic time suggestions across NoGy.
               </div>
             </div>
           </div>

@@ -14,7 +14,7 @@ export type ConfigEditKind =
   | 'screenScheme';
 
 const PROTECTED_TOOLTIP =
-  'This configuration is a system-managed default maintained by NoGira upgrades and cannot be edited manually.';
+  'This configuration is a system-managed default maintained by NoGy upgrades and cannot be edited manually.';
 
 const SHARED_TOOLTIPS: Record<ConfigEditKind, string> = {
   screen: 'This screen is shared across multiple workspaces.',

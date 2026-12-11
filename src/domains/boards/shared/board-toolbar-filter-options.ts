@@ -37,7 +37,7 @@ export async function fetchBoardToolbarFilterOptions(
 ): Promise<BoardToolbarFilterOptions> {
   const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const usersUrl = new URL(`${base}/api/search/options`);
+  const usersUrl = new URL(`${base}/api/search/options`, window.location.origin);
   usersUrl.searchParams.set('workspaceIds', workspaceId);
 
   const [usersRes, typesRes, statusesRes] = await Promise.all([

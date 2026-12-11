@@ -57,6 +57,7 @@ import { isWikiHomeNode, WIKI_HOME_TITLE } from '../utils/wiki-tree';
 import { wikiPagePath } from '../utils/wiki-page-path';
 import '../styles/wiki-content.css';
 import '../styles/wiki-shell.css';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type WikiNavState = {
   wikiNav?: boolean;
@@ -152,7 +153,7 @@ export default function MobileWikiPage() {
     void (async () => {
       try {
         const token = localStorage.getItem('token');
-        const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+        const base = getRuntimeApiBase();
         const capsRes = await fetch(`${base}/api/workspaces/${workspaceId}/capabilities`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           credentials: 'include',

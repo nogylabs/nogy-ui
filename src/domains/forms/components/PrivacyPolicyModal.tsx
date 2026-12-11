@@ -36,7 +36,7 @@ export default function PrivacyPolicyModal({
         </div>
         <div className="ng-public-form__dialog-body">
           <h3>1. Data Controller</h3>
-          <p>NoGira (hereinafter &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is the data controller responsible for the personal data collected through this form. We are committed to protecting your personal information in accordance with the General Data Protection Regulation (GDPR) and applicable European data protection law.</p>
+          <p>NoGy (hereinafter &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is the data controller responsible for the personal data collected through this form. We are committed to protecting your personal information in accordance with the General Data Protection Regulation (GDPR) and applicable European data protection law.</p>
           <h3>2. Data We Collect</h3>
           <p>When you submit this form, we collect the following personal data:</p>
           <ul>

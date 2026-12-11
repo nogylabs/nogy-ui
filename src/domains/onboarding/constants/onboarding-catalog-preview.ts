@@ -1,7 +1,7 @@
 /**
  * NG-712 — read-only preview of default onboarding missions (USER catalog).
  * Keep in sync with titles in:
- * nogira-core/src/platform/seeding/seeds/onboarding-task-catalog.seed.ts → ONBOARDING_TASK_CATALOG
+ * nogy-core/src/platform/seeding/seeds/onboarding-task-catalog.seed.ts → ONBOARDING_TASK_CATALOG
  */
 export type OnboardingCatalogPreviewItem = {
   key: string;

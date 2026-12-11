@@ -59,6 +59,7 @@ import {
   KANBAN_DRAG_ZONE_OVER_BG,
   KANBAN_DRAG_ZONE_OVER_BORDER,
 } from '../../../../shared/components/kanban';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -213,7 +214,7 @@ export default function KanbanBoard() {
       fetchActivities();
       fetchBoardFilterOptions();
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       fetch(`${base}/api/workspaces/${workspaceId}`, { headers: { Authorization: `Bearer ${token}` } })
         .then((r) => (r.ok ? r.json() : null))
         .then((ws) => setWorkspaceSlug(ws?.slug ?? ''))
@@ -226,7 +227,7 @@ export default function KanbanBoard() {
     setSearchOptionsLoading(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const { users, types, statuses, workflowStatuses } = await fetchBoardToolbarFilterOptions(base, workspaceId, token);
       setCatalogUsers(users);
       setCatalogTypes(types);
@@ -245,7 +246,7 @@ export default function KanbanBoard() {
   const fetchBoard = async () => {
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/boards/${boardId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -262,7 +263,7 @@ export default function KanbanBoard() {
     if (!opts?.silent) setLoading(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/boards/${boardId}/activities?limit=5000`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -290,7 +291,7 @@ export default function KanbanBoard() {
 
   const getValidTransitions = async (activityId: string) => {
     const token = getToken();
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+    const base = getRuntimeApiBase();
     try {
       const response = await fetch(`${base}/api/activities/${activityId}/valid-transitions`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -604,7 +605,7 @@ function ShareModal({
     setSharing(true);
     try {
       const token = getToken();
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+      const base = getRuntimeApiBase();
       const response = await fetch(`${base}/api/boards/${boardId}/share`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

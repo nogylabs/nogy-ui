@@ -33,7 +33,9 @@ type UseWhiteboardSocketArgs = {
 };
 
 function buildWsUrl(workspaceId: string, whiteboardId: string): string {
-  const apiBase = getApiBase();
+  // Empty API base = same-origin (single-host path routing): use the page origin,
+  // because WebSocket needs an absolute ws:// or wss:// URL.
+  const apiBase = getApiBase() || window.location.origin;
   const wsBase = apiBase.replace(/^http/, 'ws');
   const token = getToken() || '';
   return `${wsBase}/api/workspaces/${workspaceId}/whiteboards/${whiteboardId}/live?token=${encodeURIComponent(token)}`;

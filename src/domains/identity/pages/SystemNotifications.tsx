@@ -224,7 +224,7 @@ export default function SystemNotifications() {
           ) : null}
         </div>
         <p style={{ fontSize: 13, color: '#667085', marginBottom: 16 }}>
-          Toggles apply to system-scoped mail only. Keys align with the engine catalog in <code>nogira-core</code>.
+          Toggles apply to system-scoped mail only. Keys align with the engine catalog in <code>nogy-core</code>.
         </p>
         {Array.from(rowsByGroup.entries()).map(([group, rows]) => (
           <ToggleMatrixTable

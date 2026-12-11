@@ -2,7 +2,7 @@ import type { MISSION_STEPS } from './challenge-step-copy';
 
 export type ChallengeMissionKey = (typeof MISSION_STEPS)[number]['key'];
 
-/** Display copy for the admin guide. Scoring still uses nogira-core challenge-scoring.constants.ts. */
+/** Display copy for the admin guide. Scoring still uses nogy-core challenge-scoring.constants.ts. */
 export const CHALLENGE_SCORE_FORMULA = {
   points: 'points = round(base × multiplier)',
   multiplier: 'multiplier = clamp(seconds remaining / step seconds + 1, 1, 2)',

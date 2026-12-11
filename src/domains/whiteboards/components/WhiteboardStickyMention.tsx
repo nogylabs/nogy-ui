@@ -3,6 +3,7 @@ import { fetchGlobalSearch, type GlobalSearchActivityHit } from '../../search/ap
 import { createRelationship, type RelationshipType } from '../../relationships/api/relationships-api';
 import { showToast } from '../../../shared/components/toast';
 import {
+  WHITEBOARD_MENTION_TOKEN_RE,
   buildWhiteboardActivityMentionToken,
   stripWhiteboardMentionTokens,
 } from '../../../shared/rich-document/mentions/mention-markdown';
@@ -28,7 +29,7 @@ type Props = {
 
 export function renderStickyContentWithMentions(content: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const re = /\{\{nogira-mention:activity:([^:{}]+):([^:{}]+):([^:{}]+):([^:{}]+)(?::([^:]*):([^:]*):([^:]*):([^:]*):([^:]*))?\}\}/g;
+  const re = new RegExp(WHITEBOARD_MENTION_TOKEN_RE.source, 'g');
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = re.exec(content)) !== null) {

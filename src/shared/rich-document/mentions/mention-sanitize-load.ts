@@ -65,7 +65,7 @@ export function sanitizeActivityMentionsForLoad(md: string): string {
 
 /**
  * Editor display seed for Toast (NG-788-P2B).
- * Keep canonical `{{nogira-mention:…}}` tokens so widgetRules can build inline atoms.
+ * Keep canonical `{{nogy-mention:…}}` tokens so widgetRules can build inline atoms.
  * Legacy HTML anchors are upgraded to tokens on load; do not re-emit placeholder anchors.
  */
 export function prepareMentionsForEditorDisplay(md: string): string {

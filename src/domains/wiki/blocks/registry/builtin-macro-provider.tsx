@@ -78,7 +78,7 @@ function activityMentionPayloadFromRawToken(raw?: string): ActivityMentionPayloa
 
 function serializeActivityMention(block: MacroBlock) {
   const payload = activityMentionPayloadFromRawToken(block.raw);
-  return payload ? buildWhiteboardActivityMentionToken(payload) : block.raw ?? '{{nogira-mention}}';
+  return payload ? buildWhiteboardActivityMentionToken(payload) : block.raw ?? '{{nogy-mention}}';
 }
 
 function parseCanonicalMentionRaw(raw?: string): { kind: 'user' | 'activity'; targetId: string } | null {
@@ -285,7 +285,7 @@ const activityMentionDefinition: MacroDefinition = {
   icon: () => <Bell size={16} />,
   displayName: () => 'Activity mention',
   category: () => MacroCategory.CONTENT,
-  description: () => 'Render a linked NoGira activity mention token.',
+  description: () => 'Render a linked NoGy activity mention token.',
   defaultAttributes: () => ({}),
   slashMetadata: () => ({ keywords: ['mention', 'activity'], order: 999 }),
   includeInSlashMenu: false,

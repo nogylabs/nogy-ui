@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { CheckCircle2, KeyRound, LayoutDashboard, Network, type LucideIcon } from 'lucide-react';
 import { usePublicBrand } from '../../../../shared/components/LogoDisplay';
-import NogiraBrandMark from '../../../../shared/components/NogiraBrandMark';
-import PoweredByNoGira from '../../../../shared/components/PoweredByNoGira';
+import NogyBrandMark from '../../../../shared/components/NogyBrandMark';
+import PoweredByNoGy from '../../../../shared/components/PoweredByNoGy';
 import { authError, authSuccessBadge } from './AuthStyles';
 import './auth-shell.css';
 
@@ -49,7 +49,7 @@ export default function AuthPageLayout({
             {logo?.data ? (
               <img src={logo.data} alt="" className="ng-auth__brand-logo" />
             ) : (
-              <NogiraBrandMark size={36} borderRadius={8} />
+              <NogyBrandMark size={36} borderRadius={8} />
             )}
             <span className="ng-auth__brand-name">{loading ? '' : applicationName}</span>
           </span>
@@ -87,7 +87,7 @@ export default function AuthPageLayout({
         </main>
       </div>
 
-      <PoweredByNoGira padding="8px 16px 24px" />
+      <PoweredByNoGy padding="8px 16px 24px" />
     </div>
   );
 }

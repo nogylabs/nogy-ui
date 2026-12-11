@@ -1,7 +1,8 @@
 import { getToken } from '../../../shared/lib/auth';
 import { createFavorite, deleteFavorite } from '../../../shared/lib/favoritesApi';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
-const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+const base = () => getRuntimeApiBase();
 
 function headers(json = true): HeadersInit {
   const token = getToken();

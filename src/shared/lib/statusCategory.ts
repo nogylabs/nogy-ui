@@ -38,7 +38,7 @@ export const MOBILE_STATUS_CHIP = {
 } as const;
 
 export function statusColorStyles(color: StatusLabelColorKey): { background: string; text: string } {
-  // Match NoGiraSample badge palette (bg-100, text-700, border-300 equivalents)
+  // Match NoGySample badge palette (bg-100, text-700, border-300 equivalents)
   if (color === 'gray') return { background: '#F3F4F6', text: '#374151' };
   if (color === 'blue') return { background: '#DBEAFE', text: '#1D4ED8' };
   if (color === 'green') return { background: '#DCFCE7', text: '#15803D' };

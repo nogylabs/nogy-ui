@@ -52,9 +52,16 @@ const cases: RoundtripCase[] = [
     markdown: '{{future-app-macro mode="x"}}\n',
   },
   {
-    name: 'legacy activity mention token is verbatim',
+    name: 'legacy activity mention token canonicalizes to nogy-mention on serialize',
     markdown:
       '{{nogira-mention:activity:b2a2faae-4e97-43b2-82ad-980ebabb96dc:ONBOARDING-16:Create a board:ba0b3345-1900-4f9d-8e4a-3ababbebf82c:ListTree:%236B7280:Open:TODO:gray}}\n',
+    expected:
+      '{{nogy-mention:activity:b2a2faae-4e97-43b2-82ad-980ebabb96dc:ONBOARDING-16:Create a board:ba0b3345-1900-4f9d-8e4a-3ababbebf82c:ListTree:%236B7280:Open:TODO:gray}}\n',
+  },
+  {
+    name: 'nogy-mention activity token is verbatim',
+    markdown:
+      '{{nogy-mention:activity:b2a2faae-4e97-43b2-82ad-980ebabb96dc:ONBOARDING-16:Create a board:ba0b3345-1900-4f9d-8e4a-3ababbebf82c:ListTree:%236B7280:Open:TODO:gray}}\n',
   },
 ];
 

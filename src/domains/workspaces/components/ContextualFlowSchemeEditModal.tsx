@@ -34,7 +34,7 @@ export default function ContextualFlowSchemeEditModal({
       <>
         {showProtectedBanner && (
           <div style={protectedBannerStyle}>
-            This configuration is a system-managed default maintained by NoGira upgrades and cannot be
+            This configuration is a system-managed default maintained by NoGy upgrades and cannot be
             edited manually.
           </div>
         )}

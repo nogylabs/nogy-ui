@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
 import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
 import { authFieldInput, authButton, authLink, authSuccessText } from '../components/auth/AuthStyles';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -19,7 +20,7 @@ export default function ForgotPassword() {
     }
 
     try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+      const base = getRuntimeApiBase();
       const res = await fetch(`${base}/api/auth/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

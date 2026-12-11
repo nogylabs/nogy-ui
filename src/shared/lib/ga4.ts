@@ -1,5 +1,5 @@
 /**
- * Optional GA4 bootstrap for nogira-ui.
+ * Optional GA4 bootstrap for nogy-ui.
  * Reads REACT_APP_GA_MEASUREMENT_ID from runtime window._env_ (Docker inject).
  * Empty / invalid → no script, no events, no errors (self-hosted safe).
  */

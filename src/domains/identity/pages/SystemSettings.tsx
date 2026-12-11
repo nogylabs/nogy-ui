@@ -30,7 +30,7 @@ type InstanceSettings = {
 
 export default function SystemSettings() {
   const [settings, setSettings] = useState<InstanceSettings | null>(null);
-  const [applicationName, setApplicationName] = useState('NoGira');
+  const [applicationName, setApplicationName] = useState('NoGy');
   const [tokenTTL, setTokenTTL] = useState(48);
   const [defaultTimezone, setDefaultTimezone] = useState('UTC');
   const [editingName, setEditingName] = useState(false);
@@ -74,7 +74,7 @@ export default function SystemSettings() {
       const response = await fetch(`${apiBase()}/api/system/settings`, { credentials: 'include' });
       const data = (await response.json()) as InstanceSettings;
       setSettings(data);
-      setApplicationName(data?.applicationName || 'NoGira');
+      setApplicationName(data?.applicationName || 'NoGy');
       setTokenTTL(data?.passwordTokenTTLHours || 48);
       setDefaultTimezone(data?.defaultTimezone || 'UTC');
       setLogo(data?.logoData || null);
@@ -382,7 +382,7 @@ export default function SystemSettings() {
         onSaveTimezone={() => void handleSaveTimezone()}
         onCancelName={() => {
           setEditingName(false);
-          setApplicationName(settings?.applicationName || 'NoGira');
+          setApplicationName(settings?.applicationName || 'NoGy');
         }}
         onCancelTokenTTL={() => {
           setEditingTokenTTL(false);

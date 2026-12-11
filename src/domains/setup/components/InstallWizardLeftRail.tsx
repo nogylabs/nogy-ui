@@ -7,7 +7,7 @@ export default function InstallWizardLeftRail({ stage }: { stage: InstallWizardS
   return (
     <div className="ng-install-wizard__left">
       <div>
-        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>NoGira</div>
+        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>NoGy</div>
         <div style={{ display: 'grid', gap: 10 }}>
           {INSTALL_LEFT_STEPS.map((item, index) => {
             if (item.numbered) stepNumber += 1;

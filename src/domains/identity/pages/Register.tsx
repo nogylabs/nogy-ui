@@ -17,9 +17,10 @@ import {
   loginAndJoinChallenge,
   normalizeGameToken,
 } from '../../challenge/lib/challenge-game-auth';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 function apiBase(): string {
-  return (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 type RegistrationMode = 'loading' | 'signup' | 'access-request';

@@ -36,6 +36,7 @@ import useMobilePullToRefresh from '../../../shared/hooks/useMobilePullToRefresh
 import { DETAIL_SPLIT_MEDIA_QUERY, MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { CURRENT_USER_ASSIGNEE_TOKEN } from '../../../shared/lib/mobileOwnWorkQuery';
 import { useActivityUpdatedSync } from '../hooks/useActivityUpdatedSync';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export default function Search() {
   const navigate = useNavigate();
@@ -124,7 +125,7 @@ export default function Search() {
   const nextPageCacheRef = useRef<Record<string, { items: Activity[]; nextCursor: string | null }>>({});
 
   const { q, sort, pageSize, cursor, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, moreFields, priorityIds, labels, ff, cols } = url;
-  const baseApi = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  const baseApi = getRuntimeApiBase();
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -149,7 +150,7 @@ export default function Search() {
   }, [baseApi]);
 
   const queryUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/search`);
+    const url = new URL(`${baseApi}/api/search`, window.location.origin);
     if (q) url.searchParams.set('q', q);
     if (isMobileShell) {
       url.searchParams.set('sort', 'lastActivity:desc');
@@ -175,7 +176,7 @@ export default function Search() {
   }, [baseApi, q, sort, pageSize, cursor, feedCursor, isMobileShell, workspaceIds, assigneeIds, reporterIds, typeKeys, statusKeys, statusCategories, duePreset, openOnly, priorityIds, labels, ff]);
 
   const optionsUrl = useMemo(() => {
-    const url = new URL(`${baseApi}/api/search/options`);
+    const url = new URL(`${baseApi}/api/search/options`, window.location.origin);
     return url.toString();
   }, [baseApi]);
 

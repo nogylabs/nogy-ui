@@ -24,7 +24,7 @@ const slide = (
 ): LearnSlide => ({
   step: `vocab-${index}` as LearnSlide['step'],
   sub: index,
-  image: `/onboarding/nogira-onboarding-${track}-${index}.jpg`,
+  image: `/onboarding/nogy-onboarding-${track}-${index}.jpg`,
   ...copy,
 });
 
@@ -35,7 +35,7 @@ export const ONBOARDING_LEARN_TRACKS: Record<
   excel: {
     slides: [
       slide('excel', 1, {
-        badge: 'What is NoGira?',
+        badge: 'What is NoGy?',
         title: 'Replace scattered spreadsheets with connected workspaces',
         desc: 'Many organisations begin by managing work in spreadsheets. Finance tasks, marketing campaigns, HR onboarding, support requests, and project plans often end up spread across multiple files owned by different teams. As collaboration grows, tracking progress and maintaining consistency becomes harder. Dedicated workspaces bring activities, boards, reports, and documentation together in a shared environment.',
       }),
@@ -71,7 +71,7 @@ export const ONBOARDING_LEARN_TRACKS: Record<
   jira: {
     slides: [
       slide('jira', 1, {
-        badge: 'What is NoGira?',
+        badge: 'What is NoGy?',
         title: 'Connect teams through a shared hierarchy of work',
         desc: 'Many Jira implementations organise work across multiple projects such as PMO, Development, and Platform. While each project has its own hierarchy, projects remain largely independent and cross-project visibility often relies on links, filters, boards, or additional configuration. A hierarchical workspace model allows portfolios, teams, and activities to be connected by design, providing visibility from strategic initiatives down to day-to-day execution while keeping related work organised in a single structure.',
       }),
@@ -107,7 +107,7 @@ export const ONBOARDING_LEARN_TRACKS: Record<
   none: {
     slides: [
       slide('none', 1, {
-        badge: 'What is NoGira?',
+        badge: 'What is NoGy?',
         title: 'Organize work through connected workspaces',
         desc: 'Work is often spread across departments, teams, and initiatives, making it difficult to understand how strategic goals connect to daily execution. Our solution organizes work through hierarchical workspaces that can represent portfolios, departments, teams, products, or operational areas. Activities remain connected within their business context, allowing users to navigate from high-level objectives down to individual tasks while maintaining visibility across the entire organization.',
       }),

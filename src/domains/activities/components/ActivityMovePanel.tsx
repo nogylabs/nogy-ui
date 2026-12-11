@@ -5,6 +5,7 @@ import WorkspaceSelector, { type WorkspaceSelectorOption } from '../../../shared
 import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../shared/components/ActivityTypeTagSelector';
 import StatusTagSelector, { type StatusTagOption } from '../../../shared/components/StatusTagSelector';
 import { showToast } from '../../../shared/components/toast';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 export type ActivityMoveHierarchyHint = {
   hasParent: boolean;
@@ -43,7 +44,7 @@ type Props = {
 };
 
 function apiBase(): string {
-  return (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4003';
+  return getRuntimeApiBase();
 }
 
 export default function ActivityMovePanel({
@@ -157,7 +158,7 @@ export default function ActivityMovePanel({
     if (!workspaceId || !selectedType?.id) return;
     const token = localStorage.getItem('token');
     setLoadingStatuses(true);
-    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/workflow-statuses`);
+    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/workflow-statuses`, window.location.origin);
     url.searchParams.set('activityTypeId', selectedType.id);
     void fetch(url.toString(), {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -199,7 +200,7 @@ export default function ActivityMovePanel({
     }
     let cancelled = false;
     const token = localStorage.getItem('token');
-    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`);
+    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`, window.location.origin);
     url.searchParams.set('childTypeId', selectedType.id);
     url.searchParams.set('limit', '20');
     url.searchParams.set('q', candidate.key);
@@ -216,7 +217,7 @@ export default function ActivityMovePanel({
           setParentId(found.id);
           setParentValue(found);
         } else if (preferredParent?.id && preferredParent.id !== candidate.id && preferredParent.key) {
-          const prefUrl = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`);
+          const prefUrl = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`, window.location.origin);
           prefUrl.searchParams.set('childTypeId', selectedType.id);
           prefUrl.searchParams.set('limit', '20');
           prefUrl.searchParams.set('q', preferredParent.key);
@@ -257,7 +258,7 @@ export default function ActivityMovePanel({
     let cancelled = false;
     const token = localStorage.getItem('token');
     setLoadingParents(true);
-    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`);
+    const url = new URL(`${apiBase()}/api/workspaces/${workspaceId}/parent-candidates`, window.location.origin);
     url.searchParams.set('childTypeId', selectedType.id);
     url.searchParams.set('limit', '8');
     url.searchParams.set('q', parentQuery);

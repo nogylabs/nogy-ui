@@ -10,6 +10,7 @@ import {
   parseActivityMentionHref,
 } from './mention-href-codec';
 import { canonicalMentionTokensToViewSpans } from './canonical-mention-token';
+import { MENTION_PREFIX_GROUP, MENTION_TOKEN_PREFIX } from './mention-token-prefix';
 
 function escapeAttr(value: string): string {
   return value
@@ -194,8 +195,10 @@ export function markdownHasExplicitMentionBlocks(markdown: string): boolean {
   return parseActivityMentionBlocks(markdown).length > 0 || LEGACY_MENTION_TAG_RE.test(markdown);
 }
 
-export const WHITEBOARD_MENTION_TOKEN_RE =
-  /\{\{nogira-mention:activity:([^:{}]+):([^:{}]+):([^:{}]+):([^:{}]+)(?::([^:]*):([^:]*):([^:]*):([^:]*):([^:]*))?\}\}/g;
+export const WHITEBOARD_MENTION_TOKEN_RE = new RegExp(
+  `\\{\\{${MENTION_PREFIX_GROUP}:activity:([^:{}]+):([^:{}]+):([^:{}]+):([^:{}]+)(?::([^:]*):([^:]*):([^:]*):([^:]*):([^:]*))?\\}\\}`,
+  'g',
+);
 
 function encodeTokenMetaPart(value?: string): string {
   return encodeURIComponent(value ?? '');
@@ -226,7 +229,7 @@ export function activityMentionPayloadFromTokenMatch(match: RegExpExecArray): Ac
 }
 
 export function buildWhiteboardActivityMentionToken(payload: ActivityMentionPayload): string {
-  const base = `{{nogira-mention:activity:${payload.activityId}:${payload.key}:${payload.title}:${payload.workspaceId}`;
+  const base = `{{${MENTION_TOKEN_PREFIX}:activity:${payload.activityId}:${payload.key}:${payload.title}:${payload.workspaceId}`;
   const hasMeta =
     payload.activityTypeIcon ||
     payload.activityTypeColor ||

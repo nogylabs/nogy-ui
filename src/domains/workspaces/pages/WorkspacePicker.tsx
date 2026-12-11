@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 
 type Workspace = { id: string; name: string; slug: string };
 
@@ -8,7 +9,7 @@ export default function WorkspacePicker() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const base = (window as any)._env_?.REACT_APP_API_BASE_URL || 'http://localhost:4001';
+    const base = getRuntimeApiBase();
     const token = localStorage.getItem('token');
     const headers: HeadersInit = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
