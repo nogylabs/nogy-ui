@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import NotificationRecipientMatrixTable, {
   type NotificationRecipientMatrixRow,
@@ -20,7 +21,7 @@ function authHeaders(): HeadersInit {
 }
 
 export default function SystemNotificationDefaults() {
-  const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+  const base = getRuntimeApiBase();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [serverDefaults, setServerDefaults] = useState<DefaultsV2 | null>(null);
@@ -31,7 +32,6 @@ export default function SystemNotificationDefaults() {
   const isReadOnly = currentUser?.globalRole === 'ADMIN';
 
   const load = useCallback(async () => {
-    if (!base) return;
     setLoading(true);
     setError('');
     try {
@@ -73,7 +73,7 @@ export default function SystemNotificationDefaults() {
   };
 
   const save = async () => {
-    if (!base || isReadOnly || !serverDefaults) return;
+    if (isReadOnly || !serverDefaults) return;
     setSaving(true);
     setError('');
     try {

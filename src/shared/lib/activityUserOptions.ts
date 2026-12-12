@@ -14,13 +14,17 @@ export type ActivityPickerUser = {
 export async function fetchActivityPickerUsers(
   base: string | undefined,
   workspaceId: string | null | undefined,
+  permission?: 'CREATE_ACTIVITIES' | 'ASSIGNABLE_USER',
 ): Promise<ActivityPickerUser[]> {
-  if (!base || !workspaceId) return [];
+  if (!workspaceId) return [];
+  // Empty base = same-origin (single-host path routing).
+  const origin = base ?? '';
   const token = localStorage.getItem('token');
   if (!token) return [];
 
   const headers: HeadersInit = { Authorization: `Bearer ${token}` };
-  const res = await fetch(`${base}/api/workspaces/${workspaceId}/members/assignable`, {
+  const query = permission ? `?permission=${encodeURIComponent(permission)}` : '';
+  const res = await fetch(`${origin}/api/workspaces/${workspaceId}/members/assignable${query}`, {
     headers,
     credentials: 'include',
   });

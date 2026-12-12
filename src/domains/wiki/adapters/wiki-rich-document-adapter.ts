@@ -1,4 +1,5 @@
 import type { RichDocumentHostAdapter } from '../../../shared/rich-document/types';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import {
   fetchWikiAttachmentBlob,
   listWikiPageAttachments,
@@ -30,8 +31,7 @@ export function createWikiRichDocumentAdapter(pageId: string): RichDocumentHostA
     },
     resolveEditorUrl(persistSrc: string) {
       const base =
-        (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL ||
-        'http://localhost:4003';
+        getRuntimeApiBase();
       const trimmed = persistSrc.trim();
       if (/^https?:\/\//i.test(trimmed)) return trimmed;
       return `${base.replace(/\/$/, '')}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;

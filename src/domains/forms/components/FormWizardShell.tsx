@@ -37,8 +37,8 @@ export default function FormWizardShell({
         </button>
         <FormWizardLeftRail steps={steps} stepIndex={stepIndex} />
         <div className="ng-form-wizard__right">
-          <div style={{ height: 4, background: '#F3F4F6', flexShrink: 0 }}>
-            <div style={{ height: '100%', width: progress, background: '#16A34A' }} />
+          <div style={{ height: 4, background: 'var(--ng-border)', flexShrink: 0 }}>
+            <div style={{ height: '100%', width: progress, background: 'var(--ng-primary)' }} />
           </div>
           <div className="ng-form-wizard__content">
             {error ? <div style={errorStyle}>{error}</div> : null}

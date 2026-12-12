@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 import PriorityOptionsTable, {
   type PriorityOptionRow,
 } from '../../../priorities/components/PriorityOptionsTable';
@@ -53,7 +54,7 @@ type Props = {
 };
 
 export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Props) {
-  const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+  const base = getRuntimeApiBase();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<Mode>('DEFAULTS');
@@ -63,7 +64,6 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
   const [remapModal, setRemapModal] = useState<PriorityRemovalImpact[] | null>(null);
 
   const load = useCallback(async () => {
-    if (!base) return;
     setLoading(true);
     setError('');
     try {
@@ -98,7 +98,7 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
   const matrixReadOnly = readOnly || mode === 'DEFAULTS';
 
   const customize = async () => {
-    if (!base || readOnly) return;
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -124,7 +124,7 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
   };
 
   const reset = async () => {
-    if (!base || readOnly) return;
+    if (readOnly) return;
     {
       const __ok = await showConfirm({ variant: 'danger', title: 'Please confirm', message: 'Reset this workspace to system default priority settings?' });
       if (!__ok) return;
@@ -154,7 +154,7 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
   };
 
   const persistSave = async (remaps?: PriorityRemap[]) => {
-    if (!base || readOnly || mode !== 'CUSTOM') return;
+    if (readOnly || mode !== 'CUSTOM') return;
     setSaving(true);
     setError('');
     try {
@@ -192,7 +192,7 @@ export default function WorkspacePriorityDefaults({ workspaceId, readOnly }: Pro
   };
 
   const save = async () => {
-    if (!base || readOnly || mode !== 'CUSTOM') return;
+    if (readOnly || mode !== 'CUSTOM') return;
     setError('');
     const removed = listRemovedPriorityOptions(serverOptions, draftOptions);
     if (removed.length === 0) {

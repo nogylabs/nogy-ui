@@ -39,12 +39,14 @@ export type FormDraft = {
   bannerColor: string;
   hasLogo: boolean;
   defaultCreatorUserId: string;
+  defaultAssigneeUserId: string;
   allowRepeatSubmissions: boolean;
   allowRegistration: boolean;
   thirdPartySharingEnabled: boolean;
   thirdPartySharingParties: string;
   thirdPartySharingPurpose: string;
   successMessage: string;
+  errorMessage: string;
   unavailableMessage: string;
   confirmationBody: string;
   fields: FormFieldDraft[];
@@ -74,12 +76,14 @@ export function saveForm(id: string, draft: FormDraft) {
       activityTypeId: draft.activityTypeId,
       access: draft.access,
       defaultCreatorUserId: draft.defaultCreatorUserId || null,
+      defaultAssigneeUserId: draft.defaultAssigneeUserId || null,
       allowRepeatSubmissions: draft.allowRepeatSubmissions,
       allowRegistration: draft.allowRegistration,
       thirdPartySharingEnabled: draft.thirdPartySharingEnabled,
       thirdPartySharingParties: draft.thirdPartySharingParties,
       thirdPartySharingPurpose: draft.thirdPartySharingPurpose,
       successMessage: draft.successMessage,
+      errorMessage: draft.errorMessage,
       unavailableMessage: draft.unavailableMessage,
       confirmationBody: draft.confirmationBody,
       fields: draft.fields.map((field) => ({

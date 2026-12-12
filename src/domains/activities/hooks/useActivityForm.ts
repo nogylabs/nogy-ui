@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { saveLastActivity, getLastActivity } from '../lib/activity-history';
 import { pickDefaultActivityTypeId } from '../lib/pick-default-activity-type';
 import { fetchActivityPickerUsers } from '../../../shared/lib/activityUserOptions';
@@ -67,7 +68,7 @@ type UseActivityFormOptions = {
 };
 
 export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }: UseActivityFormOptions) {
-  const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+  const base = getRuntimeApiBase();
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [pickerUsers, setPickerUsers] = useState<User[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState('');
@@ -93,7 +94,7 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
   }, [open]);
 
   useEffect(() => {
-    if (!open || !selectedWorkspaceId || !base) return;
+    if (!open || !selectedWorkspaceId) return;
     let cancelled = false;
     void (async () => {
       const list = await fetchActivityPickerUsers(base, selectedWorkspaceId);

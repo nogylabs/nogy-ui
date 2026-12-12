@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { Link } from 'react-router-dom';
 import PriorityOptionsTable, { type PriorityOptionRow } from '../components/PriorityOptionsTable';
 import PriorityRemovalRemapModal from '../components/PriorityRemovalRemapModal';
@@ -30,7 +31,7 @@ const sectionStyle: React.CSSProperties = {
 };
 
 export default function SystemActivityFieldDefaults() {
-  const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+  const base = getRuntimeApiBase();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [serverOptions, setServerOptions] = useState<PriorityOptionRow[]>([]);
@@ -42,7 +43,6 @@ export default function SystemActivityFieldDefaults() {
   const isReadOnly = currentUser?.globalRole !== 'SYSTEM_ADMIN';
 
   const load = useCallback(async () => {
-    if (!base) return;
     setLoading(true);
     setError('');
     try {
@@ -75,7 +75,7 @@ export default function SystemActivityFieldDefaults() {
   );
 
   const persistSave = async (remaps?: PriorityRemap[]) => {
-    if (!base || isReadOnly) return;
+    if (isReadOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -112,7 +112,7 @@ export default function SystemActivityFieldDefaults() {
   };
 
   const save = async () => {
-    if (!base || isReadOnly) return;
+    if (isReadOnly) return;
     setError('');
     const removed = listRemovedPriorityOptions(serverOptions, draftOptions);
     if (removed.length === 0) {
