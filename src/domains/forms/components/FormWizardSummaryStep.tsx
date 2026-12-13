@@ -1,17 +1,28 @@
 import type { FormDraft } from '../api/forms.api';
+import {
+  DEFAULT_CONFIRMATION_BODY,
+  DEFAULT_ERROR,
+  DEFAULT_SUCCESS,
+  DEFAULT_UNAVAILABLE,
+} from '../content/form-message-defaults';
 
 export default function FormWizardSummaryStep({
   draft,
   typeName,
   memberName,
+  assigneeName,
   logoPreview,
 }: {
   draft: FormDraft;
   typeName: string;
   memberName: string;
+  assigneeName: string;
   logoPreview: string | null;
 }) {
   const fieldNames = draft.fields.map((field) => field.label || field.sourceName || field.key).join(', ');
+  const reporterValue =
+    memberName ||
+    (draft.access === 'PUBLIC' ? 'Missing (required)' : 'Not set — submitter is reporter');
   return (
     <div>
       <h2 style={titleStyle}>Summary</h2>
@@ -25,7 +36,8 @@ export default function FormWizardSummaryStep({
       <ConfigValue label="Description" value={draft.description || 'No description'} />
       <ConfigValue label="Activity type" value={typeName || 'Not selected'} />
       <ConfigValue label="Access" value={draft.access === 'PUBLIC' ? 'Public' : 'Internal'} />
-      <ConfigValue label="Default member" value={memberName || 'Not selected'} />
+      <ConfigValue label="Default reporter" value={reporterValue} />
+      <ConfigValue label="Default assignee" value={assigneeName || 'Unassigned'} />
       <ConfigValue label="Fields" value={fieldNames || 'None'} />
       <ConfigValue label="Repeats" value={draft.allowRepeatSubmissions ? 'Allowed' : 'One success per email'} />
       {draft.access === 'PUBLIC' ? (
@@ -41,9 +53,10 @@ export default function FormWizardSummaryStep({
           }
         />
       ) : null}
-      <ConfigValue label="Success message" value={draft.successMessage || 'We received your request.'} />
-      <ConfigValue label="Unavailable message" value={draft.unavailableMessage || 'This form is unavailable'} />
-      <ConfigValue label="Confirmation body" value={draft.confirmationBody || 'We received your request {{activityKey}}.'} />
+      <ConfigValue label="Success message" value={draft.successMessage || DEFAULT_SUCCESS} />
+      <ConfigValue label="Error message" value={draft.errorMessage || DEFAULT_ERROR} />
+      <ConfigValue label="Unavailable message" value={draft.unavailableMessage || DEFAULT_UNAVAILABLE} />
+      <ConfigValue label="Confirmation email" value={draft.confirmationBody || DEFAULT_CONFIRMATION_BODY} />
     </div>
   );
 }

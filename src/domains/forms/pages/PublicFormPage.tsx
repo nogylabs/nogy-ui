@@ -5,6 +5,7 @@ import { fetchFormLogoObjectUrl, formsApiBase } from '../api/forms.api';
 import FormFieldInputs, { type PublicField } from '../components/FormFieldInputs';
 import PrivacyPolicyModal from '../components/PrivacyPolicyModal';
 import PoweredByNoGy from '../../../shared/components/PoweredByNoGy';
+import { DEFAULT_ERROR, DEFAULT_SUCCESS } from '../content/form-message-defaults';
 import '../content/public-form.css';
 
 type FormPayload = {
@@ -20,6 +21,7 @@ type FormPayload = {
   allowRegistration?: boolean;
   thirdPartySharing?: { parties: string; purpose: string } | null;
   successMessage?: string | null;
+  errorMessage?: string | null;
   viewerEmail?: string | null;
   unavailable?: boolean;
   message?: string;
@@ -132,7 +134,9 @@ export default function PublicFormPage() {
         return;
       }
       setDoneEmail(email.trim());
-      setDone(form.successMessage || 'We received your request.');
+      setDone(form.successMessage || DEFAULT_SUCCESS);
+    } catch {
+      setServerError('Network error');
     } finally {
       setBusy(false);
     }
@@ -301,7 +305,12 @@ export default function PublicFormPage() {
                   </label>
                 </div>
               ) : null}
-              {serverError ? <p className="ng-public-form__server-error" role="alert">{serverError}</p> : null}
+              {serverError ? (
+                <div className="ng-public-form__server-error" role="alert">
+                  <p style={{ margin: 0, fontWeight: 600 }}>{form.errorMessage || DEFAULT_ERROR}</p>
+                  <p style={{ margin: '6px 0 0', fontSize: 13, opacity: 0.85 }}>{serverError}</p>
+                </div>
+              ) : null}
             </div>
             <div className="ng-public-form__footer">
               <p className="ng-public-form__footer-note">Fields marked <span className="ng-public-form__req">*</span> are required.</p>

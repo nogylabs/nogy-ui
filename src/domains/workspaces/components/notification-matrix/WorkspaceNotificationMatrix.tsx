@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 import NotificationRecipientMatrixTable, {
   type NotificationRecipientMatrixRow,
 } from '../../../../shared/components/matrix/NotificationRecipientMatrixTable';
@@ -45,7 +46,7 @@ type Props = {
 };
 
 export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: Props) {
-  const base = (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+  const base = getRuntimeApiBase();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<Mode>('DEFAULTS');
@@ -54,7 +55,6 @@ export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: P
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    if (!base) return;
     setLoading(true);
     setError('');
     try {
@@ -97,7 +97,7 @@ export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: P
   };
 
   const customize = async () => {
-    if (!base || readOnly) return;
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -123,7 +123,7 @@ export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: P
   };
 
   const reset = async () => {
-    if (!base || readOnly) return;
+    if (readOnly) return;
     {
       const __ok = await showConfirm({ variant: 'danger', title: 'Please confirm', message: 'Reset this workspace to system default notification settings?' });
       if (!__ok) return;
@@ -153,7 +153,7 @@ export default function WorkspaceNotificationMatrix({ workspaceId, readOnly }: P
   };
 
   const save = async () => {
-    if (!base || readOnly || mode !== 'CUSTOM') return;
+    if (readOnly || mode !== 'CUSTOM') return;
     setSaving(true);
     setError('');
     try {

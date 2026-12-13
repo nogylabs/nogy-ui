@@ -20,6 +20,7 @@ type PropsSingle = {
   maxResults?: number;
   /** Closed control: icon only + title tooltip (compact child-add). */
   variant?: 'default' | 'icon';
+  onOpenChange?: (open: boolean) => void;
 };
 
 type PropsMulti = {
@@ -32,6 +33,7 @@ type PropsMulti = {
   multiple: true;
   maxResults?: number;
   variant?: 'default' | 'icon';
+  onOpenChange?: (open: boolean) => void;
 };
 
 type Props = PropsSingle | PropsMulti;
@@ -46,11 +48,16 @@ export default function ActivityTypeTagSelector({
   multiple = false,
   maxResults = 20,
   variant = 'default',
+  onOpenChange,
 }: Props) {
   const iconOnly = variant === 'icon' && !multiple;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   const selectedKeys = useMemo(() => (multiple ? (Array.isArray(value) ? value : []) : []), [multiple, value]);
   const selectedSingleKey = !multiple && typeof value === 'string' ? value : '';
@@ -310,7 +317,8 @@ const dropdownStyle: React.CSSProperties = {
   borderRadius: 8,
   background: '#FFFFFF',
   boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
-  zIndex: 50,
+  // Above form-wizard overlay chrome (z-index 2000) so options are not clipped under the modal.
+  zIndex: 3000,
 };
 
 const searchStyle: React.CSSProperties = {

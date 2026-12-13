@@ -31,6 +31,12 @@ import FormWizardDetailsStep, { type FormActivityTypeOption } from './FormWizard
 import FormWizardShell from './FormWizardShell';
 import FormWizardSummaryStep from './FormWizardSummaryStep';
 import type { FormWizardStep } from './FormWizardLeftRail';
+import {
+  DEFAULT_CONFIRMATION_BODY,
+  DEFAULT_ERROR,
+  DEFAULT_SUCCESS,
+  DEFAULT_UNAVAILABLE,
+} from '../content/form-message-defaults';
 
 const STEPS: FormWizardStep[] = [
   { id: 'details', label: 'Form details', hint: 'Name, color, logo, and the activity type this form creates.', icon: ClipboardList },
@@ -55,7 +61,8 @@ export default function FormBuilderModal({
 }) {
   const [draft, setDraft] = useState(initial);
   const [stepIndex, setStepIndex] = useState(0);
-  const [users, setUsers] = useState<ActivityPickerUser[]>([]);
+  const [reporterUsers, setReporterUsers] = useState<ActivityPickerUser[]>([]);
+  const [assigneeUsers, setAssigneeUsers] = useState<ActivityPickerUser[]>([]);
   const [types, setTypes] = useState<FormActivityTypeOption[]>([]);
   const [available, setAvailable] = useState<ScreenField[]>([]);
   const [error, setError] = useState('');
@@ -70,9 +77,11 @@ export default function FormBuilderModal({
   const typeLocked = draft.status === 'PUBLISHED' || draft.status === 'DISABLED';
 
   useEffect(() => {
-    void fetchActivityPickerUsers(formsApiBase(), workspaceId).then(setUsers);
+    const base = formsApiBase();
+    void fetchActivityPickerUsers(base, workspaceId, 'CREATE_ACTIVITIES').then(setReporterUsers);
+    void fetchActivityPickerUsers(base, workspaceId).then(setAssigneeUsers);
     const token = localStorage.getItem('token');
-    void fetch(`${formsApiBase()}/api/workspaces/${workspaceId}/schemes`, {
+    void fetch(`${base}/api/workspaces/${workspaceId}/schemes`, {
       credentials: 'include',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
@@ -208,6 +217,11 @@ export default function FormBuilderModal({
       setStepIndex(0);
       return;
     }
+    if (draft.access === 'PUBLIC' && !draft.defaultCreatorUserId) {
+      setError('Choose a default reporter for a public form');
+      setStepIndex(2);
+      return;
+    }
     if (!assertThirdPartySharingConfig()) return;
     setBusy(true);
     try {
@@ -255,6 +269,10 @@ export default function FormBuilderModal({
       setError('Name and activity type are required');
       return;
     }
+    if (stepIndex === 2 && draft.access === 'PUBLIC' && !draft.defaultCreatorUserId) {
+      setError('Choose a default reporter for a public form');
+      return;
+    }
     setError('');
     setStepIndex((current) => Math.min(current + 1, STEPS.length - 1));
   }
@@ -276,8 +294,12 @@ export default function FormBuilderModal({
   }
 
   const typeName = types.find((type) => type.id === draft.activityTypeId)?.name ?? '';
-  const member = users.find((user) => user.id === draft.defaultCreatorUserId);
-  const memberName = member?.fullName || member?.email || '';
+  const reporter = reporterUsers.find((user) => user.id === draft.defaultCreatorUserId);
+  const memberName = reporter?.fullName || reporter?.email || '';
+  const assignee = assigneeUsers.find((user) => user.id === draft.defaultAssigneeUserId);
+  const assigneeName = assignee?.fullName || assignee?.email || '';
+  const reporterMissing = Boolean(draft.defaultCreatorUserId) && !reporter;
+  const assigneeMissing = Boolean(draft.defaultAssigneeUserId) && !assignee;
 
   return (
     <FormWizardShell
@@ -352,8 +374,34 @@ export default function FormBuilderModal({
             <label><input type="radio" checked={draft.access === 'INTERNAL'} onChange={() => patch({ access: 'INTERNAL' })} /> Internal</label>
             <label><input type="radio" checked={draft.access === 'PUBLIC'} onChange={() => patch({ access: 'PUBLIC' })} /> Public</label>
           </div>
-          <label style={settingsModalLabelStyle}>Default member</label>
-          <UserSelector users={users} value={draft.defaultCreatorUserId} onChange={(value) => patch({ defaultCreatorUserId: typeof value === 'string' ? value : '' })} />
+          <label style={settingsModalLabelStyle}>
+            {draft.access === 'PUBLIC' ? 'Default reporter *' : 'Default reporter'}
+          </label>
+          <p style={hintStyle}>
+            {draft.access === 'PUBLIC'
+              ? 'Required. New activities are reported by this person.'
+              : "Optional. Used when the person submitting can't create activities in this workspace."}
+          </p>
+          <UserSelector
+            users={reporterUsers}
+            value={draft.defaultCreatorUserId}
+            onChange={(value) => patch({ defaultCreatorUserId: typeof value === 'string' ? value : '' })}
+            allowClear={draft.access === 'INTERNAL'}
+          />
+          {reporterMissing ? (
+            <p style={warnStyle}>This person is no longer eligible. Choose someone else.</p>
+          ) : null}
+          <label style={{ ...settingsModalLabelStyle, marginTop: 16 }}>Default assignee (optional)</label>
+          <p style={hintStyle}>New activities are assigned to this person. Leave empty to keep them unassigned.</p>
+          <UserSelector
+            users={assigneeUsers}
+            value={draft.defaultAssigneeUserId}
+            onChange={(value) => patch({ defaultAssigneeUserId: typeof value === 'string' ? value : '' })}
+            allowClear
+          />
+          {assigneeMissing ? (
+            <p style={warnStyle}>This person is no longer eligible. Choose someone else.</p>
+          ) : null}
           <label style={checkStyle}>
             <MatrixCheckbox checked={draft.allowRepeatSubmissions} onChange={(allowRepeatSubmissions) => patch({ allowRepeatSubmissions })} aria-label="Allow repeats" />
             Allow repeats
@@ -402,11 +450,28 @@ export default function FormBuilderModal({
       {stepIndex === 3 ? (
         <div>
           <h2 style={titleStyle}>Messages</h2>
-          <label style={settingsModalLabelStyle}>Success message</label>
-          <textarea value={draft.successMessage} onChange={(event) => patch({ successMessage: event.target.value })} style={settingsModalTextareaStyle} />
-          <label style={{ ...settingsModalLabelStyle, marginTop: 12 }}>Unavailable message</label>
-          <textarea value={draft.unavailableMessage} onChange={(event) => patch({ unavailableMessage: event.target.value })} style={settingsModalTextareaStyle} />
-          <label style={{ ...settingsModalLabelStyle, marginTop: 12 }}>Confirmation body</label>
+          <MessageField
+            label="Success message"
+            hint="Shown after a request is sent."
+            value={draft.successMessage}
+            placeholder={DEFAULT_SUCCESS}
+            onChange={(successMessage) => patch({ successMessage })}
+          />
+          <MessageField
+            label="Error message"
+            hint="Shown when a request can't be sent. The reason is shown underneath."
+            value={draft.errorMessage}
+            placeholder={DEFAULT_ERROR}
+            onChange={(errorMessage) => patch({ errorMessage })}
+          />
+          <MessageField
+            label="Unavailable message"
+            hint="Shown when the form is closed or disabled."
+            value={draft.unavailableMessage}
+            placeholder={DEFAULT_UNAVAILABLE}
+            onChange={(unavailableMessage) => patch({ unavailableMessage })}
+          />
+          <label style={{ ...settingsModalLabelStyle, marginTop: 12 }}>Confirmation email</label>
           <ConfirmationBodyEditor
             key={draft.id || 'new-form'}
             value={draft.confirmationBody}
@@ -423,6 +488,7 @@ export default function FormBuilderModal({
             draft={draft}
             typeName={typeName}
             memberName={memberName}
+            assigneeName={assigneeName}
             logoPreview={clearLogo ? null : logoPreview}
           />
           <p style={{ fontSize: 12, color: '#667085' }}>Preview submit creates a real Activity.</p>
@@ -483,14 +549,16 @@ export function emptyDraft(): FormDraft {
     bannerColor: '#111827',
     hasLogo: false,
     defaultCreatorUserId: '',
+    defaultAssigneeUserId: '',
     allowRepeatSubmissions: true,
     allowRegistration: false,
     thirdPartySharingEnabled: false,
     thirdPartySharingParties: '',
     thirdPartySharingPurpose: '',
-    successMessage: '',
-    unavailableMessage: '',
-    confirmationBody: '',
+    successMessage: DEFAULT_SUCCESS,
+    errorMessage: DEFAULT_ERROR,
+    unavailableMessage: DEFAULT_UNAVAILABLE,
+    confirmationBody: DEFAULT_CONFIRMATION_BODY,
     fields: [],
   };
 }
@@ -508,12 +576,14 @@ export function toDraft(form: any): FormDraft {
     bannerColor: form.bannerColor ?? '#111827',
     hasLogo: Boolean(form.hasLogo),
     defaultCreatorUserId: form.defaultCreatorUserId ?? '',
+    defaultAssigneeUserId: form.defaultAssigneeUserId ?? '',
     allowRepeatSubmissions: Boolean(form.allowRepeatSubmissions),
     allowRegistration: Boolean(form.allowRegistration),
     thirdPartySharingEnabled: Boolean(form.thirdPartySharingEnabled),
     thirdPartySharingParties: form.thirdPartySharingParties ?? '',
     thirdPartySharingPurpose: form.thirdPartySharingPurpose ?? '',
     successMessage: form.successMessage ?? '',
+    errorMessage: form.errorMessage ?? '',
     unavailableMessage: form.unavailableMessage ?? '',
     confirmationBody: form.confirmationBody ?? '',
     fields: (form.fields ?? []).map((field: any) => ({
@@ -534,7 +604,35 @@ export function toDraft(form: any): FormDraft {
   };
 }
 
+function MessageField({
+  label,
+  hint,
+  value,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  placeholder: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <label style={{ ...settingsModalLabelStyle, margin: 0 }}>{label}</label>
+      <p style={{ ...hintStyle, marginTop: 4 }}>{hint}</p>
+      <textarea
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        style={settingsModalTextareaStyle}
+      />
+    </div>
+  );
+}
+
 const titleStyle: React.CSSProperties = { fontSize: 20, fontWeight: 600, margin: '0 0 16px', color: '#111827' };
 const sectionTitle: React.CSSProperties = { fontSize: 14, fontWeight: 600, margin: '0 0 12px', color: '#111827' };
 const checkStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#344054', marginTop: 12 };
 const hintStyle: React.CSSProperties = { fontSize: 12, color: '#667085', marginTop: 8 };
+const warnStyle: React.CSSProperties = { fontSize: 12, color: '#B54708', marginTop: 6 };

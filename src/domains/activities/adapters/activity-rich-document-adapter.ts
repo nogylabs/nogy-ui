@@ -1,4 +1,5 @@
 import type { RichDocumentHostAdapter } from '../../../shared/rich-document/types';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import {
   downloadActivityAttachmentBlob,
   listActivityAttachments,
@@ -7,8 +8,7 @@ import {
 import { activityPersistSrcForAttachment } from '../utils/activity-image-markdown';
 
 const apiBase = () =>
-  (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL ||
-  'http://localhost:4003';
+  getRuntimeApiBase();
 
 export function createActivityRichDocumentAdapter(activityId: string): RichDocumentHostAdapter {
   return {

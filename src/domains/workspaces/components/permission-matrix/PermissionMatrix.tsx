@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 import ActionButton from '../../../../shared/components/ActionButton';
 import PermissionMatrixTable from './PermissionMatrixTable';
 import type { MatrixPermissionRow } from './permission-matrix.types';
@@ -39,7 +40,7 @@ const WIKI_PERMISSION_ORDER = [
   'MANAGE_WIKI',
 ] as const;
 
-const base = () => (window as any)._env_?.REACT_APP_API_BASE_URL as string | undefined;
+const base = (): string => getRuntimeApiBase();
 
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 14,
@@ -83,7 +84,10 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
 
   const load = useCallback(async () => {
     const api = base();
-    if (!api || !workspaceId) return;
+    if (!workspaceId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     setForbidden(false);
@@ -145,7 +149,6 @@ export default function PermissionMatrix({ workspaceId, readOnly = false }: Prop
 
   const save = async () => {
     const api = base();
-    if (!api) return;
     setSaving(true);
     setError('');
     try {
