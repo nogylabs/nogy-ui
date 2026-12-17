@@ -74,6 +74,7 @@ export default function SystemNotifications() {
       }
       const sData = await sRes.json();
       setSettings({
+        smtpManaged: sData.smtpManaged === true,
         smtpEnabled: Boolean(sData.smtpEnabled),
         smtpHost: sData.smtpHost,
         smtpPort: sData.smtpPort,
@@ -109,7 +110,7 @@ export default function SystemNotifications() {
     settings?.smtpEnabled &&
       (!settings.smtpHost || !settings.smtpPort || !settings.smtpUsername || !settings.fromEmail)
   );
-  const showWarning = !settings?.smtpEnabled || smtpIncomplete;
+  const showWarning = !settings?.smtpManaged && (!settings?.smtpEnabled || smtpIncomplete);
 
   const dirty = useMemo(() => {
     if (!serverPolicy || !draftPolicy) return false;
