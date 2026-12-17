@@ -5,6 +5,7 @@ import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { showNotice, showConfirm } from '../../../shared/components/notice';
 
 export type SmtpSettingsSnapshot = {
+  smtpManaged?: boolean;
   smtpEnabled: boolean;
   smtpHost?: string;
   smtpPort?: number;
@@ -53,6 +54,18 @@ function hasSavedSmtpTransport(s: SmtpSettingsSnapshot | null): boolean {
 export default function SmtpConfigurationCard({ settings, isReadOnly, onRefresh }: Props) {
   const [smtpModalOpen, setSmtpModalOpen] = useState(false);
   const [toggling, setToggling] = useState(false);
+  if (settings?.smtpManaged) {
+    return (
+      <section style={sectionStyle}>
+        <h3 style={sectionTitleStyle}>Outgoing email</h3>
+        <div style={smtpCardStyle}>
+          <div>{settings.smtpEnabled ? settings.fromName : 'Email delivery unavailable'}</div>
+          {settings.fromEmail && <strong>{settings.fromEmail}</strong>}
+          <div>Your host manages this sender. You can choose which events send email below.</div>
+        </div>
+      </section>
+    );
+  }
   const transportReady = hasSavedSmtpTransport(settings);
   const deliveryOn = Boolean(settings?.smtpEnabled);
 
