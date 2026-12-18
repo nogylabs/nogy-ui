@@ -178,7 +178,7 @@ export default function ChildActivityTableRow({
       return;
     }
     if (workspaceId && child.key) {
-      window.location.href = `/workspaces/${workspaceId}/activities/${child.key}`;
+      window.location.href = `/workspaces/${workspaceId}/activities/${child.id}`;
     }
   };
 

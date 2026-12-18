@@ -29,6 +29,7 @@ interface EditUserModalProps {
 }
 
 const ROLE_LABELS: Record<AdminUserRole, string> = {
+  CUSTOMER: 'Customer (portal only)',
   USER: 'User',
   ADMIN: 'Admin',
   SYSTEM_ADMIN: 'System Admin',

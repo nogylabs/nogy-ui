@@ -9,7 +9,7 @@ import {
   Repeat2,
 } from 'lucide-react';
 
-export type BoardTypeKey = 'KANBAN' | 'SCRUM' | 'PI_PLANNING' | 'ROADMAP' | 'REPORT' | 'MOBA';
+export type BoardTypeKey = 'KANBAN' | 'SCRUM' | 'PI_PLANNING' | 'ROADMAP' | 'REPORT' | 'MOBA' | 'QUEUE';
 
 export type BoardTypeCatalogEntry = {
   key: BoardTypeKey;
@@ -24,6 +24,7 @@ export const BOARD_TYPE_CATALOG: BoardTypeCatalogEntry[] = [
   { key: 'PI_PLANNING', name: 'PI Planning', icon: FolderKanban },
   { key: 'ROADMAP', name: 'Roadmap', icon: GanttChart },
   { key: 'REPORT', name: 'Report', icon: ChartNoAxesCombined },
+  { key: 'QUEUE', name: 'Queue', icon: FolderKanban },
   { key: 'MOBA', name: 'MOBA', icon: Bot },
 ];
 
@@ -37,7 +38,7 @@ export function allowedBoardTypesForWorkspace(workspaceType: string | undefined)
   const t = (workspaceType || '').toUpperCase();
   if (t === 'PORTFOLIO') return ['KANBAN'];
   if (t === 'DEVELOPMENT' || t === 'CUSTOM') return ['KANBAN', 'SCRUM'];
-  return BOARD_TYPE_CATALOG.map((b) => b.key);
+  return BOARD_TYPE_CATALOG.filter(b=>b.key!=='QUEUE' || t==='SERVICE_DESK').map((b) => b.key);
 }
 
 export function isBoardTypeAllowedForWorkspace(

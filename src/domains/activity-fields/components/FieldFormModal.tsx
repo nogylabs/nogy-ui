@@ -25,6 +25,7 @@ export type FieldDefinition = {
 };
 
 const FIELD_TYPE_UI_HINTS: Record<string, Array<{ value: string; label: string }>> = {
+  SLA: [{ value: 'INPUT', label: 'Calculated service level' }],
   TEXT: [
     { value: 'INPUT', label: 'Text Input' },
     { value: 'EMAIL', label: 'Email Input' },
@@ -208,6 +209,7 @@ export default function FieldFormModal({ field, onClose, onSave }: FieldFormModa
               <option value="USER_SINGLE">User Picker (single)</option>
               <option value="USER_MULTI">User Picker (multi)</option>
               <option value="URL">URL</option>
+              <option value="SLA">SLA</option>
             </select>
             <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>{isEdit ? 'Type cannot be changed after creation' : 'Defines what data is stored'}</div>
           </div>

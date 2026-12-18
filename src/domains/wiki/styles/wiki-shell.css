@@ -15,8 +15,9 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: #fcfcfd;
-  border-right: 1px solid #eaecf0;
+  background: var(--ng-surface-panel, #fcfcfd);
+  color: var(--ng-fg, #344054);
+  border-right: 1px solid var(--ng-border, #eaecf0);
   overflow: hidden;
 }
 
@@ -1039,7 +1040,7 @@
   border-radius: 6px;
   cursor: pointer;
   font-size: 12px;
-  color: #344054;
+  color: var(--ng-fg, #344054);
   transition: background 0.12s;
 }
 
@@ -1052,13 +1053,14 @@
 }
 
 .wiki-tree-row:hover {
-  background: #f2f4f7;
+  background: var(--ng-hover, #f2f4f7);
 }
 
-.wiki-tree-row.is-selected {
-  background: rgba(3, 2, 19, 0.08);
-  color: #101828;
-  font-weight: 500;
+.wiki-tree-row.is-selected,
+.wiki-tree-row.is-selected:hover {
+  background: color-mix(in srgb, var(--ng-fg, #101828) 14%, var(--ng-surface-panel, #fff));
+  color: var(--ng-fg, #101828);
+  font-weight: 600;
 }
 
 .wiki-tree-row.is-drop-target {
@@ -1178,7 +1180,11 @@
 }
 
 .wiki-tree-row.is-selected .wiki-tree-actions {
-  background: linear-gradient(90deg, transparent, rgba(3, 2, 19, 0.08) 8px);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ng-fg, #101828) 14%, var(--ng-surface-panel, #fff)) 8px
+  );
 }
 
 .wiki-tree-action-btn {

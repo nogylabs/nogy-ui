@@ -48,6 +48,7 @@ import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
 
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 type Activity = {
   id: string;
@@ -110,7 +111,7 @@ type FieldDefinition = {
 };
 
 export default function ActivitiesList() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
   const listPermissions = useMemo(
     () =>
@@ -1097,7 +1098,7 @@ export default function ActivitiesList() {
               });
               return;
             }
-            navigate(`/workspaces/${workspaceId}/activities/${activity.key}`);
+            navigate(`/workspaces/${workspaceId}/activities/${activity.id}`);
           }}
           onToggleSelect={(activity) => {
             setSelectedActivities((prev) => {
@@ -1217,7 +1218,7 @@ export default function ActivitiesList() {
             title: `${payload.key} created`,
             subtitle: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.activityId}`,
           });
         }}
       />
@@ -1389,7 +1390,7 @@ export default function ActivitiesList() {
         <ActivityDetailOverlay
           activityId={detailActivityId}
           onClose={closeDetail}
-          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id: string) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}
@@ -1397,7 +1398,7 @@ export default function ActivitiesList() {
         <ActivityDetailModal
           activityId={detailActivityId}
           onClose={closeDetail}
-          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id: string) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}

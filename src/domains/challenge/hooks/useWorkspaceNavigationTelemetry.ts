@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { getApiBase } from '../api/challenges.api';
 import { PLATFORM_EVENT_TYPES } from '../types/challenge-events';
 import { isMobileShellViewport } from '../../../shared/lib/viewportBreakpoints';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 const DEBOUNCE_MS = 5000;
 
@@ -41,7 +42,7 @@ function mobileSearchEvents(search: string): string[] {
 }
 
 export function useWorkspaceNavigationTelemetry(enabled: boolean, challengeWorkspaceId?: string | null) {
-  const { workspaceId: routeWorkspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId: routeWorkspaceId } = useWorkspaceRouteIds();
   const location = useLocation();
   const lastSent = useRef<Record<string, number>>({});
 

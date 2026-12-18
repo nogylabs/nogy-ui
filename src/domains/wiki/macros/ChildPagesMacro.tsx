@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { branchItemToTreeNode, fetchWikiBranch, type WikiTreeNode } from '../api/wiki-api';
 import MacroWrapper from './MacroWrapper';
+import { useResolvedWorkspaceRoute } from '../../../shared/routing/workspace-route';
 
 type ViewMode = 'cards' | 'list' | 'gallery';
 
@@ -51,9 +52,10 @@ function flattenDescendants(
 /** Navigation tree branches load lazily; fetch the missing ones down to `depth`. */
 function useDescendantBranches(roots: WikiTreeNode[], depth: number): ChildrenOf {
   const params = useParams<{ workspaceId?: string }>();
+  const resolved = useResolvedWorkspaceRoute();
   // Macro hosts inside Toast render in a separate React root without router context.
   const workspaceId =
-    params.workspaceId ?? /\/workspaces\/([^/]+)\/wiki/.exec(window.location.pathname)?.[1];
+    resolved?.workspaceId ?? params.workspaceId ?? /\/workspaces\/([^/]+)\/wiki/.exec(window.location.pathname)?.[1];
   const [loaded, setLoaded] = useState<Record<string, WikiTreeNode[]>>({});
   const requestedRef = useRef(new Set<string>());
 

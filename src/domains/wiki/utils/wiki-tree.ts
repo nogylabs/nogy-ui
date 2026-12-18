@@ -77,6 +77,29 @@ export function pruneExpandedIds(expandedIds: string[], validIds: Set<string>): 
   return expandedIds.filter((id) => validIds.has(id));
 }
 
+/** Open the current page path. Those ancestors stay open even if they were collapsed. Other collapsed branches stay collapsed. */
+export function expansionForOpenPage(args: {
+  savedExpanded: string[];
+  savedCollapsed: string[];
+  rootIds: string[];
+  pathIds: string[];
+}): { expandedIds: string[]; collapsedIds: string[]; collapsedChanged: boolean } {
+  const collapsed = new Set(args.savedCollapsed);
+  const expanded = new Set(args.savedExpanded);
+  for (const id of args.rootIds) expanded.add(id);
+  let collapsedChanged = false;
+  for (const id of args.pathIds) {
+    expanded.add(id);
+    if (collapsed.delete(id)) collapsedChanged = true;
+  }
+  for (const id of collapsed) expanded.delete(id);
+  return {
+    expandedIds: [...expanded],
+    collapsedIds: [...collapsed],
+    collapsedChanged,
+  };
+}
+
 export function collectAllPageIds(nodes: WikiTreeNode[]): Set<string> {
   const ids = new Set<string>();
   const walk = (list: WikiTreeNode[]) => {

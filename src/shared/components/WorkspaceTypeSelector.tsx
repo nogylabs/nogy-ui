@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
+  Headphones,
   Check,
   ChevronDown,
   FolderClock,
@@ -16,6 +18,8 @@ export type WorkspaceTypeSelectorValue =
   | 'DEVELOPMENT'
   | 'CUSTOM'
   | 'OPS'
+  | 'SERVICE_DESK'
+  | 'DOCUMENTATION'
   | 'BIZ_DEV'
   | 'MARKETING';
 
@@ -50,6 +54,8 @@ const OPTIONS: Option[] = [
       'Campaigns, content, events, and community work. Entry-level marketing template; richer templates may follow later.',
     icon: Megaphone,
   },
+  { value: 'SERVICE_DESK', label: 'Service Management', description: 'Manage service requests, customers and SLAs.', icon: Headphones },
+  { value: 'DOCUMENTATION', label: 'Documentation', description: 'Write articles and publish a documentation portal.', icon: BookOpen },
   { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: FolderDot },
 ];
 

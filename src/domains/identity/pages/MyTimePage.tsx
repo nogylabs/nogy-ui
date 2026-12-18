@@ -299,7 +299,7 @@ export default function MyTimePage() {
   };
 
   const onOpenActivity = (activity: MyTimeActivityRow) => {
-    navigate(`/workspaces/${activity.workspaceId}/activities/${activity.key}`);
+    navigate(`/workspaces/${activity.workspaceId}/activities/${activity.id}`);
   };
 
   const user = getCurrentUser();

@@ -149,7 +149,7 @@ export default function WorkspacesDiscoveryView({
         setCanManagePortfolioChildren(Boolean(data?.canManage));
         const types = Array.isArray(data?.allowedChildTypes)
           ? (data.allowedChildTypes as WorkspaceTypeSelectorValue[])
-          : (['DEVELOPMENT', 'CUSTOM', 'OPS', 'BIZ_DEV', 'MARKETING'] as WorkspaceTypeSelectorValue[]);
+          : (['DEVELOPMENT', 'CUSTOM', 'OPS', 'BIZ_DEV', 'MARKETING', 'SERVICE_DESK', 'DOCUMENTATION'] as WorkspaceTypeSelectorValue[]);
         setPortfolioChildTypes(types);
         setCreationPolicy({ canCreate: true, allowedTypes: types });
       })

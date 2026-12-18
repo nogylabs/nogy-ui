@@ -12,7 +12,9 @@ import SettingsToggleRow from './settings/SettingsToggleRow';
 import OnboardingCatalogPreviewList from './settings/OnboardingCatalogPreviewList';
 
 type RegistrationLifecycleSettingsCardProps = {
-  selfRegistrationEnabled: boolean;
+  customerSelfRegistrationEnabled:boolean;
+  onToggleCustomer:(enabled:boolean)=>void;
+  userSelfRegistrationEnabled: boolean;
   smtpEnabled: boolean;
   expirationDays: number;
   allowAccountDeletion: boolean;
@@ -44,7 +46,8 @@ const warnStyle: React.CSSProperties = {
 };
 
 export default function RegistrationLifecycleSettingsCard({
-  selfRegistrationEnabled,
+  customerSelfRegistrationEnabled,onToggleCustomer,
+  userSelfRegistrationEnabled,
   smtpEnabled,
   expirationDays,
   allowAccountDeletion,
@@ -82,18 +85,21 @@ export default function RegistrationLifecycleSettingsCard({
         ) : null}
 
         <SettingsToggleRow
-          title="Enable self-registration"
+          title="User self-registration"
           description="When enabled, users register at /register. When disabled, they submit an access request for admin approval."
-          enabled={selfRegistrationEnabled}
+          enabled={userSelfRegistrationEnabled}
           isReadOnly={isReadOnly}
-          disabled={!selfRegistrationEnabled && !canEnableSelfReg}
+          disabled={!userSelfRegistrationEnabled && !canEnableSelfReg}
           disabledTitle="Enable email delivery (SMTP) before enabling self-registration"
           onToggle={(v) => {
             if (!v || canEnableSelfReg) onToggleRegistration(v);
           }}
         />
 
-        {!selfRegistrationEnabled ? (
+        <SettingsToggleRow title="Customer self-registration" disabled={!customerSelfRegistrationEnabled && !canEnableSelfReg}
+          description="Customers can register directly on Support portals. This does not give them access to the internal application."
+          enabled={customerSelfRegistrationEnabled} isReadOnly={isReadOnly} onToggle={onToggleCustomer}/>
+        {!userSelfRegistrationEnabled ? (
           <div style={{ marginBottom: 20 }}>
             <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
               Access request expiration (days)

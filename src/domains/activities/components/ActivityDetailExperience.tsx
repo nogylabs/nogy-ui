@@ -84,6 +84,7 @@ type ActivityHistoryItem = {
 };
 
 type ActivityDetailExperienceProps = {
+  conversation?: React.ReactNode;
   surface: ActivityDetailShellSurface;
   presentation?: 'desktop' | 'mobile';
   onDescriptionDirtyChange?: (dirty: boolean) => void;
@@ -134,6 +135,7 @@ const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: str
 };
 
 export default function ActivityDetailExperience({
+  conversation,
   surface,
   presentation = 'desktop',
   onDescriptionDirtyChange,
@@ -180,8 +182,8 @@ export default function ActivityDetailExperience({
         });
         return;
       }
-      if (ws && target.key) {
-        navigate(activityFullPagePath({ workspaceId: ws, key: target.key }));
+      if (ws && target.id) {
+        navigate(activityFullPagePath({ workspaceId: ws, id: target.id }));
       }
     },
     [activity, navigate, onOpenRelatedActivity, panelInPlaceNav],
@@ -950,6 +952,7 @@ export default function ActivityDetailExperience({
 
   const main = (
     <>
+      {conversation}
       {isArchived && workspaceIdForArchive ? (
         <ArchivedElementBanner workspaceId={workspaceIdForArchive} elementLabel={`Activity ${activity.key}`} />
       ) : null}
@@ -977,8 +980,9 @@ export default function ActivityDetailExperience({
       <ActivityAttachmentsSection activityId={activity.id} allowUpload={perms.canAttach} />
       {activityHistorySection}
 
-      <section style={detailSectionStyle}>
+      {!conversation&&<section style={detailSectionStyle}>
         <label style={detailLabelStyle}>Comments</label>
+        {activity.serviceDesk && <a href={'/workspaces/'+activity.workspaceId+'/portals/'+activity.serviceDesk.portalId+'/queue?request='+activity.serviceDesk.ref}>Open customer conversation</a>}
         <ActivityCommentsSection
           activityId={activity.id}
           submitLabel="Add Comment"
@@ -986,7 +990,7 @@ export default function ActivityDetailExperience({
           highlightId={highlightedCommentId}
           canCompose={perms.canComment}
         />
-      </section>
+      </section>}
       {worklogsSectionEarly}
     </>
   );
@@ -1238,10 +1242,11 @@ export default function ActivityDetailExperience({
     </section>
   );
 
-  const commentsSection = (
+  const commentsSection = !conversation && (
     <section id="activity-comments" style={sectionStyle}>
       <label style={detailLabelStyle}>Comments</label>
-      <ActivityCommentsSection
+      {activity.serviceDesk && <a href={'/workspaces/'+activity.workspaceId+'/portals/'+activity.serviceDesk.portalId+'/queue?request='+activity.serviceDesk.ref}>Open customer conversation</a>}
+        <ActivityCommentsSection
         activityId={activity.id}
         submitLabel={presentation === 'mobile' ? 'Send' : 'Add Comment'}
         controller={sharedComments}
@@ -1260,6 +1265,7 @@ export default function ActivityDetailExperience({
 
   const mobileBody = (
     <>
+      {conversation}
       <div style={{ marginBottom: 24 }}>{summaryNode}</div>
       {descriptionSection}
       <section style={sectionStyle}>
@@ -1302,7 +1308,7 @@ export default function ActivityDetailExperience({
         main={presentation === 'mobile' ? mobileBody : main}
         rail={presentation === 'mobile' ? null : rail}
       />
-      {presentation === 'mobile' && !isArchived && perms.canComment ? (
+      {!conversation && presentation === 'mobile' && !isArchived && perms.canComment ? (
         <>
           <MobileActivityQuickCommentFab onClick={() => setQuickCommentOpen(true)} />
           <MobileActivityQuickCommentSheet

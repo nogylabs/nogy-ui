@@ -67,6 +67,7 @@ type Snapshot = {
 };
 
 type Props = {
+  visibilityAction?: React.ReactNode;
   page: WikiPage;
   tree: WikiTreeNode[];
   workspaceId: string;
@@ -218,6 +219,7 @@ function WikiMacroConfigFields({
 }
 
 export default function WikiPageEditor({
+  visibilityAction,
   page,
   tree,
   workspaceId,
@@ -976,11 +978,11 @@ export default function WikiPageEditor({
         commitTitleOnBlur={mode === 'view'}
         leadingActions={
           presentation !== 'mobile' ? (
-            <WikiPageWidthToggle
+            <>{mode === 'view' && visibilityAction}<WikiPageWidthToggle
               width={pageWidth}
               onChange={handlePageWidthChange}
               disabled={saving}
-            />
+            /></>
           ) : null
         }
         draftStatusSlot={

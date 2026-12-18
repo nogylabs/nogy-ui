@@ -51,6 +51,7 @@ import type { WorkspaceSelectorOption } from '../../../shared/components/Workspa
 import type { WorkspaceCapabilities } from '../../../shared/capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 /** Parent id if found in loaded tree; `null` = root child; `undefined` = not loaded. */
 function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | undefined {
@@ -65,19 +66,20 @@ function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | 
   return walk(nodes, null);
 }
 
-export default function WorkspaceWikiPage() {
+type PublicationProps = { renderVisibility?: (workspaceId:string,pageId:string)=>React.ReactNode };
+export default function WorkspaceWikiPage(props:PublicationProps) {
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
-  const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
+  const { workspaceId, pageId } = useWorkspaceRouteIds();
   if (isMobileShell && !pageId) {
     const target = workspaceId ? `/home/wiki?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/wiki';
     return <Navigate to={target} replace />;
   }
-  if (isMobileShell) return <MobileWikiPage />;
-  return <DesktopWorkspaceWikiPage />;
+  if (isMobileShell) return <MobileWikiPage {...props} />;
+  return <DesktopWorkspaceWikiPage {...props} />;
 }
 
-function DesktopWorkspaceWikiPage() {
-  const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
+function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
+  const { workspaceId, pageId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
   const {
@@ -594,6 +596,7 @@ function DesktopWorkspaceWikiPage() {
         {!contentLoading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
         {!contentLoading && !error && page && (
           <WikiPageEditor
+            visibilityAction={workspaceId && caps.canManageWiki && workspaceCaps?.workspaceType==='DOCUMENTATION' && workspaceCaps.canManagePortals && !page.archivedAt && !isWikiHomeNode(page) ? renderVisibility?.(workspaceId,page.id) : null}
             page={page}
             tree={tree}
             workspaceId={workspaceId}

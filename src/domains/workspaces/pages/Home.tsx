@@ -494,7 +494,7 @@ export default function Home() {
             title: payload.key,
             message: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.activityId}`,
           });
         }}
       />

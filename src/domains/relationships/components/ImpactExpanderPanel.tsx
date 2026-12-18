@@ -24,7 +24,7 @@ export default function ImpactExpanderPanel({
   if (!open) return null;
 
   const openActivity = (item: RelationshipImpactActivity) => {
-    navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`);
+    navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(item.id)}`);
   };
 
   return (

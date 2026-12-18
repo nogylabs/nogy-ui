@@ -11,9 +11,10 @@ import {
 import WhiteboardDocumentCanvas from './WhiteboardDocumentCanvas';
 import { documentToElements, type WBElement } from '../lib/whiteboard-document-adapter';
 import { DEFAULT_VIEWPORT, fitElementsToScreen, zoomAtPoint } from '../lib/whiteboard-viewport';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 export default function MobileWhiteboardViewer() {
-  const { workspaceId, whiteboardId } = useParams<{ workspaceId: string; whiteboardId: string }>();
+  const { workspaceId, whiteboardId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState('Whiteboard');

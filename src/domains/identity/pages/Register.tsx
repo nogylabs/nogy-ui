@@ -64,7 +64,7 @@ export default function Register() {
         }
         const data = await res.json();
         if (!cancelled) {
-          setMode(data?.selfRegistrationEnabled ? 'signup' : 'access-request');
+          setMode(data?.userSelfRegistrationEnabled ? 'signup' : 'access-request');
         }
       } catch {
         if (!cancelled) setMode('access-request');

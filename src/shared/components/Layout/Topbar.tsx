@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket, LayoutPanelLeft, Clock3 } from 'lucide-react';
 import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
+import { useWorkspaceRouteIds } from '../../routing/workspace-route';
 import CreateWorkspaceModal from '../../../domains/workspaces/components/CreateWorkspaceModal';
 import CreateActivityModal from '../../../domains/activities/components/CreateActivityModal';
 import { logout, getCurrentUser, IDENTITY_USER_UPDATED_EVENT } from '../../lib/auth';
@@ -34,7 +35,8 @@ export default function Topbar({
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
   const [joinChallengeModalOpen, setJoinChallengeModalOpen] = useState(false);
   const navigate = useNavigate();
-  const { workspaceId, id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
+  const { id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
   
   useEffect(() => {
@@ -255,7 +257,7 @@ export default function Topbar({
             title: payload.key,
             message: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${ws}/activities/${payload.key}`,
+            navigateTo: `/workspaces/${ws}/activities/${payload.activityId}`,
           });
         }}
         defaultWorkspaceId={workspaceIdResolved}

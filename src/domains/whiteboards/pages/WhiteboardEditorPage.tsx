@@ -48,6 +48,7 @@ import { SHAPE_BORDERS, SHAPE_FILLS, STICKY_PRESETS, TEXT_COLORS } from '../lib/
 import { DEFAULT_VIEWPORT, fitElementsToScreen, screenToCanvas, zoomAtPoint } from '../lib/whiteboard-viewport';
 import { applyDetailToEditor, useWhiteboardAutosave } from '../hooks/useWhiteboardAutosave';
 import { useWhiteboardSocket } from '../hooks/useWhiteboardSocket';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 const TOOLS: { id: WhiteboardTool; icon: React.ElementType; label: string; shortcut?: string }[] = [
   { id: 'select', icon: MousePointer2, label: 'Select', shortcut: 'V' },
@@ -131,7 +132,7 @@ export default function WhiteboardEditorPage() {
 
 function DesktopWhiteboardEditorPage() {
   const navigate = useNavigate();
-  const { workspaceId, whiteboardId } = useParams<{ workspaceId: string; whiteboardId: string }>();
+  const { workspaceId, whiteboardId } = useWorkspaceRouteIds();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

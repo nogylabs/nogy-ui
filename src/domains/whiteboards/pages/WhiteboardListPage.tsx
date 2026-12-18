@@ -11,12 +11,13 @@ import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { showToast } from '../../../shared/components/toast';
 import { accentForTitle } from '../lib/whiteboard-palettes';
 import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 type NameModalMode = 'create' | 'edit';
 
 export default function WhiteboardListPage() {
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   if (isMobileShell) {
     const target = workspaceId ? `/home/whiteboards?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/whiteboards';
     return <Navigate to={target} replace />;
@@ -25,7 +26,7 @@ export default function WhiteboardListPage() {
 }
 
 function DesktopWhiteboardListPage() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const {
     boards, loading, error, caps, search, setSearch, activeTab, setActiveTab,

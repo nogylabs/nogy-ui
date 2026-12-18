@@ -5,9 +5,9 @@ export type InsightsV1 = {
   excludedActivitiesCount: number;
   dataQualityWarnings: string[];
   attention: {
-    blocked: { count: number; examples: { key: string; summary: string; dwellLabel: string }[] };
-    aging: { count: number; examples: { key: string; summary: string; dwellLabel: string }[] };
-    highPriorityAtRisk: { count: number; examples: { key: string; summary: string; dwellLabel: string }[] };
+    blocked: { count: number; examples: { id: string; key: string; summary: string; dwellLabel: string }[] };
+    aging: { count: number; examples: { id: string; key: string; summary: string; dwellLabel: string }[] };
+    highPriorityAtRisk: { count: number; examples: { id: string; key: string; summary: string; dwellLabel: string }[] };
   };
   deliveryHealth: {
     windowDays: number;
@@ -16,6 +16,7 @@ export type InsightsV1 = {
     medianLeadTime: { value: number | null; unit: 'hours' | 'days'; label: string };
   };
   agingActivities: {
+    id: string;
     key: string;
     summary: string;
     statusName: string;
@@ -33,6 +34,7 @@ export type InsightsV1 = {
     activityCount: number;
   }[];
   highPriorityActivities: {
+    id: string;
     key: string;
     summary: string;
     statusName: string;

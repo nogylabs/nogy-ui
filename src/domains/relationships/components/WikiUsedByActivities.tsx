@@ -57,7 +57,7 @@ export default function WikiUsedByActivities({ pageId }: Props) {
               key={item.relationshipId}
               type="button"
               onClick={() =>
-                navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`)
+                navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.id)}`)
               }
               style={rowStyle}
             >

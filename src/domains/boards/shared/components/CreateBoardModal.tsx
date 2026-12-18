@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
 import {
@@ -28,11 +28,22 @@ export default function CreateBoardModal({
   onSuccess: (boardId: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
-  const [boardType, setBoardType] = useState<BoardTypeKey>('KANBAN');
+  const [boardType, setBoardType] = useState<BoardTypeKey>(workspaceType==='SERVICE_DESK'?'QUEUE':'KANBAN');
   const [dataSource, setDataSource] = useState<BoardDataSourceV1>({ version: 1, mode: 'ALL' });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
+  const [types,setTypes]=useState<{id:string;displayName:string;portal:{name:string}}[]>([]);
+  const [requestTypeIds,setRequestTypeIds]=useState<string[]>([]);
+  useEffect(()=>{
+    if(boardType!=='QUEUE')return;
+    const controller=new AbortController();
+    setRequestTypeIds([]);setTypes([]);
+    fetch(getRuntimeApiBase()+'/api/workspaces/'+workspaceId+'/portals/request-types',{signal:controller.signal,headers:{Authorization:'Bearer '+localStorage.getItem('token')}})
+      .then(async r=>{if(!r.ok)throw new Error('Only approved agents can choose individual request types.');return r.json();})
+      .then(setTypes).catch(e=>{if(!controller.signal.aborted)setError(e.message)});
+    return ()=>controller.abort();
+  },[workspaceId,boardType]);
   const keyPart = (workspaceSlug || '').trim() || workspaceId.slice(0, 8);
   const keyDisplay = keyPart.toUpperCase();
   /** Stored name is always `boardName` only (no workspace key prefix). Preview matches persisted value for SCRUM; Kanban shows display convention. */
@@ -75,6 +86,7 @@ export default function CreateBoardModal({
           name: boardName.trim(),
           type: boardType,
           workspaceId: workspaceId,
+          ...(boardType==='QUEUE' ? {configuration:{requestTypeIds}} : {}),
           dataSource: boardDataSourcePayload(dataSource),
         }),
       });
@@ -201,6 +213,11 @@ export default function CreateBoardModal({
           />
         </div>
 
+        {boardType==='QUEUE' && <fieldset><legend>Request types</legend>
+          <p>Leave all unchecked to include every request type across this workspace, including future types.</p>
+          {types.map(t=><label key={t.id} style={{display:'block'}}><input type="checkbox" checked={requestTypeIds.includes(t.id)}
+            onChange={e=>setRequestTypeIds(e.target.checked?[...requestTypeIds,t.id]:requestTypeIds.filter(id=>id!==t.id))}/> {t.displayName} · {t.portal.name}</label>)}
+        </fieldset>}
         <BoardDataSourceFields
           workspaceId={workspaceId}
           value={dataSource}

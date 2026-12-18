@@ -32,7 +32,7 @@ export default function AccessRequest() {
         const res = await fetch(`${apiBase()}/api/system/settings/registration`, { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
-          if (data?.selfRegistrationEnabled && !cancelled) {
+          if (data?.userSelfRegistrationEnabled && !cancelled) {
             navigate('/register', { replace: true });
             return;
           }

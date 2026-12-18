@@ -93,7 +93,7 @@ export default function ScrumTaskCard({
     <LetterFaceBadge letter="U" size={24} />
   );
 
-  const activityUrl = `/workspaces/${workspaceId}/activities/${task.key}`;
+  const activityUrl = `/workspaces/${workspaceId}/activities/${task.id}`;
 
   const saveStoryPoints = async () => {
     setEditingPoints(false);

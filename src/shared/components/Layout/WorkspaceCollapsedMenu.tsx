@@ -1,41 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import {
-  Archive,
-  BookOpen,
-  Briefcase,
-  ChartGantt,
-  CopyPlus,
-  LineChart,
-  ClipboardList,
-  ListTodo,
-  Presentation,
-  Settings as SettingsIcon,
-} from 'lucide-react';
-import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
-import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
-
-type Board = {
-  id: string;
-  name: string;
-  type: string;
-};
-
-type WorkspaceCaps = {
-  canViewWhiteboard?: boolean;
-  canManageBoards?: boolean;
-  canAccessWorkspaceSettings?: boolean;
-  canViewArchive?: boolean;
-  archiveCounts?: { total?: number };
-};
+  buildWorkspaceMenu,
+  isWorkspaceMenuItemActive,
+  type WorkspaceMenuBoard,
+} from './workspaceMenu';
 
 type Props = {
   workspaceId: string;
+  workspaceType?: string;
   workspaceIcon: React.ReactNode;
-  boards: Board[];
+  boards: WorkspaceMenuBoard[];
   scrumActiveSprintMap: Map<string, boolean>;
-  caps?: WorkspaceCaps;
-  isPortfolio: boolean;
+  caps?: WorkspaceCapabilities;
   onCreateBoard: () => void;
 };
 
@@ -55,27 +33,32 @@ const menuItemStyle: React.CSSProperties = {
   borderRadius: 6,
 };
 
-const sectionLabelStyle: React.CSSProperties = {
-  fontSize: 11,
-  color: '#667085',
-  padding: '8px 12px 4px',
-  fontWeight: 600,
-  textTransform: 'uppercase',
-  letterSpacing: 0.4,
-};
-
 export default function WorkspaceCollapsedMenu({
   workspaceId,
+  workspaceType,
   workspaceIcon,
   boards,
   scrumActiveSprintMap,
   caps,
-  isPortfolio,
   onCreateBoard,
 }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const items = useMemo(
+    () =>
+      buildWorkspaceMenu({
+        workspaceId,
+        workspaceType,
+        caps,
+        boards,
+        scrumActiveSprintMap,
+        configurationRoutesEnabled: true,
+      }),
+    [workspaceId, workspaceType, caps, boards, scrumActiveSprintMap],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -85,9 +68,7 @@ export default function WorkspaceCollapsedMenu({
       }
     };
     const closeOnEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-      }
+      if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', closeOnOutside);
     document.addEventListener('keydown', closeOnEscape);
@@ -96,11 +77,6 @@ export default function WorkspaceCollapsedMenu({
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [open]);
-
-  const go = (path: string) => {
-    setOpen(false);
-    navigate(path);
-  };
 
   return (
     <div ref={rootRef} style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
@@ -141,107 +117,41 @@ export default function WorkspaceCollapsedMenu({
             padding: '6px 0',
           }}
         >
-          <NavLink
-            to={`/workspaces/${workspaceId}/activities`}
-            style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-            onClick={() => setOpen(false)}
-          >
-            <ListTodo size={16} /> Activities
-          </NavLink>
-          <NavLink
-            to={`/workspaces/${workspaceId}/insights`}
-            style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-            onClick={() => setOpen(false)}
-          >
-            <LineChart size={16} /> Insights
-          </NavLink>
-          <NavLink
-            to={`/workspaces/${workspaceId}/plan`}
-            style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-            onClick={() => setOpen(false)}
-          >
-            <ChartGantt size={16} /> Plan
-          </NavLink>
-          <NavLink
-            to={`/workspaces/${workspaceId}/wiki`}
-            style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-            onClick={() => setOpen(false)}
-          >
-            <BookOpen size={16} /> Wiki
-          </NavLink>
-          {caps?.canViewWhiteboard !== false ? (
-            <NavLink
-              to={`/workspaces/${workspaceId}/whiteboards`}
-              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-              onClick={() => setOpen(false)}
-            >
-              <Presentation size={16} /> Whiteboards
-            </NavLink>
-          ) : null}
-          {isPortfolio ? (
-            <NavLink
-              to={`/workspaces/${workspaceId}/child-workspaces`}
-              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-              onClick={() => setOpen(false)}
-            >
-              <Briefcase size={16} /> Child Workspaces
-            </NavLink>
-          ) : null}
-          <div style={{ height: 1, background: '#EAECF0', margin: '6px 8px' }} />
-          <div style={sectionLabelStyle}>Boards</div>
-          {boards.map((board) => {
-            const IconComponent = getBoardIconComponent(board.type);
+          {items.map((item) => {
+            if (item.kind === 'separator') {
+              return <div key={item.id} style={{ height: 1, background: '#EAECF0', margin: '6px 8px' }} />;
+            }
+            if (item.kind === 'action') {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  style={menuItemStyle}
+                  onClick={() => {
+                    setOpen(false);
+                    onCreateBoard();
+                  }}
+                >
+                  <item.icon size={16} /> {item.label}
+                </button>
+              );
+            }
+            const active = isWorkspaceMenuItemActive(item, location.pathname);
             return (
-              <button
-                key={board.id}
-                type="button"
-                style={menuItemStyle}
-                onClick={() =>
-                  go(workspaceBoardNavPath(workspaceId, board, scrumActiveSprintMap.get(board.id)))
-                }
+              <NavLink
+                key={item.id}
+                to={item.to}
+                style={() => ({
+                  ...menuItemStyle,
+                  background: active ? '#F2F4F7' : 'transparent',
+                  fontWeight: active ? 500 : 400,
+                })}
+                onClick={() => setOpen(false)}
               >
-                <IconComponent size={16} /> {board.name}
-              </button>
+                <item.icon size={16} /> {item.label}
+              </NavLink>
             );
           })}
-          {caps?.canManageBoards ? (
-            <button type="button" style={menuItemStyle} onClick={() => { setOpen(false); onCreateBoard(); }}>
-              <CopyPlus size={16} /> Create Board
-            </button>
-          ) : null}
-          {(caps?.canManageBoards || caps?.canAccessWorkspaceSettings) ? (
-            <div style={{ height: 1, background: '#EAECF0', margin: '6px 8px' }} />
-          ) : null}
-          {caps?.canAccessWorkspaceSettings ? (
-            <NavLink
-              to={`/workspaces/${workspaceId}/forms`}
-              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-              onClick={() => setOpen(false)}
-            >
-              <ClipboardList size={16} /> Forms
-            </NavLink>
-          ) : null}
-          {caps?.canAccessWorkspaceSettings ? (
-            <NavLink
-              to={`/workspaces/${workspaceId}/settings`}
-              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-              onClick={() => setOpen(false)}
-            >
-              <SettingsIcon size={16} /> Settings
-            </NavLink>
-          ) : null}
-          {caps?.canViewArchive ? (
-            <NavLink
-              to={`/workspaces/${workspaceId}/archive`}
-              style={({ isActive }) => ({ ...menuItemStyle, background: isActive ? '#F2F4F7' : 'transparent', fontWeight: isActive ? 500 : 400 })}
-              onClick={() => setOpen(false)}
-            >
-              <Archive size={16} /> Archive
-              {typeof caps.archiveCounts?.total === 'number' && caps.archiveCounts.total > 0
-                ? ` (${caps.archiveCounts.total})`
-                : ''}
-            </NavLink>
-          ) : null}
         </div>
       )}
     </div>

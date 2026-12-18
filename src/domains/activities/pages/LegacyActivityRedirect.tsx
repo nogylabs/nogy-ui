@@ -4,7 +4,7 @@ import { useParams, Navigate } from 'react-router-dom';
 
 type ResolveState =
   | { status: 'loading' }
-  | { status: 'ready'; workspaceId: string; key: string }
+  | { status: 'ready'; workspaceId: string; activityId: string }
   | { status: 'not-found' };
 
 export default function LegacyActivityRedirect() {
@@ -33,8 +33,8 @@ export default function LegacyActivityRedirect() {
         }
 
         const activity = await response.json();
-        if (!cancelled && activity?.workspaceId && activity?.key) {
-          setState({ status: 'ready', workspaceId: activity.workspaceId, key: activity.key });
+        if (!cancelled && activity?.workspaceId && activity?.id) {
+          setState({ status: 'ready', workspaceId: activity.workspaceId, activityId: activity.id });
           return;
         }
 
@@ -52,7 +52,7 @@ export default function LegacyActivityRedirect() {
   }, [base, key]);
 
   if (state.status === 'ready') {
-    return <Navigate to={`/workspaces/${state.workspaceId}/activities/${state.key}`} replace />;
+    return <Navigate to={`/workspaces/${state.workspaceId}/activities/${state.activityId}`} replace />;
   }
 
   if (state.status === 'not-found') {

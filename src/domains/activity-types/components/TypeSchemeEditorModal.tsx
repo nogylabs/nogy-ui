@@ -122,23 +122,28 @@ export default function TypeSchemeEditorModal({
     setDescription('');
     setMaxLevels(4);
     setLevels([]);
-    void bootstrap();
-  }, [isOpen, schemeId]);
+    const controller = new AbortController();
+    void bootstrap(controller.signal);
+    return () => controller.abort();
+  }, [isOpen, schemeId, workspaceId]);
 
-  const bootstrap = async () => {
+  const bootstrap = async (signal: AbortSignal) => {
     setLoading(true);
     try {
-      await Promise.all([fetchTypes(), fetchFlows(), fetchScreens(), fetchFlowAssignments()]);
-      if (schemeId) await fetchScheme(schemeId);
+      await Promise.all([fetchTypes(signal), fetchFlows(signal), fetchScreens(signal), fetchFlowAssignments(signal)]);
+      if (schemeId && !signal.aborted) await fetchScheme(schemeId, signal);
+    } catch (error) {
+      if (!signal.aborted) showNotice({ variant: 'warning', message: error instanceof Error ? error.message : 'Failed to load scheme' });
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
-  const fetchFlowAssignments = async () => {
+  const fetchFlowAssignments = async (signal: AbortSignal) => {
     try {
       if (workspaceId) {
         const res = await fetch(`${base}/api/workspaces/${workspaceId}/schemes`, {
+          signal,
           credentials: 'include',
           headers: authHeaders(),
         });
@@ -151,11 +156,13 @@ export default function TypeSchemeEditorModal({
           const flowId = a.flowId || a.flow?.id || a.activityFlow?.id;
           if (typeId && flowId) map[typeId] = flowId;
         }
+        if (signal.aborted) return;
         setFlowAssignmentByTypeId(map);
         return;
       }
       // System context: load first flow schema matching this type scheme when editing
       const res = await fetch(`${base}/api/workspace-settings/activity-flow-schemas`, {
+        signal,
         credentials: 'include',
         headers: authHeaders(),
       });
@@ -168,6 +175,7 @@ export default function TypeSchemeEditorModal({
       const schema = match || list[0];
       if (!schema?.id) return;
       const detailRes = await fetch(`${base}/api/workspace-settings/activity-flow-schemas/${schema.id}`, {
+        signal,
         credentials: 'include',
         headers: authHeaders(),
       });
@@ -179,27 +187,32 @@ export default function TypeSchemeEditorModal({
         const flowId = a.flowId || a.flow?.id || a.activityFlow?.id;
         if (typeId && flowId) map[typeId] = flowId;
       }
+      if (signal.aborted) return;
       setFlowAssignmentByTypeId(map);
     } catch {
       /* ignore */
     }
   };
 
-  const fetchTypes = async () => {
+  const fetchTypes = async (signal: AbortSignal) => {
     const res = await fetch(`${base}/api/workspace-settings/activity-types`, {
+      signal,
       credentials: 'include',
       headers: authHeaders(),
     });
     const types = await res.json();
+    if (signal.aborted) return;
     setAvailableTypes(Array.isArray(types) ? types : []);
   };
 
-  const fetchFlows = async () => {
+  const fetchFlows = async (signal: AbortSignal) => {
     const res = await fetch(`${base}/api/workspace-settings/activity-flows`, {
+      signal,
       credentials: 'include',
       headers: authHeaders(),
     });
     const data = await res.json();
+    if (signal.aborted) return;
     setFlows(
       (Array.isArray(data) ? data : [])
         .filter((f: any) => (f.latestPublishedVersionNumber || 0) > 0)
@@ -214,22 +227,26 @@ export default function TypeSchemeEditorModal({
     );
   };
 
-  const fetchScreens = async () => {
+  const fetchScreens = async (signal: AbortSignal) => {
     const res = await fetch(`${base}/api/workspace-settings/screens?screenType=STANDARD`, {
+      signal,
       credentials: 'include',
       headers: authHeaders(),
     });
     const data = await res.json();
+    if (signal.aborted) return;
     setScreens(Array.isArray(data) ? data : []);
   };
 
-  const fetchScheme = async (id: string) => {
+  const fetchScheme = async (id: string, signal: AbortSignal) => {
     const res = await fetch(`${base}/api/workspace-settings/activity-schemes/${id}`, {
+      signal,
       credentials: 'include',
       headers: authHeaders(),
     });
     if (!res.ok) throw new Error('Failed to load scheme');
     const scheme = await res.json();
+    if (signal.aborted) return;
     setName(scheme.name || '');
     setDescription(scheme.description || '');
     setMaxLevels(scheme.maxLevels || 4);

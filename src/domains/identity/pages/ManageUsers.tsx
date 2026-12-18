@@ -587,7 +587,7 @@ export default function ManageUsers() {
                             ? 'System Admin'
                             : user.globalRole === 'ADMIN'
                               ? 'Admin'
-                              : 'User'}
+                              : user.globalRole === 'CUSTOMER' ? 'Customer' : 'User'}
                         </span>
                         {!actions.edit && !anonymized ? (
                           <span title={actions.lockedReason || 'Locked'} style={{ display: 'inline-flex' }}>

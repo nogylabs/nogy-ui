@@ -6,6 +6,7 @@ import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import { showToast } from '../../../shared/components/toast';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import {
   bulkPurgeArchiveItems,
   bulkRestoreArchiveItems,
@@ -26,7 +27,7 @@ function formatDate(iso: string): string {
 }
 
 export default function WorkspaceArchive() {
-  const { workspaceId = '' } = useParams<{ workspaceId: string }>();
+  const { workspaceId = '' } = useWorkspaceRouteIds();
   const [tab, setTab] = useState<ArchiveTab>('all');
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);

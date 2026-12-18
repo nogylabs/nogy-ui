@@ -104,7 +104,7 @@ export default function WorkspaceInsightsView({
                 {d.attention.blocked.examples.map((t: InsightsV1['attention']['blocked']['examples'][number]) => (
                   <div key={t.key} style={{ fontSize: 12, color: '#912018' }}>
                     •{' '}
-                    <Link to={`/workspaces/${workspaceId}/activities/${t.key}`} style={{ color: '#912018' }}>
+                    <Link to={`/workspaces/${workspaceId}/activities/${t.id}`} style={{ color: '#912018' }}>
                       {t.summary}
                     </Link>{' '}
                     <span style={{ opacity: 0.85 }}>({t.dwellLabel})</span>
@@ -131,7 +131,7 @@ export default function WorkspaceInsightsView({
                 {d.attention.aging.examples.map((t: InsightsV1['attention']['aging']['examples'][number]) => (
                   <div key={t.key} style={{ fontSize: 12, color: '#7A2E0E' }}>
                     •{' '}
-                    <Link to={`/workspaces/${workspaceId}/activities/${t.key}`} style={{ color: '#7A2E0E' }}>
+                    <Link to={`/workspaces/${workspaceId}/activities/${t.id}`} style={{ color: '#7A2E0E' }}>
                       {t.summary}
                     </Link>{' '}
                     <span style={{ opacity: 0.85 }}>({t.dwellLabel})</span>
@@ -158,7 +158,7 @@ export default function WorkspaceInsightsView({
                 {d.attention.highPriorityAtRisk.examples.map((t: InsightsV1['attention']['highPriorityAtRisk']['examples'][number]) => (
                   <div key={t.key} style={{ fontSize: 12, color: '#7A2E0E' }}>
                     •{' '}
-                    <Link to={`/workspaces/${workspaceId}/activities/${t.key}`} style={{ color: '#7A2E0E' }}>
+                    <Link to={`/workspaces/${workspaceId}/activities/${t.id}`} style={{ color: '#7A2E0E' }}>
                       {t.summary}
                     </Link>{' '}
                     <span style={{ opacity: 0.85 }}>({t.dwellLabel})</span>
@@ -232,7 +232,7 @@ export default function WorkspaceInsightsView({
                 {d.agingActivities.map((a: InsightsV1['agingActivities'][number]) => (
                   <tr key={a.key}>
                     <td style={{ padding: '12px 20px', borderBottom: '1px solid #EAECF0', fontWeight: 600, color: '#101828' }}>
-                      <Link to={`/workspaces/${workspaceId}/activities/${a.key}`} style={{ color: '#101828' }}>
+                      <Link to={`/workspaces/${workspaceId}/activities/${a.id}`} style={{ color: '#101828' }}>
                         {a.summary}
                       </Link>
                     </td>
@@ -330,7 +330,7 @@ export default function WorkspaceInsightsView({
                   }}
                 >
                   <Link
-                    to={`/workspaces/${workspaceId}/activities/${a.key}`}
+                    to={`/workspaces/${workspaceId}/activities/${a.id}`}
                     style={{ fontSize: 14, fontWeight: 600, color: '#101828', flex: 1, minWidth: 0 }}
                   >
                     {a.summary}

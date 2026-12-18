@@ -120,7 +120,7 @@ export default function ActivitySelector({
               return;
             }
             const ws = resolveWorkspaceId(workspaceId);
-            const keyOrId = value.key || value.id;
+            const keyOrId = value.id;
             if (ws && keyOrId) {
               window.location.href = `/workspaces/${ws}/activities/${keyOrId}`;
               return;

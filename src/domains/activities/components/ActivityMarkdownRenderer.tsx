@@ -54,12 +54,12 @@ export default function ActivityMarkdownRenderer({ markdown, activityId, classNa
         navigate(`/account/${userId}`);
       }}
       onActivityMentionClick={({ activityId: targetId, workspaceId, key }) => {
-        if (workspaceId && key) {
-          navigate(`/workspaces/${workspaceId}/activities/${key}`);
+        if (workspaceId && targetId) {
+          navigate(`/workspaces/${workspaceId}/activities/${targetId}`);
           return;
         }
         if (targetId || key) {
-          navigate(`/activities/${key || targetId}`);
+          navigate(`/activities/${targetId || key}`);
         }
       }}
       renderAuthenticatedImage={({

@@ -1,3 +1,5 @@
+import {CatalogueSheet,tableCardStyle,thStyle,tdStyle} from '../components/CatalogueSheet';
+import OrganisationDirectory from '../components/OrganisationDirectory';
 import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -77,6 +79,8 @@ export default function ProductsServicesPage() {
   const manageGlobal = canManageGlobally(user?.globalRole);
 
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [organisations,showOrganisations]=useState(false);
+  const [createOrg,setCreateOrg]=useState(false);
   const [tab, setTab] = useState<CatalogueKind>('product');
   const [status, setStatus] = useState<StatusFilter>('active');
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
@@ -354,6 +358,7 @@ export default function ProductsServicesPage() {
           </p>
         </div>
         {manageGlobal ? (
+          organisations?<ActionButton text="Create organisation" icon={Plus} color="black" onClick={()=>setCreateOrg(true)}/>:
           <ActionButton text={createLabel} icon={Plus} color="black" onClick={openCreate} />
         ) : null}
       </div>
@@ -361,8 +366,8 @@ export default function ProductsServicesPage() {
       <div style={typeViewRowStyle}>
         <SegmentedTabs
           aria-label="Catalogue type"
-          value={tab}
-          onChange={setTab}
+          value={organisations?'organisation':tab}
+          onChange={(value:CatalogueKind|'organisation')=>{setSelected(null);setCreateOrg(false);showOrganisations(value==='organisation');if(value!=='organisation')setTab(value)}}
           items={[
             { value: 'product', label: 'Products', icon: catalogueKindMeta('product').icon, count: counts.product },
             { value: 'service', label: 'Services', icon: catalogueKindMeta('service').icon, count: counts.service },
@@ -372,9 +377,10 @@ export default function ProductsServicesPage() {
               icon: catalogueKindMeta('component').icon,
               count: counts.component,
             },
+            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',icon:Users}]:[]),
           ]}
         />
-        <SegmentedTabs
+        {!organisations&&<SegmentedTabs
           aria-label="Catalogue view"
           value={viewMode}
           onChange={setViewMode}
@@ -382,10 +388,10 @@ export default function ProductsServicesPage() {
             { value: 'list', label: 'List View', icon: List },
             { value: 'relationships', label: 'Relationships View', icon: GitBranch },
           ]}
-        />
+        />}
       </div>
 
-      {viewMode === 'relationships' ? (
+      {organisations&&manageGlobal?<OrganisationDirectory creating={createOrg} cancel={()=>setCreateOrg(false)}/>:viewMode === 'relationships' ? (
         <CatalogueRelationshipsGraph
           onOpenEntity={(kind, id) => {
             void openDetail({ id, type: kind });
@@ -539,8 +545,7 @@ export default function ProductsServicesPage() {
       )}
 
       {selected ? (
-        <div style={sheetOverlayStyle} onClick={() => setSelected(null)}>
-          <aside style={sheetStyle} onClick={(e) => e.stopPropagation()} aria-label="Catalogue detail">
+        <CatalogueSheet close={()=>setSelected(null)}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <CatalogueTypeIcon kind={selected.type} size={20} box={40} />
@@ -732,8 +737,7 @@ export default function ProductsServicesPage() {
                 </section>
               </>
             )}
-          </aside>
-        </div>
+        </CatalogueSheet>
       ) : null}
 
       <CatalogueEntityFormModal
@@ -856,22 +860,9 @@ const clearFiltersBtn: CSSProperties = {
   fontFamily: 'inherit',
 };
 
-const tableCardStyle: CSSProperties = {
-  background: 'var(--ng-surface, #fff)',
-  border: '1px solid var(--ng-border, #e2e8f0)',
-  borderRadius: 12,
-  overflow: 'hidden',
-};
 
-const thStyle: CSSProperties = {
-  textAlign: 'left',
-  padding: '12px 14px',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#64748b',
-  textTransform: 'uppercase',
-  letterSpacing: 0.3,
-};
+
+
 
 const activityLinkStyle: CSSProperties = {
   border: 'none',
@@ -888,11 +879,7 @@ const activityLinkStyle: CSSProperties = {
   textUnderlineOffset: 3,
 };
 
-const tdStyle: CSSProperties = {
-  padding: '12px 14px',
-  fontSize: 14,
-  verticalAlign: 'middle',
-};
+
 
 const emptyCellStyle: CSSProperties = {
   padding: 40,
@@ -929,24 +916,9 @@ const errorBannerStyle: CSSProperties = {
   fontSize: 13,
 };
 
-const sheetOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'rgba(15, 23, 42, 0.35)',
-  zIndex: 900,
-  display: 'flex',
-  justifyContent: 'flex-end',
-};
 
-const sheetStyle: CSSProperties = {
-  width: 'min(520px, 100%)',
-  height: '100%',
-  background: 'var(--ng-surface, #fff)',
-  boxShadow: '-12px 0 40px rgba(15,23,42,0.18)',
-  padding: 24,
-  overflowY: 'auto',
-  boxSizing: 'border-box',
-};
+
+
 
 const sectionBlock: CSSProperties = {
   marginTop: 24,

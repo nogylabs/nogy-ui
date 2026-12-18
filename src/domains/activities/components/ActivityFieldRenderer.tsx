@@ -92,6 +92,10 @@ export default function ActivityFieldRenderer({
   onStartEdit,
   readOnly = false,
 }: ActivityFieldRendererProps) {
+  if (field.fieldType === 'SLA') {
+    const clock = field.value as { state?: string; dueAt?: string; endedAt?: string } | null;
+    return <span>{clock?.state ? clock.state.toLowerCase() : '—'}{clock?.dueAt && <> · <time dateTime={clock.dueAt}>{new Date(clock.dueAt).toLocaleString()}</time></>}</span>;
+  }
   const fieldEditable = field.isEditable && !readOnly;
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';

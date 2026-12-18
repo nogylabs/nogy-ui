@@ -29,9 +29,10 @@ function stat(icon: EntityCardStat['icon'], label: string, value: string | numbe
   return { icon, label, value };
 }
 
-async function countJsonArray(path: string): Promise<number | null> {
+async function countJsonArray(path: string, signal: AbortSignal): Promise<number | null> {
   try {
     const res = await fetch(`${apiBase()}${path}`, {
+      signal,
       credentials: 'include',
       headers: authHeaders(),
     });
@@ -48,48 +49,40 @@ async function countJsonArray(path: string): Promise<number | null> {
 
 export default function WorkspaceSettingsHub() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const entries: Array<[string, string]> = [
-        ['workspaces', '/api/workspaces'],
-        ['types', '/api/workspace-settings/activity-types'],
-        ['typeSchemes', '/api/workspace-settings/activity-schemes'],
-        ['flows', '/api/workspace-settings/activity-flows'],
-        ['flowSchemes', '/api/workspace-settings/activity-flow-schemas'],
-        ['fields', '/api/workspace-settings/fields'],
-        ['fieldSchemes', '/api/workspace-settings/activity-field-schemes'],
-        ['screens', '/api/workspace-settings/screens'],
-        ['screenSchemes', '/api/workspace-settings/screen-schemes'],
-        ['statuses', '/api/workspace-settings/activity-statuses'],
-        ['permissionSchemes', '/api/workspace-settings/permission-schemes'],
-      ];
+    const controller = new AbortController();
+    const { signal } = controller;
+    // Scheme and screen counts can be slow on installations with many templates.
+    // The settings links are static and can be used while these badges load.
+    const entries: Array<[string, string]> = [
+      ['workspaces', '/api/workspaces'],
+      ['types', '/api/workspace-settings/activity-types'],
+      ['typeSchemes', '/api/workspace-settings/activity-schemes'],
+      ['flows', '/api/workspace-settings/activity-flows'],
+      ['flowSchemes', '/api/workspace-settings/activity-flow-schemas'],
+      ['fields', '/api/workspace-settings/fields'],
+      ['fieldSchemes', '/api/workspace-settings/field-schemes'],
+      ['screens', '/api/workspace-settings/screens'],
+      ['screenSchemes', '/api/workspace-settings/screen-schemes'],
+      ['statuses', '/api/workspace-settings/activity-statuses'],
+      ['permissionSchemes', '/api/workspace-settings/permission-schemes'],
+    ];
 
-      // field schemes path may be /field-schemes
-      const next: Record<string, string> = {};
-      await Promise.all(
-        entries.map(async ([key, path]) => {
-          let n = await countJsonArray(path);
-          if (n === null && key === 'fieldSchemes') {
-            n = await countJsonArray('/api/workspace-settings/field-schemes');
-          }
-          if (n === null && key === 'permissionSchemes') {
-            n = await countJsonArray('/api/permission-schemes');
-          }
-          next[key] = n === null ? '—' : String(n);
-        })
-      );
-      if (!cancelled) {
-        setCounts(next);
-        setLoading(false);
+    entries.forEach(async ([key, path]) => {
+      let n = await countJsonArray(path, signal);
+      if (!signal.aborted && n === null && key === 'fieldSchemes') {
+        n = await countJsonArray('/api/workspace-settings/activity-field-schemes', signal);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      if (!signal.aborted && n === null && key === 'permissionSchemes') {
+        n = await countJsonArray('/api/permission-schemes', signal);
+      }
+      if (!signal.aborted && n !== null) {
+        setCounts(current => ({ ...current, [key]: String(n) }));
+      }
+    });
+    return () => controller.abort();
   }, []);
 
   const tiles: SettingsDiscoveryTile[] = useMemo(
@@ -234,7 +227,6 @@ export default function WorkspaceSettingsHub() {
       title="Workspace Settings"
       description="Configuration areas that shape workspaces, schemes, flows, fields, and screens. Open a tile to manage that catalogue."
       tiles={tiles}
-      loading={loading}
       searchPlaceholder="Search workspace settings…"
       tabs={[
         { value: 'ALL', label: 'All' },

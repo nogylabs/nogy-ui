@@ -113,7 +113,7 @@ export default function GlobalSearchQuickFind() {
         const item = row.item;
         close();
         if (item.kind === 'activity') {
-          navigate(activityDetailPath(item.workspaceId, item.key));
+          navigate(activityDetailPath(item.workspaceId, item.id));
         } else {
           navigate(wikiPagePath(item.workspaceId, item.pageId));
         }
@@ -123,7 +123,7 @@ export default function GlobalSearchQuickFind() {
         pushRecentQuery(trimmed);
         recordActivity(row.hit);
         close();
-        navigate(activityDetailPath(row.hit.workspace.id, row.hit.key));
+        navigate(activityDetailPath(row.hit.workspace.id, row.hit.id));
         return;
       }
       pushRecentQuery(trimmed);

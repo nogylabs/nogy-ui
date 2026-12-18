@@ -10,7 +10,7 @@ export default function ActivityQuickRow({ item }: { item: ActivityQuickItem }) 
 
   return (
     <div
-      onClick={() => navigate(`/activities/${item.activityKey}`)}
+      onClick={() => navigate(item.activityId ? `/workspaces/${item.workspaceId}/activities/${item.activityId}` : `/activities/${item.activityKey}`)}
       style={{
         display: 'flex',
         alignItems: 'flex-start',

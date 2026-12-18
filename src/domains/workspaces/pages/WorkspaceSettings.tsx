@@ -1,3 +1,5 @@
+import SettingsHeader, { settingsPageTitleStyle } from '../../../shared/components/settings/SettingsHeader';
+import WorkspaceOrganisations from '../components/WorkspaceOrganisations';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Pencil, Settings } from 'lucide-react';
@@ -17,6 +19,7 @@ import ContextualScreenEditModal from '../components/ContextualScreenEditModal';
 import ContextualTypeSchemeEditModal from '../components/ContextualTypeSchemeEditModal';
 import ContextualFlowSchemeEditModal from '../components/ContextualFlowSchemeEditModal';
 import ContextualScreenSchemeEditModal from '../components/ContextualScreenSchemeEditModal';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import {
   configEditPencilTooltip,
   isConfigEditPencilDisabled,
@@ -31,6 +34,7 @@ const VALID_SETTINGS_TABS = new Set([
   'products-services',
   'notifications',
   'defaults',
+  'portal',
 ]);
 type SettingsTab =
   | 'access'
@@ -38,7 +42,8 @@ type SettingsTab =
   | 'schemes'
   | 'products-services'
   | 'notifications'
-  | 'defaults';
+  | 'defaults'
+  | 'portal';
 
 type WorkspaceSchemes = {
   screenScheme: any;
@@ -54,9 +59,9 @@ type WorkspaceCaps = {
   canManageBoards: boolean;
 };
 
-export default function WorkspaceSettings() {
+export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (type: 'DOCUMENTATION' | 'SERVICE_DESK') => React.ReactNode }) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -83,6 +88,8 @@ export default function WorkspaceSettings() {
   const [flowSchemaModalOpen, setFlowSchemaModalOpen] = useState(false);
   const [screenSchemeModalOpen, setScreenSchemeModalOpen] = useState(false);
 
+  const portalType = workspace?.type === 'DOCUMENTATION' || workspace?.type === 'SERVICE_DESK' ? workspace.type : null;
+  const showPortalTab = portalType && caps?.canConfigureWorkspace;
   const goToSettingsTab = (tab: SettingsTab) => {
     if (!workspaceId) {
       setSearchParams({ tab }, { replace: true });
@@ -101,10 +108,18 @@ export default function WorkspaceSettings() {
       navigate(`/workspaces/${workspaceId}/settings?tab=defaults`, { replace: true });
       return;
     }
-    if (!onDefaultsPath && rawTab && !VALID_SETTINGS_TABS.has(rawTab)) {
+    if (!onDefaultsPath && rawTab && !VALID_SETTINGS_TABS.has(rawTab) && rawTab !== 'portal') {
       setSearchParams({ tab: 'access' }, { replace: true });
     }
   }, [rawTab, setSearchParams, onDefaultsPath, workspaceId, navigate]);
+
+  useEffect(() => {
+    // Portal tab → URL-owned configuration shell (NG-796-P2)
+    if (rawTab !== 'portal' || !workspaceId || !portalType) return;
+    const kind = portalType === 'DOCUMENTATION' ? 'wiki' : 'support';
+    const section = portalType === 'DOCUMENTATION' ? 'published-content' : 'overview';
+    navigate(`/workspaces/${workspaceId}/settings/configuration/${kind}/${section}`, { replace: true });
+  }, [rawTab, workspaceId, portalType, navigate]);
 
   useEffect(() => {
     if (workspaceId) {
@@ -319,15 +334,9 @@ export default function WorkspaceSettings() {
 
   return (
     <div style={containerStyle}>
-      <div style={settingsHeaderRowStyle}>
-        <div style={headerIntroColumnStyle}>
-          <h2 style={settingsPageTitleStyle}>{(workspace?.name || 'Workspace') + ' - Settings'}</h2>
-          <p style={settingsPageHelperStyle}>
-            Manage who can access this workspace. Owners and managers can add members, control visibility, and configure
-            guest access for signed-in users.
-          </p>
-        </div>
-        <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>
+      <SettingsHeader title={(workspace?.name || 'Workspace') + ' - Settings'}
+        extra={workspaceId && !portalType && caps?.canConfigureWorkspace && <Link to={`/workspaces/${workspaceId}/settings/portals`}>Manage portals</Link>}
+        description={activeTab === 'portal' ? 'Set up your site, preview the visitor experience and manage access.' : 'Manage members, workspace visibility, permissions and configuration.'}>
           <SegmentedTabs<SettingsTab>
             aria-label="Workspace settings"
             value={activeTab}
@@ -340,10 +349,10 @@ export default function WorkspaceSettings() {
               { value: 'products-services', label: 'Products & Services' },
               { value: 'notifications', label: 'Notifications' },
               { value: 'defaults', label: 'Defaults' },
+              ...(showPortalTab ? [{ value: 'portal' as const, label: portalType === 'DOCUMENTATION' ? 'Documentation' : 'Service Management' }] : []),
             ]}
           />
-        </div>
-      </div>
+      </SettingsHeader>
 
       {caps?.canAccessWorkspaceSettings && settingsReadOnly ? (
         <div
@@ -363,6 +372,7 @@ export default function WorkspaceSettings() {
       ) : null}
 
       <div style={{ marginTop: 12 }}>
+      {activeTab === 'portal' && (showPortalTab && renderPortal ? renderPortal(portalType) : <p role="status">{portalType ? 'Ask an owner for Configure workspace permission to manage this portal.' : 'This workspace has no dedicated portal tab. Open Manage portals from workspace settings.'}</p>)}
       {activeTab === 'access' && workspaceId ? (
         <div
           style={{
@@ -764,7 +774,9 @@ export default function WorkspaceSettings() {
       {activeTab === 'products-services' && workspaceId ? (
         <div style={sectionStyle}>
           <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Products & Services</h3>
-          <WorkspaceCatalogueSettingsPanel workspaceId={workspaceId} readOnly={settingsReadOnly} />
+          <>
+          {portalType==='SERVICE_DESK'&&!settingsReadOnly&&<WorkspaceOrganisations key={workspaceId} workspaceId={workspaceId}/>}
+          <WorkspaceCatalogueSettingsPanel workspaceId={workspaceId} readOnly={settingsReadOnly} /></>
         </div>
       ) : null}
 
@@ -882,38 +894,6 @@ export default function WorkspaceSettings() {
 
 /** Fluid shell — match Workspaces discovery gutters (padding 20); no artificial maxWidth. */
 const containerStyle: React.CSSProperties = { padding: 20 };
-/** Title + intro on the left, settings tabs on the right (wraps on narrow viewports). */
-const settingsHeaderRowStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'flex-end',
-  justifyContent: 'space-between',
-  gap: 16,
-  marginBottom: 0,
-  paddingBottom: 16,
-  borderBottom: '1px solid #EAECF0',
-};
-const headerIntroColumnStyle: React.CSSProperties = {
-  flex: '1 1 280px',
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-};
-const settingsPageTitleStyle: React.CSSProperties = {
-  fontSize: 20,
-  fontWeight: 700,
-  color: '#111827',
-  margin: 0,
-  lineHeight: 1.3,
-};
-const settingsPageHelperStyle: React.CSSProperties = {
-  fontSize: 13,
-  color: '#667085',
-  margin: '10px 0 0 0',
-  lineHeight: 1.5,
-  maxWidth: 'min(720px, 100%)',
-};
 const sectionStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, padding: 24 };
 const sectionTitleStyle: React.CSSProperties = { fontSize: 18, fontWeight: 600, marginBottom: 20, color: '#111827' };
 const warningBoxStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 6, fontSize: 13, color: '#92400E', marginBottom: 20 };

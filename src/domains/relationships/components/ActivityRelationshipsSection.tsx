@@ -82,7 +82,7 @@ export default function ActivityRelationshipsSection({
           });
           return;
         }
-        navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`);
+        navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.id)}`);
         break;
       case 'WIKI_PAGE':
         navigate(wikiPagePath(item.workspaceId, item.id));

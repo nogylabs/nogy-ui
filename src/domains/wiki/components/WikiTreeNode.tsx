@@ -78,13 +78,26 @@ export default function WikiTreeNode({
     disabled: !canManage,
   });
 
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const setRowRef = useCallback(
     (el: HTMLDivElement | null) => {
+      rowRef.current = el;
       setDragRef(el);
       setDropRef(el);
     },
     [setDragRef, setDropRef]
   );
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!selected || !row) return;
+    const scroller = row.closest('.wiki-sidebar-tree');
+    if (!(scroller instanceof HTMLElement)) return;
+    const rowRect = row.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    if (rowRect.top >= box.top && rowRect.bottom <= box.bottom) return;
+    scroller.scrollTop += rowRect.top - box.top - (box.height - rowRect.height) / 2;
+  }, [selected]);
 
   const rowStyle = {
     paddingLeft: padLeft,
@@ -120,6 +133,7 @@ export default function WikiTreeNode({
       <div
         ref={setRowRef}
         className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}${menuOpen ? ' is-menu-open' : ''}`}
+        aria-current={selected ? 'page' : undefined}
         style={rowStyle}
         onPointerEnter={() => {
           if (hasChildren && !node.childrenLoaded) onPrefetchIntent?.(node.id);

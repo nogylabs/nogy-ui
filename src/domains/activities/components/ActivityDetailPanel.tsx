@@ -7,6 +7,7 @@ type ActivityDetailPanelProps = {
   onExpand?: (key: string) => void;
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */
+  conversation?: React.ReactNode;
   boardId?: string;
 };
 
@@ -16,6 +17,7 @@ export default function ActivityDetailPanel({
   onClose,
   onExpand,
   onOpenRelatedActivity,
+  conversation,
   boardId,
 }: ActivityDetailPanelProps) {
   return (
@@ -24,7 +26,7 @@ export default function ActivityDetailPanel({
       onClose={onClose}
       onExpand={onExpand}
       onOpenRelatedActivity={onOpenRelatedActivity}
-      boardId={boardId}
+      boardId={boardId} conversation={conversation}
       presentation="panel"
     />
   );

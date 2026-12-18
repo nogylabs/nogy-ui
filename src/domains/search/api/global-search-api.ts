@@ -44,8 +44,8 @@ export async function fetchGlobalSearch(q: string, signal?: AbortSignal): Promis
   };
 }
 
-export function activityDetailPath(workspaceId: string, key: string): string {
-  return `/workspaces/${workspaceId}/activities/${encodeURIComponent(key)}`;
+export function activityDetailPath(workspaceId: string, activityId: string): string {
+  return `/workspaces/${workspaceId}/activities/${encodeURIComponent(activityId)}`;
 }
 
 export { wikiPagePath } from '../../wiki/utils/wiki-page-path';

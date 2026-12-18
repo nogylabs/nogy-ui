@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { formsApiBase } from '../api/forms.api';
 import FormsAdminTable from '../components/FormsAdminTable';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 export default function WorkspaceFormsPage() {
-  const { workspaceId = '' } = useParams();
+  const { workspaceId = '' } = useWorkspaceRouteIds();
   const [readOnly, setReadOnly] = useState(true);
 
   useEffect(() => {

@@ -633,7 +633,7 @@ export default function Search() {
                 return;
               }
               if (!activity.workspace?.id) return;
-              navigate(`/workspaces/${activity.workspace.id}/activities/${activity.key}`);
+              navigate(`/workspaces/${activity.workspace.id}/activities/${activity.id}`);
             }}
             onToggleSelect={(activity) => {
               setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
@@ -708,7 +708,7 @@ export default function Search() {
               title: `${payload.key} created`,
               subtitle: payload.summary,
               reporter: payload.reporter,
-              navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+              navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.activityId}`,
             });
           }}
         />

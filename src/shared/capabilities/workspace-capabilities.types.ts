@@ -1,7 +1,10 @@
 export type WorkspaceCapabilities = {
+  workspaceType?:string;
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED';
   canAccessWorkspaceSettings: boolean;
   canConfigureWorkspace: boolean;
+  /** Owner or manager with CONFIGURE_WORKSPACE on an active workspace (portal registry rule). */
+  canManagePortals?: boolean;
   canManageBoards: boolean;
   canViewWiki?: boolean;
   canEditWiki?: boolean;

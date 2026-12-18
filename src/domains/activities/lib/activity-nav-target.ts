@@ -5,6 +5,6 @@ export type ActivityNavTarget = {
   workspaceId?: string;
 };
 
-export function activityFullPagePath(target: { workspaceId: string; key: string }): string {
-  return `/workspaces/${target.workspaceId}/activities/${encodeURIComponent(target.key)}`;
+export function activityFullPagePath(target: { workspaceId: string; id: string }): string {
+  return `/workspaces/${target.workspaceId}/activities/${encodeURIComponent(target.id)}`;
 }

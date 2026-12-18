@@ -630,7 +630,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           activityId={expandedActivityId}
           boardId={boardId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
@@ -639,7 +639,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           activityId={expandedActivityId}
           boardId={boardId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}

@@ -1,6 +1,6 @@
 /** Fail-closed flags for Settings → Users (server is source of truth). */
 
-export type AdminUserRole = 'USER' | 'ADMIN' | 'SYSTEM_ADMIN';
+export type AdminUserRole = 'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER';
 
 export type AdminUserAllowedActions = {
   edit: boolean;
@@ -77,7 +77,7 @@ export function parseSystemUsersResponse(data: unknown): {
         canCreateUsers: Boolean(obj.viewer?.canCreateUsers),
         creatableRoles: Array.isArray(obj.viewer?.creatableRoles)
           ? (obj.viewer!.creatableRoles as unknown[]).filter(
-              (r): r is AdminUserRole => r === 'USER' || r === 'ADMIN' || r === 'SYSTEM_ADMIN',
+              (r): r is AdminUserRole => r === 'CUSTOMER' || r === 'USER' || r === 'ADMIN' || r === 'SYSTEM_ADMIN',
             )
           : [],
       },

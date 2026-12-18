@@ -4,9 +4,16 @@ import { usePreferences } from '../../../shared/lib/usePreferences';
 import type { UiPreferencesV1 } from '../../../shared/lib/uiPreferences';
 import {
   collectAllPageIds,
+  expansionForOpenPage,
   pathToPageIds,
   pruneExpandedIds,
 } from '../utils/wiki-tree';
+
+function sameIds(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const id of a) if (!b.has(id)) return false;
+  return true;
+}
 
 function readWikiTreePrefs(
   preferences: UiPreferencesV1,
@@ -44,33 +51,59 @@ export function useWikiTreeExpansion(
   // Explicit collapses — persisted so defaults (roots/path) don't undo them on reload.
   const collapsedIdsRef = useRef<Set<string>>(new Set());
 
+  const persist = useCallback(
+    async (expanded: Set<string>, collapsed: Set<string>) => {
+      const wikiTree = preferences.wikiTree ?? { version: 1 as const, byWorkspace: {} };
+      const byWorkspace = {
+        ...wikiTree.byWorkspace,
+        [workspaceId]: {
+          ...(wikiTree.byWorkspace[workspaceId] ?? {}),
+          expandedPageIds: [...expanded],
+          collapsedPageIds: [...collapsed],
+        },
+      };
+      await setNamespace('wikiTree', { version: 1, byWorkspace }, { source: 'user' });
+    },
+    [workspaceId, preferences, setNamespace]
+  );
+  // setNamespace is a new function each render, so persist must not be an effect dependency.
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+
   useEffect(() => {
     userTouchedRef.current = false;
     lastAutoExpandedPageRef.current = undefined;
     collapsedIdsRef.current = new Set();
   }, [workspaceId]);
 
-  // Initial hydrate (and re-hydrate while untouched, e.g. async prefs load):
-  // saved expansion + roots default-open + path to the selected page,
-  // minus pages the user explicitly collapsed.
+  // Saved expansion + roots default-open + path to the selected page.
+  // The open page's ancestors stay expanded. Other explicit collapses stay closed.
   useEffect(() => {
     if (userTouchedRef.current) return;
     const saved = readWikiTreePrefs(preferences, workspaceId);
     // Lazy nav: absence from a partially loaded tree is not deletion.
-    const next = new Set(lazy ? saved.expanded : pruneExpandedIds(saved.expanded, validIds));
-    for (const root of tree) next.add(root.id);
+    const savedExpanded = lazy ? saved.expanded : pruneExpandedIds(saved.expanded, validIds);
+    const savedCollapsed = lazy ? saved.collapsed : pruneExpandedIds(saved.collapsed, validIds);
     const path =
       ancestorPathIds && ancestorPathIds.length > 0
         ? ancestorPathIds
         : selectedPageId
           ? pathToPageIds(tree, selectedPageId)
           : [];
-    for (const id of path) next.add(id);
+    const revealed = expansionForOpenPage({
+      savedExpanded,
+      savedCollapsed,
+      rootIds: tree.map((root) => root.id),
+      pathIds: path,
+    });
     if (selectedPageId) lastAutoExpandedPageRef.current = selectedPageId;
-    const collapsed = new Set(lazy ? saved.collapsed : pruneExpandedIds(saved.collapsed, validIds));
-    for (const id of collapsed) next.delete(id);
+    const collapsed = new Set(revealed.collapsedIds);
     collapsedIdsRef.current = collapsed;
-    setExpandedIds(next);
+    const next = new Set(revealed.expandedIds);
+    setExpandedIds((prev) => (sameIds(prev, next) ? prev : next));
+    if (revealed.collapsedChanged) {
+      void persistRef.current(next, collapsed);
+    }
     // NG-773-P3: path / selected first, then other expanded IDs (progressive cold / warm).
     if (onExpandRequest) {
       const pathSet = new Set(path);
@@ -91,32 +124,21 @@ export function useWikiTreeExpansion(
     if (path.length === 0) return;
     lastAutoExpandedPageRef.current = selectedPageId;
     if (!userTouchedRef.current) return;
-    for (const id of path) collapsedIdsRef.current.delete(id);
+    const collapsed = collapsedIdsRef.current;
+    let collapsedChanged = false;
+    for (const id of path) {
+      if (collapsed.delete(id)) collapsedChanged = true;
+    }
     setExpandedIds((prev) => {
       const next = new Set(prev);
       for (const id of path) next.add(id);
-      return next;
+      if (collapsedChanged) void persistRef.current(next, collapsed);
+      return sameIds(prev, next) ? prev : next;
     });
     if (onExpandRequest) {
       for (const id of path) onExpandRequest(id);
     }
   }, [selectedPageId, tree, ancestorPathIds, onExpandRequest]);
-
-  const persist = useCallback(
-    async (expanded: Set<string>, collapsed: Set<string>) => {
-      const wikiTree = preferences.wikiTree ?? { version: 1 as const, byWorkspace: {} };
-      const byWorkspace = {
-        ...wikiTree.byWorkspace,
-        [workspaceId]: {
-          ...(wikiTree.byWorkspace[workspaceId] ?? {}),
-          expandedPageIds: [...expanded],
-          collapsedPageIds: [...collapsed],
-        },
-      };
-      await setNamespace('wikiTree', { version: 1, byWorkspace }, { source: 'user' });
-    },
-    [workspaceId, preferences, setNamespace]
-  );
 
   const isExpanded = useCallback(
     (pageId: string, _depth: number) => expandedIds.has(pageId),

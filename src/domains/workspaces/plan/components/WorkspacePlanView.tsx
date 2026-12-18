@@ -2179,7 +2179,7 @@ export default function WorkspacePlanView({
         <ActivityDetailOverlay
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}
@@ -2187,7 +2187,7 @@ export default function WorkspacePlanView({
         <ActivityDetailModal
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}

@@ -125,7 +125,7 @@ export default function EntityActivityPreview({ kind, entityId }: Props) {
           {visible.map((a) => (
             <Link
               key={a.id}
-              to={`/workspaces/${a.workspaceId}/activities/${a.key}`}
+              to={`/workspaces/${a.workspaceId}/activities/${a.id}`}
               style={rowLink}
             >
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ng-primary, #2563eb)' }}>{a.key}</span>

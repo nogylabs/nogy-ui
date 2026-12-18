@@ -4,7 +4,7 @@ import ActionIconButton from '../../../shared/components/ActionIconButton';
 import { isSmtpDeliveryActive } from '../../../shared/lib/smtpReady';
 
 type RegistrationSectionProps = {
-  selfRegistrationEnabled: boolean;
+  userSelfRegistrationEnabled: boolean;
   smtpEnabled: boolean;
   expirationDays: number;
   isReadOnly: boolean;
@@ -41,7 +41,7 @@ const warnStyle: React.CSSProperties = {
 };
 
 export default function RegistrationSection({
-  selfRegistrationEnabled,
+  userSelfRegistrationEnabled,
   smtpEnabled,
   expirationDays,
   isReadOnly,
@@ -81,7 +81,7 @@ export default function RegistrationSection({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {selfRegistrationEnabled ? (
+          {userSelfRegistrationEnabled ? (
             <ActionIconButton
               icon={ToggleRight}
               onClick={() => onToggleRegistration(false)}
@@ -104,7 +104,7 @@ export default function RegistrationSection({
         </div>
       </div>
 
-      {!selfRegistrationEnabled && (
+      {!userSelfRegistrationEnabled && (
         <div style={{ marginTop: 16 }}>
           <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
             Access Request Expiration (days)

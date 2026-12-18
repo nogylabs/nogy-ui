@@ -58,6 +58,7 @@ import { wikiPagePath } from '../utils/wiki-page-path';
 import '../styles/wiki-content.css';
 import '../styles/wiki-shell.css';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 type WikiNavState = {
   wikiNav?: boolean;
@@ -68,8 +69,9 @@ function hasChildPagesMacro(markdown: string): boolean {
   return /\{\{\s*child-pages\b/.test(markdown);
 }
 
-export default function MobileWikiPage() {
-  const { workspaceId, pageId } = useParams<{ workspaceId: string; pageId?: string }>();
+export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wid:string,pid:string)=>React.ReactNode}) {
+  const [publisher,setPublisher]=useState(false);
+  const { workspaceId, pageId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const location = useLocation();
   const [children, setChildren] = useState<WikiTreeNode[]>([]);
@@ -149,6 +151,7 @@ export default function MobileWikiPage() {
     setError(null);
     setRestricted(null);
     setEditing(false);
+    setPublisher(false);
     setCanEdit(false);
     void (async () => {
       try {
@@ -170,6 +173,7 @@ export default function MobileWikiPage() {
           canEditPage = caps.canEditWiki === true;
           setCanEdit(canEditPage);
           setCanManage(caps.canManageWiki === true);
+          setPublisher(caps.workspaceType==='DOCUMENTATION'&&caps.canManagePortals===true);
         } else {
           setCanManage(false);
         }
@@ -411,6 +415,7 @@ export default function MobileWikiPage() {
                     minWidth: 200,
                   }}
                 >
+                  {publisher&&allowManage&&page&&renderVisibility?.(workspaceId,page.id)}
                   <button
                     type="button"
                     role="menuitem"
