@@ -20,11 +20,7 @@ export default function AddressDomainsSection({ portal, busy, mutate, update }: 
       <p className="portal-help">
         Use the portal address on its own, or choose an approved domain. After verification the portal address redirects to your domain.
       </p>
-      <div className="actions">
-        <ActionButton text={portal.desiredEnabled?'Disable portal':'Enable portal'} enabled={!busy} color={portal.desiredEnabled?'danger':'black'}
-          onClick={async()=>{if(!portal.desiredEnabled||await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'}))void update({desiredEnabled:!portal.desiredEnabled});}}/>
-        <span>{portal.desiredEnabled?(live?'Live':'Waiting for installation or domain verification'):'Offline'}</span>
-      </div>
+      <PortalAvailability portal={portal} busy={busy} update={update}/>
       <form onSubmit={e=>{e.preventDefault();if(!busy)void update({publicKey:key});}}>
         <label style={{maxWidth:480}}>Portal key<input value={key} required maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" onChange={e=>setKey(e.target.value.toLowerCase())}/></label>
         <p>Previous keys stay reserved. Reading links redirect to the new address.</p>
@@ -42,5 +38,16 @@ export default function AddressDomainsSection({ portal, busy, mutate, update }: 
       </dl>
       <PortalDomains portal={portal} busy={!!busy} mutate={mutate} />
     </div>
+  );
+}
+
+export function PortalAvailability({portal,busy,update}:Pick<Props,'portal'|'busy'|'update'>) {
+  const {live}=portalAddress(portal);
+  return (
+      <div className="actions">
+        <ActionButton text={portal.desiredEnabled?'Disable portal':'Enable portal'} enabled={!busy} color={portal.desiredEnabled?'danger':'black'}
+          onClick={async()=>{if(!portal.desiredEnabled||await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'}))void update({desiredEnabled:!portal.desiredEnabled});}}/>
+        <span>{portal.desiredEnabled?(live?'Live':'Waiting for installation or domain verification'):'Offline'}</span>
+      </div>
   );
 }

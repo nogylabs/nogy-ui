@@ -1,47 +1,72 @@
-import {Eye} from 'lucide-react';
-import {useEffect,useState,useRef} from 'react';
+import {Globe, Lock, RefreshCw} from 'lucide-react';
+import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Link} from 'react-router-dom';
-import ActionButton from '../../../shared/components/ActionButton';
-import {portalRequest,PortalRequestError,errorMessage,type Portal} from '../api/management';
-import PortalPublications from './PortalPublications';
-import '../pages/settings.css';
+import ActionIconButton from '../../../shared/components/ActionIconButton';
+import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
+import MatrixCheckbox from '../../../shared/components/MatrixCheckbox';
+import {portalRequest,errorMessage} from '../api/management';
 
-export default function PagePublicationDialog({workspaceId,pageId}:{workspaceId:string;pageId:string}){
- const path='/api/workspaces/'+workspaceId+'/portals';
- const [sites,setSites]=useState<Portal[]>([]),[key,setKey]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
- const dialog=useRef<HTMLDialogElement>(null);
- const site=sites.find(row=>row.id===key);
- async function open(){
-   dialog.current?.showModal();setBusy(true);setMessage('');
-   try{
-     const {portals}=await portalRequest<{portals:Portal[]}>(path);
-     const docs=portals.filter(p=>p.type==='DOCUMENTATION');setSites(docs);setKey(docs.length===1?docs[0].id:'');
-   }catch(e){setMessage(errorMessage(e))}finally{setBusy(false)}
- }
- async function save(input:unknown){
-   if(!site||busy)return;
-   setBusy(true);
-   try{
-     const {portal}=await portalRequest<{portal:Portal}>(path+'/'+key+'/publications','POST',input,site.revision);
-     setSites(sites.map(row=>row.id===key?portal:row));setMessage('Visibility updated for '+portal.name+'.');
-   }catch(e){
-     setMessage(errorMessage(e));
-     if(e instanceof PortalRequestError&&e.status===409){
-       const latest=await portalRequest<{portal:Portal}>(path+'/'+key).catch(()=>null);
-       if(latest)setSites(rows=>rows.map(row=>row.id===key?latest.portal:row));
-     }
-   }finally{setBusy(false)}
- }
- return <><ActionButton icon={Eye} text="Page visibility" onClick={()=>void open()}/>
- {createPortal(<dialog ref={dialog} className="portal-settings page-publication" aria-label="Page visibility" onClose={()=>{setSites([]);setKey('')}}>
-   <div className="site-heading"><h2>Page visibility</h2><ActionButton text="Close" onClick={()=>dialog.current?.close()}/></div>
-   <p>Pages stay internal until released. Publishing here never publishes a parent, sibling or future edit. Include subpages to change the whole branch together.</p>
-   {message&&<p role="status">{message}</p>}
-   {sites.length>0?<label>Destination<select disabled={busy} value={key} onChange={e=>{setKey(e.target.value);setMessage('')}}>
-    <option value="">Choose a site</option>{sites.map(p=><option key={p.id} value={p.id}>{p.name} · {p.mode}</option>)}
-   </select></label>:!busy&&!message&&<Link to={'/workspaces/'+workspaceId+'/settings/configuration/wiki/published-content'}>Set up a portal in workspace settings</Link>}
-   {site&&<><p>{site.mode==='PUBLIC'?'Anyone can read released content on this site.':'Only authorised visitors can read releases.'} {!site.desiredEnabled||!site.installationEnabled?'This site is offline.':''}</p>
-    <PortalPublications key={key} pageId={pageId} workspaceId={workspaceId} revision={site.revision} path={path+'/'+key} disabled={busy} save={save}/></>}
- </dialog>,document.body)}</>
+const audiences = {
+  PUBLIC:'Anyone can read this page on the web.',
+  OPEN:'Anyone with a verified Help Centre account can read this page after signing in.',
+  RESTRICTED:'Only signed-in customers in selected organisations can read this page.',
+};
+type Visibility = {title:string;published:boolean;enabled:boolean;access:keyof typeof audiences;
+  descendants:number;limit:number;revision:number;digest:string;url:string|null};
+
+export default function PagePublicationDialog({workspaceId,pageId,onChange}:{workspaceId:string;pageId:string;onChange?:()=>void}){
+  const path='/api/workspaces/'+workspaceId+'/portals/documentation/visibility/'+pageId;
+  const [value,setValue]=useState<Visibility>();
+  const [open,setOpen]=useState(false);
+  const [branch,setBranch]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [reload,setReload]=useState(0);
+
+  useEffect(()=>{
+    const controller=new AbortController();
+    setValue(undefined);setOpen(false);setError('');
+    portalRequest<Visibility>(path,'GET',undefined,undefined,controller.signal)
+      .then(data=>{if(!controller.signal.aborted)setValue(data)})
+      .catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e))});
+    return ()=>controller.abort();
+  },[path,reload]);
+
+  if (!value) return error?<ActionIconButton icon={RefreshCw} title={error+' Retry'} onClick={()=>setReload(n=>n+1)}/>:null;
+  const action=value.published?'Make private':'Publish';
+  const label='Include subpages ('+value.descendants+')';
+  async function save(){
+    if (!value || busy) return;
+    setBusy(true);
+    try{
+      const data=await portalRequest<Visibility>(path,'POST',{
+        published:!value.published,includeSubpages:branch,digest:value.digest
+      },value.revision);
+      setValue(data);setOpen(false);onChange?.();
+    }catch(e){
+      setError(errorMessage(e));
+      const fresh=await portalRequest<Visibility>(path).catch(()=>null);
+      if(fresh){setValue(fresh);setBranch(false)}
+      else setOpen(false);
+    }finally{setBusy(false)}
+  }
+  return <>
+    <ActionIconButton icon={value.published?Globe:Lock} size={18}
+      title={(value.published?'Published':'Private')+' · '+action}
+      onClick={()=>{setBranch(false);setError('');setOpen(true)}}/>
+    {open && createPortal(<ConfirmActionModal open title={value.published?'Make this page private?':'Publish this page?'}
+      message={<><strong>{value.title}</strong><p>{value.published?
+        'This page and its files will no longer be available in the Help Centre. Published subpages stay visible unless included.':
+        audiences[value.access]+' Future published edits and files shown on the page will also be visible.'}</p>
+        {!value.enabled && <p>The portal is currently offline.</p>}
+        {value.url && <a href={value.url} target="_blank" rel="noreferrer">View published article</a>}</>}
+      extraContent={<>
+        {value.descendants>0 && <div style={{display:'flex',gap:8,alignItems:'center',marginTop:16}}>
+          <MatrixCheckbox aria-label={label} checked={branch} disabled={busy || value.descendants>=value.limit} onChange={setBranch}/>{label}
+        </div>}
+        {value.descendants>=value.limit && <p>Select a smaller branch to include subpages. The limit is {value.limit} pages.</p>}
+        {error && <p role="alert">{error}</p>}
+      </>}
+      confirmLabel={action} loading={busy} onConfirm={()=>void save()} onCancel={()=>setOpen(false)}/>,document.body)}
+  </>;
 }

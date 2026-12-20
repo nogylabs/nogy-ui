@@ -44,10 +44,6 @@ function ownerLabel(row: WorkspaceCatalogueRow): string {
 export default function WorkspaceCatalogueSettingsPanel({ workspaceId, readOnly }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <p style={{ margin: 0, fontSize: 13, color: '#667085', maxWidth: 820, lineHeight: 1.55 }}>
-        Attach shared catalogue Products, Services, and Components to this workspace. Removing an association does not
-        delete the global entity. Components may also appear through Product/Service inheritance.
-      </p>
       <CatalogueSection workspaceId={workspaceId} kind="product" readOnly={readOnly} />
       <CatalogueSection workspaceId={workspaceId} kind="service" readOnly={readOnly} />
       <CatalogueSection workspaceId={workspaceId} kind="component" readOnly={readOnly} />

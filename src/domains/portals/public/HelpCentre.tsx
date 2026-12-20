@@ -11,7 +11,7 @@ import './public.css';
 
 type Centre = {
   applicationName: string;
-  welcome: string;
+  welcome: string; documentationDescription:string; supportDescription:string;
   documentationEnabled: boolean;
   supportEnabled: boolean;
   hasLogo: boolean;
@@ -23,7 +23,7 @@ type Centre = {
 type Space = { slug: string; name: string; articleCount?: number };
 type Hit = { space: string; spaceName: string; slug: string; title: string };
 
-async function tryStaffExchange() {
+export async function tryStaffExchange() {
   const token = localStorage.getItem('token');
   if (!token) return false;
   const created = await fetch('/api/help-centre/customer-session', {
@@ -44,6 +44,8 @@ export default function HelpCentre() {
   const path = rawPath === '/help/support/sign-in/sign-in' ? '/help/support/sign-in' : rawPath;
   const [centre, setCentre] = useState<Centre | null>(null);
   const [spaces, setSpaces] = useState<Space[] | null>(null);
+  const [next,setNext]=useState<string|null>(null);
+  const [searching,setSearching]=useState(false);
   const [hits, setHits] = useState<Hit[]>([]);
   const [query, setQuery] = useState('');
   const [signed, setSigned] = useState(false);
@@ -51,7 +53,7 @@ export default function HelpCentre() {
   const [loading, setLoading] = useState(true);
   const hash = path === '/help/support/sign-in' ? location.hash.slice(1) : '';
   const accountAction = hash.startsWith('activate.') || hash.startsWith('reset-password.');
-  const token = accountAction ? '' : hash;
+  const [token,returnState] = accountAction ? ['',''] : hash.split('.');
 
   useEffect(() => {
     if (rawPath === '/help/support/sign-in/sign-in') {
@@ -66,11 +68,12 @@ export default function HelpCentre() {
       applyPortalAccent(info.accent, info.colour, root.current);
       if (path === '/help/docs') {
         if (!info.documentationEnabled) throw new PublicError(404, 'This page is unavailable.');
+        await centreRequest('/session').catch(()=>tryStaffExchange().catch(()=>false));
         const listed = await centreRequest<{ spaces: Space[] }>('/docs');
         setSpaces(listed.spaces);
       }
       if (path === '/help/support' || path === '/help/support/sign-in') {
-        if (!info.supportEnabled) throw new PublicError(404, 'This page is unavailable.');
+        if (!info.supportEnabled && !(info.documentationEnabled && path === '/help/support/sign-in')) throw new PublicError(404, 'This page is unavailable.');
         try {
           const session = await centreRequest<{ csrf: string }>('/session');
           setCsrf(session.csrf);
@@ -98,19 +101,40 @@ export default function HelpCentre() {
     void boot().catch((error) => setMessage(error.message)).finally(() => setLoading(false));
   }, [path]);
 
+  const [cursor,setCursor]=useState('');
   useEffect(() => {
-    if (path !== '/help/docs' || !query.trim()) { setHits([]); return; }
-    const timer = window.setTimeout(() => {
-      void centreRequest<{ articles: Hit[] }>('/docs/search?q=' + encodeURIComponent(query)).then((result) => setHits(result.articles)).catch((error) => setMessage(error.message));
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [path, query]);
+    if(path!=='/help/docs'||!query.trim()){setHits([]);setNext(null);setSearching(false);return;}
+    const controller=new AbortController();
+    setSearching(true);
+    const timer=window.setTimeout(async()=>{
+      try{
+        const result=await centreRequest<{articles:Hit[];next:string|null}>('/docs/search?q='+encodeURIComponent(query)+(cursor?'&cursor='+encodeURIComponent(cursor):''),'GET',undefined,controller.signal);
+        if(controller.signal.aborted)return;
+        setHits(previous=>cursor?[...previous,...result.articles]:result.articles);
+        setNext(result.next);
+      }catch(error){
+        if(!controller.signal.aborted){setMessage((error as Error).message);setHits([]);setNext(null)}
+      }finally{if(!controller.signal.aborted)setSearching(false)}
+    },180);
+    return ()=>{controller.abort();window.clearTimeout(timer)};
+  },[path,query,cursor]);
+  useEffect(()=>{
+    if(path!=='/help/docs')return;
+    const resume=()=>{if(!document.hidden){setHits([]);setCursor('');setQuery('');setSpaces([]);void centreRequest<{spaces:Space[]}>('/docs').then(r=>setSpaces(r.spaces)).catch(()=>setSpaces([]))}};
+    document.addEventListener('visibilitychange',resume);
+    return ()=>document.removeEventListener('visibilitychange',resume);
+  },[path]);
 
   useEffect(() => {
     if (!token || loading) return;
     void centreRequest('/session/exchange', 'POST', { token }).then(async () => {
       history.replaceState(null, '', location.pathname);
-      location.replace('/help/support');
+      if(returnState){
+        const session=await centreRequest<{csrf:string}>('/session');
+        setCsrf(session.csrf);
+        const next=await centreRequest<{path:string}>('/session/return-state/consume','POST',{state:returnState});
+        location.replace(next.path);
+      }else location.replace('/help/support');
     }).catch((error) => setMessage(error.message));
   }, [token, loading]);
 
@@ -148,13 +172,13 @@ export default function HelpCentre() {
             <nav className="community-portal-preview__quick-actions" aria-label="Help Centre actions">
               {centre.documentationEnabled && (
                 <a href="/help/docs">
-                  <span><BookOpen size={19} aria-hidden="true" /><strong>Browse documentation</strong></span>
+                  <span><BookOpen size={19} aria-hidden="true" /><span className="help-card-copy"><strong>Browse documentation</strong><small>{centre.documentationDescription}</small></span></span>
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
               )}
               {centre.supportEnabled && (
                 <a href={signed ? '/help/support' : '/help/support/sign-in'}>
-                  <span><LifeBuoy size={19} aria-hidden="true" /><strong>Get support</strong></span>
+                  <span><LifeBuoy size={19} aria-hidden="true" /><span className="help-card-copy"><strong>Get support</strong><small>{centre.supportDescription}</small></span></span>
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
               )}
@@ -169,11 +193,12 @@ export default function HelpCentre() {
                 <h1>{centre.welcome || 'How can we help?'}</h1>
                 <label className="community-portal-preview__search">
                   <Search size={20} aria-hidden="true" />
-                  <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find an article…" />
+                  <input type="search" value={query} aria-label="Search all documentation" onChange={(event) => {setQuery(event.target.value);setCursor("");setHits([]);setNext(null)}} placeholder="Find an article…" />
                 </label>
               </div>
             </section>
-            <SpaceDirectory kind="docs" spaces={spaces || []} empty="No documentation has been published yet." articles={hits} />
+            {query.trim() && !searching && !hits.length && <p role="status">No matching articles.</p>}
+            <SpaceDirectory kind="docs" more={next && <button type="button" disabled={searching} onClick={()=>setCursor(next)}>More results</button>} spaces={spaces || []} empty="No documentation has been published yet." articles={hits} />
           </>
         )}
         {!loading && centre && path === '/help/support' && (

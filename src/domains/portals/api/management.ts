@@ -19,7 +19,7 @@ export interface Policy {
   reservedHosts: string[]; approvedHostnames: string[]; maxPortals: number; maxDomains: number; proofTtlSeconds: number; revision: number;
 }
 export interface HelpCentreSettings {
-  version: 1; logoMode: 'inherit' | 'custom'; accent: string; colour: string; welcome: string;
+  version: 1; logoMode: 'inherit' | 'custom'; accent: string; colour: string; welcome: string; documentationDescription:string; supportDescription:string;
   documentationModules: string[]; supportModules: string[]; documentationEnabled: boolean; supportEnabled: boolean;
 }
 export interface HelpCentrePayload {
@@ -27,7 +27,7 @@ export interface HelpCentrePayload {
   permittedSuffixes: string[]; reservedHosts: string[]; approvedHostnames: string[];
   maxPortals: number; maxDomains: number; proofTtlSeconds: number; settings: HelpCentreSettings;
   preview: {
-    welcome: string; accent: string; colour?: string; documentationModules: string[]; supportModules: string[];
+    welcome: string; documentationDescription:string; supportDescription:string; accent: string; colour?: string; documentationModules: string[]; supportModules: string[];
     documentationEnabled: boolean; supportEnabled: boolean; hasLogo: boolean; inheritedLogo: boolean; applicationName: string;
   };
 }

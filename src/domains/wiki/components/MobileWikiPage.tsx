@@ -173,7 +173,7 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
           canEditPage = caps.canEditWiki === true;
           setCanEdit(canEditPage);
           setCanManage(caps.canManageWiki === true);
-          setPublisher(caps.workspaceType==='DOCUMENTATION'&&caps.canManagePortals===true);
+          setPublisher(caps.workspaceType==='DOCUMENTATION'&&canEditPage);
         } else {
           setCanManage(false);
         }
@@ -415,7 +415,7 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
                     minWidth: 200,
                   }}
                 >
-                  {publisher&&allowManage&&page&&renderVisibility?.(workspaceId,page.id)}
+                  {publisher&&allowEdit&&page&&renderVisibility?.(workspaceId,page.id)}
                   <button
                     type="button"
                     role="menuitem"

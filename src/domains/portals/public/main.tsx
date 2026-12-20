@@ -4,13 +4,16 @@ import { applyPortalAccent } from './portal-accent';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { publicApi, portalRoute, homeUrl, publicRequest, PublicError, setCsrf, centreRoute, spaceKind, basePath } from './client';
+import {tryStaffExchange} from './HelpCentre';
+import {centreRequest} from './client';
 import Reader from './Reader';
 import HelpCentre from './HelpCentre';
 import PortalHeader from './PortalHeader';
 import { usePortalTheme } from './portal-theme';
 import './public.css';
+import '../../../shared/rich-document/reader/public-reader-blocks.css';
 
-export type Site={canRegister:boolean;name:string;type:'DOCUMENTATION'|'SERVICE_DESK';mode:string;branding:{hasLogo?:boolean;colour?:string;accent?:string;sections?:string[];welcome?:string}};
+export type Site={supportEnabled?:boolean;canRegister:boolean;name:string;type:'DOCUMENTATION'|'SERVICE_DESK';mode:string;branding:{hasLogo?:boolean;colour?:string;accent?:string;sections?:string[];welcome?:string}};
 function Entry(){
   const { root, theme, toggle } = usePortalTheme();
   const [site,setSite]=useState<Site|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true);
@@ -21,6 +24,14 @@ function Entry(){
   async function refresh(){
     const info=await publicRequest<Site>('/info');setSite(info);
     applyPortalAccent(info.branding.accent || 'light', info.branding.colour, root.current);
+    if(spaceKind==='docs' && info.mode!=='PUBLIC'){
+      const customer=await centreRequest('/session').catch(()=>tryStaffExchange().catch(()=>false));
+      if(!customer) return;
+      else {
+        try { const session=await publicRequest<{csrf:string}>('/session'); setCsrf(session.csrf); setSigned(true); return; }
+        catch { setSite(null); setMessage('This page is unavailable.'); return; }
+      }
+    }
     try{const s=await publicRequest<{csrf:string;emailNotifications:boolean;chartView:string;hasAvatar:boolean}>('/session');setChart(s.chartView);setHasAvatar(s.hasAvatar);setCsrf(s.csrf);setNotices(s.emailNotifications);setSigned(true);}
     catch(e){if(!(e instanceof PublicError && (e.status===401 || e.status===404)))throw e;setCsrf('');setSigned(false);}
   }
@@ -57,7 +68,7 @@ function Entry(){
       logo={site?.branding.hasLogo ? publicApi+'/logo' : null}
       theme={theme}
       toggleTheme={toggle}
-      navigation={spaceKind ? <a href="/help">Help Centre</a> : undefined}
+      navigation={spaceKind ? <><a href="/help">Help Centre</a>{spaceKind==="docs"&&site?.supportEnabled&&<a href="/help/support">Support</a>}</> : undefined}
       actions={signed?<button className="help-sign-out" onClick={async()=>{await publicRequest('/session','DELETE');setCsrf('');location.replace(spaceKind?'/help':homeUrl);}}>Sign out</button>:null}
     />
     {(loading || !site) ? <main><p role="status">{message||'Opening portal…'}</p></main> :
@@ -74,6 +85,7 @@ function Entry(){
       <label className="email-pref"><input type="checkbox" checked={notices} onChange={async e=>{
       const enabled=e.target.checked;try{await publicRequest('/session/preferences','PATCH',{emailNotifications:enabled});setNotices(enabled);}catch(reason){setMessage((reason as Error).message);}
     }}/>Email me request updates</label></details>}{signed && message && <p role="status">{message}</p>}{available && portalRoute!=='/sign-in' ? site.type==='DOCUMENTATION' ? <Reader sections={site.branding.sections} welcome={site.branding.welcome}/> : <Support chart={chart} sections={site.branding.sections} welcome={site.branding.welcome}/> :
+    spaceKind==='docs'?<SupportAuth site={site} centre token=""/>:
     site.type==='SERVICE_DESK' && (!token||token.startsWith('activate.')||token.startsWith('reset-password.'))?
       <SupportAuth site={site} token={token}/>:
     <section className="signin"><h1>Sign in to {site.name}</h1><form onSubmit={e=>{e.preventDefault();void signIn();}}>

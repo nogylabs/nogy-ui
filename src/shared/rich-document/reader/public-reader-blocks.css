@@ -1,0 +1,50 @@
+.wiki-callout {
+  display: flex;
+  gap: 12px;
+  border-radius: 8px;
+  border: 1px solid;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+.wiki-callout-icon { flex-shrink: 0; margin-top: 2px; }
+.wiki-callout-body { flex: 1; min-width: 0; }
+.wiki-callout-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.wiki-callout-text { font-size: 14px; line-height: 1.5; margin: 0; }
+.wiki-callout-info { background: #eff6ff; border-color: #bfdbfe; }
+.wiki-callout-info .wiki-callout-icon { color: #3b82f6; }
+.wiki-callout-info .wiki-callout-label { color: #1d4ed8; }
+.wiki-callout-info .wiki-callout-text { color: #1e3a8a; }
+.wiki-callout-warning { background: #fffbeb; border-color: #fde68a; }
+.wiki-callout-warning .wiki-callout-icon { color: #f59e0b; }
+.wiki-callout-warning .wiki-callout-label { color: #b45309; }
+.wiki-callout-warning .wiki-callout-text { color: #78350f; }
+.wiki-callout-decision { background: #faf5ff; border-color: #e9d5ff; }
+.wiki-callout-decision .wiki-callout-icon { color: #a855f7; }
+.wiki-callout-decision .wiki-callout-label { color: #7e22ce; }
+.wiki-callout-decision .wiki-callout-text { color: #581c87; }
+.wiki-callout-success { background: #f0fdf4; border-color: #bbf7d0; }
+.wiki-callout-success .wiki-callout-icon { color: #22c55e; }
+.wiki-callout-success .wiki-callout-label { color: #15803d; }
+.wiki-callout-success .wiki-callout-text { color: #14532d; }
+.wiki-callout-tip { background: #f8fafc; border-color: #cbd5e1; }
+.wiki-callout-tip .wiki-callout-icon { color: #475569; }
+.wiki-callout-tip .wiki-callout-label { color: #334155; }
+.wiki-callout-tip .wiki-callout-text { color: #1e293b; }
+.wiki-layout-block { position: relative; margin: 16px 0; }
+.wiki-layout-grid { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.wiki-layout-100 { grid-template-columns: 1fr; }
+.wiki-layout-50-50 { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.wiki-layout-30-70 { grid-template-columns: minmax(0,3fr) minmax(0,7fr); }
+.wiki-layout-70-30 { grid-template-columns: minmax(0,7fr) minmax(0,3fr); }
+.wiki-layout-33-33-33 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.wiki-layout-column { min-width: 0; }
+@media (max-width: 720px) {
+  .wiki-layout-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

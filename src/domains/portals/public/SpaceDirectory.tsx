@@ -8,11 +8,13 @@ export default function SpaceDirectory({
   spaces,
   empty,
   articles,
+  more,
 }: {
   kind: 'docs' | 'support';
   spaces: Space[];
   empty: string;
   articles?: Article[];
+  more?: React.ReactNode;
 }) {
   const prefix = kind === 'docs' ? '/help/docs/' : '/help/support/';
   const Icon = kind === 'docs' ? BookOpen : LifeBuoy;
@@ -35,6 +37,7 @@ export default function SpaceDirectory({
           ))}
         </ul>
       )}
+      {more}
       {!spaces.length ? <p className="community-portal-preview__empty">{empty}</p> : (
         <ul className="help-spaces">
           {spaces.map((space) => (
@@ -43,7 +46,7 @@ export default function SpaceDirectory({
                 <span>
                   <Icon size={18} aria-hidden="true" />
                   <strong>{space.name}</strong>
-                  {kind === 'docs' && <span>{space.articleCount ? space.articleCount + ' articles' : 'No published articles yet'}</span>}
+                  {kind === 'docs' && <span>{space.articleCount ? space.articleCount === 1 ? '1 article' : space.articleCount + ' articles' : 'No published articles yet'}</span>}
                 </span>
                 <ArrowRight size={18} aria-hidden="true" />
               </a>

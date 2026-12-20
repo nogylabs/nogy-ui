@@ -170,7 +170,10 @@ html, body { margin: 0; background: var(--ng-surface-canvas, #f6f7f9); color: va
 .reader a:hover { text-decoration: underline; }
 .reader article p { line-height: 1.75; }
 .reader article pre, .reader article table { display: block; overflow: auto; max-width: 100%; }
-.reader article pre { padding: 16px; background: var(--ng-hover, #f2f4f7); border-radius: 10px; }
+.reader article pre:not(.wiki-code-block-pane) { padding: 16px; background: #111827; color: #f3f4f6; border-radius: 10px; }
+.reader article .wiki-code-block pre,
+.reader article .wiki-code-block-pane { background: #111827; color: #f3f4f6; }
+#initial-article pre { background: #111827; color: #f3f4f6; }
 .reader article img { max-width: 100%; }
 .article-pagination { margin-top: 32px; font-size: .875rem; }
 .skip-link:not(:focus) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
@@ -279,4 +282,93 @@ main fieldset { border: 1px solid var(--ng-border, #eaecf0); border-radius: 8px;
   .doc-hero, .community-portal-preview__hero { gap: 16px; padding: 32px 22px; }
   .support-requests td, .support-requests th { padding: 10px 6px; font-size: .82rem; }
   .support-requests td:first-child { min-width: 6rem; }
+}
+
+/* Help Centre cards keep the whole card as one link. */
+.help-card-copy { display:grid; gap:8px; min-width:0; overflow-wrap:anywhere; }
+.help-card-copy small { font-size:14px; font-weight:400; line-height:1.5; color:var(--ng-fg-muted,#667085); }
+.community-portal-preview__quick-actions > a > span { align-items:flex-start; }
+.community-portal-preview__quick-actions svg { flex-shrink:0; margin-top:1px; }
+.community-portal-preview__search:has(svg) input { padding-left:48px; }
+.help-portal main:has(.reader-article) { max-width:1800px; padding:28px clamp(18px,3vw,56px) 64px; }
+.help-portal:has(.reader-article) { background:var(--ng-surface-panel,#fff); }
+.help-portal .reader-article { grid-template-columns: minmax(240px, 17%) minmax(0,1fr); gap:clamp(24px,3vw,56px); }
+.help-portal .reader-article.has-outline { grid-template-columns:minmax(240px,17%) minmax(0,1fr) clamp(200px,14vw,230px); }
+.help-portal .reader-article :is(article,nav,aside) { background:transparent; border:0; box-shadow:none; border-radius:0; padding:0; }
+.help-portal .reader-article article { min-width:0; outline-offset:6px; }
+.help-portal .reader-article .doc-tree { padding-right:18px; border-right:1px solid var(--ng-border,#eaecf0); min-height:calc(100vh - 116px); }
+.doc-tree label { font-size:13px; font-weight:600; }
+.doc-tree input { margin-top:8px; }
+.reader .doc-tree ul { margin:12px 0 0; }
+.reader .doc-tree li { margin:3px 0; }
+.reader .doc-tree li a { display:block; padding:7px 10px; border-radius:7px; font-size:14px; overflow-wrap:anywhere; }
+.reader .doc-tree a[aria-current=page] { background:var(--ng-hover,#f2f4f7); }
+.help-portal .reader-article article nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; position:static; max-height:none; overflow:visible; font-size:14px; }
+.reader-article .article-pagination { justify-content:space-between; border-top:1px solid var(--ng-border,#eaecf0); padding-top:18px; margin-top:40px; }
+.reader-article article > h1 { font-size:clamp(28px,2.6vw,40px); line-height:1.2; margin:24px 0; }
+.reader-article aside h2 { font-size:14px; margin:6px 0 14px; }
+.reader-article aside a { display:block; font-size:14px; line-height:1.5; margin:10px 0; overflow-wrap:anywhere; }
+.doc-body { font-size:16px; line-height:1.65; }
+.reader .doc-body :is(h1,h2,h3,h4,h5,h6) { margin:1.45em 0 .6em; line-height:1.25; scroll-margin-top:92px; }
+.doc-body p:not(:has(img)),.doc-body > :is(ol,ul,blockquote) { max-width:82ch; }
+.doc-body blockquote { margin:18px 0; padding:1px 18px; border-left:3px solid var(--portal-accent); background:var(--ng-hover,#f2f4f7); }
+.doc-body .doc-anchor { margin-left:8px; text-decoration:none; opacity:0; }
+.doc-body :hover > .doc-anchor,.doc-body .doc-anchor:focus { opacity:.65; }
+.doc-contents a { display:block; }
+.doc-table { overflow:auto; border:1px solid var(--ng-border,#eaecf0); border-radius:10px; margin:20px 0; }
+.reader article .doc-table table { display:table; border-collapse:collapse; width:100%; text-align:left; }
+.doc-table :is(th,td) { padding:10px 14px; min-width:9rem; border-bottom:1px solid var(--ng-border,#eaecf0); }
+.doc-table th { background:var(--ng-hover,#f2f4f7); }
+.doc-table tr:last-child td { border:0; }
+.doc-body .wiki-diagram-preview-button { cursor:zoom-in; width:100%; padding:16px; border:1px solid var(--ng-border,#eaecf0); border-radius:10px; overflow:auto; background:white; }
+.doc-body .wiki-diagram-block-controls { display:none; }
+.doc-diagram { max-width:95vw; max-height:94vh; border:0; border-radius:12px; }
+.doc-diagram::backdrop { background:#10182888; }
+.doc-diagram svg[id] { min-width:70vw; }
+.doc-mobile-toggle { display:none; }
+.reader-home:not(:has(.doc-tree)) { grid-template-columns:1fr; }
+@media(min-width:901px) {
+  .help-portal .reader-article.tree-closed { grid-template-columns:minmax(0,1fr); }
+  .help-portal .reader-article.tree-closed.has-outline { grid-template-columns:minmax(0,1fr) 220px; }
+  .tree-closed .doc-tree { display:none; }
+}
+@media(max-width:1150px) {
+  .help-portal .reader-article.has-outline { grid-template-columns:240px minmax(0,1fr); }
+  .help-portal .reader-article.tree-closed.has-outline { grid-template-columns:minmax(0,1fr); }
+  .reader-article aside { display:none; }
+}
+@media(max-width:900px) {
+  .help-portal .reader-article,.help-portal .reader-article.has-outline { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .reader-article .doc-toggle { display:none !important; }
+  .doc-mobile-toggle { display:flex; align-items:center; gap:6px; margin-bottom:14px; font-size:14px; }
+  .help-portal .reader-article .doc-tree { display:none; border:0; padding:0; min-height:0; }
+  .help-portal .reader-article.tree-open .doc-tree { display:block; position:static; max-height:55vh; overflow:auto; }
+  .reader-article article > h1 { margin-top:14px; }
+  .doc-body { font-size:15px; }
+}
+
+/* The public CSP disallows embedded SVG styles. Keep Mermaid geometry and
+   labels legible with the same palette in the external portal stylesheet. */
+.doc-body .wiki-mermaid-diagram { margin:0; padding:0; background:transparent; border:0; color:#182230; }
+.doc-body .wiki-mermaid-diagram svg { width:auto; max-width:100%; max-height:360px; }
+.doc-body .wiki-mermaid-diagram foreignObject { overflow:visible; }
+.doc-body .wiki-mermaid-diagram foreignObject :is(div,span,p) {
+  margin:0; padding:0; font:14px/1.25 Inter,system-ui,sans-serif; color:#182230;
+  white-space:nowrap; overflow-wrap:normal; word-break:normal;
+}
+.doc-body .wiki-mermaid-diagram .node :is(rect,polygon,circle,ellipse,path) { fill:#eeecff; stroke:#9171e2; }
+.doc-body .wiki-mermaid-diagram :is(.edgePath path,.flowchart-link,.relation,.messageLine0,.messageLine1) { fill:none; stroke:#344054; stroke-width:1.6; }
+.doc-body .wiki-mermaid-diagram :is(text,tspan,.label) { fill:#182230; color:#182230; font:16px Inter,system-ui,sans-serif; }
+.doc-body .wiki-mermaid-diagram .cluster rect { fill:#fffaeb; stroke:#fdb022; }
+.doc-body .wiki-mermaid-diagram .actor { fill:#eeecff; stroke:#9171e2; }
+.doc-body .doc-diagram { background:white; }
+.doc-body .doc-diagram svg[id] { max-height:85vh; }
+.reader-article article .article-pagination div { font-size:14px; line-height:1.65; }
+.help-portal .reader-article article .article-pagination { padding-top:18px; border-top:1px solid var(--ng-border,#eaecf0); }
+.help-portal .reader-article article .article-pagination div:last-child:not(:first-child) { text-align:right; }
+@media(max-width:540px){
+  .help-portal .portal-preview-header { flex-wrap:wrap; gap:2px; }
+  .help-portal .portal-preview-header__right { width:100%; justify-content:space-between; }
+  .help-portal .portal-preview-header nav { gap:18px; }
+  .help-portal .portal-preview-header__brand strong { white-space:normal; overflow-wrap:anywhere; }
 }

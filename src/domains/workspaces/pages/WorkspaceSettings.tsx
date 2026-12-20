@@ -759,8 +759,12 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
       {activeTab === 'products-services' && workspaceId ? (
         <div style={sectionStyle}>
           <h3 style={{ ...sectionTitleStyle, marginBottom: 8 }}>Products & Services</h3>
+          <p style={{ margin: '0 0 16px', fontSize: 13, color: '#667085', maxWidth: 820, lineHeight: 1.55 }}>
+            Attach shared catalogue Products, Services, and Components to this workspace. Removing an association does not
+            delete the global entity. Components may also appear through Product/Service inheritance.
+          </p>
           <>
-          {portalType==='SERVICE_DESK'&&!settingsReadOnly&&<WorkspaceOrganisations key={workspaceId} workspaceId={workspaceId}/>}
+          {portalType&&!settingsReadOnly&&<WorkspaceOrganisations key={workspaceId} workspaceId={workspaceId}/>}
           <WorkspaceCatalogueSettingsPanel workspaceId={workspaceId} readOnly={settingsReadOnly} /></>
         </div>
       ) : null}

@@ -23,6 +23,7 @@ import CustomerMessageModal from '../../components/CustomerMessageModal';
 import EditCustomerModal from '../../components/EditCustomerModal';
 
 type Props = {
+  documentation?: boolean;
   workspaceId: string;
   portalId: string;
   path: string;
@@ -154,10 +155,15 @@ export default function CustomersAccessSection(props: Props) {
   }
 
   async function changeMembership(customer: DeskCustomer, organisationId: string | null) {
+    if (customer.organisation && !organisationId && !await showConfirm({
+      title:'Remove organisation membership?',
+      message:'This changes access in every workspace using '+customer.organisation.name+'.',
+      confirmLabel:'Remove'
+    })) return;
     if (customer.organisation && organisationId && customer.organisation.id !== organisationId) {
       const ok = await showConfirm({
         title: 'Move customer',
-        message: 'This person already belongs to ' + customer.organisation.name + '. Moving them changes access on every desk that uses that organisation.',
+        message: 'This person already belongs to ' + customer.organisation.name + '. Moving them changes access in every workspace that uses that organisation.',
         confirmLabel: 'Move',
       });
       if (!ok) return;
@@ -180,7 +186,7 @@ export default function CustomersAccessSection(props: Props) {
     if (disabling) {
       const ok = await showConfirm({
         title: 'Disable customer',
-        message: 'This customer will lose access on every desk that currently allows them. Staff login for internal accounts stays available.',
+        message: 'This customer will lose access in every workspace that currently allows them. Staff login for internal accounts stays available.',
         confirmLabel: 'Disable',
         variant: 'danger',
       });
@@ -257,7 +263,7 @@ export default function CustomersAccessSection(props: Props) {
             <table className="customers-access-table" style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  {['Customer', 'Organisation', 'Activities', 'Actions'].map((label) => (
+                  {['Customer', 'Organisation', ...(props.documentation?[]:['Activities']), 'Actions'].map((label) => (
                     <th key={label} style={th}>{label}</th>
                   ))}
                 </tr>
@@ -280,11 +286,11 @@ export default function CustomersAccessSection(props: Props) {
                         onChange={(id) => void changeMembership(customer, id)}
                       />
                     </td>
-                    <td style={td}>
+                    {!props.documentation && <td style={td}>
                       <button type="button" style={linkBtn} onClick={() => void openActivities(customer, 'open')}>{customer.activities.open} open</button>
                       {' · '}
                       <button type="button" style={linkBtn} onClick={() => void openActivities(customer, 'closed')}>{customer.activities.closed} closed</button>
-                    </td>
+                    </td>}
                     <td style={td}>
                       <div style={{ display: 'flex', gap: 4 }}>
                         <ActionIconButton icon={Mail} title="Send email" ariaLabel={'Email ' + customer.fullName} onClick={() => setMailing(customer)} />

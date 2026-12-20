@@ -1,28 +1,33 @@
-import PortalPublications from '../../components/PortalPublications';
+import { useEffect, useState, type ReactNode } from 'react';
+import { errorMessage, portalRequest } from '../../api/management';
+import PagePublicationDialog from '../../components/PagePublicationDialog';
 
-type Props = {
-  path: string;
-  workspaceId: string;
-  revision: number;
-  disabled?: boolean;
-  save: (data: unknown) => Promise<unknown>;
-};
-
-/** Documentation Published content (NG-796-P4). Tree paging lands in a follow-up slice. */
-export default function PublishedContentSection(props: Props) {
-  return (
-    <div className="portal-config-section">
-      <p className="portal-help">
-        Choose Wiki pages to release. Drafts and unreleased pages stay internal. Branch publish from the Wiki page
-        actions uses the same release pipeline.
-      </p>
-      <PortalPublications
-        path={props.path}
-        workspaceId={props.workspaceId}
-        revision={props.revision}
-        disabled={!!props.disabled}
-        save={props.save}
-      />
-    </div>
-  );
+type Article = { id:string; pageId:string; title:string; slug:string; parentId:string|null };
+export default function PublishedContentSection({path,workspaceId,slug,canEdit}:{
+  path:string;workspaceId:string;slug:string;canEdit:boolean;
+}) {
+  const [items,setItems]=useState<Article[]>();
+  const [error,setError]=useState('');
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setError('');
+    portalRequest<{articles:Article[]}>(path+'/documentation/tree','GET',undefined,undefined,controller.signal)
+      .then(data=>{if(!controller.signal.aborted)setItems(data.articles)})
+      .catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e))});
+    return ()=>controller.abort();
+  },[path,refresh]);
+  function branch(parentId:string|null):ReactNode {
+    const rows=items?.filter(item=>item.parentId===parentId);
+    if(!rows?.length)return null;
+    return <ul style={{listStyle:'none',paddingLeft:parentId?20:0}}>{rows.map(row=>
+      <li key={row.id}>
+        <div style={{display:'flex',alignItems:'center',gap:8,paddingBlock:6}}>
+          <a href={'/help/docs/'+slug+'/articles/'+row.slug}>{row.title}</a>
+          {canEdit&&<PagePublicationDialog workspaceId={workspaceId} pageId={row.pageId} onChange={()=>setRefresh(v=>v+1)}/>}
+        </div>
+        {branch(row.id)}
+      </li>)}</ul>;
+  }
+  return error?<p role="alert">{error}</p>:!items?<p>Loading articles…</p>:items.length?branch(null):<p>No published articles yet. Publish a page from the Wiki.</p>;
 }

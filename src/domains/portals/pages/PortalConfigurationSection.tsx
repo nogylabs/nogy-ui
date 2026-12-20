@@ -1,8 +1,8 @@
 import SettingsHeader from '../../../shared/components/settings/SettingsHeader';
 import SearchableSingleSelect from '../../../shared/components/SearchableSingleSelect';
-import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import { showConfirm } from '../../../shared/components/notice';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import ActionButton from '../../../shared/components/ActionButton';
 import { SettingsCardShell } from '../../../shared/components/settings/SettingsCardShell';
 import {
@@ -12,9 +12,7 @@ import {
   type Portal,
   type PortalType,
 } from '../api/management';
-import AddressDomainsSection from './sections/AddressDomainsSection';
-import AppearanceSection from './sections/AppearanceSection';
-import AudienceSection from './sections/AudienceSection';
+import AddressDomainsSection, {PortalAvailability} from './sections/AddressDomainsSection';
 import CustomerHomeSection from './sections/CustomerHomeSection';
 import CustomersAccessSection from './sections/CustomersAccessSection';
 import PublishedContentSection from './sections/PublishedContentSection';
@@ -63,7 +61,7 @@ export default function PortalConfigurationSection() {
   const { workspaceId } = useWorkspaceRouteIds();
   const { caps } = useWorkspaceCapabilities(workspaceId);
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
+
   const portalId = searchParams.get('portal');
   const base = `/api/workspaces/${workspaceId}/portals`;
 
@@ -185,7 +183,7 @@ export default function PortalConfigurationSection() {
   }
 
   const path = `${base}/${portal.id}`;
-  const sections = kind === 'wiki' ? WIKI_SECTIONS : SUPPORT_SECTIONS;
+
 
   async function change(suffix: string, data: unknown, method = 'POST', propagate = false) {
     if (busy || !portal) return;
@@ -202,7 +200,7 @@ export default function PortalConfigurationSection() {
       return result.txt;
     } catch (e) {
       setMessage(errorMessage(e));
-      if(suffix==='/publications'&&e instanceof PortalRequestError && e.status===409){
+      if(e instanceof PortalRequestError && e.status===409){
         const latest=await portalRequest<{portal:Portal}>(path).catch(()=>null);
         if(latest)setSites(rows=>rows?.map(row=>row.id===portal.id?latest.portal:row)||[]);
       }
@@ -213,72 +211,39 @@ export default function PortalConfigurationSection() {
     }
   }
 
-  function goSection(next: string) {
-    if (!portal) return;
-    navigate(
-      `/workspaces/${workspaceId}/settings/configuration/${kind}/${next}?portal=${portal.id}`,
-    );
-  }
-
   return (
     <section className="portal-settings portal-workspace">
-      <SettingsHeader title={kind === 'support' ? 'Portal settings' : sectionLabel(section)} description={portal.name}>
+      <SettingsHeader title={section === 'general' ? 'Portal settings' : sectionLabel(section)} description={portal.name}>
         {list.length > 1 && <div style={{width:220,maxWidth:'100%'}}>
           <SearchableSingleSelect options={list.map(p=>({id:p.id,label:p.name}))}
             value={portal.id} allowClear={false} disabled={busy}
             onChange={id=>{if(id)setSearchParams({portal:id});}} />
         </div>}
-        {kind === 'wiki' && (
-          <SegmentedTabs<string> aria-label="Configuration sections" value={section}
-            onChange={goSection} items={sections.map(value=>({value,label:sectionLabel(value),disabled:busy}))}/>
-        )}
       </SettingsHeader>
       {message && <p role="status">{message}</p>}
       <SettingsCardShell key={portal.id + section} style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
         {section === 'general' && (
+          <>
+          {kind==='wiki' && <PortalAvailability portal={portal} busy={busy || !caps?.canManagePortals} update={data=>change('',data,'PATCH')}/>}
           <GeneralSection
             portal={portal}
             workspaceId={workspaceId!}
             disabled={busy || !caps?.canManagePortals}
             save={async (slug) => {
-              await change('', { slug }, 'PATCH', true);
+              await change('', { slug }, 'PATCH');
             }}
-            saveAccess={kind === 'support' ? async (portalAccess) => {
-              await change('', { portalAccess }, 'PATCH', true);
-            } : undefined}
-          />
-        )}
-        {section === 'published-content' && (
-          <PublishedContentSection
-            path={path}
-            workspaceId={workspaceId!}
-            revision={portal.revision}
-            disabled={busy || !caps?.canManagePortals}
-            save={(data) => change('/publications', data)}
-          />
-        )}
-        {section === 'audience' && (
-          <AudienceSection
-            portal={portal}
-            path={path}
-            disabled={busy}
-            saveMode={async (mode, confirmPublic) => {
-              await change('', { mode, confirmPublic }, 'PATCH',true);
+            saveAccess={async (portalAccess) => {
+              const confirmPublic = portalAccess === 'PUBLIC';
+              if (confirmPublic && !await showConfirm({title:'Make documentation public?',message:'Anyone on the web will be able to read all published pages and their displayed files.',confirmLabel:'Make public'})) return;
+              await change('', { portalAccess, confirmPublic }, 'PATCH');
             }}
-            changeGrant={(email, revoke) => change('/grants', { email, revoke })}
           />
+          </>
         )}
+        {section === 'published-content' && <PublishedContentSection path={path} workspaceId={workspaceId}
+          slug={portal.slug} canEdit={!!caps?.canEditWiki} />}
         {section === 'address-domains' && (
           <AddressDomainsSection portal={portal} busy={busy} update={data=>change('',data,'PATCH')} mutate={(s, d) => change(s, d)} />
-        )}
-        {section === 'appearance' && (
-          <AppearanceSection logo={image=>change('/logo',{image})}
-            portal={portal}
-            disabled={busy}
-            save={async (branding) => {
-              await change('', { branding }, 'PATCH',true);
-            }}
-          />
         )}
         {section === 'customer-home' && (
           <CustomerHomeSection portal={portal} disabled={busy} save={data=>change('',data,'PATCH')}
@@ -296,10 +261,10 @@ export default function PortalConfigurationSection() {
           />
         )}
       </SettingsCardShell>
-      {kind === 'support' && section === 'general' && (
+      {section === 'general' && (
         <SettingsCardShell style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
           <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Customers &amp; access</h3>
-          <CustomersAccessSection
+          <CustomersAccessSection documentation={kind === "wiki"}
             workspaceId={workspaceId}
             portalId={portal.id}
             path={path}
@@ -326,12 +291,12 @@ function GeneralSection({
   workspaceId: string;
   disabled: boolean;
   save: (slug: string) => Promise<void>;
-  saveAccess?: (portalAccess: 'OPEN' | 'RESTRICTED') => Promise<void>;
+  saveAccess?: (portalAccess: 'PUBLIC' | 'OPEN' | 'RESTRICTED') => Promise<void>;
 }) {
   const [slug, setSlug] = useState(portal.slug);
-  const [access, setAccess] = useState<'OPEN' | 'RESTRICTED'>(portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN');
+  const [access, setAccess] = useState<'PUBLIC' | 'OPEN' | 'RESTRICTED'>(portal.portalAccess ?? 'OPEN');
   useEffect(() => setSlug(portal.slug), [portal.slug]);
-  useEffect(() => setAccess(portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN'), [portal.portalAccess]);
+  useEffect(() => setAccess(portal.portalAccess ?? 'OPEN'), [portal.portalAccess]);
   const organisations = portal.organisations || [];
   const count = portal.organisationCount ?? organisations.length;
   const emptyRestricted = access === 'RESTRICTED' && (portal.organisationScope !== 'SELECTED' || count === 0);
@@ -362,18 +327,14 @@ function GeneralSection({
       {saveAccess && (
         <div>
           <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Portal access</h3>
-          <p className="portal-help">Choose who can open this desk after they sign in.</p>
-          <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0' }}>
-            <label style={{ display: 'block', marginBottom: 8, color: '#667085' }}>
-              <input type="radio" name="portal-access" value="PUBLIC" disabled checked={false} readOnly /> Public — coming soon
-            </label>
-            <label style={{ display: 'block', marginBottom: 8 }}>
-              <input type="radio" name="portal-access" value="OPEN" checked={access === 'OPEN'} onChange={() => setAccess('OPEN')} /> Open — any signed-in customer or internal user
-            </label>
-            <label style={{ display: 'block', marginBottom: 8 }}>
-              <input type="radio" name="portal-access" value="RESTRICTED" checked={access === 'RESTRICTED'} onChange={() => setAccess('RESTRICTED')} /> Restricted — selected organisations only
-            </label>
-          </fieldset>
+          <SearchableSingleSelect value={access} allowClear={false} disabled={disabled}
+            options={[
+              ...(portal.type==='DOCUMENTATION'?[{id:'PUBLIC',label:'Public',secondary:'Anyone can read published pages'}]:[]),
+              {id:'OPEN',label:'Open',secondary:'Any signed-in customer or internal user'},
+              {id:'RESTRICTED',label:'Restricted',secondary:'Selected organisations only'},
+            ]}
+            onChange={id=>{if(id==='PUBLIC'||id==='OPEN'||id==='RESTRICTED')setAccess(id)}}/>
+          <p className="portal-help">{access==='PUBLIC'?'Anyone can read published pages on the web.':access==='OPEN'?'Available to signed-in customers and internal users.':'Available to members of selected organisations only.'}</p>
           {access === 'RESTRICTED' && (
             <div>
               <p>Associated organisations: {count}</p>
@@ -383,7 +344,7 @@ function GeneralSection({
                 </ul>
               )}
               {emptyRestricted && (
-                <p role="alert">Select at least one organisation in Products &amp; Services. Restricted access stays closed until organisations are chosen. All organisations cannot open a Restricted desk.</p>
+                <p role="alert">Select at least one organisation in Products &amp; Services. Restricted access stays closed until organisations are chosen. All organisations cannot open a Restricted portal.</p>
               )}
               <p>
                 <Link to={`/workspaces/${workspaceId}/settings?tab=products-services`}>Open Products &amp; Services</Link>
@@ -393,7 +354,7 @@ function GeneralSection({
           {!disabled ? (
           <ActionButton
             text="Save portal access"
-            enabled={access !== (portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN')}
+            enabled={access !== (portal.portalAccess ?? 'OPEN')}
             onClick={() => void saveAccess(access)}
           />
           ) : null}

@@ -12,6 +12,7 @@ export default function WorkspaceLandingRedirect() {
 
   useEffect(() => {
     if (!workspaceId) return;
+    setTarget(null);
     const token = localStorage.getItem('token');
     const headers: HeadersInit = token ? { Authorization: 'Bearer ' + token } : {};
     const base = getRuntimeApiBase();

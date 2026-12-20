@@ -49,7 +49,7 @@ export default function WorkspaceRouteResolver() {
       return;
     }
     let cancelled = false;
-    setState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
+    setState({ status: 'loading' });
     const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || '';
     const query = new URLSearchParams({
       workspace: workspaceToken,

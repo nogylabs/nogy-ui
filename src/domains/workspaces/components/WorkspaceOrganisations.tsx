@@ -1,11 +1,15 @@
 import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
-import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import {AssociationTable} from './WorkspaceCatalogueSettingsPanel';
-import {showConfirm} from '../../../shared/components/notice';
 import { useState, useEffect } from 'react';
+import { Plus } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
 import { SettingsCardShell } from '../../../shared/components/settings/SettingsCardShell';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
+import CatalogueEntityFormModal, {
+  type CatalogueEntityFormValues,
+} from '../../../shared/components/CatalogueEntityFormModal';
+import type { UserSelectorOption } from '../../../shared/components/UserSelector';
+import { showToast } from '../../../shared/components/toast';
 
 type Scope = {
   mode: 'ALL' | 'SELECTED';
@@ -16,17 +20,26 @@ type Scope = {
 
 export default function WorkspaceOrganisations({ workspaceId }: { workspaceId: string }) {
   const [scope, setScope] = useState<Scope>();
-  const [draft, setDraft] = useState<{ mode: 'ALL' | 'SELECTED'; ids: string[] } | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [leftPage,setLeftPage]=useState(0),[rightPage,setRightPage]=useState(0);
-  const [busy,setBusy]=useState(false),[conflict,setConflict]=useState(false);
-  const [load, setLoad] = useState(0);
+  const [busy,setBusy]=useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [directoryUsers, setDirectoryUsers] = useState<UserSelectorOption[]>([]);
   const path = getRuntimeApiBase() + '/api/workspaces/' + workspaceId + '/catalogue/organisations';
   const headers = {
     Authorization: 'Bearer ' + localStorage.getItem('token'),
     'Content-Type': 'application/json',
   };
+
+  async function load() {
+    const r = await fetch(path, { headers, cache: 'no-store' });
+    if (!r.ok) throw Error();
+    const v = await r.json();
+    setScope(v);
+    return v as Scope;
+  }
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -34,90 +47,125 @@ export default function WorkspaceOrganisations({ workspaceId }: { workspaceId: s
       .then(async (r) => {
         if (!r.ok) throw Error();
         const v = await r.json();
-        if (!ctrl.signal.aborted) {
-          if(conflict && scope && draft){
-            if(scope.mode===v.mode && draft.mode===v.mode){
-              // Reapply only toggles changed in this draft, preserving unrelated concurrent edits.
-              const ids=new Set<string>(v.ids);
-              for(const {id} of (v as Scope).orgs){
-                if(scope.ids.includes(id)===draft.ids.includes(id))continue;
-                if(draft.ids.includes(id))ids.add(id);else ids.delete(id);
-              }
-              setDraft({mode:v.mode,ids:[...ids]});
-              setStatus('The latest selection includes your pending changes. Review it before saving.');
-            }else{
-              setDraft({mode:v.mode,ids:v.ids});
-              setStatus('The selection mode changed. Review the latest selection and reapply your changes.');
-            }
-            setConflict(false);
-          } else setDraft((prev) => prev ?? { mode: v.mode, ids: v.ids });
-          setScope(v);
-        }
+        if (!ctrl.signal.aborted) setScope(v);
       })
       .catch(() => {
         if (!ctrl.signal.aborted) setStatus('Unable to load organisations.');
       });
     return () => ctrl.abort();
-  }, [path, load]);
+  }, [path]);
 
-  async function save() {
-    if (!scope?.revision || !draft || busy || conflict) return;
-    if(!await showConfirm({variant:'warning',title:'Save organisation access?',message:'Removed organisations lose access here. Staff keep the request history.',confirmLabel:'Save'}))return;
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(getRuntimeApiBase() + '/api/system/users?lifecycle=all', { credentials: 'include' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || cancelled) return;
+        const itemsRaw = Array.isArray((data as { items?: unknown }).items)
+          ? (data as { items: unknown[] }).items
+          : Array.isArray((data as { users?: unknown }).users)
+            ? (data as { users: unknown[] }).users
+            : Array.isArray(data)
+              ? data
+              : [];
+        setDirectoryUsers(
+          itemsRaw.map((u: any) => ({
+            id: String(u.id),
+            email: String(u.email || ''),
+            fullName: u.fullName || undefined,
+            avatarFileId: u.avatarFileId ?? null,
+          })),
+        );
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function persist(ids: string[]) {
+    if (!scope?.revision || busy) return;
     setBusy(true);
     try {
       const r = await fetch(path, {
         headers: { ...headers, ...(scope.revision ? { 'If-Match': scope.revision } : {}) },
         method: 'PUT',
-        body: JSON.stringify({ mode: draft.mode, ids: draft.ids }),
+        body: JSON.stringify({ mode: 'SELECTED', ids }),
       });
       if (r.status === 409) {
-        setConflict(true);
-        setStatus('The selection changed elsewhere. Reload to compare before saving.');
+        setStatus('The selection changed elsewhere. Refresh the list and try again.');
+        await load();
         return;
       }
       if (!r.ok) throw Error();
-      const body = await r.json().catch(() => ({}));
-      setStatus('Organisation selection saved.');
-      setScope((s) =>
-        s ? { ...s, mode: draft.mode, ids: draft.ids, revision: body.revision || s.revision } : s,
-      );
-      setLoad((n) => n + 1);
+      await load();
+      setStatus('');
     } catch {
       setStatus('Unable to save. Refresh the list and try again.');
     } finally {setBusy(false)}
   }
 
-  const mode = draft?.mode ?? scope?.mode ?? 'ALL';
-  const ids = draft?.ids ?? scope?.ids ?? [];
-
-
+  const ids = scope?.ids ?? [];
   const orgs=scope?.orgs||[];
   const matches=orgs.filter(o=>[o.name,...o.members.map(m=>m.contact.email)].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())));
-  const selected=orgs.filter(o=>ids.includes(o.id)!==(mode==='ALL'));
-  const toggle=(id:string)=>{
-    setDraft({mode,ids:ids.includes(id)?ids.filter(i=>i!==id):[...ids,id]});
-    setStatus('');
-  };
+  const selected=orgs.filter(o=>ids.includes(o.id));
   const rightPageCount=Math.max(1,Math.ceil(selected.length/5));
   const page=Math.min(rightPage,rightPageCount-1);
-  const dirty=scope&&(scope.mode!==mode||scope.ids.length!==ids.length||scope.ids.some(id=>!ids.includes(id)));
+
+  const onCreate = async (values: CatalogueEntityFormValues) => {
+    setCreating(true);
+    try {
+      const response = await fetch(getRuntimeApiBase() + '/api/catalogue/organisations', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'create',
+          name: values.name,
+          description: values.description,
+          ownerUserId: values.ownerUserId,
+          productIds: values.relations.products || [],
+          serviceIds: values.relations.services || [],
+          workspaceIds: values.workspaceIds?.length ? values.workspaceIds : [workspaceId],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Unable to create organisation.');
+      showToast({ variant: 'green', message: 'Organisation created' });
+      setCreateOpen(false);
+      await load();
+    } catch (e: unknown) {
+      showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Create failed' });
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return <SettingsCardShell style={{padding:16,marginBottom:22}}>
     <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',justifyContent:'space-between'}}>
       <h3 style={{margin:0,fontSize:16}}>Organisations</h3>
-      <SegmentedTabs<'ALL'|'SELECTED'> aria-label="Organisation selection" items={[{value:'ALL',label:'All including future'},{value:'SELECTED',label:'Selected only'}]}
-        value={mode} onChange={value=>{if(value!==mode)setDraft({mode:value,ids:[]})}}/>
-      <ActionButton text="Save selection" enabled={!!dirty&&!busy&&!conflict} color="black" onClick={()=>void save()}/>
+      <ActionButton text="Create organisation" icon={Plus} color="black" onClick={()=>setCreateOpen(true)}/>
     </div>
-    <p style={{fontSize:13,color:'var(--ng-fg-muted,#475467)'}}>{mode==='ALL'?'New organisations are included automatically. Remove one to exclude it.':'Add organisations from the catalogue to give them access.'}</p>
+    <p style={{fontSize:13,color:'var(--ng-fg-muted,#475467)'}}>Add organisations from the catalogue to give them access.</p>
     {status&&<p role="status">{status}</p>}
-    {conflict&&<ActionButton text="Reload and review" onClick={()=>{setStatus('Loading the latest selection…');setLoad(v=>v+1)}}/>}
     <AssociationTable kind="organisation" meta={{plural:'Organisations'}} icon={<OrganisationTypeIcon size={14} box={24}/>}
-      leftQ={search} setLeftQ={q=>{setSearch(q);setLeftPage(0)}} loading={!scope} readOnly={busy||conflict}
+      leftQ={search} setLeftQ={q=>{setSearch(q);setLeftPage(0)}} loading={!scope} readOnly={busy}
       leftSlice={matches.slice(leftPage*5,leftPage*5+5)} leftPage={leftPage} setLeftPage={setLeftPage} leftPageCount={Math.ceil(matches.length/5)}
       rightPage={page} rightPageCount={rightPageCount} setRightPage={setRightPage}
       rightSlice={selected.slice(page*5,page*5+5).map(o=>({...o,entityId:o.id,archivedAt:null,activityCount:0}))}
-      attachedIds={new Set(selected.map(o=>o.id))} onAttach={toggle} onRemove={o=>toggle(o.entityId)}
+      attachedIds={new Set(selected.map(o=>o.id))} onAttach={id=>void persist([...ids,id])} onRemove={o=>void persist(ids.filter(id=>id!==o.entityId))}
       details={o=><details><summary style={{cursor:'pointer'}}>{o.members.length} {o.members.length===1?"customer":"customers"}</summary>
         {o.members.map(m=><p key={m.contact.email}>{m.contact.email}</p>)}</details>}/>
+    <CatalogueEntityFormModal
+      open={createOpen}
+      kind="organisation"
+      saving={creating}
+      directoryUsers={directoryUsers}
+      initialWorkspaceIds={[workspaceId]}
+      onClose={() => !creating && setCreateOpen(false)}
+      onSubmit={onCreate}
+    />
   </SettingsCardShell>
 }

@@ -109,6 +109,50 @@ export default function HelpCentreAppearanceCard({
                 )}
               </HelpCentreEditableValue>
               <HelpCentreEditableValue
+                label="Browse documentation description"
+                description="Shown below the card title. Leave empty to restore the default."
+                display={draft.documentationDescription.trim() ? draft.documentationDescription : 'NONE'}
+                isReadOnly={isReadOnly}
+                disabled={busy}
+                editLabel="Edit browse documentation description"
+                initialValue={draft.documentationDescription}
+                onSave={(welcome) => onSaveSettings({ documentationDescription: welcome })}
+              >
+                {({ value, setValue }) => (
+                  <textarea
+                    aria-label="Browse documentation description"
+                    maxLength={240}
+                    rows={4}
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    style={helpCentreInputStyle({ maxWidth: '100%', width: '100%' })}
+                    autoFocus
+                  />
+                )}
+              </HelpCentreEditableValue>
+              <HelpCentreEditableValue
+                label="Get support description"
+                description="Shown below the card title. Leave empty to restore the default."
+                display={draft.supportDescription.trim() ? draft.supportDescription : 'NONE'}
+                isReadOnly={isReadOnly}
+                disabled={busy}
+                editLabel="Edit get support description"
+                initialValue={draft.supportDescription}
+                onSave={(welcome) => onSaveSettings({ supportDescription: welcome })}
+              >
+                {({ value, setValue }) => (
+                  <textarea
+                    aria-label="Get support description"
+                    maxLength={240}
+                    rows={4}
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    style={helpCentreInputStyle({ maxWidth: '100%', width: '100%' })}
+                    autoFocus
+                  />
+                )}
+              </HelpCentreEditableValue>
+              <HelpCentreEditableValue
                 label="Accent"
                 description="Colour used for Help Centre headings and links."
                 display={accentLabel(draft.accent, draft.colour)}

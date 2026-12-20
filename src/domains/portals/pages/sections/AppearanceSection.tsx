@@ -1,4 +1,4 @@
-import HomeModules from '../../components/HomeModules';
+
 import PortalAccent from '../../components/PortalAccent';
 import { useState } from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
@@ -20,7 +20,7 @@ export default function AppearanceSection({ portal, disabled, save,logo }: Props
   const [accent, setAccent] = useState(branding.accent || 'system');
   const [colour,setColour]=useState(branding.colour||'#175cd3');
   const active=accent==='custom'?colour:accents[accent];
-  const [sections, setSections] = useState(
+  const [sections] = useState(
     branding.sections?.length ? branding.sections : defaultSections(portal.type),
   );
   const [busy, setBusy] = useState(false);
@@ -60,7 +60,7 @@ export default function AppearanceSection({ portal, disabled, save,logo }: Props
       <div className="columns">
         <div>
           <label>
-            Welcome message
+            {docs ? "Description" : "Welcome message"}
             <textarea maxLength={240} rows={4} value={welcome} disabled={busy || disabled} onChange={(e) => setWelcome(e.target.value)} />
           </label>
           <PortalAccent {...{accent,colour,setAccent,setColour}} disabled={busy||disabled}/>
@@ -75,7 +75,6 @@ export default function AppearanceSection({ portal, disabled, save,logo }: Props
             reader.readAsDataURL(file);
           }}/>
           {branding.hasLogo&&<ActionButton text="Remove logo" enabled={!disabled} onClick={()=>void logo(null)}/>}
-          {docs&&<HomeModules sections={sections} type={portal.type} onChange={setSections} disabled={busy||disabled}/>}
           <div className="actions" style={{ marginTop: 16 }}>
             <ActionButton text="Save appearance" color="black" enabled={!busy && !disabled} onClick={() => void onSave()} />
           </div>
