@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import {
   buildWorkspaceMenu,
-  isWorkspaceMenuItemActive,
   type WorkspaceMenuBoard,
 } from './workspaceMenu';
+import WorkspaceMenuSections from './WorkspaceMenuSections';
 
 type Props = {
   workspaceId: string;
@@ -17,21 +16,24 @@ type Props = {
   onCreateBoard: () => void;
 };
 
-const menuItemStyle: React.CSSProperties = {
+const compactLinkStyle = (active: boolean): React.CSSProperties => ({
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  width: '100%',
+  margin: '0 8px',
   padding: '8px 12px',
   border: 'none',
-  background: 'transparent',
+  background: active ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
   textAlign: 'left',
   fontSize: 13,
-  color: '#344054',
+  color: active
+    ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+    : 'var(--ng-shell-muted, var(--ng-fg-muted, #667085))',
   textDecoration: 'none',
   cursor: 'pointer',
   borderRadius: 6,
-};
+  fontWeight: active ? 500 : 400,
+});
 
 export default function WorkspaceCollapsedMenu({
   workspaceId,
@@ -42,8 +44,6 @@ export default function WorkspaceCollapsedMenu({
   caps,
   onCreateBoard,
 }: Props) {
-  const navigate = useNavigate();
-  const location = useLocation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -93,8 +93,10 @@ export default function WorkspaceCollapsedMenu({
           margin: '0 8px',
           borderRadius: 6,
           border: 'none',
-          background: open ? '#F2F4F7' : 'transparent',
-          color: '#344054',
+          background: open ? 'var(--ng-shell-selected, var(--ng-selected, #F2F4F7))' : 'transparent',
+          color: open
+            ? 'var(--ng-shell-selected-fg, var(--ng-shell-fg, var(--ng-fg, #111827)))'
+            : 'var(--ng-shell-fg, var(--ng-fg, #344054))',
           cursor: 'pointer',
         }}
       >
@@ -109,49 +111,24 @@ export default function WorkspaceCollapsedMenu({
             width: 260,
             maxHeight: 'calc(100vh - 140px)',
             overflowY: 'auto',
-            background: 'var(--ng-surface-panel, #fff)',
-            border: '1px solid #EAECF0',
+            background: 'var(--ng-shell-sidebar, var(--ng-surface-chrome, #fff))',
+            border: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
             borderRadius: 8,
             boxShadow: '0 8px 24px rgba(16, 24, 40, 0.12)',
             zIndex: 200,
             padding: '6px 0',
           }}
         >
-          {items.map((item) => {
-            if (item.kind === 'separator') {
-              return <div key={item.id} style={{ height: 1, background: '#EAECF0', margin: '6px 8px' }} />;
-            }
-            if (item.kind === 'action') {
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  style={menuItemStyle}
-                  onClick={() => {
-                    setOpen(false);
-                    onCreateBoard();
-                  }}
-                >
-                  <item.icon size={16} /> {item.label}
-                </button>
-              );
-            }
-            const active = isWorkspaceMenuItemActive(item, location.pathname);
-            return (
-              <NavLink
-                key={item.id}
-                to={item.to}
-                style={() => ({
-                  ...menuItemStyle,
-                  background: active ? '#F2F4F7' : 'transparent',
-                  fontWeight: active ? 500 : 400,
-                })}
-                onClick={() => setOpen(false)}
-              >
-                <item.icon size={16} /> {item.label}
-              </NavLink>
-            );
-          })}
+          <WorkspaceMenuSections
+            workspaceId={workspaceId}
+            items={items}
+            linkStyle={compactLinkStyle}
+            compact
+            onCreateBoard={() => {
+              setOpen(false);
+              onCreateBoard();
+            }}
+          />
         </div>
       )}
     </div>

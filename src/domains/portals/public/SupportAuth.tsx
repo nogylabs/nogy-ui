@@ -2,7 +2,7 @@ import {useState, type FormEvent} from 'react';
 import {LockKeyhole,Mail,UserRound} from 'lucide-react';
 import {AuthField} from '../../identity/components/auth/AuthField';
 import PasswordValidator from '../../identity/components/auth/PasswordValidator';
-import {homeUrl,portalRoute,publicRequest,setCsrf} from './client';
+import {centreRequest,homeUrl,portalRoute,publicRequest,setCsrf} from './client';
 import type {Site} from './main';
 
 const titles={
@@ -10,7 +10,10 @@ const titles={
   activate:'Confirm your email','reset-password':'Choose a new password',start:'Email me a sign-in link'
 };
 type Mode=keyof typeof titles;
-export default function SupportAuth({site,token}:{site:Site;token:string}){
+export default function SupportAuth({site,token,centre=false}:{site:Site;token:string;centre?:boolean}){
+  const request = centre ? centreRequest : publicRequest;
+  const destination = centre ? '/help/support' : portalRoute;
+  const after = centre ? '/help/support' : homeUrl;
   const [kind,code,returnState]=token.split('.');
   const [mode,setMode]=useState<Mode>(kind==='activate'||kind==='reset-password'?kind:'password');
   const [email,setEmail]=useState(''),[password,setPassword]=useState('');
@@ -25,13 +28,13 @@ export default function SupportAuth({site,token}:{site:Site;token:string}){
     const fields=Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);setError('');setMessage('');
     try{
-      const state=returnState || (await publicRequest<{state:string}>('/session/return-state','POST',{email,destination:portalRoute})).state;
-      await publicRequest('/session/'+mode,'POST',{...fields,state,...(mode==='activate'||mode==='reset-password'?{token:code}:{})});
+      const state=returnState || (await request<{state:string}>('/session/return-state','POST',{email,destination})).state;
+      await request('/session/'+mode,'POST',{...fields,state,...(mode==='activate'||mode==='reset-password'?{token:code}:{})});
       if(mode==='password'){
-        const s=await publicRequest<{csrf:string}>('/session');
+        const s=await request<{csrf:string}>('/session');
         setCsrf(s.csrf);
-        const next=state?await publicRequest<{path:string}>('/session/return-state/consume','POST',{state}):null;
-        location.replace(next?.path||homeUrl);
+        const next=state?await request<{path:string}>('/session/return-state/consume','POST',{state}):null;
+        location.replace(next?.path||after);
       }else if(mode==='register'){
         change('password','Check your inbox for an activation link. If you already have an account, sign in or recover your password.');
       }else if(mode==='activate'||mode==='reset-password'){
@@ -57,7 +60,7 @@ export default function SupportAuth({site,token}:{site:Site;token:string}){
     <div className="auth-links">{mode==='password'?<>
       {site.canRegister&&<button disabled={busy} onClick={()=>change('register')}>Create a customer account</button>}
       <button disabled={busy} onClick={()=>change('forgot-password')}>Forgot password?</button>
-      <button disabled={busy} onClick={()=>change('start')}>Use an invitation link</button>
+      <button disabled={busy} onClick={()=>change('start')}>Email me a sign-in link</button>
     </>:<button disabled={busy} onClick={()=>change('password')}>Back to sign in</button>}</div>
   </section>;
 }

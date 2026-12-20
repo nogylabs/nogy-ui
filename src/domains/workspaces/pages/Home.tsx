@@ -21,6 +21,7 @@ import CreateActivityModal from '../../activities/components/CreateActivityModal
 import QuickActivitiesPanel from '../../activities/components/quick-activities/QuickActivitiesPanel';
 import ActionButton from '../../../shared/components/ActionButton';
 import { showToast } from '../../../shared/components/toast';
+import { workspaceLandingPath } from '../lib/workspaceLandingPath';
 
 type ApiWorkspaceRow = {
   id: string;
@@ -379,7 +380,7 @@ export default function Home() {
                     return (
                       <div
                         key={ws.id}
-                        onClick={() => navigate(`/workspaces/${ws.id}/activities`)}
+                        onClick={() => navigate(workspaceLandingPath(ws.id, ws.type))}
                         style={{
                           display: 'flex',
                           alignItems: 'center',

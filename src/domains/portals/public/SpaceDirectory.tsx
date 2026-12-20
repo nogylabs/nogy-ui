@@ -1,0 +1,56 @@
+import { ArrowRight, BookOpen, LifeBuoy } from 'lucide-react';
+
+type Space = { slug: string; name: string; articleCount?: number };
+type Article = { space: string; spaceName: string; slug: string; title: string };
+
+export default function SpaceDirectory({
+  kind,
+  spaces,
+  empty,
+  articles,
+}: {
+  kind: 'docs' | 'support';
+  spaces: Space[];
+  empty: string;
+  articles?: Article[];
+}) {
+  const prefix = kind === 'docs' ? '/help/docs/' : '/help/support/';
+  const Icon = kind === 'docs' ? BookOpen : LifeBuoy;
+  return (
+    <section className="help-directory">
+      <span className="community-portal-preview__eyebrow">{kind === 'docs' ? 'Documentation' : 'Support'}</span>
+      <h1>{kind === 'docs' ? 'Browse documentation' : 'Your support desks'}</h1>
+      {articles && articles.length > 0 && (
+        <ul className="article-list">
+          {articles.map((article) => (
+            <li key={article.space + article.slug}>
+              <a href={'/help/docs/' + article.space + '/articles/' + article.slug}>
+                <span>
+                  <strong>{article.title}</strong>
+                  <span>{article.spaceName}</span>
+                </span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!spaces.length ? <p className="community-portal-preview__empty">{empty}</p> : (
+        <ul className="help-spaces">
+          {spaces.map((space) => (
+            <li key={space.slug}>
+              <a href={prefix + space.slug}>
+                <span>
+                  <Icon size={18} aria-hidden="true" />
+                  <strong>{space.name}</strong>
+                  {kind === 'docs' && <span>{space.articleCount ? space.articleCount + ' articles' : 'No published articles yet'}</span>}
+                </span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -20,7 +20,7 @@ export default function PortalSetupWizard({defaultKey,base,scope,current,close,d
   const [publicKey,setKey]=useState(current?.publicKey||defaultKey);
   const key=publicKey.trim();
   const validKey=/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key);
-  const address=location.origin+'/portals/'+key;
+  const address=location.origin+(type==='DOCUMENTATION'?'/help/docs/':'/help/support/')+(current?.slug||key);
   const [hostname,setHostname]=useState('');
   const docs=type==='DOCUMENTATION';
   const steps=[

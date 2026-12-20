@@ -1,10 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 export type SegmentedTabItem<T extends string = string> = {
   value: T;
   label: string;
   icon?: LucideIcon;
+  /** Optional leading mark, used when a coloured tile is required instead of a Lucide glyph. */
+  leading?: ReactNode;
   /** When false, hide icon even if `showIcons` is true. */
   showIcon?: boolean;
   count?: number;
@@ -45,6 +47,7 @@ export default function SegmentedTabs<T extends string = string>({
         const selected = item.value === value;
         const Icon = item.icon;
         const shouldShowIcon = showIcons && item.showIcon !== false && Boolean(Icon);
+        const leading = item.showIcon === false ? null : item.leading;
         return (
           <button
             key={item.value}
@@ -61,7 +64,7 @@ export default function SegmentedTabs<T extends string = string>({
               ...(item.disabled ? triggerDisabledStyle : null),
             }}
           >
-            {shouldShowIcon && Icon ? <Icon size={16} aria-hidden style={{ flexShrink: 0 }} /> : null}
+            {leading ?? (shouldShowIcon && Icon ? <Icon size={16} aria-hidden style={{ flexShrink: 0 }} /> : null)}
             <span>{item.label}</span>
             {showCounts && item.count !== undefined ? (
               <span style={{ fontVariantNumeric: 'tabular-nums' }}>({item.count})</span>

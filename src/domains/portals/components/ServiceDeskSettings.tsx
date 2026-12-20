@@ -15,7 +15,7 @@ type Settings={
   requireCustomerApproval:boolean;
   pending:{contactId:string;contact:{email:string};requestedAt:string}[];
   transitionGroups:{bindingId:string;name:string;edges:{id:string;from:string;to:string;enabled:boolean}[]}[];
-  roster:{visibility:string;people:Staff[]};review:{agentIds:string[]}|null;
+  roster:{visibility:string;people:Staff[];assignable?:Staff[]};
   organizations:{id:string;brandName:string;enabled:boolean;sharingDefault:string;organization:{name:string;members:Member[]}}[];
   forms:(Named&{version:number;fields:{label:string;type:string;required:boolean}[]})[];
   bindings:{id:string;displayOrder:number;formId:string;category:string;statusMap:Record<string,string>;slug:string;displayName:string;enabled:boolean;approvedConfigVersion:number}[];
@@ -49,10 +49,10 @@ export default function ServiceDeskSettings({saveError,tab,path,workspaceId,port
     {id:'review',label:'Review',hint:'Check the form version and availability before saving.',icon:Check}
   ];
   const [primaryId,setPrimaryId]=useState('');
-  const [agents,setAgents]=useState<string[]>([]),[formId,setFormId]=useState(''),[statusMap,setStatusMap]=useState<Record<string,string>>({});
+  const [formId,setFormId]=useState(''),[statusMap,setStatusMap]=useState<Record<string,string>>({});
   useEffect(()=>{
     const c=new AbortController();
-    portalRequest<Settings>(path+'/desk','GET',undefined,undefined,c.signal).then(r=>{if(!c.signal.aborted){setData(r);setAgents(r.review?.agentIds||[]);setStatusMap(r.defaults);setMessage('');}})
+    portalRequest<Settings>(path+'/desk','GET',undefined,undefined,c.signal).then(r=>{if(!c.signal.aborted){setData(r);setStatusMap(r.defaults);setMessage('');}})
       .catch(e=>{if(!c.signal.aborted)setMessage(errorMessage(e));});
     return ()=>c.abort();
   },[path,revision]);
@@ -85,11 +85,7 @@ export default function ServiceDeskSettings({saveError,tab,path,workspaceId,port
         </table>
       </div>}
     </>}
-    {tab==='Staff' && <form onSubmit={e=>submit(e,{action:'review',approvedIds:data.roster.people.map(p=>p.id),agentIds:agents})}>
-      <h3>Review staff access</h3><p>Everyone listed can have internal workspace access. Select the people who handle customer conversations. Instance administrators also have infrastructure access.</p>
-      {data.roster.people.map(p=><label className="inline" key={p.id}><input type="checkbox" checked={agents.includes(p.id)} onChange={e=>setAgents(e.target.checked?[...agents,p.id]:agents.filter(id=>id!==p.id))}/>{p.fullName || p.email} {p.fullName && p.email}</label>)}
-      <label>Additional staff email to approve before granting membership<input name="futureEmail" type="email"/></label>
-      {data.roster.visibility!=='PRIVATE'?<p>Set workspace visibility to Private before accepting service requests.</p>:action('Approve staff access')}</form>}
+    {tab==='Staff' && <p>Internal staff access follows workspace membership. Add or remove people in workspace members.</p>}
     {tab==='Organisations' && <><p>Choose organisations in <Link to={'/workspaces/'+workspaceId+'/settings?tab=products-services'}>Products &amp; Services</Link>. Catalogue administrators manage customers under Home → Products &amp; Services.</p>
       <label>Find an organisation or customer<input type="search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)}/></label>
       <SettingsListControls {...directory} onPageSizeChange={directory.setPageSize} onPrev={directory.goPrev} onNext={directory.goNext}/>
@@ -167,7 +163,7 @@ export default function ServiceDeskSettings({saveError,tab,path,workspaceId,port
         <label>Help articles<select multiple name="guides">{data.helpArticles.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label>
         <label>Known issue article<select name="issue"><option value="">None</option>{data.helpArticles.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label>
         <label>Advisory starts<input type="datetime-local" name="startsAt"/></label><label>Advisory ends<input type="datetime-local" name="endsAt"/></label>
-        <label>Preferred agent<select name="defaultAgentId"><option value="">Use form assignment</option>{data.roster.people.filter(p=>data.review?.agentIds.includes(p.id)).map(p=><option value={p.id} key={p.id}>{p.fullName||p.email}</option>)}</select></label>
+        <label>Preferred agent<select name="defaultAgentId"><option value="">Use form assignment</option>{(data.roster.assignable||data.roster.people).map(p=><option value={p.id} key={p.id}>{p.fullName||p.email}</option>)}</select></label>
       </details><label className="inline"><input type="checkbox" name="enabled" defaultChecked/>Publish offering</label>{action('Save offering')}</form><ul>{data.offerings.map(o=><li key={o.id}>{o.name} · {o.enabled?'Published':'Disabled'}</li>)}</ul></>}
     {tab==='SLAs' && <><ActionButton text="Apply suggested SLA fields" enabled={!disabled} onClick={()=>void save({action:'suggestSlas'})}/><form onSubmit={e=>{const f=new FormData(e.currentTarget),targets=Object.fromEntries(['CRITICAL','HIGH','MEDIUM','LOW','LOWEST'].filter(p=>f.get(p)).map(p=>[p,Number(f.get(p))]));submit(e,{action:'sla',targets,minutes:Number(f.get('minutes')),business:f.has('business'),active:f.has('active')});}}>
       <p>Create each SLA as a custom field with type SLA in field administration, then configure its goal here.</p>

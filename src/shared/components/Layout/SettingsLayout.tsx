@@ -113,8 +113,8 @@ export default function SettingsLayout() {
               <Bell size={18} />
               {!collapsed && <span>Notifications &amp; email</span>}
             </NavLink>
-            <NavLink to="/settings/portals" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Portal policy">
-              <Grid2x2 size={18} />{!collapsed && <span>Portal policy</span>}
+            <NavLink to="/settings/help-centre" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Help Centre">
+              <Grid2x2 size={18} />{!collapsed && <span>Help Centre</span>}
             </NavLink>
             <NavLink to="/settings/worker-health" style={({ isActive }) => collapsed ? iconOnlyStyle(isActive) : linkStyle(isActive)} title="Worker health">
               <HeartPulse size={18} />

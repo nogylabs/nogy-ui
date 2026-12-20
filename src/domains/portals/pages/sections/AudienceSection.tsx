@@ -55,8 +55,8 @@ export default function AudienceSection({ portal, path, disabled, saveMode, chan
         </>
       ) : (
         <p className="portal-help">
-          Support portals use invited customers. Manage organisations under Products &amp; Services; invitations below
-          grant portal access.
+          Support portals use Open or Restricted portal access. Manage organisations under Products &amp; Services.
+          Invitations do not open a desk.
         </p>
       )}
       <h4 style={{ marginTop: 24 }}>Invitations</h4>

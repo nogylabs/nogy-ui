@@ -1,4 +1,4 @@
-import {Building2} from 'lucide-react';
+import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import {AssociationTable} from './WorkspaceCatalogueSettingsPanel';
 import {showConfirm} from '../../../shared/components/notice';
@@ -111,7 +111,7 @@ export default function WorkspaceOrganisations({ workspaceId }: { workspaceId: s
     <p style={{fontSize:13,color:'var(--ng-fg-muted,#475467)'}}>{mode==='ALL'?'New organisations are included automatically. Remove one to exclude it.':'Add organisations from the catalogue to give them access.'}</p>
     {status&&<p role="status">{status}</p>}
     {conflict&&<ActionButton text="Reload and review" onClick={()=>{setStatus('Loading the latest selection…');setLoad(v=>v+1)}}/>}
-    <AssociationTable kind="organisation" meta={{plural:'Organisations'}} icon={<Building2 size={16}/>}
+    <AssociationTable kind="organisation" meta={{plural:'Organisations'}} icon={<OrganisationTypeIcon size={14} box={24}/>}
       leftQ={search} setLeftQ={q=>{setSearch(q);setLeftPage(0)}} loading={!scope} readOnly={busy||conflict}
       leftSlice={matches.slice(leftPage*5,leftPage*5+5)} leftPage={leftPage} setLeftPage={setLeftPage} leftPageCount={Math.ceil(matches.length/5)}
       rightPage={page} rightPageCount={rightPageCount} setRightPage={setRightPage}

@@ -1,13 +1,14 @@
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useWorkspaceRouteIds } from '../../routing/workspace-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderKanban, ListTodo, Folders, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package, Headset } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderKanban, ListTodo, Folders, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package, Headset } from 'lucide-react';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
 import MobilePageChrome from './MobilePageChrome';
 import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
-import { buildWorkspaceMenu, isWorkspaceMenuItemActive } from './workspaceMenu';
+import { buildWorkspaceMenu } from './workspaceMenu';
+import WorkspaceMenuSections from './WorkspaceMenuSections';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
 import { InstanceBrand, usePublicBrand } from '../LogoDisplay';
@@ -40,6 +41,7 @@ import { fetchWorkingCalendar } from '../../../domains/identity/api/working-cale
 import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../capabilities/useWorkspaceCapabilities';
 import { getRuntimeApiBase } from '../../lib/runtime-api-base';
+import { workspaceLandingPath } from '../../../domains/workspaces/lib/workspaceLandingPath';
 
 const SELECTED_WS_KEY = 'nogy.selectedWorkspaceId';
 
@@ -113,7 +115,6 @@ export default function Layout() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [joinChallengeOpen, setJoinChallengeOpen] = useState(false);
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
@@ -362,7 +363,9 @@ export default function Layout() {
         const params = applyMobileOwnWorkAssignee(new URLSearchParams());
         navigate(`/workspaces/${workspaceId}/activities?${params.toString()}`);
       } else {
-        navigate(`/workspaces/${workspaceId}/activities`);
+        const workspace = workspaces.find((entry) => entry.id === workspaceId)
+          ?? (routeWorkspaceDetail?.id === workspaceId ? routeWorkspaceDetail : null);
+        navigate(workspaceLandingPath(workspaceId, workspace?.type));
       }
       return;
     }
@@ -501,7 +504,12 @@ export default function Layout() {
               <InstanceBrand size={24} />
             </button>
           )}
-          <button onClick={handleToggleSidebarCollapsed} style={sidebarToggleStyle}>
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={handleToggleSidebarCollapsed}
+            style={sidebarToggleStyle}
+          >
             <Menu size={20} />
           </button>
         </div>
@@ -532,57 +540,12 @@ export default function Layout() {
                 />
               </div>
               {effectiveSelected && (
-                <>
-                  <button onClick={() => setWorkspaceExpanded(!workspaceExpanded)} style={workspaceHeaderStyle}>
-                    <ChevronDown size={14} style={{ transform: workspaceExpanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{effectiveSelected.name}</span>
-                  </button>
-                  {workspaceExpanded && (
-                    <div style={{ marginLeft: 12 }}>
-                      {workspaceMenuItems.map((item) => {
-                        if (item.kind === 'separator') {
-                          return (
-                            <div
-                              key={item.id}
-                              role="separator"
-                              style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }}
-                            />
-                          );
-                        }
-                        if (item.kind === 'action') {
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setShowCreateBoardModal(true)}
-                              style={{
-                                ...linkStyle(false),
-                                width: 'calc(100% - 16px)',
-                                textAlign: 'left',
-                                cursor: 'pointer',
-                                border: 'none',
-                                outline: 'none',
-                                boxShadow: 'none',
-                              }}
-                            >
-                              <item.icon size={16} /> {item.label}
-                            </button>
-                          );
-                        }
-                        const active = isWorkspaceMenuItemActive(item, location.pathname);
-                        return (
-                          <NavLink
-                            key={item.id}
-                            to={item.to}
-                            style={() => linkStyle(active)}
-                          >
-                            <item.icon size={16} /> {item.label}
-                          </NavLink>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
+                <WorkspaceMenuSections
+                  workspaceId={effectiveSelected.id}
+                  items={workspaceMenuItems}
+                  linkStyle={linkStyle}
+                  onCreateBoard={() => setShowCreateBoardModal(true)}
+                />
               )}
             </Section>
             <PoweredByNoGy />
@@ -688,6 +651,15 @@ export default function Layout() {
               allOptionLabel="All spaces"
             />
           </div>
+          {effectiveSelected && (
+            <WorkspaceMenuSections
+              workspaceId={effectiveSelected.id}
+              items={workspaceMenuItems}
+              linkStyle={(active) => mobileDrawerItemStyle(active)}
+              onCreateBoard={() => setShowCreateBoardModal(true)}
+              compact
+            />
+          )}
         </div>
 
         <div role="separator" style={mobileDrawerDividerStyle} />
@@ -902,21 +874,6 @@ function iconOnlyStyle(active: boolean): React.CSSProperties {
     textDecoration: 'none',
   };
 }
-
-const workspaceHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  width: 'calc(100% - 16px)',
-  padding: '7px 8px',
-  margin: '0 8px 2px',
-  borderRadius: 6,
-  border: 'none',
-  background: 'transparent',
-  color: 'var(--ng-shell-fg, var(--ng-fg, #344054))',
-  fontSize: 13,
-  cursor: 'pointer',
-};
 
 const archivedBannerStyle: React.CSSProperties = {
   padding: '12px 20px',

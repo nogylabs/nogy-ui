@@ -12,6 +12,7 @@ import WorkspacePriorityDefaults from '../components/priority-defaults/Workspace
 import WorkspaceEstimationDefaults from '../components/estimation-defaults/WorkspaceEstimationDefaults';
 import WorkspaceCatalogueSettingsPanel from '../components/WorkspaceCatalogueSettingsPanel';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
+import ActivityTypeHierarchy from '../../../shared/components/ActivityTypeHierarchy';
 import ActionButton from '../../../shared/components/ActionButton';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
 import ContextualFieldSchemeEditModal from '../components/ContextualFieldSchemeEditModal';
@@ -117,7 +118,7 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
     // Portal tab → URL-owned configuration shell (NG-796-P2)
     if (rawTab !== 'portal' || !workspaceId || !portalType) return;
     const kind = portalType === 'DOCUMENTATION' ? 'wiki' : 'support';
-    const section = portalType === 'DOCUMENTATION' ? 'published-content' : 'overview';
+    const section = 'general';
     navigate(`/workspaces/${workspaceId}/settings/configuration/${kind}/${section}`, { replace: true });
   }, [rawTab, workspaceId, portalType, navigate]);
 
@@ -335,7 +336,7 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
   return (
     <div style={containerStyle}>
       <SettingsHeader title={(workspace?.name || 'Workspace') + ' - Settings'}
-        extra={workspaceId && !portalType && caps?.canConfigureWorkspace && <Link to={`/workspaces/${workspaceId}/settings/portals`}>Manage portals</Link>}
+        extra={undefined}
         description={activeTab === 'portal' ? 'Set up your site, preview the visitor experience and manage access.' : 'Manage members, workspace visibility, permissions and configuration.'}>
           <SegmentedTabs<SettingsTab>
             aria-label="Workspace settings"
@@ -349,7 +350,6 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
               { value: 'products-services', label: 'Products & Services' },
               { value: 'notifications', label: 'Notifications' },
               { value: 'defaults', label: 'Defaults' },
-              ...(showPortalTab ? [{ value: 'portal' as const, label: portalType === 'DOCUMENTATION' ? 'Documentation' : 'Service Management' }] : []),
             ]}
           />
       </SettingsHeader>
@@ -565,25 +565,10 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
             </div>
             
             {(schemes?.activityTypeScheme || schemes?.screenScheme?.activityTypeScheme) && (
-              <div style={detailsBoxStyle}>
-                <div style={{ fontWeight: 500, marginBottom: 12, fontSize: 13 }}>Hierarchy:</div>
-                {(schemes?.screenScheme?.activityTypeScheme?.levels || schemes?.activityTypeScheme?.levels || [])
-                  .sort((a: any, b: any) => b.level - a.level) // Sort highest to lowest
-                  .map((level: any) => (
-                  <div key={level.id} style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 500, color: '#667085', marginBottom: 4 }}>
-                      Level {level.level}:
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {level.assignments?.map((assignment: any) => (
-                        <div key={assignment.id} style={typeBadgeStyle}>
-                          {renderIcon(assignment.type.icon, assignment.type.color)}
-                          <span>{assignment.type.name}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+              <div style={{ marginTop: 12 }}>
+                <ActivityTypeHierarchy
+                  levels={schemes?.screenScheme?.activityTypeScheme?.levels || schemes?.activityTypeScheme?.levels || []}
+                />
               </div>
             )}
           </div>
@@ -903,7 +888,6 @@ const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWe
 const helpTextStyle: React.CSSProperties = { fontSize: 12, color: '#667085', marginTop: 4 };
 const readOnlyValueStyle: React.CSSProperties = { padding: '8px 12px', background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, color: '#111827', fontWeight: 500 };
 const detailsBoxStyle: React.CSSProperties = { marginTop: 12, padding: 12, background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: 6 };
-const typeBadgeStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 8px', background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 4, fontSize: 12 };
 
 const emptyStateStyle: React.CSSProperties = {
   background: 'var(--ng-surface-panel, #fff)',

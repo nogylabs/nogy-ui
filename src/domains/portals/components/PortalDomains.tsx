@@ -21,7 +21,7 @@ export default function PortalDomains({ portal, busy, mutate }: { portal: Portal
   }
   return <section>
     <h2>Custom domains</h2>
-    {portal.publicKey&&<p>Without a domain, visitors use /portals/{portal.publicKey}. Adding a domain pauses access until verification succeeds. Detach all domains to return to the portal address.</p>}
+    <p>Without a domain, visitors use {portal.type==='DOCUMENTATION'?'/help/docs/':'/help/support/'}{portal.slug}. Adding a domain pauses dedicated-host access until verification succeeds.</p>
     <form onSubmit={async e => { e.preventDefault(); if(host) await mutate('/domains', { hostname: host }); }}>
       <DomainPicker base={'/api/workspaces/'+workspaceId+'/portals'} value={host} onChange={setHost} disabled={busy}/>
       <ActionButton type="submit" text="Attach domain" enabled={!!host && !busy && portal.allowedActions.includes('attach')}/>

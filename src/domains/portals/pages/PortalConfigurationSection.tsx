@@ -12,7 +12,6 @@ import {
   type Portal,
   type PortalType,
 } from '../api/management';
-import PortalSetupWizard from '../components/PortalSetupWizard';
 import AddressDomainsSection from './sections/AddressDomainsSection';
 import AppearanceSection from './sections/AppearanceSection';
 import AudienceSection from './sections/AudienceSection';
@@ -22,15 +21,10 @@ import PublishedContentSection from './sections/PublishedContentSection';
 import SupportOverviewSection from './sections/SupportOverviewSection';
 import './settings.css';
 import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
+import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
-const WIKI_SECTIONS = ['published-content', 'audience', 'appearance', 'address-domains'] as const;
-const SUPPORT_SECTIONS = [
-  'customers-access',
-  'customer-home',
-  'appearance',
-  'overview',
-  'address-domains',
-] as const;
+const WIKI_SECTIONS = ['general', 'published-content'] as const;
+const SUPPORT_SECTIONS = ['general', 'overview'] as const;
 
 type WikiSection = (typeof WIKI_SECTIONS)[number];
 type SupportSection = (typeof SUPPORT_SECTIONS)[number];
@@ -47,11 +41,12 @@ function expectedType(kind: 'wiki' | 'support'): PortalType {
 }
 
 function defaultSection(kind: 'wiki' | 'support'): string {
-  return kind === 'wiki' ? 'published-content' : 'overview';
+  return 'general';
 }
 
 function sectionLabel(section: string): string {
   const map: Record<string, string> = {
+    general: 'General',
     'published-content': 'Published content',
     audience: 'Audience',
     appearance: 'Appearance',
@@ -66,6 +61,7 @@ function sectionLabel(section: string): string {
 export default function PortalConfigurationSection() {
   const { kind, section } = useParams();
   const { workspaceId } = useWorkspaceRouteIds();
+  const { caps } = useWorkspaceCapabilities(workspaceId);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const portalId = searchParams.get('portal');
@@ -75,8 +71,6 @@ export default function PortalConfigurationSection() {
   const [message, setMessage] = useState('');
   const [load, setLoad] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [workspaceKey, setWorkspaceKey] = useState('');
 
   const kindOk = kind === 'wiki' || kind === 'support';
   const sectionOk = useMemo(() => {
@@ -90,11 +84,9 @@ export default function PortalConfigurationSection() {
     const controller = new AbortController();
     setSites(null);
     setMessage('');
-    setEditing(false);
     portalRequest<{ portals: Portal[]; workspaceKey: string }>(base, 'GET', undefined, undefined, controller.signal)
-      .then(({ portals, workspaceKey: key }) => {
+      .then(({ portals }) => {
         if (controller.signal.aborted) return;
-        setWorkspaceKey(portals.some((p) => p.publicKey === key) ? '' : key);
         const wanted = expectedType(kind as 'wiki' | 'support');
         const list = portals.filter((p) => p.type === wanted);
         setSites(list);
@@ -113,10 +105,27 @@ export default function PortalConfigurationSection() {
   if (!workspaceId || !kindOk) {
     return <Navigate to={`/workspaces/${workspaceId || ''}/settings`} replace />;
   }
+  if (caps && !caps.canViewPortalSettings && !(kind === 'support' && caps.canAccessDeskCustomers)) {
+    return (
+      <SettingsCardShell style={{ padding: 24 }}>
+        <h2>Portal settings unavailable</h2>
+        <p>You do not have access to this portal configuration.</p>
+        <Link to={`/workspaces/${workspaceId}/settings`}>Back to settings</Link>
+      </SettingsCardShell>
+    );
+  }
   if (!section) {
     return (
       <Navigate
         to={`/workspaces/${workspaceId}/settings/configuration/${kind}/${defaultSection(kind)}${portalId ? `?portal=${portalId}` : ''}`}
+        replace
+      />
+    );
+  }
+  if (kind === 'support' && section === 'customers-access') {
+    return (
+      <Navigate
+        to={`/workspaces/${workspaceId}/settings/configuration/support/general${portalId ? `?portal=${portalId}` : ''}`}
         replace
       />
     );
@@ -213,24 +222,38 @@ export default function PortalConfigurationSection() {
 
   return (
     <section className="portal-settings portal-workspace">
-      <SettingsHeader title={sectionLabel(section)} description={portal.name}>
+      <SettingsHeader title={kind === 'support' ? 'Portal settings' : sectionLabel(section)} description={portal.name}>
         {list.length > 1 && <div style={{width:220,maxWidth:'100%'}}>
           <SearchableSingleSelect options={list.map(p=>({id:p.id,label:p.name}))}
             value={portal.id} allowClear={false} disabled={busy}
             onChange={id=>{if(id)setSearchParams({portal:id});}} />
         </div>}
-        <SegmentedTabs<string> aria-label="Configuration sections" value={section}
-          onChange={goSection} items={sections.map(value=>({value,label:sectionLabel(value),disabled:busy}))}/>
-        <ActionButton text="Edit setup" enabled={!busy} onClick={() => setEditing(true)} />
+        {kind === 'wiki' && (
+          <SegmentedTabs<string> aria-label="Configuration sections" value={section}
+            onChange={goSection} items={sections.map(value=>({value,label:sectionLabel(value),disabled:busy}))}/>
+        )}
       </SettingsHeader>
       {message && <p role="status">{message}</p>}
       <SettingsCardShell key={portal.id + section} style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
+        {section === 'general' && (
+          <GeneralSection
+            portal={portal}
+            workspaceId={workspaceId!}
+            disabled={busy || !caps?.canManagePortals}
+            save={async (slug) => {
+              await change('', { slug }, 'PATCH', true);
+            }}
+            saveAccess={kind === 'support' ? async (portalAccess) => {
+              await change('', { portalAccess }, 'PATCH', true);
+            } : undefined}
+          />
+        )}
         {section === 'published-content' && (
           <PublishedContentSection
             path={path}
             workspaceId={workspaceId!}
             revision={portal.revision}
-            disabled={busy}
+            disabled={busy || !caps?.canManagePortals}
             save={(data) => change('/publications', data)}
           />
         )}
@@ -257,18 +280,6 @@ export default function PortalConfigurationSection() {
             }}
           />
         )}
-        {section === 'customers-access' && (
-          <CustomersAccessSection
-            workspaceId={workspaceId}
-            portalId={portal.id}
-            path={path}
-            revision={portal.revision}
-            disabled={busy}
-            save={(data) => change('/desk', data)}
-            changeGrant={(email, revoke) => change('/grants', { email, revoke })}
-            saveError={message === 'Portal settings saved.' ? '' : message}
-          />
-        )}
         {section === 'customer-home' && (
           <CustomerHomeSection portal={portal} disabled={busy} save={data=>change('',data,'PATCH')}
           />
@@ -285,26 +296,111 @@ export default function PortalConfigurationSection() {
           />
         )}
       </SettingsCardShell>
-      {editing && (
-        <PortalSetupWizard
-          defaultKey={workspaceKey}
-          base={base}
-          scope={portal.type}
-          current={portal}
-          close={() => {
-            setEditing(false);
-            setLoad((n) => n + 1);
-          }}
-          done={() => {
-            setEditing(false);
-            setLoad((n) => n + 1);
-            setMessage('Portal settings saved.');
-          }}
-        />
+      {kind === 'support' && section === 'general' && (
+        <SettingsCardShell style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Customers &amp; access</h3>
+          <CustomersAccessSection
+            workspaceId={workspaceId}
+            portalId={portal.id}
+            path={path}
+            revision={portal.revision}
+            disabled={busy}
+            save={(data) => change('/desk', data)}
+            changeGrant={(email, revoke) => change('/grants', { email, revoke })}
+            saveError={message === 'Portal settings saved.' ? '' : message}
+          />
+        </SettingsCardShell>
       )}
     </section>
   );
 }
 
-// silence unused type warnings for future G2 section typing
+function GeneralSection({
+  portal,
+  workspaceId,
+  disabled,
+  save,
+  saveAccess,
+}: {
+  portal: Portal;
+  workspaceId: string;
+  disabled: boolean;
+  save: (slug: string) => Promise<void>;
+  saveAccess?: (portalAccess: 'OPEN' | 'RESTRICTED') => Promise<void>;
+}) {
+  const [slug, setSlug] = useState(portal.slug);
+  const [access, setAccess] = useState<'OPEN' | 'RESTRICTED'>(portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN');
+  useEffect(() => setSlug(portal.slug), [portal.slug]);
+  useEffect(() => setAccess(portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN'), [portal.portalAccess]);
+  const organisations = portal.organisations || [];
+  const count = portal.organisationCount ?? organisations.length;
+  const emptyRestricted = access === 'RESTRICTED' && (portal.organisationScope !== 'SELECTED' || count === 0);
+  return (
+    <div className={saveAccess ? 'portal-general-columns' : undefined}>
+      <div>
+      <p className="portal-help">The public slug is independent of the internal workspace name and key.</p>
+      <label style={{ display: 'block', marginBottom: 12 }}>
+        Portal slug
+        <input
+          value={slug}
+          disabled={disabled}
+          readOnly={disabled}
+          onChange={(e) => setSlug(e.target.value.toLowerCase())}
+          style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px' }}
+        />
+      </label>
+      {!disabled ? (
+      <ActionButton
+        text="Save slug"
+        enabled={slug !== portal.slug}
+        onClick={() => void save(slug)}
+      />
+      ) : (
+        <p className="portal-help">These portal settings are read-only for members.</p>
+      )}
+      </div>
+      {saveAccess && (
+        <div>
+          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Portal access</h3>
+          <p className="portal-help">Choose who can open this desk after they sign in.</p>
+          <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0' }}>
+            <label style={{ display: 'block', marginBottom: 8, color: '#667085' }}>
+              <input type="radio" name="portal-access" value="PUBLIC" disabled checked={false} readOnly /> Public — coming soon
+            </label>
+            <label style={{ display: 'block', marginBottom: 8 }}>
+              <input type="radio" name="portal-access" value="OPEN" checked={access === 'OPEN'} onChange={() => setAccess('OPEN')} /> Open — any signed-in customer or internal user
+            </label>
+            <label style={{ display: 'block', marginBottom: 8 }}>
+              <input type="radio" name="portal-access" value="RESTRICTED" checked={access === 'RESTRICTED'} onChange={() => setAccess('RESTRICTED')} /> Restricted — selected organisations only
+            </label>
+          </fieldset>
+          {access === 'RESTRICTED' && (
+            <div>
+              <p>Associated organisations: {count}</p>
+              {organisations.length > 0 && (
+                <ul>
+                  {organisations.map((org) => <li key={org.id}>{org.name}</li>)}
+                </ul>
+              )}
+              {emptyRestricted && (
+                <p role="alert">Select at least one organisation in Products &amp; Services. Restricted access stays closed until organisations are chosen. All organisations cannot open a Restricted desk.</p>
+              )}
+              <p>
+                <Link to={`/workspaces/${workspaceId}/settings?tab=products-services`}>Open Products &amp; Services</Link>
+              </p>
+            </div>
+          )}
+          {!disabled ? (
+          <ActionButton
+            text="Save portal access"
+            enabled={access !== (portal.portalAccess === 'RESTRICTED' ? 'RESTRICTED' : 'OPEN')}
+            onClick={() => void saveAccess(access)}
+          />
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export type { WikiSection, SupportSection };

@@ -7,14 +7,10 @@ import {
   ClipboardList,
   CopyPlus,
   Eye,
-  Globe,
-  Home,
   LineChart,
   ListTodo,
-  Palette,
   Presentation,
   Settings as SettingsIcon,
-  Users,
 } from 'lucide-react';
 import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
@@ -49,7 +45,8 @@ export type WorkspaceMenuItem =
       icon: LucideIcon;
       action: 'create-board';
     }
-  | { kind: 'separator'; id: string };
+  | { kind: 'separator'; id: string }
+  | { kind: 'section'; id: string; label: string; defaultCollapsed: boolean };
 
 export type BuildWorkspaceMenuArgs = {
   workspaceId: string;
@@ -69,10 +66,14 @@ function capsReady(caps: WorkspaceCapabilities | undefined): boolean {
   return caps != null;
 }
 
-/** Missing or loading capabilities deny management links. */
-function canManagePortals(caps: WorkspaceCapabilities | undefined): boolean {
+function canAccessDeskCustomers(caps: WorkspaceCapabilities | undefined): boolean {
   if (!capsReady(caps)) return false;
-  return caps!.canManagePortals === true;
+  return caps!.canAccessDeskCustomers === true;
+}
+
+function canViewPortalSettings(caps: WorkspaceCapabilities | undefined): boolean {
+  if (!capsReady(caps)) return false;
+  return caps!.canViewPortalSettings === true;
 }
 
 function canAccessSettings(caps: WorkspaceCapabilities | undefined): boolean {
@@ -80,11 +81,12 @@ function canAccessSettings(caps: WorkspaceCapabilities | undefined): boolean {
   return caps!.canAccessWorkspaceSettings === true;
 }
 
-function appendBoards(
-  items: WorkspaceMenuItem[],
-  args: BuildWorkspaceMenuArgs,
-): void {
-  items.push({ kind: 'separator', id: 'boards-sep' });
+function section(id: string, label: string, defaultCollapsed = false): WorkspaceMenuItem {
+  return { kind: 'section', id, label, defaultCollapsed };
+}
+
+function boardItems(args: BuildWorkspaceMenuArgs, includeCreate: boolean): WorkspaceMenuItem[] {
+  const items: WorkspaceMenuItem[] = [];
   for (const board of args.boards) {
     items.push({
       kind: 'board',
@@ -94,7 +96,7 @@ function appendBoards(
       icon: getBoardIconComponent(board.type),
     });
   }
-  if (args.caps?.canManageBoards) {
+  if (includeCreate && args.caps?.canManageBoards) {
     items.push({
       kind: 'action',
       id: 'create-board',
@@ -103,16 +105,12 @@ function appendBoards(
       action: 'create-board',
     });
   }
+  return items;
 }
 
-function appendSettingsTail(items: WorkspaceMenuItem[], args: BuildWorkspaceMenuArgs): void {
-  const showForms = canAccessSettings(args.caps);
-  const showSettings = canAccessSettings(args.caps);
-  const showArchive = args.caps?.canViewArchive === true;
-  if (args.caps?.canManageBoards || showForms || showSettings) {
-    items.push({ kind: 'separator', id: 'settings-sep' });
-  }
-  if (showForms) {
+function administrationItems(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const items: WorkspaceMenuItem[] = [];
+  if (canAccessSettings(args.caps)) {
     items.push({
       kind: 'link',
       id: 'forms',
@@ -120,220 +118,73 @@ function appendSettingsTail(items: WorkspaceMenuItem[], args: BuildWorkspaceMenu
       to: `/workspaces/${args.workspaceId}/forms`,
       icon: ClipboardList,
     });
-  }
-  if (showSettings) {
     items.push({
       kind: 'link',
       id: 'settings',
-      label: 'Settings',
+      label: 'Workspace settings',
       to: `/workspaces/${args.workspaceId}/settings`,
       icon: SettingsIcon,
       matchPrefix: `/workspaces/${args.workspaceId}/settings`,
     });
   }
-  if (showArchive) {
+  if (args.caps?.canViewArchive === true) {
     const total = args.caps?.archiveCounts?.total;
     items.push({
       kind: 'link',
       id: 'archive',
-      label:
-        typeof total === 'number' && total > 0 ? `Archive (${total})` : 'Archive',
+      label: typeof total === 'number' && total > 0 ? `Archive (${total})` : 'Archive',
       to: `/workspaces/${args.workspaceId}/archive`,
       icon: Archive,
     });
   }
+  return items;
 }
 
-function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+function appendSection(items: WorkspaceMenuItem[], heading: WorkspaceMenuItem, children: WorkspaceMenuItem[]) {
+  if (!children.length) return;
+  items.push(heading, ...children);
+}
+
+function operationsItems(args: BuildWorkspaceMenuArgs, includeInsights: boolean): WorkspaceMenuItem[] {
   const wid = args.workspaceId;
   const items: WorkspaceMenuItem[] = [
     {
       kind: 'link',
-      id: 'wiki',
-      label: 'Wiki',
-      to: `/workspaces/${wid}/wiki`,
-      icon: BookOpen,
-      matchPrefix: `/workspaces/${wid}/wiki`,
+      id: 'activities',
+      label: 'Activities',
+      to: `/workspaces/${wid}/activities`,
+      icon: ListTodo,
+      matchPrefix: `/workspaces/${wid}/activities`,
     },
   ];
-  if (args.configurationRoutesEnabled && canManagePortals(args.caps)) {
+  if (includeInsights) {
     items.push(
       {
         kind: 'link',
-        id: 'published-content',
-        label: 'Published content',
-        to: configPath(wid, 'wiki', 'published-content'),
-        icon: Eye,
-        matchPrefix: configPath(wid, 'wiki', 'published-content'),
+        id: 'insights',
+        label: 'Insights',
+        to: `/workspaces/${wid}/insights`,
+        icon: LineChart,
+        matchPrefix: `/workspaces/${wid}/insights`,
       },
       {
         kind: 'link',
-        id: 'audience',
-        label: 'Audience',
-        to: configPath(wid, 'wiki', 'audience'),
-        icon: Users,
-        matchPrefix: configPath(wid, 'wiki', 'audience'),
+        id: 'plan',
+        label: 'Plan',
+        to: `/workspaces/${wid}/plan`,
+        icon: ChartGantt,
+        matchPrefix: `/workspaces/${wid}/plan`,
       },
     );
-  }
-  if (args.caps?.canViewWhiteboard !== false) {
-    items.push({
-      kind: 'link',
-      id: 'whiteboards',
-      label: 'Whiteboards',
-      to: `/workspaces/${wid}/whiteboards`,
-      icon: Presentation,
-      matchPrefix: `/workspaces/${wid}/whiteboards`,
-    });
   }
   items.push({
     kind: 'link',
-    id: 'activities',
-    label: 'Activities',
-    to: `/workspaces/${wid}/activities`,
-    icon: ListTodo,
-    matchPrefix: `/workspaces/${wid}/activities`,
+    id: 'wiki',
+    label: 'Wiki',
+    to: `/workspaces/${wid}/wiki`,
+    icon: BookOpen,
+    matchPrefix: `/workspaces/${wid}/wiki`,
   });
-  appendBoards(items, args);
-  if (args.configurationRoutesEnabled && canManagePortals(args.caps)) {
-    items.push(
-      {
-        kind: 'link',
-        id: 'appearance',
-        label: 'Appearance',
-        to: configPath(wid, 'wiki', 'appearance'),
-        icon: Palette,
-        matchPrefix: configPath(wid, 'wiki', 'appearance'),
-      },
-      {
-        kind: 'link',
-        id: 'address-domains',
-        label: 'Address & domains',
-        to: configPath(wid, 'wiki', 'address-domains'),
-        icon: Globe,
-        matchPrefix: configPath(wid, 'wiki', 'address-domains'),
-      },
-    );
-  }
-  appendSettingsTail(items, args);
-  return items;
-}
-
-function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
-  const items: WorkspaceMenuItem[] = [
-    {
-      kind: 'link',
-      id: 'activities',
-      label: 'Activities',
-      to: `/workspaces/${wid}/activities`,
-      icon: ListTodo,
-      matchPrefix: `/workspaces/${wid}/activities`,
-    },
-    {
-      kind: 'link',
-      id: 'wiki',
-      label: 'Wiki',
-      to: `/workspaces/${wid}/wiki`,
-      icon: BookOpen,
-      matchPrefix: `/workspaces/${wid}/wiki`,
-    },
-  ];
-  if (args.caps?.canViewWhiteboard !== false) {
-    items.push({
-      kind: 'link',
-      id: 'whiteboards',
-      label: 'Whiteboards',
-      to: `/workspaces/${wid}/whiteboards`,
-      icon: Presentation,
-      matchPrefix: `/workspaces/${wid}/whiteboards`,
-    });
-  }
-  appendBoards(items, args);
-  if (args.configurationRoutesEnabled && canManagePortals(args.caps)) {
-    items.push(
-      {
-        kind: 'link',
-        id: 'customers-access',
-        label: 'Customers & access',
-        to: configPath(wid, 'support', 'customers-access'),
-        icon: Users,
-        matchPrefix: configPath(wid, 'support', 'customers-access'),
-      },
-      {
-        kind: 'link',
-        id: 'customer-home',
-        label: 'Customer home',
-        to: configPath(wid, 'support', 'customer-home'),
-        icon: Home,
-        matchPrefix: configPath(wid, 'support', 'customer-home'),
-      },
-      {
-        kind: 'link',
-        id: 'appearance',
-        label: 'Appearance',
-        to: configPath(wid, 'support', 'appearance'),
-        icon: Palette,
-        matchPrefix: configPath(wid, 'support', 'appearance'),
-      },
-      {
-        kind: 'link',
-        id: 'overview',
-        label: 'Overview',
-        to: configPath(wid, 'support', 'overview'),
-        icon: Eye,
-        matchPrefix: configPath(wid, 'support', 'overview'),
-      },
-      {
-        kind: 'link',
-        id: 'address-domains',
-        label: 'Address & domains',
-        to: configPath(wid, 'support', 'address-domains'),
-        icon: Globe,
-        matchPrefix: configPath(wid, 'support', 'address-domains'),
-      },
-    );
-  }
-  appendSettingsTail(items, args);
-  return items;
-}
-
-function buildDefaultMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
-  const items: WorkspaceMenuItem[] = [
-    {
-      kind: 'link',
-      id: 'activities',
-      label: 'Activities',
-      to: `/workspaces/${wid}/activities`,
-      icon: ListTodo,
-      matchPrefix: `/workspaces/${wid}/activities`,
-    },
-    {
-      kind: 'link',
-      id: 'insights',
-      label: 'Insights',
-      to: `/workspaces/${wid}/insights`,
-      icon: LineChart,
-      matchPrefix: `/workspaces/${wid}/insights`,
-    },
-    {
-      kind: 'link',
-      id: 'plan',
-      label: 'Plan',
-      to: `/workspaces/${wid}/plan`,
-      icon: ChartGantt,
-      matchPrefix: `/workspaces/${wid}/plan`,
-    },
-    {
-      kind: 'link',
-      id: 'wiki',
-      label: 'Wiki',
-      to: `/workspaces/${wid}/wiki`,
-      icon: BookOpen,
-      matchPrefix: `/workspaces/${wid}/wiki`,
-    },
-  ];
   if (args.caps?.canViewWhiteboard !== false) {
     items.push({
       kind: 'link',
@@ -354,8 +205,167 @@ function buildDefaultMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
       matchPrefix: `/workspaces/${wid}/child-workspaces`,
     });
   }
-  appendBoards(items, args);
-  appendSettingsTail(items, args);
+  return items;
+}
+
+function planningItems(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const wid = args.workspaceId;
+  return [
+    {
+      kind: 'link',
+      id: 'insights',
+      label: 'Insights',
+      to: `/workspaces/${wid}/insights`,
+      icon: LineChart,
+      matchPrefix: `/workspaces/${wid}/insights`,
+    },
+    {
+      kind: 'link',
+      id: 'plan',
+      label: 'Plan',
+      to: `/workspaces/${wid}/plan`,
+      icon: ChartGantt,
+      matchPrefix: `/workspaces/${wid}/plan`,
+    },
+  ];
+}
+
+function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const wid = args.workspaceId;
+  const items: WorkspaceMenuItem[] = [];
+  const docs: WorkspaceMenuItem[] = [
+    {
+      kind: 'link',
+      id: 'wiki',
+      label: 'Wiki',
+      to: `/workspaces/${wid}/wiki`,
+      icon: BookOpen,
+      matchPrefix: `/workspaces/${wid}/wiki`,
+    },
+  ];
+  if (args.configurationRoutesEnabled && canViewPortalSettings(args.caps)) {
+    docs.push({
+      kind: 'link',
+      id: 'published-content',
+      label: 'Published content',
+      to: configPath(wid, 'wiki', 'published-content'),
+      icon: Eye,
+      matchPrefix: configPath(wid, 'wiki', 'published-content'),
+    });
+  }
+  if (args.caps?.canViewWhiteboard !== false) {
+    docs.push({
+      kind: 'link',
+      id: 'whiteboards',
+      label: 'Whiteboards',
+      to: `/workspaces/${wid}/whiteboards`,
+      icon: Presentation,
+      matchPrefix: `/workspaces/${wid}/whiteboards`,
+    });
+  }
+  docs.push({
+    kind: 'link',
+    id: 'activities',
+    label: 'Activities',
+    to: `/workspaces/${wid}/activities`,
+    icon: ListTodo,
+    matchPrefix: `/workspaces/${wid}/activities`,
+  });
+  appendSection(items, section('documentation', 'Documentation'), docs);
+  if (args.configurationRoutesEnabled && canViewPortalSettings(args.caps)) {
+    appendSection(items, section('portal', 'Portal'), [
+      {
+        kind: 'link',
+        id: 'portal-settings',
+        label: 'Portal settings',
+        to: configPath(wid, 'wiki', 'general'),
+        icon: SettingsIcon,
+        matchPrefix: `/workspaces/${wid}/settings/configuration`,
+      },
+    ]);
+  }
+  appendSection(items, section('administration', 'Administration', true), administrationItems(args));
+  return items;
+}
+
+function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const wid = args.workspaceId;
+  const items: WorkspaceMenuItem[] = [];
+  const queues = args.boards.filter((board) => board.type === 'QUEUE');
+  const otherBoards = args.boards.filter((board) => board.type !== 'QUEUE');
+  const queueItems: WorkspaceMenuItem[] = queues.map((board) => ({
+    kind: 'board' as const,
+    id: `board-${board.id}`,
+    label: board.name === 'Queue' ? 'All requests' : board.name,
+    to: workspaceBoardNavPath(wid, board, args.scrumActiveSprintMap.get(board.id)),
+    icon: getBoardIconComponent(board.type),
+  }));
+  appendSection(items, section('queues', 'Queues'), queueItems);
+  appendSection(items, section('operations', 'Workspace Operations'), [
+    {
+      kind: 'link',
+      id: 'activities',
+      label: 'Activities',
+      to: `/workspaces/${wid}/activities`,
+      icon: ListTodo,
+      matchPrefix: `/workspaces/${wid}/activities`,
+    },
+    {
+      kind: 'link',
+      id: 'wiki',
+      label: 'Wiki',
+      to: `/workspaces/${wid}/wiki`,
+      icon: BookOpen,
+      matchPrefix: `/workspaces/${wid}/wiki`,
+    },
+    ...(args.caps?.canViewWhiteboard !== false
+      ? [{
+          kind: 'link' as const,
+          id: 'whiteboards',
+          label: 'Whiteboards',
+          to: `/workspaces/${wid}/whiteboards`,
+          icon: Presentation,
+          matchPrefix: `/workspaces/${wid}/whiteboards`,
+        }]
+      : []),
+  ]);
+  appendSection(items, section('boards', 'Boards'), boardItems({ ...args, boards: otherBoards }, true));
+  if (args.configurationRoutesEnabled && (canViewPortalSettings(args.caps) || canAccessDeskCustomers(args.caps))) {
+    appendSection(items, section('portal', 'Portal'), [
+      {
+        kind: 'link',
+        id: 'portal-settings',
+        label: 'Portal settings',
+        to: configPath(wid, 'support', 'general'),
+        icon: SettingsIcon,
+        matchPrefix: `/workspaces/${wid}/settings/configuration`,
+      },
+    ]);
+  }
+  appendSection(items, section('administration', 'Administration', true), administrationItems(args));
+  return items;
+}
+
+function buildDefaultMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const items: WorkspaceMenuItem[] = [];
+  const boards = boardItems(args, true);
+  const operations = operationsItems(args, args.workspaceType !== 'PORTFOLIO' && args.workspaceType !== 'DEVELOPMENT');
+  const planning = planningItems(args);
+  const admin = administrationItems(args);
+  if (args.workspaceType === 'DEVELOPMENT') {
+    appendSection(items, section('boards', 'Boards'), boards);
+    appendSection(items, section('operations', 'Workspace Operations'), operationsItems(args, false));
+    appendSection(items, section('planning', 'Planning & Insights'), planning);
+  } else if (args.workspaceType === 'PORTFOLIO') {
+    appendSection(items, section('planning', 'Planning & Insights'), planning);
+    appendSection(items, section('operations', 'Workspace Operations'), operations);
+    appendSection(items, section('boards', 'Boards'), boards);
+  } else {
+    appendSection(items, section('operations', 'Workspace Operations'), operationsItems(args, true));
+    appendSection(items, section('boards', 'Boards'), boards);
+    appendSection(items, section('planning', 'Planning & Insights'), planningItems(args));
+  }
+  appendSection(items, section('administration', 'Administration', true), admin);
   return items;
 }
 
@@ -366,21 +376,32 @@ export function buildWorkspaceMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuI
   return buildDefaultMenu(args);
 }
 
-export function isWorkspaceMenuItemActive(
+export function getActiveWorkspaceMenuItem(
+  items: WorkspaceMenuItem[],
+  pathname: string,
+): WorkspaceMenuItem | undefined {
+  let best: WorkspaceMenuItem | undefined;
+  let bestLength = 0;
+  for (const item of items) {
+    const length = workspaceMenuMatchLength(item, pathname);
+    if (length > bestLength) {
+      bestLength = length;
+      best = item;
+    }
+  }
+  return best;
+}
+
+function workspaceMenuMatchLength(
   item: WorkspaceMenuItem,
   pathname: string,
-): boolean {
-  if (item.kind === 'separator' || item.kind === 'action') return false;
-  const prefix = item.kind === 'link' ? item.matchPrefix || item.to : item.to;
-  if (pathname === prefix || pathname === item.to) return true;
-  if (prefix && pathname.startsWith(prefix + '/')) return true;
-  // Settings must not stay active on configuration routes when a portal section is selected
-  if (item.id === 'settings') {
-    return (
-      pathname.startsWith(`/workspaces/`) &&
-      pathname.includes('/settings') &&
-      !pathname.includes('/settings/configuration')
-    );
+): number {
+  if (item.kind !== 'link' && item.kind !== 'board') return 0;
+  const to = item.to.split('?')[0];
+  if (pathname === to) return to.length;
+  const prefix = (item.kind === 'link' && item.matchPrefix) || to;
+  if (item.id === 'settings' && (pathname === `${prefix}/configuration` || pathname.startsWith(`${prefix}/configuration/`))) {
+    return 0;
   }
-  return false;
+  return pathname === prefix || pathname.startsWith(`${prefix}/`) ? prefix.length : 0;
 }

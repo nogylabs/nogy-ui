@@ -1,6 +1,7 @@
-import { Boxes, CloudCog, Package, Search, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Boxes, CloudCog, Package, Search, UsersRound, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,11 +9,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
+import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import type { CatalogueKind } from '../api/catalogue.api';
+
+type GraphKind = CatalogueKind | 'organisation';
 
 type GraphNode = {
   id: string;
-  type: CatalogueKind;
+  type: GraphKind;
   name: string;
   description?: string;
   ownerUserId?: string | null;
@@ -22,23 +26,29 @@ type GraphEdge = { from: string; to: string };
 type Point = { x: number; y: number };
 
 type Props = {
-  onOpenEntity: (kind: CatalogueKind, id: string) => void;
+  onOpenEntity: (kind: GraphKind, id: string) => void;
 };
 
 function apiBase(): string {
   return ((window as any)._env_?.REACT_APP_API_BASE_URL as string) || '';
 }
 
-const ICON: Record<CatalogueKind, typeof Package> = {
+const ICON: Record<GraphKind, typeof Package> = {
   product: Package,
   service: CloudCog,
   component: Boxes,
+  organisation: UsersRound,
 };
 
-const COLOR: Record<CatalogueKind, { bg: string; fg: string }> = {
+const CANVAS_MIN_HEIGHT = 520;
+/** Matches the page's bottom padding so the canvas ends where the page does. */
+const CANVAS_BOTTOM_GAP = 40;
+
+const COLOR: Record<GraphKind, { bg: string; fg: string }> = {
   product: { bg: '#eff6ff', fg: '#1d4ed8' },
   service: { bg: '#ecfdf5', fg: '#047857' },
   component: { bg: '#f5f3ff', fg: '#6d28d9' },
+  organisation: { bg: '#fff7ed', fg: '#c2410c' },
 };
 
 export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
@@ -50,10 +60,11 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
 
   const [zoom, setZoom] = useState(0.85);
   const [offset, setOffset] = useState({ x: 30, y: 30 });
-  const [visibleTypes, setVisibleTypes] = useState<Record<CatalogueKind, boolean>>({
+  const [visibleTypes, setVisibleTypes] = useState<Record<GraphKind, boolean>>({
     product: true,
     service: true,
     component: true,
+    organisation: true,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [graphSearch, setGraphSearch] = useState('');
@@ -72,6 +83,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
   } | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const [canvasHeight, setCanvasHeight] = useState(CANVAS_MIN_HEIGHT);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +123,18 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [loading, error]);
 
+  useLayoutEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const fit = () => {
+      const top = el.getBoundingClientRect().top;
+      setCanvasHeight(Math.max(CANVAS_MIN_HEIGHT, Math.floor(window.innerHeight - top - CANVAS_BOTTOM_GAP)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [loading, error]);
+
   const normalizedSearch = graphSearch.trim().toLowerCase();
   const matchingIds = useMemo(
     () =>
@@ -145,13 +169,14 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
   const isGraphCapped = graphCandidates.length > graphNodeLimit;
 
   const layoutNodes = useMemo(() => {
-    const columns: Record<CatalogueKind, { x: number; y: number }> = {
-      product: { x: 70, y: 65 },
-      service: { x: 420, y: 65 },
-      component: { x: 770, y: 45 },
+    const columns: Record<GraphKind, { x: number; y: number }> = {
+      organisation: { x: 70, y: 65 },
+      product: { x: 320, y: 65 },
+      service: { x: 620, y: 65 },
+      component: { x: 920, y: 45 },
     };
-    const spacing: Record<CatalogueKind, number> = { product: 100, service: 100, component: 78 };
-    const counters: Record<CatalogueKind, number> = { product: 0, service: 0, component: 0 };
+    const spacing: Record<GraphKind, number> = { organisation: 100, product: 100, service: 100, component: 78 };
+    const counters: Record<GraphKind, number> = { organisation: 0, product: 0, service: 0, component: 0 };
     return graphCandidates.slice(0, graphNodeLimit).map((entity) => {
       const index = counters[entity.type]++;
       const base = {
@@ -170,7 +195,8 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
   const nodeMap = useMemo(() => new Map(layoutNodes.map((n) => [n.entity.id, n])), [layoutNodes]);
 
   const beginPan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('[data-graph-node]')) return;
+    // Pointer capture would retarget the click away from nodes and in-canvas controls.
+    if ((event.target as HTMLElement).closest('[data-graph-node],[data-graph-control]')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     panRef.current = { x: offset.x, y: offset.y, startX: event.clientX, startY: event.clientY };
   };
@@ -241,7 +267,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {(['product', 'service', 'component'] as CatalogueKind[]).map((type) => {
+          {(['organisation', 'product', 'service', 'component'] as GraphKind[]).map((type) => {
             const Icon = ICON[type];
             const on = visibleTypes[type];
             return (
@@ -256,8 +282,8 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
                   background: on ? '#fff' : '#f1f5f9',
                 }}
               >
-                <Icon size={14} />
-                {type === 'product' ? 'Products' : type === 'service' ? 'Services' : 'Components'}
+                {type === 'organisation' ? <OrganisationTypeIcon size={12} box={18} /> : <Icon size={14} />}
+                {type === 'organisation' ? 'Organisations' : type === 'product' ? 'Products' : type === 'service' ? 'Services' : 'Components'}
               </button>
             );
           })}
@@ -274,7 +300,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
               setSelectedId(null);
               setOffset({ x: 30, y: 30 });
             }}
-            placeholder="Find any product, service or component…"
+            placeholder="Find any organisation, product, service or component…"
             style={searchInput}
           />
           {graphSearch ? (
@@ -300,6 +326,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
         ref={canvasRef}
         style={{
           ...canvasStyle,
+          height: canvasHeight,
           backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
           backgroundPosition: `${offset.x}px ${offset.y}px`,
           cursor: dragRef.current ? 'grabbing' : panRef.current ? 'grabbing' : 'grab',
@@ -417,7 +444,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
         </div>
 
         {normalizedSearch && matchingIds.size === 0 ? (
-          <div style={emptyOverlay}>
+          <div style={emptyOverlay} data-graph-control>
             <div style={{ textAlign: 'center', maxWidth: 320 }}>
               <h3 style={{ margin: 0, fontSize: 14 }}>No catalogue entities match “{graphSearch}”</h3>
               <p style={{ margin: '6px 0 12px', fontSize: 12, color: '#64748b' }}>
@@ -428,7 +455,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
           </div>
         ) : null}
 
-        <div style={zoomControls}>
+        <div style={zoomControls} data-graph-control>
           <button
             type="button"
             aria-label="Zoom out"
@@ -512,8 +539,8 @@ const matchBadge: CSSProperties = {
 
 const canvasStyle: CSSProperties = {
   position: 'relative',
-  minHeight: 520,
-  flex: 1,
+  minHeight: CANVAS_MIN_HEIGHT,
+  flex: 'none',
   overflow: 'hidden',
   borderRadius: 12,
   border: '1px solid #e2e8f0',

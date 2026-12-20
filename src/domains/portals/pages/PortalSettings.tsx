@@ -59,16 +59,16 @@ function Site({portal:p,path,edit,workspaceId,update,reload}:{portal:Portal;path
    <div className="site-heading"><div><small>{typeLabel(p.type)} · {live?'Live':p.desiredEnabled?'Awaiting setup':'Draft'}</small><h2>{p.name}</h2></div>
     <div className="actions"><ActionButton text="Edit" onClick={edit}/><ActionButton text={p.desiredEnabled?'Disable portal':'Enable portal'} enabled={!busy} color={p.desiredEnabled?'danger':'black'} onClick={async()=>{if(!p.desiredEnabled||await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'}))void change('',{desiredEnabled:!p.desiredEnabled},'PATCH')}}/></div></div>
    <dl><dt>Audience</dt><dd>{p.mode==='PUBLIC'?'Public documentation':p.mode==='CUSTOMER'?'Invited customers':'Invited readers'}</dd>
-    {p.publicKey&&<><dt>Portal address</dt><dd>/portals/{p.publicKey}</dd></>}<dt>Custom domain</dt><dd>{primary?.hostnameAscii||'None'}</dd>
+    <><dt>Portal address</dt><dd>{p.type==='DOCUMENTATION'?'/help/docs/':'/help/support/'}{p.slug}</dd></><dt>Custom domain</dt><dd>{primary?.hostnameAscii||'None'}</dd>
     <dt>Welcome</dt><dd>{p.branding.welcome||'Default greeting'}</dd></dl>
-   {!p.installationEnabled&&<p className="notice">A system administrator must enable portals in Settings → Portal policy.</p>}
+   {!p.installationEnabled&&<p className="notice">A system administrator must enable the Help Centre in Settings.</p>}
    {live&&origin&&<div className="actions"><a href={origin} target="_blank" rel="noreferrer">Open portal ↗</a><ActionButton text="Copy link" onClick={()=>void navigator.clipboard.writeText(origin).then(()=>setMessage('Link copied.'),()=>setMessage(origin))}/></div>}
    <div className="site-tools">{tools.map(label=><button key={label} type="button" aria-expanded={panel===label} onClick={()=>setPanel(panel===label?'':label)}>{label}</button>)}</div>
    {message&&<p role="status">{message}</p>}
    {panel&&<div className="site-panel">
     <ActionButton text="Refresh" onClick={reload}/>
     {panel==='Address'?<PortalDomains portal={p} busy={busy} mutate={(s,d)=>change(s,d)}/>:
-    panel==='Invitations'?<PortalInvitations path={path} disabled={busy} revision={p.revision} change={(email,revoke)=>change('/grants',{email,revoke})}/>:
+    panel==='Invitations'?<PortalInvitations path={path} disabled={busy} revision={p.revision} change={(email,revoke)=>change('/grants',{email,revoke})} readOnly={p.type==='SERVICE_DESK'}/>:
     panel==='Published content'?<PortalPublications path={path} workspaceId={workspaceId!} revision={p.revision} disabled={busy} save={data=>change('/publications',data)}/>:
     <ServiceDeskSettings saveError={message==='Portal settings saved.'?'':message} key={panel} tab={panel==='Request types'?'Forms':panel} path={path} workspaceId={workspaceId} portalId={p.id} revision={p.revision} disabled={busy} save={data=>change('/desk',data)}/>}
    </div>}

@@ -5,6 +5,10 @@ export type WorkspaceCapabilities = {
   canConfigureWorkspace: boolean;
   /** Owner or manager with CONFIGURE_WORKSPACE on an active workspace (portal registry rule). */
   canManagePortals?: boolean;
+  /** Member, manager, owner or instance administrator can open Portal settings. */
+  canViewPortalSettings?: boolean;
+  /** Service Desk owner, manager or member can open Customers & access. */
+  canAccessDeskCustomers?: boolean;
   canManageBoards: boolean;
   canViewWiki?: boolean;
   canEditWiki?: boolean;

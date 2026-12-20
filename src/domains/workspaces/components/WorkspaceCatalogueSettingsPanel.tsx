@@ -14,8 +14,8 @@ import {
 } from '../../catalogue/api/catalogue.api';
 import CatalogueEntityFormModal, {
   type CatalogueEntityFormValues,
-} from '../../catalogue/components/CatalogueEntityFormModal';
-import CatalogueTypeIcon, { catalogueKindMeta } from '../../catalogue/components/CatalogueTypeIcon';
+} from '../../../shared/components/CatalogueEntityFormModal';
+import CatalogueTypeIcon, { catalogueKindMeta } from '../../../shared/components/CatalogueTypeIcon';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';

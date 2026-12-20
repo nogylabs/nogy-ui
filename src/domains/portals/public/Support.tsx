@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import {supportSections} from '../components/portal-layout';
 import PublishedArticle from '../../../shared/rich-document/reader/PublishedArticle';
 import { useEffect, useState } from 'react';
-import { basePath, homeUrl, portalRoute, publicApi, publicRequest } from './client';
+import { basePath, portalRoute, publicApi, publicRequest, spaceKind } from './client';
 
 type Org={id:string;brandName:string;sharingDefault:string};
 type Field={key:string;label:string;help:string|null;required:boolean;type:string;options:{key:string;label:string}[]};
@@ -25,7 +25,7 @@ function RequestForm({type,base,home,audience}:{type:Type;base:string;home:strin
     }
     setBusy(true);
     try{const r=await publicRequest<{ref:string}>(base+'/requests','POST',{typeSlug:type.slug,configVersion:type.version,bindingRevision:type.revision,values,visibility:form.get('audience'),offeringId:selection||undefined,choices:form.getAll('choice').filter(Boolean)},undefined,key);
-      location.assign(home+'/requests/'+r.ref);}
+      location.assign(spaceKind==='support'?basePath+'/requests/'+r.ref:home+'/requests/'+r.ref);}
     catch(e){setError((e as Error).message);setBusy(false);}
   }
   return <form className="request-form" onSubmit={submit}><a href={home}>← All requests</a><h1>{type.name}</h1>
@@ -65,19 +65,30 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
   const [scope,setScope]=useState('all'),[q,setQ]=useState(''),[status,setStatus]=useState(''),[error,setError]=useState(''),[load,setLoad]=useState(0);
   const [orgQuery,setOrgQuery]=useState(''),[orgCursor,setOrgCursor]=useState('');
   const [orgNext,setOrgNext]=useState<string|null>(null);
+  const requestOnly=portalRoute.match(/^\/requests\/([a-zA-Z0-9_-]+)$/)?.[1];
   const [,prefix,org='',section='',slug='']=portalRoute.split('/');
   const oid=prefix==='o'?org:'',home=basePath+'/o/'+oid,base='/orgs/'+oid;
+  const requestHref=(ref:string)=>spaceKind==='support'?basePath+'/requests/'+ref:home+'/requests/'+ref;
   const [sort,setSort]=useState('updated'),[page,setPage]=useState<string[]>([]);
   const filter=new URLSearchParams({scope,q,status,sort}).toString();
   const params=filter+(page[0]===filter&&page.length>1?'&cursor='+encodeURIComponent(page[page.length-1]):'');
   useEffect(()=>{
+    if(!requestOnly)return;
+    const c=new AbortController();
+    publicRequest<{oid:string;ref:string}>('/requests/'+requestOnly,'GET',undefined,c.signal)
+      .then(row=>{if(!c.signal.aborted)location.replace(basePath+'/o/'+row.oid+'/requests/'+row.ref);})
+      .catch(e=>{if(!c.signal.aborted)setError(e.message);});
+    return ()=>c.abort();
+  },[requestOnly]);
+  useEffect(()=>{
+    if(requestOnly)return;
     const c=new AbortController();
     const params=new URLSearchParams({q:orgQuery,cursor:orgCursor});
     const timer=window.setTimeout(()=>{
       publicRequest<{organizations:Org[];next:string|null}>('/orgs?'+params,'GET',undefined,c.signal).then(r=>{
         if(c.signal.aborted)return;
         setOrgs(r.organizations);setOrgNext(r.next);
-        if(!oid && !orgQuery && !orgCursor && !r.next && r.organizations.length<=1)location.replace(basePath+'/o/'+(r.organizations[0]?.id||'me'));
+        if(!oid)location.replace(basePath+'/o/'+(r.organizations[0]?.id||'me'));
       }).catch(e=>{if(!c.signal.aborted)setError(e.message);});
     },orgQuery?250:0);
     return ()=>{clearTimeout(timer);c.abort();};
@@ -94,17 +105,10 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
   },[base,oid,section,slug,params,load]);
   if(error)return <p role="alert">{error}</p>;
   if(!orgs)return <p role="status">Loading support…</p>;
-  if(!oid)return <section><h1>Choose who to request support for</h1><a href={basePath+'/o/me'}>Personal requests</a>
-    <label>Search your organisations<input type="search" value={orgQuery} onChange={e=>{
-      setOrgQuery(e.target.value);setOrgCursor('');setOrgNext(null);setOrgs([]);
-    }}/></label>
-    {!orgs.length && <p>{orgQuery?'No matching organisations.':'Your account has no active organisation memberships.'}</p>}
-    <ul>{orgs.map(o=><li key={o.id}><a href={basePath+'/o/'+o.id}>{o.brandName}</a></li>)}</ul>
-    {orgCursor && <button onClick={()=>setOrgCursor('')}>First page</button>}
-    {orgNext && <button onClick={()=>setOrgCursor(orgNext)}>Next page</button>}</section>;
+  if(!oid)return <p role="status">Loading support…</p>;
   if(!desk)return <p role="status">Loading organisation…</p>;
   const type=desk.types.find(t=>t.slug===slug);
-  return <><nav aria-label="Organisation">{desk.organization.hasLogo&&<img className="org-logo" alt="" src={publicApi+base+'/logo'}/>}<a href={home}>{desk.organization.name}</a>{oid!=='me'&&<> · <a href={basePath+'/o/me'}>Personal requests</a></>}{(orgs.length>1||(oid==='me'&&orgs.length>0))&&<> · <a href={homeUrl}>Switch organisation</a></>}</nav>
+  return <><nav className="org-switch" aria-label="Organisation">{desk.organization.hasLogo&&<img className="org-logo" alt="" src={publicApi+base+'/logo'}/>}<a href={home}>{desk.organization.name}</a>{oid!=='me'&&orgs.length>0&&<> · <a href={basePath+'/o/me'}>Personal requests</a></>}{oid==='me'&&orgs[0]&&<> · <a href={basePath+'/o/'+orgs[0].id}>{orgs[0].brandName}</a></>}</nav>
     {section==='new'?type?<RequestForm type={type} base={base} home={home} audience={desk.organization.sharingDefault}/>:<p>Request type unavailable.</p>:
       item?<Conversation item={item} base={base} reload={()=>setLoad(n=>n+1)}/>:article?<article><h1>{article.title}</h1><PublishedArticle body={article.body} articleBase={home+'/help/'}/></article>:
       <><h1>{oid==='me'?'Personal':desk.organization.name} support</h1>
@@ -118,7 +122,7 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
             <div className="request-scroll"><table className="support-requests">
               <thead><tr><th>Request</th><th>Status</th><th>{sort==='created'?'Created':'Updated'}</th></tr></thead>
               <tbody>{desk.requests.map(r=><tr key={r.ref}>
-                <td><a href={home+'/requests/'+r.ref}>{r.title}</a></td><td><span className="request-status">{r.status}</span></td>
+                <td><a href={requestHref(r.ref)}>{r.title}</a></td><td><span className="request-status">{r.status}</span></td>
                 <td>{new Date(sort==='created'?r.createdAt:r.updatedAt).toLocaleDateString()}</td>
               </tr>)}</tbody>
             </table></div>

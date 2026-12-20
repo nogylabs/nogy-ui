@@ -6,6 +6,7 @@ import LinkChildWorkspaceModal from './LinkChildWorkspaceModal';
 import EditWorkspaceModal from './EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from './WorkspaceEntityCard';
+import { workspaceLandingPath } from '../lib/workspaceLandingPath';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -384,7 +385,7 @@ export default function WorkspacesDiscoveryView({
                       : undefined
                   }
                   onDelete={canManageWorkspace ? () => setDeleteWorkspace(ws) : undefined}
-                  onClick={() => navigate(`/workspaces/${ws.id}/activities`)}
+                  onClick={() => navigate(workspaceLandingPath(ws.id, ws.type))}
                 />
               );
             })}

@@ -365,17 +365,7 @@ export default function CreateWorkspaceModal({
       const schemesCloned = createdWorkspace.schemesCloned || createdWorkspace.hasTemplate;
       let destination='/workspaces/'+workspaceId+'/settings';
       if(type==='DOCUMENTATION')destination='/workspaces/'+workspaceId+'/wiki';
-      if(type==='SERVICE_DESK'){
-        destination+='?tab=portal';
-        try{
-          const response=await fetch(base+'/api/boards?workspaceId='+workspaceId,{headers,credentials:'include'});
-          if(response.ok){
-            const boards=await response.json();
-            const queue=boards.find((b:{type:string})=>b.type==='QUEUE');
-            if(queue)destination='/workspaces/'+workspaceId+'/boards/'+queue.id;
-          }
-        }catch{/* The workspace exists. Its settings remain accessible if the board list fails. */}
-      }
+      if(type==='SERVICE_DESK') destination='/workspaces/'+workspaceId;
 
       if (hasTemplate) {
         setProgressStage(6);

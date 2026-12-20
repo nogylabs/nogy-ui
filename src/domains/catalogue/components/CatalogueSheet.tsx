@@ -28,6 +28,11 @@ export const tdStyle: CSSProperties = {
   fontSize: 14,
   verticalAlign: 'middle',
 };
+export const emptyCellStyle: CSSProperties = {
+  padding: 40,
+  textAlign: 'center',
+  color: '#94a3b8',
+};
 export const sheetOverlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,

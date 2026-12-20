@@ -12,10 +12,24 @@ export interface Portal {
   id: string; type: PortalType; name: string; slug: string; mode: string; desiredEnabled: boolean;
   servingReady: boolean; localPreviewAvailable: boolean; localGatewayPort: number; localPortalHostSuffix?: string; installationEnabled: boolean; dnsTarget: string | null; revision: number;
   branding: { hasLogo?:boolean;colour?:string;accent?: string; sections?: string[]; welcome?: string }; allowedActions: string[]; domains: PortalDomain[];
+  portalAccess?: 'PUBLIC' | 'OPEN' | 'RESTRICTED'; organisationScope?: string; organisations?: { id: string; name: string }[]; organisationCount?: number; workspaceId?: string;
 }
 export interface Policy {
   enabled: boolean; ingressMode: string; dnsTarget: string | null; permittedSuffixes: string[];
   reservedHosts: string[]; approvedHostnames: string[]; maxPortals: number; maxDomains: number; proofTtlSeconds: number; revision: number;
+}
+export interface HelpCentreSettings {
+  version: 1; logoMode: 'inherit' | 'custom'; accent: string; colour: string; welcome: string;
+  documentationModules: string[]; supportModules: string[]; documentationEnabled: boolean; supportEnabled: boolean;
+}
+export interface HelpCentrePayload {
+  canEdit: boolean; revision: number; enabled: boolean; ingressMode: string; dnsTarget: string | null;
+  permittedSuffixes: string[]; reservedHosts: string[]; approvedHostnames: string[];
+  maxPortals: number; maxDomains: number; proofTtlSeconds: number; settings: HelpCentreSettings;
+  preview: {
+    welcome: string; accent: string; colour?: string; documentationModules: string[]; supportModules: string[];
+    documentationEnabled: boolean; supportEnabled: boolean; hasLogo: boolean; inheritedLogo: boolean; applicationName: string;
+  };
 }
 export class PortalRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -46,7 +60,8 @@ export function portalAddress(portal:Portal){
     [prefix,prefix+'-lab'].some(label=>primary?.hostnameAscii===label+suffix+'.localhost');
   const live=portal.desiredEnabled&&portal.installationEnabled&&(local||portal.servingReady);
   const root=portal.localPreviewAvailable?location.protocol+'//'+location.hostname+':'+portal.localGatewayPort:location.origin;
-  const origin=portal.publicKey?root+'/portals/'+portal.publicKey:primary&&(local?
-    'http://'+primary.hostnameAscii+':'+portal.localGatewayPort:'https://'+primary.hostnameAscii);
+  const help=portal.slug?root+(portal.type==='DOCUMENTATION'?'/help/docs/':'/help/support/')+portal.slug:undefined;
+  const origin=help|| (primary&&(local?
+    'http://'+primary.hostnameAscii+':'+portal.localGatewayPort:'https://'+primary.hostnameAscii));
   return {primary,live,origin};
 }

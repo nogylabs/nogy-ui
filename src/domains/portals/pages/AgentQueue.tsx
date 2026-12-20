@@ -115,7 +115,7 @@ export default function AgentQueue({board,renderActivity}:Props){
     </RecordTable>
     <div className="queue-filters">
       {result?.next&&<ActionButton text="More requests" enabled={!loading} onClick={()=>setCursor(result.next!)}/>}
-      {caps?.canConfigureWorkspace&&<Link to={'/workspaces/'+workspaceId+'/settings/configuration/support/customers-access'}>Customers &amp; access</Link>}
+      {(caps?.canAccessDeskCustomers||caps?.canConfigureWorkspace)&&<Link to={'/workspaces/'+workspaceId+'/settings/configuration/support/general'}>Customers &amp; access</Link>}
     </div>
     {selected&&renderActivity(selected.activityId,<Conversation key={selected.ref} row={selected} root={root} refresh={refresh}
       draft={draft} setDraft={writeDraft} busy={sending} setBusy={setSending}/>,()=>open())}

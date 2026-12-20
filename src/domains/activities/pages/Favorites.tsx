@@ -2,6 +2,7 @@ import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft, Presentati
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
+import { workspaceLandingPath } from '../../workspaces/lib/workspaceLandingPath';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
 import { deleteFavorite, listFavorites, type FavoriteListItem } from '../../../shared/lib/favoritesApi';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -269,7 +270,7 @@ export default function Favorites() {
                         }
                       }}
                       canManage={false}
-                      onClick={() => navigate(`/workspaces/${f.targetId}/activities`)}
+                      onClick={() => navigate(workspaceLandingPath(f.targetId, f.card.type))}
                     />
                   ))}
                 </div>

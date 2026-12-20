@@ -1,5 +1,5 @@
 import { ToggleLeft, ToggleRight } from 'lucide-react';
-import ActionIconButton from '../../../../shared/components/ActionIconButton';
+import ActionIconButton from '../ActionIconButton';
 
 type SettingsToggleRowProps = {
   title: string;
@@ -44,6 +44,7 @@ export default function SettingsToggleRow({
           icon={enabled ? ToggleRight : ToggleLeft}
           onClick={() => canToggle && onToggle(!enabled)}
           title={disabled && disabledTitle ? disabledTitle : enabled ? `Disable: ${title}` : `Enable: ${title}`}
+          ariaLabel={title}
           color={enabled ? '#10B981' : '#98A2B3'}
           size={28}
           disabled={!canToggle}

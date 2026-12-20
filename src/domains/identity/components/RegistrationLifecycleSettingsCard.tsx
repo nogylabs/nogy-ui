@@ -8,7 +8,7 @@ import {
   cardTitleStyle,
   inputStyle,
 } from './settings/settingsCardStyles';
-import SettingsToggleRow from './settings/SettingsToggleRow';
+import SettingsToggleRow from '../../../shared/components/settings/SettingsToggleRow';
 import OnboardingCatalogPreviewList from './settings/OnboardingCatalogPreviewList';
 
 type RegistrationLifecycleSettingsCardProps = {

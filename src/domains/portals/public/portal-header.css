@@ -1,0 +1,65 @@
+.portal-preview-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  height: 68px;
+  padding-inline: clamp(18px, 5vw, 72px);
+  border-bottom: 1px solid var(--ng-border, #eaecf0);
+  background: color-mix(in srgb, var(--ng-surface-panel, #fff) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+.portal-preview-header__brand,
+.portal-preview-header__right,
+.portal-preview-header nav { display: flex; align-items: center; }
+.portal-preview-header__brand { min-width: 0; gap: 10px; color: inherit; text-decoration: none; }
+.portal-preview-header__brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.portal-preview-header__brand > :is(span, img) { flex: none; width: 32px; height: 32px; border-radius: 9px; }
+.portal-preview-header__brand > img { object-fit: contain; background: var(--ng-surface-panel, #fff); }
+.portal-preview-header__brand > span {
+  display: grid;
+  place-items: center;
+  background: var(--portal-accent, var(--ng-primary, #16834a));
+  color: var(--portal-on-accent, #fff);
+  font-weight: 800;
+}
+.portal-preview-header__right { gap: 14px; margin-inline-start: auto; }
+.portal-preview-header nav { gap: 24px; }
+.portal-preview-header nav > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--ng-fg-muted, #667085);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.portal-preview-header nav > a:is(:hover, [aria-current="page"]) { color: var(--ng-fg, #111827); }
+.portal-preview-header .portal-preview-header__theme {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--ng-border, #eaecf0);
+  border-radius: 8px;
+  background: transparent;
+}
+.portal-preview-header .portal-preview-header__theme:hover { background: var(--ng-hover, #f2f4f7); }
+.portal-preview-header :focus-visible { outline: 2px solid var(--ng-focus, #98a2b3); outline-offset: 2px; }
+.portal-preview-header .help-sign-out {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ng-border, #eaecf0);
+  border-radius: 8px;
+  background: var(--ng-surface-panel, #fff);
+  color: var(--ng-fg, #111827);
+}
+@media (max-width: 760px) {
+  .portal-preview-header { gap: 8px; height: auto; min-height: 68px; padding: 10px 12px; }
+  .portal-preview-header__right { gap: 6px; }
+  .portal-preview-header nav { gap: 10px; }
+}

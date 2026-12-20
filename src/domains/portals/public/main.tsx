@@ -1,14 +1,18 @@
 import SupportAuth from './SupportAuth';
-import {pickAccessibleFg} from '../../../shared/theme/contrast';
 import Support from './Support';
+import { applyPortalAccent } from './portal-accent';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { publicApi, portalRoute, homeUrl, publicRequest, PublicError, setCsrf } from './client';
+import { publicApi, portalRoute, homeUrl, publicRequest, PublicError, setCsrf, centreRoute, spaceKind, basePath } from './client';
 import Reader from './Reader';
+import HelpCentre from './HelpCentre';
+import PortalHeader from './PortalHeader';
+import { usePortalTheme } from './portal-theme';
 import './public.css';
 
 export type Site={canRegister:boolean;name:string;type:'DOCUMENTATION'|'SERVICE_DESK';mode:string;branding:{hasLogo?:boolean;colour?:string;accent?:string;sections?:string[];welcome?:string}};
 function Entry(){
+  const { root, theme, toggle } = usePortalTheme();
   const [site,setSite]=useState<Site|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true);
   const [email,setEmail]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const [chart,setChart]=useState('COUNTS'),[hasAvatar,setHasAvatar]=useState(false),[avatarVersion,setAvatarVersion]=useState(0);
@@ -16,17 +20,14 @@ function Entry(){
   const [token,setToken]=useState(()=>portalRoute==='/sign-in' ? location.hash.slice(1):'');
   async function refresh(){
     const info=await publicRequest<Site>('/info');setSite(info);
-    const colour=info.branding.colour;
-    const accent=info.branding.accent||'light';
-    document.documentElement.dataset.accent=accent;
-    if(accent==='custom' && colour && /^#[a-f0-9]{6}$/i.test(colour)){
-      document.documentElement.style.setProperty('--portal-accent',colour);
-      document.documentElement.style.setProperty('--portal-on-accent',pickAccessibleFg(colour)?.fg || '#ffffff');
-    }
+    applyPortalAccent(info.branding.accent || 'light', info.branding.colour, root.current);
     try{const s=await publicRequest<{csrf:string;emailNotifications:boolean;chartView:string;hasAvatar:boolean}>('/session');setChart(s.chartView);setHasAvatar(s.hasAvatar);setCsrf(s.csrf);setNotices(s.emailNotifications);setSigned(true);}
-    catch(e){if(!(e instanceof PublicError && e.status===401))throw e;setCsrf('');setSigned(false);}
+    catch(e){if(!(e instanceof PublicError && (e.status===401 || e.status===404)))throw e;setCsrf('');setSigned(false);}
   }
-  useEffect(()=>{if(token)history.replaceState(null,'',location.pathname);void refresh().catch(e=>setMessage(e.message)).finally(()=>setLoading(false));},[]);
+  useEffect(()=>{if(token)history.replaceState(null,'',location.pathname);void refresh().catch(e=>{
+    if(spaceKind==='support'){setSite({canRegister:false,name:'Support',type:'SERVICE_DESK',mode:'CUSTOMER',branding:{}});return;}
+    setMessage(e.message);
+  }).finally(()=>setLoading(false));},[]);
   async function signIn(){
     setBusy(true);setMessage('');
     try{
@@ -46,10 +47,20 @@ function Entry(){
     if(!loading&&(!site||site.mode!=='PUBLIC'))document.getElementById('initial-article')?.remove();
   },[loading,site]);
   if(loading&&document.getElementById('initial-article'))return null;
-  if(loading || !site)return <main><p role="status">{message||'Opening portal…'}</p></main>;
-
-  const available=signed || (site.type==='DOCUMENTATION'&&site.mode==='PUBLIC');
-  return <><header><a href={homeUrl}>{site.branding.hasLogo&&<img className="org-logo" src={publicApi+'/logo'} alt=""/>}{site.name}</a>{signed&&<button onClick={async()=>{await publicRequest('/session','DELETE');setCsrf('');location.replace(homeUrl);}}>Sign out</button>}</header>
+  const docsHome = spaceKind==='docs' ? '/help/docs' : homeUrl;
+  const available=Boolean(site) && (signed || (site!.type==='DOCUMENTATION'&&site!.mode==='PUBLIC'));
+  return <div ref={root} className="help-portal" data-theme={theme}>
+    <PortalHeader
+      kind={site?.type==='DOCUMENTATION'?'documentation':'service'}
+      title={site?.name || 'Help Centre'}
+      home={docsHome}
+      logo={site?.branding.hasLogo ? publicApi+'/logo' : null}
+      theme={theme}
+      toggleTheme={toggle}
+      navigation={spaceKind ? <a href="/help">Help Centre</a> : undefined}
+      actions={signed?<button className="help-sign-out" onClick={async()=>{await publicRequest('/session','DELETE');setCsrf('');location.replace(spaceKind?'/help':homeUrl);}}>Sign out</button>:null}
+    />
+    {(loading || !site) ? <main><p role="status">{message||'Opening portal…'}</p></main> :
     <main>{signed && site.type==='SERVICE_DESK' && <details><summary>My profile</summary>
       {hasAvatar && <><img width="64" height="64" alt="My profile" src={publicApi+'/session/avatar?v='+avatarVersion}/>
         <button onClick={async()=>{try{await publicRequest('/session/avatar','DELETE');setHasAvatar(false);}catch(e){setMessage((e as Error).message);}}}>Remove picture</button></>}
@@ -68,6 +79,7 @@ function Entry(){
     <section className="signin"><h1>Sign in to {site.name}</h1><form onSubmit={e=>{e.preventDefault();void signIn();}}>
       {!token && <label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>}
       <button disabled={busy}>{token?'Confirm sign-in':'Send sign-in link'}</button>
-    </form><p role="status">{message}</p></section>}</main></>;
+    </form><p role="status">{message}</p></section>}</main>}
+  </div>;
 }
-createRoot(document.getElementById('portal')!).render(<Entry/>);
+createRoot(document.getElementById('portal')!).render(centreRoute && !spaceKind ? <HelpCentre/> : <Entry/>);

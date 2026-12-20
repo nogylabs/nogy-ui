@@ -1,4 +1,3 @@
-import PortalRedirect from '../../domains/portals/pages/PortalRedirect';
 import PagePublicationDialog from '../../domains/portals/components/PagePublicationDialog';
 import ActivityDetailOverlay from '../../domains/activities/components/ActivityDetailOverlay';
 import ActivityDetailModal from '../../domains/activities/components/ActivityDetailModal';
@@ -34,11 +33,11 @@ import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEdit
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ProductsServicesPage from '../../domains/catalogue/pages/ProductsServicesPage';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
-import PortalPolicySettings from '../../domains/portals/pages/PortalPolicySettings';
-import PortalSettings from '../../domains/portals/pages/PortalSettings';
+import HelpCentreSettings from '../../domains/portals/pages/HelpCentreSettings';
 import PortalConfigurationHub from '../../domains/portals/pages/PortalConfigurationHub';
 import PortalConfigurationSection from '../../domains/portals/pages/PortalConfigurationSection';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
+import WorkspaceLandingRedirect from '../../domains/workspaces/pages/WorkspaceLandingRedirect';
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import GlobalSettingsHub from '../../domains/identity/pages/GlobalSettingsHub';
@@ -126,6 +125,12 @@ function RedirectReportToInsights() {
   return <Navigate to={`/workspaces/${workspaceId}/insights`} replace />;
 }
 
+function LegacyPortalSettingsRedirect() {
+  const { workspaceId } = useWorkspaceRouteIds();
+  if (!workspaceId) return <Navigate to="/home" replace />;
+  return <Navigate to={`/workspaces/${workspaceId}/settings/configuration`} replace />;
+}
+
 function QueueActivity({activityId,conversation,onClose}:{activityId:string;conversation:ReactNode;onClose:()=>Promise<boolean>}){
   const navigate=useNavigate();
   const {workspaceId}=useWorkspaceRouteIds();
@@ -140,7 +145,6 @@ function renderQueueActivity(activityId:string,conversation:ReactNode,onClose:()
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/portals/*" element={<PortalRedirect/>}/>
       <Route element={<SetupGate />}>
       {/* Public routes */}
       <Route path="/setup" element={<Setup />} />
@@ -191,6 +195,7 @@ export default function AppRoutes() {
         </Route>
         <Route element={<WorkspaceRouteResolver />}>
           <Route element={<Layout />}>
+            <Route path="/workspaces/:workspaceId" element={<WorkspaceLandingRedirect />} />
             <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
             <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
             <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
@@ -239,7 +244,7 @@ export default function AppRoutes() {
             <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue renderActivity={renderQueueActivity}/>}/>
             <Route path="/workspaces/:workspaceId/settings/configuration/:kind/:section" element={<PortalConfigurationSection />} />
             <Route path="/workspaces/:workspaceId/settings/configuration" element={<PortalConfigurationHub />} />
-            <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<PortalSettings />} />
+            <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<LegacyPortalSettingsRedirect />} />
             <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
             <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
             <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
@@ -253,7 +258,8 @@ export default function AppRoutes() {
         <Route element={<SettingsLayout />}>
           <Route path="/settings/global" element={<GlobalSettingsHub />} />
           <Route path="/settings/workspace-settings" element={<WorkspaceSettingsHub />} />
-          <Route path="/settings/portals" element={<PortalPolicySettings />} />
+          <Route path="/settings/help-centre" element={<HelpCentreSettings />} />
+          <Route path="/settings/portals" element={<Navigate to="/settings/help-centre" replace />} />
           <Route path="/settings/system" element={<SystemSettings />} />
           <Route path="/settings/working-calendar" element={<WorkingCalendarSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />
