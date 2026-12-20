@@ -1,6 +1,7 @@
-import {CatalogueSheet,tableCardStyle,thStyle,tdStyle} from '../components/CatalogueSheet';
+import {CatalogueSheet,tableCardStyle,thStyle,tdStyle,emptyCellStyle} from '../components/CatalogueSheet';
 import OrganisationDirectory from '../components/OrganisationDirectory';
 import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -90,7 +91,9 @@ export default function ProductsServicesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<CatalogueEntity[]>([]);
-  const [counts, setCounts] = useState({ product: 0, service: 0, component: 0 });
+  const [counts, setCounts] = useState({ product: 0, service: 0, component: 0, organisation: 0 });
+  const [selectedOrganisation, setSelectedOrganisation] = useState<string | null>(null);
+  const [reverseOrganisations, setReverseOrganisations] = useState<{ id: string; name: string }[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogueEntity | null>(null);
@@ -119,7 +122,7 @@ export default function ProductsServicesPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${apiBase()}/api/system/users?lifecycle=all`, { credentials: 'include' });
+        const res = await fetch(`${apiBase()}/api/system/users?lifecycle=active`, { credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return;
         const itemsRaw = Array.isArray((data as any).items)
@@ -131,12 +134,15 @@ export default function ProductsServicesPage() {
               : [];
         if (cancelled) return;
         setDirectoryUsers(
-          itemsRaw.map((u: any) => ({
-            id: String(u.id),
-            email: String(u.email || ''),
-            fullName: u.fullName || undefined,
-            avatarFileId: u.avatarFileId ?? null,
-          })),
+          itemsRaw
+            .filter((u: any) => (u.lifecycleStatus || 'ACTIVE') === 'ACTIVE' && u.isAccountEnabled !== false)
+            .map((u: any) => ({
+              id: String(u.id),
+              email: String(u.email || ''),
+              fullName: u.fullName || undefined,
+              avatarFileId: u.avatarFileId ?? null,
+              lifecycleStatus: u.lifecycleStatus ?? 'ACTIVE',
+            })),
         );
       } catch {
         /* ignore */
@@ -165,12 +171,16 @@ export default function ProductsServicesPage() {
         ),
       );
       const map: Record<string, { name: string; type: CatalogueKind }> = {};
-      const nextCounts = { product: 0, service: 0, component: 0 };
+      const nextCounts = { product: 0, service: 0, component: 0, organisation: 0 };
       (['product', 'service', 'component'] as CatalogueKind[]).forEach((kind, idx) => {
         nextCounts[kind] = allPages[idx].items.length;
         for (const e of allPages[idx].items) map[e.id] = { name: e.name, type: e.type };
       });
       setNameById(map);
+      if (manageGlobal) {
+        const orgRes = await fetch(`${apiBase()}/api/catalogue/organisations`, { credentials: 'include' });
+        if (orgRes.ok) nextCounts.organisation = ((await orgRes.json()) as unknown[]).length;
+      }
       setCounts(nextCounts);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load catalogue');
@@ -178,7 +188,7 @@ export default function ProductsServicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [tab, status, debouncedQ, ownerFilter]);
+  }, [tab, status, debouncedQ, ownerFilter, manageGlobal]);
 
   useEffect(() => {
     void load();
@@ -211,6 +221,12 @@ export default function ProductsServicesPage() {
     try {
       const full = await getCatalogueEntity(entity.type, entity.id);
       setSelected(full);
+      try {
+        const reverse = await fetch(`${apiBase()}/api/catalogue/organisations/by-entity/${entity.id}`, { credentials: 'include' });
+        setReverseOrganisations(reverse.ok ? ((await reverse.json()).organisations || []) : []);
+      } catch {
+        setReverseOrganisations([]);
+      }
       if (entity.type === 'product') {
         const v = await listProductVersions(entity.id);
         const items = v.items || [];
@@ -377,10 +393,10 @@ export default function ProductsServicesPage() {
               icon: catalogueKindMeta('component').icon,
               count: counts.component,
             },
-            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',icon:Users}]:[]),
+            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',leading:<OrganisationTypeIcon size={12} box={18} />,count:counts.organisation}]:[]),
           ]}
         />
-        {!organisations&&<SegmentedTabs
+        <SegmentedTabs
           aria-label="Catalogue view"
           value={viewMode}
           onChange={setViewMode}
@@ -388,15 +404,90 @@ export default function ProductsServicesPage() {
             { value: 'list', label: 'List View', icon: List },
             { value: 'relationships', label: 'Relationships View', icon: GitBranch },
           ]}
-        />}
+        />
       </div>
 
-      {organisations&&manageGlobal?<OrganisationDirectory creating={createOrg} cancel={()=>setCreateOrg(false)}/>:viewMode === 'relationships' ? (
+      {viewMode === 'relationships' ? (
         <CatalogueRelationshipsGraph
           onOpenEntity={(kind, id) => {
+            if (kind === 'organisation') {
+              showOrganisations(true);
+              setViewMode('list');
+              setSelectedOrganisation(id);
+              return;
+            }
             void openDetail({ id, type: kind });
           }}
         />
+      ) : organisations&&manageGlobal? (
+        <>
+          <div style={filtersRowStyle}>
+            <div style={searchWrapStyle}>
+              <Search size={16} color="#94a3b8" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search organisations…"
+                style={searchInputStyle}
+              />
+              {q ? (
+                <button type="button" style={iconBtnStyle} aria-label="Clear search" onClick={() => setQ('')}>
+                  <X size={14} />
+                </button>
+              ) : null}
+            </div>
+            <label style={selectLabelStyle}>
+              Status
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                style={selectStyle}
+                data-testid="catalogue-status-filter"
+              >
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+            <div style={{ minWidth: 220, flex: '0 1 260px' }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 }}>Owner</div>
+              <UserSelector
+                users={directoryUsers}
+                value={ownerFilter}
+                onChange={(v) => setOwnerFilter(typeof v === 'string' ? v : null)}
+                allowClear
+                placeholder="All owners"
+              />
+            </div>
+            {(status !== 'active' || ownerFilter) && (
+              <button
+                type="button"
+                style={clearFiltersBtn}
+                onClick={() => {
+                  setStatus('active');
+                  setOwnerFilter(null);
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <OrganisationDirectory
+            creating={createOrg}
+            cancel={()=>setCreateOrg(false)}
+            selectedId={selectedOrganisation}
+            query={debouncedQ}
+            status={status}
+            ownerFilter={ownerFilter}
+            directoryUsers={directoryUsers}
+            onOpenRelated={(kind, id) => {
+              setSelectedOrganisation(null);
+              showOrganisations(false);
+              setTab(kind);
+              void openDetail({ id, type: kind });
+            }}
+          />
+        </>
       ) : (
         <>
           <div style={filtersRowStyle}>
@@ -640,6 +731,20 @@ export default function ProductsServicesPage() {
                   )}
                 </section>
 
+                {reverseOrganisations.length ? (
+                  <section style={sectionBlock}>
+                    <h3 style={sectionTitleStyle}>Organisations ({reverseOrganisations.length})</h3>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {reverseOrganisations.map((org) => (
+                        <button key={org.id} type="button" onClick={() => { showOrganisations(true); setSelected(null); setSelectedOrganisation(org.id); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--ng-border, #e2e8f0)', borderRadius: 999, padding: '4px 10px 4px 4px', background: '#f8fafc', cursor: 'pointer' }}>
+                          <OrganisationTypeIcon size={12} box={20} />
+                          {org.name}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+
                 {selected.type === 'product' ? (
                   <section style={sectionBlock}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -880,12 +985,6 @@ const activityLinkStyle: CSSProperties = {
 };
 
 
-
-const emptyCellStyle: CSSProperties = {
-  padding: 40,
-  textAlign: 'center',
-  color: '#94a3b8',
-};
 
 const descEllipsis: CSSProperties = {
   fontSize: 12,
