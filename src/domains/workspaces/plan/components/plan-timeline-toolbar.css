@@ -1,0 +1,59 @@
+.plan-timeline-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid var(--ng-border);
+  border-radius: 8px;
+  background: var(--ng-surface-panel);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08);
+}
+
+.plan-timeline-toolbar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.plan-timeline-toolbar__group + .plan-timeline-toolbar__group,
+.plan-timeline-toolbar__scale {
+  padding-left: 8px;
+  border-left: 1px solid var(--ng-border);
+}
+
+.plan-timeline-toolbar__scale {
+  min-width: 170px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ng-fg-muted);
+  font-size: 12px;
+}
+
+.plan-timeline-toolbar__scale select {
+  min-width: 112px;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ng-border);
+  background: var(--ng-surface-panel);
+  color: var(--ng-fg);
+  cursor: pointer;
+}
+
+.plan-timeline-toolbar__zoom {
+  min-width: 42px;
+  color: var(--ng-fg-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .plan-timeline-toolbar {
+    max-width: calc(100vw - 32px);
+    overflow-x: auto;
+  }
+}

@@ -1,6 +1,8 @@
-import type { CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import ActionButton from '../../../../shared/components/ActionButton';
+import ActionIconButton from '../../../../shared/components/ActionIconButton';
 import type { PlanToolbarScale } from './planTimelineUtils';
+import './plan-timeline-toolbar.css';
 
 const SCALE_OPTIONS: { value: PlanToolbarScale; label: string }[] = [
   { value: 'month', label: 'Month' },
@@ -10,98 +12,59 @@ const SCALE_OPTIONS: { value: PlanToolbarScale; label: string }[] = [
 
 export default function PlanTimelineToolbar({
   scale,
+  zoom,
   onScaleChange,
+  onZoomIn,
+  onZoomOut,
   onPrev,
   onNext,
   onToday,
 }: {
   scale: PlanToolbarScale;
-  onScaleChange: (s: PlanToolbarScale) => void;
+  zoom: number;
+  onScaleChange: (scale: PlanToolbarScale) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
 }) {
   return (
-    <div
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '8px 12px',
-        background: 'var(--ng-surface-panel, #fff)',
-        border: '1px solid #EAECF0',
-        borderRadius: 8,
-        boxShadow: '0 4px 12px rgba(16,24,40,0.08)',
-      }}
-    >
-      <button
-        type="button"
-        aria-label="Pan timeline backward"
-        onClick={onPrev}
-        style={iconBtn}
-      >
-        <ChevronLeft size={18} />
-      </button>
-      <button
-        type="button"
-        aria-label="Pan timeline forward"
-        onClick={onNext}
-        style={iconBtn}
-      >
-        <ChevronRight size={18} />
-      </button>
-      <div style={{ width: 1, height: 20, background: '#EAECF0', flexShrink: 0 }} />
-      <button type="button" onClick={onToday} style={textBtn}>
-        Today
-      </button>
-      <div style={{ width: 1, height: 20, background: '#EAECF0', flexShrink: 0 }} />
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#344054' }}>
-        <span style={{ whiteSpace: 'nowrap' }}>Scale</span>
+    <div className="plan-timeline-toolbar">
+      <div className="plan-timeline-toolbar__group">
+        <ActionIconButton icon={ChevronLeft} onClick={onPrev} title="Pan timeline backward" />
+        <ActionIconButton icon={ChevronRight} onClick={onNext} title="Pan timeline forward" />
+      </div>
+      <ActionButton text="Today" onClick={onToday} />
+      <div className="plan-timeline-toolbar__scale">
+        <span>Scale</span>
         <select
           aria-label="Timeline scale"
           value={scale}
-          onChange={(e) => onScaleChange(e.target.value as PlanToolbarScale)}
-          style={selectStyle}
+          onChange={(event) => onScaleChange(event.target.value as PlanToolbarScale)}
         >
-          {SCALE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
+          {SCALE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
-      </label>
+      </div>
+      <div className="plan-timeline-toolbar__group">
+        <ActionIconButton
+          icon={ZoomOut}
+          onClick={onZoomOut}
+          title="Make timeline columns narrower"
+          disabled={zoom <= 0.75}
+        />
+        <span className="plan-timeline-toolbar__zoom">{Math.round(zoom * 100)}%</span>
+        <ActionIconButton
+          icon={ZoomIn}
+          onClick={onZoomIn}
+          title="Make timeline columns wider"
+          disabled={zoom >= 2}
+        />
+      </div>
     </div>
   );
 }
-
-const iconBtn: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 32,
-  height: 32,
-  borderRadius: 6,
-  border: '1px solid #EAECF0',
-  background: 'var(--ng-surface-panel, #fff)',
-  color: '#344054',
-  cursor: 'pointer',
-};
-
-const textBtn: CSSProperties = {
-  ...iconBtn,
-  width: 'auto',
-  padding: '0 12px',
-  fontSize: 13,
-  fontWeight: 600,
-};
-
-const selectStyle: CSSProperties = {
-  fontSize: 13,
-  padding: '6px 8px',
-  borderRadius: 6,
-  border: '1px solid #EAECF0',
-  background: 'var(--ng-surface-panel, #fff)',
-  color: '#101828',
-  cursor: 'pointer',
-  minWidth: 100,
-};

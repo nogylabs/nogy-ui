@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useId, useState } from 'react';
 import { X } from 'lucide-react';
 import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
 import {
@@ -12,6 +12,16 @@ import BoardDataSourceFields, {
 } from './BoardDataSourceFields';
 import type { BoardDataSourceV1 } from '../lib/board-data-source';
 import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
+import { useCancelOnEscape } from '../../../../shared/hooks/useCancelOnEscape';
+
+const CREATE_BOARD_TYPE_ORDER = ['KANBAN', 'SCRUM', 'MOBA', 'ROADMAP', 'PI_PLANNING'] as const;
+const CREATE_BOARD_TYPES = CREATE_BOARD_TYPE_ORDER.flatMap((key) =>
+  BOARD_TYPE_CATALOG.filter((type) => type.key === key),
+);
+
+function isCreatable(workspaceType: string | undefined, type: BoardTypeKey) {
+  return (type === 'KANBAN' || type === 'SCRUM') && isBoardTypeAllowedForWorkspace(workspaceType, type);
+}
 
 export default function CreateBoardModal({
   workspaceId,
@@ -28,22 +38,15 @@ export default function CreateBoardModal({
   onSuccess: (boardId: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
-  const [boardType, setBoardType] = useState<BoardTypeKey>(workspaceType==='SERVICE_DESK'?'QUEUE':'KANBAN');
+  const [boardType, setBoardType] = useState<BoardTypeKey>('KANBAN');
   const [dataSource, setDataSource] = useState<BoardDataSourceV1>({ version: 1, mode: 'ALL' });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
-  const [types,setTypes]=useState<{id:string;displayName:string;portal:{name:string}}[]>([]);
-  const [requestTypeIds,setRequestTypeIds]=useState<string[]>([]);
-  useEffect(()=>{
-    if(boardType!=='QUEUE')return;
-    const controller=new AbortController();
-    setRequestTypeIds([]);setTypes([]);
-    fetch(getRuntimeApiBase()+'/api/workspaces/'+workspaceId+'/portals/request-types',{signal:controller.signal,headers:{Authorization:'Bearer '+localStorage.getItem('token')}})
-      .then(async r=>{if(!r.ok)throw new Error('Only approved agents can choose individual request types.');return r.json();})
-      .then(setTypes).catch(e=>{if(!controller.signal.aborted)setError(e.message)});
-    return ()=>controller.abort();
-  },[workspaceId,boardType]);
+  const titleId = useId();
+  const nameId = useId();
+  // The saved-filter picker owns keyboard interaction in Filter mode.
+  useCancelOnEscape(!creating && dataSource.mode !== 'FILTER', onClose);
   const keyPart = (workspaceSlug || '').trim() || workspaceId.slice(0, 8);
   const keyDisplay = keyPart.toUpperCase();
   /** Stored name is always `boardName` only (no workspace key prefix). Preview matches persisted value for SCRUM; Kanban shows display convention. */
@@ -58,7 +61,7 @@ export default function CreateBoardModal({
       return;
     }
 
-    if (!isBoardTypeAllowedForWorkspace(workspaceType, boardType)) {
+    if (!isCreatable(workspaceType, boardType)) {
       setError('This board type is not available for this workspace');
       return;
     }
@@ -86,7 +89,6 @@ export default function CreateBoardModal({
           name: boardName.trim(),
           type: boardType,
           workspaceId: workspaceId,
-          ...(boardType==='QUEUE' ? {configuration:{requestTypeIds}} : {}),
           dataSource: boardDataSourcePayload(dataSource),
         }),
       });
@@ -116,21 +118,26 @@ export default function CreateBoardModal({
         bottom: 0,
         background: 'rgba(0,0,0,0.5)',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
+        paddingTop: '4dvh',
+        boxSizing: 'border-box',
         zIndex: 1000,
       }}
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         style={{
           background: 'var(--ng-surface-panel, #fff)',
           borderRadius: 8,
           width: '92%',
           maxWidth: 720,
-          minHeight: 520,
-          padding: 24,
-          maxHeight: '92vh',
+          boxSizing: 'border-box',
+          padding: 'clamp(16px, 4vw, 24px)',
+          maxHeight: '92dvh',
           overflowY: 'auto',
           overflowX: 'hidden',
           display: 'flex',
@@ -139,8 +146,10 @@ export default function CreateBoardModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>Create Board</h2>
+          <h2 id={titleId} style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>Create Board</h2>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
           >
@@ -149,7 +158,7 @@ export default function CreateBoardModal({
         </div>
 
         {error && (
-          <div
+          <div role="alert"
             style={{
               padding: 12,
               background: '#FEF2F2',
@@ -165,16 +174,18 @@ export default function CreateBoardModal({
         )}
 
         <div style={{ marginBottom: 16 }}>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 8 }}>
+          <label htmlFor={nameId} style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 8 }}>
             Board Name
           </label>
           <input
+            id={nameId}
             type="text"
             value={boardName}
             onChange={(e) => setBoardName(e.target.value)}
             placeholder="Enter board name"
             style={{
               width: '100%',
+              boxSizing: 'border-box',
               padding: '10px 12px',
               border: '1px solid #D0D5DD',
               borderRadius: 6,
@@ -201,23 +212,18 @@ export default function CreateBoardModal({
             showCounts={false}
             value={boardType}
             onChange={(key) => {
-              if (isBoardTypeAllowedForWorkspace(workspaceType, key)) setBoardType(key);
+              if (isCreatable(workspaceType, key)) setBoardType(key);
             }}
-            items={BOARD_TYPE_CATALOG.map((type) => ({
+            items={CREATE_BOARD_TYPES.map((type) => ({
               value: type.key,
               label: type.name,
               icon: type.icon,
-              disabled: !isBoardTypeAllowedForWorkspace(workspaceType, type.key),
+              disabled: !isCreatable(workspaceType, type.key),
             }))}
-            style={{ flexWrap: 'wrap', width: '100%' }}
+            style={{ flexWrap: 'wrap', width: '100%', height: 'auto' }}
           />
         </div>
 
-        {boardType==='QUEUE' && <fieldset><legend>Request types</legend>
-          <p>Leave all unchecked to include every request type across this workspace, including future types.</p>
-          {types.map(t=><label key={t.id} style={{display:'block'}}><input type="checkbox" checked={requestTypeIds.includes(t.id)}
-            onChange={e=>setRequestTypeIds(e.target.checked?[...requestTypeIds,t.id]:requestTypeIds.filter(id=>id!==t.id))}/> {t.displayName} · {t.portal.name}</label>)}
-        </fieldset>}
         <BoardDataSourceFields
           workspaceId={workspaceId}
           value={dataSource}
