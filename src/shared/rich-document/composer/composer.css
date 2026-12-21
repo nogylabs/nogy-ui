@@ -1,0 +1,231 @@
+.activity-rich-composer {
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ng-surface-panel, #fff);
+}
+
+.activity-rich-composer-editor {
+  border-top: 1px solid #eaecf0;
+  max-height: none;
+  overflow-y: visible;
+}
+
+.activity-rich-composer-comment .activity-rich-composer-editor {
+  min-height: 72px;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded,
+.activity-rich-composer .toastui-editor-defaultUI,
+.activity-rich-composer .toastui-editor-main,
+.activity-rich-composer .toastui-editor-main-container,
+.activity-rich-composer .toastui-editor-ww-container {
+  height: auto !important;
+  min-height: inherit;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .toastui-editor-defaultUI {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .toastui-editor-defaultUI-toolbar,
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .toastui-editor-toolbar,
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .toastui-editor-mode-switch,
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .toastui-editor-md-tab-container {
+  display: none !important;
+}
+
+.activity-rich-composer .toastui-editor-ww-container {
+  overflow: visible !important;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  padding: 8px 12px;
+  min-height: 60px;
+  max-height: none;
+  overflow-y: visible;
+  outline: none;
+}
+
+.wiki-format-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #eaecf0;
+  background: rgba(236, 236, 240, 0.35);
+}
+
+.wiki-format-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #667085;
+  cursor: pointer;
+}
+
+.wiki-format-toolbar-btn:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+.wiki-format-toolbar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: #eaecf0;
+}
+
+.wiki-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.wiki-modal {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 20px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 12px 24px rgba(16, 24, 40, 0.18);
+}
+
+.wiki-modal h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.wiki-modal input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.wiki-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiki-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wiki-btn-sm {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.wiki-btn-primary {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+}
+
+.wiki-btn-ghost {
+  background: transparent;
+  color: #344054;
+}
+
+.activity-rich-composer .wiki-editor-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #101828;
+  font-weight: 400;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror p {
+  margin: 0.4rem 0;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror :is(ul, ol) {
+  padding-left: 1.35rem;
+  margin: 0.4rem 0;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror ul { list-style: disc; }
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror ol { list-style: decimal; }
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84em;
+  background: rgba(236, 236, 240, 0.8);
+  border: 1px solid #eaecf0;
+  border-radius: 0.25rem;
+  padding: 0.1em 0.4em;
+}
+
+.activity-rich-composer .wiki-editor-root.wiki-editor-embedded .ProseMirror blockquote {
+  border-left: 3px solid #030213;
+  padding: 0.4rem 0.8rem;
+  margin: 0.5rem 0;
+  color: #667085;
+}
+
+.comment-markdown {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #344054;
+}
+
+.comment-markdown :is(p, ul, ol, blockquote, pre) {
+  margin: 0 0 8px;
+}
+
+.comment-markdown :is(ul, ol) {
+  padding-left: 1.25em;
+}
+
+.comment-markdown ul { list-style: disc; }
+.comment-markdown ol { list-style: decimal; }
+
+.comment-markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84em;
+  background: rgba(236, 236, 240, 0.8);
+  border: 1px solid #eaecf0;
+  border-radius: 0.25rem;
+  padding: 0.1em 0.4em;
+}
+
+.comment-markdown a { color: inherit; text-decoration: underline; }
+
+.comment-markdown blockquote {
+  border-left: 3px solid #d0d5dd;
+  padding-left: 10px;
+  color: #667085;
+}
+
+.comment-markdown pre {
+  overflow: auto;
+  max-width: 100%;
+}

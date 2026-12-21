@@ -3,8 +3,8 @@ import { ClipboardList, GitBranch, LayoutList } from 'lucide-react';
 import WizardShell from '../../../shared/components/WizardShell';
 import IconPickerModal from '../../../shared/components/IconPickerModal';
 import ActionButton from '../../../shared/components/ActionButton';
-import ActionToggleButton from '../../../shared/components/ActionToggleButton';
 import ActivityTypeTagSelector from '../../../shared/components/ActivityTypeTagSelector';
+import SettingsToggleRow from '../../../shared/components/settings/SettingsToggleRow';
 import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 import ActivityFieldConfiguration, { newField, type ScreenField, type FormFieldDraft } from '../../../shared/components/fields/ActivityFieldConfiguration';
 import {
@@ -27,10 +27,6 @@ const steps = [
   { id: 'transitions', label: 'Customer transitions', hint: 'Choose which status changes the requester can make.', icon: GitBranch },
 ];
 export { requestIcon };
-export function Enabled({ value, busy, onChange, name }: { value: boolean; busy: boolean; onChange: () => void; name: string }) {
-  return <ActionToggleButton text={value ? 'Enabled' : 'Disabled'} title={(value ? 'Disable ' : 'Enable ') + name}
-    selected={value} selectedTone="success" enabled={!busy} onClick={onChange} />;
-}
 
 export default function RequestTypeWizard({ editor, config, onClose, save }: {
   editor: Extract<Editor, { kind: 'type' }>; config: Configuration; onClose: () => void; save: (data: unknown) => Promise<unknown>
@@ -136,7 +132,8 @@ export default function RequestTypeWizard({ editor, config, onClose, save }: {
         const label = edge.from + ' → ' + edge.to;
         const enabled = selected.includes(edge.id);
         return <div className="request-editor-edge" key={edge.id}><span>{label}</span>
-          <Enabled value={enabled} name={label} busy={busy} onChange={() => setSelected(enabled ? selected.filter((item) => item !== edge.id) : [...selected, edge.id])} />
+          <SettingsToggleRow compact title={label} description="" enabled={enabled} isReadOnly={false} disabled={busy}
+            onToggle={() => setSelected(enabled ? selected.filter((item) => item !== edge.id) : [...selected, edge.id])} />
         </div>;
       })}
     </>}

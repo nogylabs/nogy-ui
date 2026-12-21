@@ -3,19 +3,22 @@ import {ArrowLeft, ArrowRight} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {PublicError, basePath, portalRoute, portalRouteFromPath, publicRequest} from './client';
 import RequestWorkspace, {Failure, SearchBox, modified} from './RequestWorkspace';
+import CommentRichTextComposer, {type CommentRichTextComposerHandle} from '../../../shared/rich-document/composer/CommentRichTextComposer';
 
 type Org={id:string;brandName:string;sharingDefault:string};
 type Field={key:string;label:string;help:string|null;required:boolean;type:string;options:{key:string;label:string}[]};
 type Type={slug:string;name:string;icon:string;description:string;groups:{id:string;name:string;icon:string;description:string}[];offerings:{id:string;name:string;description:string;choices:{key:string;name:string;kind:string}[];help:{kind:string;title:string;slug:string}[]}[];fields:Field[];version:number;revision:number};
-export type Summary={ref:string;type:string;title:string;visibility:string;status:string;updatedAt:string;createdAt:string;offering:string|null};
+export type Summary={ref:string;key:string;type:string;typeIcon?:string;title:string;visibility:string;status:string;statusCategory?:string;statusColor?:string|null;updatedAt:string;createdAt:string;offering:string|null;reporter?:{name:string;email:string}};
 type Desk={docsSlug?:string;organization:{id:string;name:string;sharingDefault:string;hasLogo:boolean};types:Type[];articles:{title:string;slug:string}[];requests:Summary[];counts:Record<string,number>;next:string|null};
-export type Detail=Summary&{transitions:{id:string;label:string}[];messages:{id:string;authorKind:string;body:string;createdAt:string}[];answers:{role?:string;label:string;value:string}[]};
+export type Detail=Summary&{transitions:{id:string;label:string}[];messages:{id:string;authorKind:string;body:string;createdAt:string}[];messagesNext?:string|null;answers:{role?:string;label:string;value:string}[]};
 function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:string;type:Type;base:string;back:()=>void;audience:string}){
   const [type,setType]=useState(initial);
   const [unavailable,setUnavailable]=useState(false);
   const [selection,setSelection]=useState('');
   const offering=type.offerings.find(o=>o.id===selection);
   const [key]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [rich,setRich]=useState<Record<string,string>>({});
+  const composers=useRef<Record<string,CommentRichTextComposerHandle|null>>({});
   const dirty=useRef(false);
   const warn=useCallback((e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue=''}},[]);
   useEffect(()=>{window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn)},[warn]);
@@ -25,6 +28,11 @@ function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:
     for(const f of type.fields){
       if(f.type==='MULTI_SELECT'){const selected=form.getAll(f.key);if(selected.length)values[f.key]=selected;}
       else if(f.type==='TOGGLE')values[f.key]=form.has(f.key);
+      else if(f.type==='TEXTAREA'){
+        const value=((await composers.current[f.key]?.flushMarkdown())??rich[f.key]??'').trim();
+        if(f.required&&!value){setError(f.label+' is required');return}
+        if(value)values[f.key]=value;
+      }
       else if(form.get(f.key)!=='')values[f.key]=form.get(f.key);
     }
     setBusy(true);setError('');
@@ -61,7 +69,11 @@ function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:
       return !!choices.length && <label key={kind}>{kind}<select name="choice"><option value="">Unspecified</option>{choices.map(c=><option value={c.key} key={c.key}>{c.name}</option>)}</select></label>;
     })}{offering.help.map(a=><p key={a.slug}>{a.kind==='KNOWN_ISSUE'?'Known issue':'Guide'} · <a href={articleBase+a.slug} target="_blank" rel="noreferrer">{a.title}</a></p>)}
       {!!offering.help.length && <h2>Still need help?</h2>}</section>}
-    {type.fields.map(f=><label key={f.key+'-'+f.type}>{f.label}{f.required?' *':''}{f.type==='TEXTAREA'?<textarea name={f.key} required={f.required} maxLength={12000}/>:['SINGLE_SELECT','MULTI_SELECT'].includes(f.type)?
+    {type.fields.map(f=>f.type==='TEXTAREA'?<div key={f.key+'-'+f.type} className="request-rich-field">
+      <span>{f.label}{f.required?' *':''}</span>
+      <CommentRichTextComposer ref={handle=>{composers.current[f.key]=handle}} initialMarkdown={rich[f.key]||''} onMarkdownChange={value=>{dirty.current=true;setRich(current=>({...current,[f.key]:value}))}}/>
+      {f.help && <small>{f.help}</small>}
+    </div>:<label key={f.key+'-'+f.type}>{f.label}{f.required?' *':''}{['SINGLE_SELECT','MULTI_SELECT'].includes(f.type)?
       <select name={f.key} required={f.required} multiple={f.type==='MULTI_SELECT'}>{f.type==='SINGLE_SELECT'&&<option value="">Select</option>}{f.options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}</select>:
       <input name={f.key} type={f.type==='NUMBER'?'number':f.type==='DATE'?'date':f.type==='TOGGLE'?'checkbox':'text'} required={f.required && f.type!=='TOGGLE'} maxLength={12000}/>}
       {f.help && <small>{f.help}</small>}</label>)}

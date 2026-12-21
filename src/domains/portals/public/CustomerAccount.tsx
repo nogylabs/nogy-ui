@@ -76,7 +76,7 @@ export default function CustomerAccount({customer,update}:{customer:Customer;upd
   function photo(image?:File){
     return save(async()=>{
       if(image){
-        if(image.size>65536||!['image/png','image/jpeg'].includes(image.type))throw Error('Choose a PNG or JPEG up to 64 KiB.');
+        if(image.size>5*1024*1024||!['image/png','image/jpeg','image/gif','image/webp'].includes(image.type))throw Error('Choose a PNG, JPEG, GIF or WebP up to 5 MB.');
         const data=await new Promise<string>((resolve,reject)=>{
           const reader=new FileReader();
           reader.onload=()=>resolve(String(reader.result).split(',')[1]);
@@ -108,8 +108,8 @@ export default function CustomerAccount({customer,update}:{customer:Customer;upd
     <a className="back-link" href={prefs?deskPath:'/help'}><ArrowLeft size={16}/>{prefs?.name||'Help Centre'}</a>
     <h1>Account</h1>
     <SettingsSection title="Profile">
-      <div className="account-row"><Picture key={customer.version} customer={customer}/><div><strong>Profile picture</strong><small>PNG or JPEG, up to 64 KiB</small></div>
-        <input type="file" ref={file} hidden aria-label="Profile picture" accept="image/png,image/jpeg" onChange={e=>{const f=e.target.files?.[0];if(f)void photo(f);e.target.value=''}}/>
+      <div className="account-row"><Picture key={customer.version} customer={customer}/><div><strong>Profile picture</strong><small>PNG, JPEG, GIF or WebP. Photos are resized automatically.</small></div>
+        <input type="file" ref={file} hidden aria-label="Profile picture" accept="image/png,image/jpeg,image/gif,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void photo(f);e.target.value=''}}/>
         <button disabled={busy} onClick={()=>file.current?.click()}><Camera size={15}/>Change picture</button>
         {customer.hasAvatar&&<button disabled={busy} onClick={()=>photo()}>Remove</button>}
       </div>

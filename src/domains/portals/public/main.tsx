@@ -14,6 +14,7 @@ import PortalHeader from './PortalHeader';
 import { usePortalTheme } from './portal-theme';
 import './public.css';
 import './desk.css';
+import '../../../shared/rich-document/composer/composer.css';
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 import '../../../shared/rich-document/reader/public-reader-blocks.css';
 

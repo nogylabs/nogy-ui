@@ -28,3 +28,8 @@ export async function publicRequest<T>(path:string, method='GET', body?:unknown,
 }
 export const centreRequest = <T>(path:string, method='GET', body?:unknown, signal?:AbortSignal) =>
   publicRequest<T>(path, method, body, signal, undefined, centreApi);
+export async function publicDownload(path:string, api=publicApi){
+  const res=await fetch(api+path,{credentials:'same-origin',cache:'no-store'});
+  if(!res.ok){const payload=await res.json().catch(()=>({}));throw new PublicError(res.status,payload.error||payload.message||'This file is unavailable.');}
+  return res.blob();
+}

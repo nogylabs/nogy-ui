@@ -58,8 +58,10 @@
 .request-form p {color:var(--desk-muted)}
 .requests-table .request-tools h1 {margin:0}
 .desk-filters {display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
-.desk-filters .desk-search {flex:1 1 210px}
+.desk-filters .desk-search,.desk-filters .desk-filter {flex:1 1 210px}
 .desk-view .desk-filters select {flex:0 1 auto;width:auto;max-width:min(100%,250px);font-size:14px}
+.desk-select {flex:0 1 220px;min-width:min(100%,180px);position:relative;z-index:3}
+.desk-rail .desk-select {width:100%;flex:none}
 .requests-table .report {margin-bottom:16px}
 .help-portal .requests-table .report button[aria-pressed=true] {background:var(--desk-tint);border-color:var(--portal-accent)}
 .support-requests tbody tr {cursor:pointer}
@@ -68,7 +70,9 @@
 .requests-table .request-scroll> :is(p,div,button) {margin:16px}
 .help-portal main:has(.request-workspace) {max-width:1500px}
 .request-workspace {display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(0,2.5fr) minmax(210px,1fr);gap:20px;align-items:start}
-.desk-rail,.request-details {position:sticky;top:92px;max-height:calc(100dvh - 118px);overflow:auto}
+.desk-rail {position:sticky;top:92px;max-height:calc(100dvh - 118px);overflow:auto}
+.request-side {position:sticky;top:92px;max-height:none;overflow:visible}
+.request-side {display:flex;flex-direction:column;gap:14px;min-width:0}
 .desk-rail {display:flex;flex-direction:column;gap:10px;min-width:0}
 .desk-rail .back-link {align-self:start;margin-bottom:0}
 .desk-rail select,.desk-rail .desk-search {font-size:14px}
@@ -76,13 +80,52 @@
 .request-cards a {border:var(--desk-border);border-radius:10px;background:var(--desk-panel);padding:14px;text-decoration:none;font-size:14px}
 .request-cards a>span {display:flex;gap:5px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px}
 .request-cards small,.support-requests small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:18ch;font-size:12px;margin-top:3px}
-.desk-thread,.request-details {background:var(--desk-panel);border:var(--desk-border);border-radius:14px;padding:clamp(18px,2.5vw,32px);min-width:0}
+.desk-thread,.request-details,.request-attachments {background:var(--desk-panel);border:var(--desk-border);border-radius:14px;padding:clamp(18px,2.5vw,32px);min-width:0}
 .help-portal .desk-thread h1 {font-size:26px;margin:8px 0 16px}
 .desk-thread h2 {border-top:var(--desk-border);margin-top:25px;padding-top:24px}
 .desk-message {padding:14px 0;border-bottom:var(--desk-border)}
 .desk-message time {display:inline;margin-left:5px}
 .desk-text {white-space:pre-wrap;margin:8px 0}
-.request-details {padding:20px}
+.request-details,.request-attachments {padding:20px}
+.request-attachments ul {list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.request-attachments li button {width:100%;justify-content:flex-start;background:none;border:0;padding:0;min-height:32px;font-weight:500}
+.drop-zone {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;border:1px dashed var(--desk-muted);border-radius:10px;color:var(--desk-muted);font-size:13px}
+.drop-zone.over {border-color:var(--portal-accent);background:var(--desk-tint)}
+.thread-messages {margin-top:8px}
+.see-more {width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #EAECF0;border-radius:8px;background:var(--desk-panel);color:#344054;font-size:13px;font-weight:500}
+.request-rich-field {display:grid;gap:8px;margin:18px 0;font-size:14px;font-weight:400}
+.request-rich-field>span {font-weight:600}
+.request-rich-field small {font-weight:400}
+.request-rich-field .ProseMirror {font-weight:400}
+.desk-view .wiki-format-toolbar-btn,.desk-view .sort-head,.desk-view .see-more {min-height:0;font-weight:inherit}
+.desk-view .wiki-format-toolbar-btn {padding:6px;background:transparent;color:#667085}
+.desk-view .wiki-btn {min-height:28px}
+.help-portal .requests-table .support-requests .sort-head {display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:0;padding:0;min-height:0;font-size:12px;font-weight:800;color:#667085}
+.requests-table .support-requests thead tr {background:#F9FAFB}
+.requests-table .support-requests th {text-align:left;font-size:12px;font-weight:800;color:#667085;padding:10px 12px;border-bottom:1px solid #EAECF0;background:#F9FAFB;white-space:nowrap}
+.requests-table .support-requests td {padding:10px 12px;border-bottom:1px solid #EAECF0;vertical-align:middle;text-align:left}
+.desk-filters {align-items:start}
+.desk-filter {display:grid;gap:6px;min-width:min(100%,180px);text-align:left;justify-items:stretch}
+.desk-filter-label {font-size:12px;font-weight:800;color:#475467;margin-bottom:0;text-align:left}
+.desk-filter input[type=search] {width:100%;height:42px;min-height:42px;border:1px solid #EAECF0;border-radius:8px;padding:10px 12px;font-size:13px;outline:none;background:var(--desk-panel);color:inherit;box-sizing:border-box}
+.requests-table .desk-filters {display:grid;grid-template-columns:repeat(4,minmax(min(100%,180px),1fr));align-items:start}
+.requests-table .desk-filters .desk-select>div>[role=button],
+.requests-table .desk-filters .desk-filter>div>div:first-child {min-height:42px !important;box-sizing:border-box;text-align:left;justify-content:space-between}
+.requests-table .desk-filters .desk-filter span {text-align:left}
+.help-portal .requests-table .desk-filters .desk-filter button {justify-content:flex-start;text-align:left}
+.requests-table .desk-filters>button {align-self:end;min-height:42px}
+.requests-table .support-requests td:nth-child(2),
+.requests-table .support-requests th:nth-child(2) {text-align:left}
+@media(max-width:900px){
+  .requests-table .desk-filters {grid-template-columns:repeat(2,minmax(min(100%,180px),1fr))}
+}
+@media(max-width:740px){
+  .requests-table .desk-filters {grid-template-columns:1fr}
+}
+.reply-actions {display:flex;justify-content:flex-end;margin-top:10px}
+.reporter-cell strong {display:block;font-weight:700}
+.reporter-cell small {margin-top:2px;max-width:none;white-space:normal}
+.support-requests small {max-width:24ch}
 .request-workspace dt {font-size:13px;color:var(--desk-muted);margin-top:15px}
 .request-workspace dd {margin:3px 0;font-size:14px}
 .request-workspace aside button {margin-bottom:6px}
@@ -92,11 +135,12 @@
 .account-row .customer-picture {width:58px;height:58px;font-size:18px}
 .customer-account .account-row label {min-width:min(210px,100%)}
 .customer-account .account-row select {max-width:210px;margin-left:auto}
-.customer-account dialog {max-width:min(440px,94vw);border:var(--desk-border);border-radius:14px;padding:24px;color:inherit;background:var(--desk-panel)}
+.customer-account dialog {width:min(420px,94vw);max-width:min(420px,94vw);box-sizing:border-box;border:var(--desk-border);border-radius:14px;padding:clamp(16px,3vw,36px);color:inherit;background:var(--desk-panel)}
+.customer-account dialog form {max-width:none}
 .customer-account dialog::backdrop {background:rgba(16,24,40,.45)}
 @media(max-width:1060px){
   .request-workspace {grid-template-columns:260px minmax(0,1fr)}
-  .request-details {display:none}
+  .request-side {display:none}
   .request-workspace .mobile-details {display:block}
 }
 @media(max-width:900px){
@@ -113,8 +157,8 @@
   .help-portal .request-workspace button.toggle-list {display:flex;align-self:start;order:-1}
   .request-workspace:not(.show-list) .desk-rail,.show-list .desk-thread {display:none}
   .desk-rail {position:static;max-height:none}
-  .desk-view .desk-filters select {flex:1 1 125px;max-width:100%}
-  .requests-table :is(th,td):nth-child(2),.requests-table :is(th,td):last-child {display:none}
+  .desk-view .desk-filters select,.desk-select {flex:1 1 125px;max-width:100%}
+  .requests-table :is(th,td):nth-child(2),.requests-table :is(th,td):nth-child(4),.requests-table :is(th,td):nth-child(6) {display:none}
   .desk-view .desk-search input[type=search],.desk-view form input,.desk-view select,.desk-view textarea {font-size:16px}
   .account-row {gap:10px}
   .account-row>div {min-width:120px}
@@ -126,7 +170,7 @@
 }
 
 .requests-table .support-requests {table-layout:fixed}
-.requests-table .support-requests th:first-child {width:40%}
+.requests-table .support-requests th:first-child {width:28%}
 .requests-table .support-requests :is(td,th) {overflow-wrap:break-word}
 @media (max-width:740px) {
   .requests-table .support-requests th:first-child {width:60%}
