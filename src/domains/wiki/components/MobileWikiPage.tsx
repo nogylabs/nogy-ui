@@ -173,7 +173,7 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
           canEditPage = caps.canEditWiki === true;
           setCanEdit(canEditPage);
           setCanManage(caps.canManageWiki === true);
-          setPublisher(caps.workspaceType==='DOCUMENTATION'&&canEditPage);
+          setPublisher((caps.workspaceType==='DOCUMENTATION'||caps.workspaceType==='SERVICE_DESK')&&canEditPage);
         } else {
           setCanManage(false);
         }

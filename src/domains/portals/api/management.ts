@@ -8,6 +8,7 @@ export interface PortalDomain {
   checks: { kind: string; lastError: string | null; dueAt: string }[];
 }
 export interface Portal {
+  documentationDescription:string; supportDescription:string;
   publicKey?:string|null;
   id: string; type: PortalType; name: string; slug: string; mode: string; desiredEnabled: boolean;
   servingReady: boolean; localPreviewAvailable: boolean; localGatewayPort: number; localPortalHostSuffix?: string; installationEnabled: boolean; dnsTarget: string | null; revision: number;

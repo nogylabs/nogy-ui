@@ -1,6 +1,7 @@
 import {showConfirm} from '../../../../shared/components/notice';
 import {useState} from 'react';
 import ActionButton from '../../../../shared/components/ActionButton';
+import SettingsToggleRow from '../../../../shared/components/settings/SettingsToggleRow';
 import PortalDomains from '../../components/PortalDomains';
 import {portalAddress,type Portal} from '../../api/management';
 
@@ -43,11 +44,23 @@ export default function AddressDomainsSection({ portal, busy, mutate, update }: 
 
 export function PortalAvailability({portal,busy,update}:Pick<Props,'portal'|'busy'|'update'>) {
   const {live}=portalAddress(portal);
+  const description = portal.desiredEnabled
+    ? (live ? 'Visitors can open this portal.' : 'Waiting for installation or domain verification.')
+    : 'When enabled, visitors can open this portal.';
   return (
-      <div className="actions">
-        <ActionButton text={portal.desiredEnabled?'Disable portal':'Enable portal'} enabled={!busy} color={portal.desiredEnabled?'danger':'black'}
-          onClick={async()=>{if(!portal.desiredEnabled||await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'}))void update({desiredEnabled:!portal.desiredEnabled});}}/>
-        <span>{portal.desiredEnabled?(live?'Live':'Waiting for installation or domain verification'):'Offline'}</span>
+      <div>
+        <SettingsToggleRow
+          title="Live"
+          description={description}
+          enabled={portal.desiredEnabled}
+          isReadOnly={false}
+          disabled={!!busy}
+          onToggle={async (enabled) => {
+            if (enabled || await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'})) {
+              void update({desiredEnabled: enabled});
+            }
+          }}
+        />
       </div>
   );
 }

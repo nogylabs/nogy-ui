@@ -1,0 +1,146 @@
+.help-portal {
+  --desk-border: 1px solid var(--ng-border,#eaecf0);
+  --desk-muted: var(--ng-fg-muted,#667085);
+  --desk-panel: var(--ng-surface-panel,#fff);
+  --desk-tint: color-mix(in srgb,var(--portal-accent) 8%,var(--desk-panel));
+}
+.help-portal .portal-preview-header nav a.desk-primary {
+  min-height: 38px; padding: 0 14px; background: var(--portal-accent); color: var(--portal-on-accent); border-radius: 9px;
+}
+.customer-menu {position:relative;flex:none}
+.customer-picture {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--desk-tint);font-size:13px;font-weight:700;color:var(--ng-fg)}
+.customer-picture img {width:100%;height:100%;object-fit:cover}
+.help-portal .customer-menu button.avatar-trigger {display:grid;place-items:center;width:44px;height:44px;border:0;padding:0;border-radius:50%;background:none}
+.help-portal .customer-menu button.avatar-trigger:is(:hover,[aria-expanded=true]) {background:var(--ng-hover)}
+.account-options {position:absolute;right:0;top:calc(100% + 6px);width:176px;padding:5px;border:var(--desk-border);background:var(--desk-panel);border-radius:12px;box-shadow:0 10px 32px #10182820}
+.help-portal .customer-menu .account-options :is(a,button) {display:flex;align-items:center;width:100%;min-height:42px;border:0;gap:10px;padding:10px 14px;font-size:14px;text-decoration:none;color:inherit;border-radius:7px}
+.help-portal .customer-menu .account-options :is(a,button):hover {background:var(--ng-hover)}
+.desk-view {font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.desk-view :is(h1,h2,h3) {line-height:1.25;letter-spacing:-.025em}
+.help-portal .desk-view h1 {font-size:clamp(26px,3vw,34px);margin:0 0 24px}
+.desk-view h2 {font-size:18px;margin:0 0 16px}
+.desk-view small,.desk-view time {display:block;font-size:13px;color:var(--desk-muted);font-weight:400}
+.desk-view time {font-size:12px}
+.desk-view :is(svg,button) {flex-shrink:0}
+.desk-view button,.desk-view .back-link {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;text-decoration:none;font-size:14px;font-weight:600}
+.help-portal .desk-view .back-link {border:none;background:transparent;color:var(--desk-muted);padding:0;margin:0 0 12px}
+.desk-view :is(button,a):hover {filter:brightness(.95)}
+.desk-view .back-link:hover {color:inherit}
+.desk-view :disabled {cursor:default}
+.desk-view input:not([type=checkbox],[type=file]),.desk-view select,.desk-view textarea {
+  width:100%;min-width:0;max-width:100%;min-height:42px;padding:9px 12px;background:var(--desk-panel);border:var(--desk-border);border-radius:8px;color:inherit;font:inherit;font-weight:400;box-shadow:none;
+}
+.desk-view textarea {resize:vertical;min-height:112px}
+.desk-view form label {font-size:14px;font-weight:600;margin:18px 0}
+.desk-view input[type=checkbox] {accent-color:var(--portal-accent);width:17px;height:17px}
+.desk-view .desk-search {position:relative;margin:0;min-width:0;display:flex;align-items:center}
+.desk-search svg {position:absolute;left:14px;color:var(--desk-muted);pointer-events:none}
+.desk-view .desk-search input[type=search] {padding-left:40px}
+.desk-view [role=alert] {color:var(--ng-danger,#c43232)}
+.desk-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin-top:20px}
+.catalogue-columns {display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.2fr);gap:clamp(20px,3vw,40px)}
+.catalogue-columns aside>select,.request-workspace .mobile-details,.help-portal .request-workspace button.toggle-list {display:none}
+.catalogue-columns aside h2 {font-size:15px;line-height:42px;margin-bottom:14px}
+.group-list,.type-list,.desk-help {display:grid;gap:10px}
+.type-list {margin-top:14px}
+.help-portal .group-list button,.type-list>a {display:flex;text-align:left;justify-content:start;align-items:center;gap:13px;background:var(--desk-panel);border:var(--desk-border);border-radius:12px;color:inherit;padding:17px;text-decoration:none;min-width:0}
+.help-portal .group-list button {padding:13px;font-size:14px;line-height:1.45;min-height:54px}
+.group-list button>span,.type-list a>span:nth-child(2) {flex:1;min-width:0}
+.help-portal .group-list button[aria-pressed=true],.request-cards a[aria-current] {background:var(--desk-tint);border-color:var(--portal-accent)}
+.type-icon {display:grid;place-items:center;background:var(--desk-tint);border-radius:9px;width:38px;height:38px;flex-shrink:0}
+.type-list small {font-size:14px;margin-top:3px}
+.type-list>a:hover,.help-portal .group-list button:hover,.request-cards>a:hover {border-color:var(--desk-muted);box-shadow:0 3px 14px #10182809}
+.desk-help {margin-top:28px;gap:7px}
+.desk-help h2 {margin-bottom:4px}
+.catalogue-body:focus {outline:none}
+.catalogue .request-form {margin:0;max-width:none;padding:clamp(16px,3vw,30px)}
+.request-form h2 {display:flex;gap:10px;align-items:center;font-size:23px}
+.request-form p {color:var(--desk-muted)}
+.requests-table .request-tools h1 {margin:0}
+.desk-filters {display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+.desk-filters .desk-search {flex:1 1 210px}
+.desk-view .desk-filters select {flex:0 1 auto;width:auto;max-width:min(100%,250px);font-size:14px}
+.requests-table .report {margin-bottom:16px}
+.help-portal .requests-table .report button[aria-pressed=true] {background:var(--desk-tint);border-color:var(--portal-accent)}
+.support-requests tbody tr {cursor:pointer}
+.support-requests tbody tr:hover {background:var(--desk-tint)}
+.requests-table .support-requests a {color:inherit}
+.requests-table .request-scroll> :is(p,div,button) {margin:16px}
+.help-portal main:has(.request-workspace) {max-width:1500px}
+.request-workspace {display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(0,2.5fr) minmax(210px,1fr);gap:20px;align-items:start}
+.desk-rail,.request-details {position:sticky;top:92px;max-height:calc(100dvh - 118px);overflow:auto}
+.desk-rail {display:flex;flex-direction:column;gap:10px;min-width:0}
+.desk-rail .back-link {align-self:start;margin-bottom:0}
+.desk-rail select,.desk-rail .desk-search {font-size:14px}
+.request-cards {display:flex;flex-direction:column;gap:9px;overflow:auto;overscroll-behavior:contain;padding:3px}
+.request-cards a {border:var(--desk-border);border-radius:10px;background:var(--desk-panel);padding:14px;text-decoration:none;font-size:14px}
+.request-cards a>span {display:flex;gap:5px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px}
+.request-cards small,.support-requests small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:18ch;font-size:12px;margin-top:3px}
+.desk-thread,.request-details {background:var(--desk-panel);border:var(--desk-border);border-radius:14px;padding:clamp(18px,2.5vw,32px);min-width:0}
+.help-portal .desk-thread h1 {font-size:26px;margin:8px 0 16px}
+.desk-thread h2 {border-top:var(--desk-border);margin-top:25px;padding-top:24px}
+.desk-message {padding:14px 0;border-bottom:var(--desk-border)}
+.desk-message time {display:inline;margin-left:5px}
+.desk-text {white-space:pre-wrap;margin:8px 0}
+.request-details {padding:20px}
+.request-workspace dt {font-size:13px;color:var(--desk-muted);margin-top:15px}
+.request-workspace dd {margin:3px 0;font-size:14px}
+.request-workspace aside button {margin-bottom:6px}
+.customer-account {margin:auto;max-width:760px}
+.account-row {display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0;padding:18px 16px;border-bottom:var(--desk-border)}
+.customer-account form.account-row label,.account-row>div,.account-row strong {margin:0;flex:1}
+.account-row .customer-picture {width:58px;height:58px;font-size:18px}
+.customer-account .account-row label {min-width:min(210px,100%)}
+.customer-account .account-row select {max-width:210px;margin-left:auto}
+.customer-account dialog {max-width:min(440px,94vw);border:var(--desk-border);border-radius:14px;padding:24px;color:inherit;background:var(--desk-panel)}
+.customer-account dialog::backdrop {background:rgba(16,24,40,.45)}
+@media(max-width:1060px){
+  .request-workspace {grid-template-columns:260px minmax(0,1fr)}
+  .request-details {display:none}
+  .request-workspace .mobile-details {display:block}
+}
+@media(max-width:900px){
+  .help-portal .portal-preview-header:has(.customer-menu) {display:grid;grid-template-columns:1fr auto auto;gap:3px 8px;height:auto;min-height:62px;padding:8px 14px}
+  .help-portal .portal-preview-header:has(.customer-menu) .portal-preview-header__right {display:contents}
+  .help-portal .portal-preview-header:has(.customer-menu) nav {grid-column:1/-1;grid-row:2;gap:16px;flex-wrap:wrap}
+  .help-portal .portal-preview-header:has(.customer-menu) nav a {font-size:13px;min-height:36px}
+  .desk-rail {top:118px;max-height:calc(100dvh - 140px)}
+}
+@media(max-width:740px){
+  .catalogue-columns,.request-workspace {display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  .catalogue-columns aside>select {display:block}
+  .catalogue-columns aside h2,.catalogue-columns .group-list,.creating aside,.creating>h1,.creating>p {display:none}
+  .help-portal .request-workspace button.toggle-list {display:flex;align-self:start;order:-1}
+  .request-workspace:not(.show-list) .desk-rail,.show-list .desk-thread {display:none}
+  .desk-rail {position:static;max-height:none}
+  .desk-view .desk-filters select {flex:1 1 125px;max-width:100%}
+  .requests-table :is(th,td):nth-child(2),.requests-table :is(th,td):last-child {display:none}
+  .desk-view .desk-search input[type=search],.desk-view form input,.desk-view select,.desk-view textarea {font-size:16px}
+  .account-row {gap:10px}
+  .account-row>div {min-width:120px}
+}
+@media(max-width:430px){
+  .help-portal .portal-preview-header:has(.customer-menu) nav {gap:4px 10px;justify-content:space-between}
+  .help-portal .portal-preview-header:has(.customer-menu) nav a {font-size:12px}
+  .help-portal .portal-preview-header nav a.desk-primary {padding:0 8px}
+}
+
+.requests-table .support-requests {table-layout:fixed}
+.requests-table .support-requests th:first-child {width:40%}
+.requests-table .support-requests :is(td,th) {overflow-wrap:break-word}
+@media (max-width:740px) {
+  .requests-table .support-requests th:first-child {width:60%}
+  .requests-table .support-requests :is(td,th):nth-child(3) {overflow-wrap:normal}
+  .requests-table .support-requests small {max-width:100%}
+}
+@media (max-width:355px) {
+  .help-portal .portal-preview-header:has(.customer-menu) nav {gap:6px}
+  .help-portal .portal-preview-header nav a.desk-primary {padding:0 6px}
+  .help-portal .portal-preview-header nav a.desk-primary svg {display:none}
+}
+
+/* SegmentedTabs uses inline light-mode colours in the internal app. */
+.help-portal[data-theme=dark] .requests-table [role=tablist] {background:var(--ng-hover) !important}
+.help-portal[data-theme=dark] .requests-table [role=tab] {color:var(--desk-muted) !important}
+.help-portal[data-theme=dark] .requests-table [role=tab][aria-selected=true] {color:var(--ng-fg) !important}
+.help-portal .customer-menu .account-options {z-index:2}

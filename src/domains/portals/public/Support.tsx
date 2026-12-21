@@ -1,20 +1,24 @@
-import SegmentedTabs from '../../../shared/components/SegmentedTabs';
-import { ArrowUpRight } from 'lucide-react';
-import {supportSections} from '../components/portal-layout';
-import PublishedArticle from '../../../shared/rich-document/reader/PublishedArticle';
-import { useEffect, useState } from 'react';
-import { basePath, portalRoute, publicApi, publicRequest, spaceKind } from './client';
+import {curatedIcon} from '../../../shared/components/curatedIcons';
+import {ArrowLeft, ArrowRight} from 'lucide-react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {PublicError, basePath, portalRoute, portalRouteFromPath, publicRequest} from './client';
+import RequestWorkspace, {Failure, SearchBox, modified} from './RequestWorkspace';
 
 type Org={id:string;brandName:string;sharingDefault:string};
 type Field={key:string;label:string;help:string|null;required:boolean;type:string;options:{key:string;label:string}[]};
-type Type={slug:string;name:string;category:string;offerings:{id:string;name:string;description:string;choices:{key:string;name:string;kind:string}[];help:{kind:string;title:string;slug:string}[]}[];fields:Field[];version:number;revision:number};
-type Summary={ref:string;title:string;visibility:string;status:string;updatedAt:string;createdAt:string;offering:string|null};
-type Desk={organization:{name:string;sharingDefault:string;hasLogo:boolean};types:Type[];articles:{title:string;slug:string}[];requests:Summary[];counts:Record<string,number>;next:string|null};
-type Detail=Summary&{transitions:{id:string;label:string}[];messages:{id:string;authorKind:string;body:string;createdAt:string}[];answers:{label:string;value:string}[]};
-function RequestForm({type,base,home,audience}:{type:Type;base:string;home:string;audience:string}){
+type Type={slug:string;name:string;icon:string;description:string;groups:{id:string;name:string;icon:string;description:string}[];offerings:{id:string;name:string;description:string;choices:{key:string;name:string;kind:string}[];help:{kind:string;title:string;slug:string}[]}[];fields:Field[];version:number;revision:number};
+export type Summary={ref:string;type:string;title:string;visibility:string;status:string;updatedAt:string;createdAt:string;offering:string|null};
+type Desk={docsSlug?:string;organization:{id:string;name:string;sharingDefault:string;hasLogo:boolean};types:Type[];articles:{title:string;slug:string}[];requests:Summary[];counts:Record<string,number>;next:string|null};
+export type Detail=Summary&{transitions:{id:string;label:string}[];messages:{id:string;authorKind:string;body:string;createdAt:string}[];answers:{role?:string;label:string;value:string}[]};
+function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:string;type:Type;base:string;back:()=>void;audience:string}){
+  const [type,setType]=useState(initial);
+  const [unavailable,setUnavailable]=useState(false);
   const [selection,setSelection]=useState('');
   const offering=type.offerings.find(o=>o.id===selection);
   const [key]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const dirty=useRef(false);
+  const warn=useCallback((e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue=''}},[]);
+  useEffect(()=>{window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn)},[warn]);
   async function submit(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy)return;
     const form=new FormData(event.currentTarget),values:Record<string,unknown>={};
@@ -23,135 +27,155 @@ function RequestForm({type,base,home,audience}:{type:Type;base:string;home:strin
       else if(f.type==='TOGGLE')values[f.key]=form.has(f.key);
       else if(form.get(f.key)!=='')values[f.key]=form.get(f.key);
     }
-    setBusy(true);
+    setBusy(true);setError('');
     try{const r=await publicRequest<{ref:string}>(base+'/requests','POST',{typeSlug:type.slug,configVersion:type.version,bindingRevision:type.revision,values,visibility:form.get('audience'),offeringId:selection||undefined,choices:form.getAll('choice').filter(Boolean)},undefined,key);
-      location.assign(spaceKind==='support'?basePath+'/requests/'+r.ref:home+'/requests/'+r.ref);}
-    catch(e){setError((e as Error).message);setBusy(false);}
+      window.removeEventListener('beforeunload',warn); location.replace(basePath+'/requests/'+r.ref);}
+    catch(e){
+      if(e instanceof PublicError && e.status===409) {
+        try {
+          const fresh=(await publicRequest<Desk>(base)).types.find(t=>t.slug===type.slug);
+          if(!fresh){
+            setUnavailable(true);
+            setError('This request type is no longer available. Return to request types to choose another.');
+          }else if(fresh.revision!==type.revision || fresh.version!==type.version){
+            const changed=[...type.fields,...fresh.fields].filter(f=>{
+              const before=type.fields.find(a=>a.key===f.key),after=fresh.fields.find(a=>a.key===f.key);
+              return JSON.stringify(before)!==JSON.stringify(after);
+            });
+            const labels=[...new Set(changed.map(f=>f.label))].join(', ');
+            if(!fresh.offerings.some(o=>o.id===selection))setSelection('');
+            setType(fresh);
+            setError((labels?'Updated fields include '+labels+'.':'The request settings changed.')+
+              ' Review your answers and submit again to confirm.');
+          }else setError(e.message);
+        }catch{setError(e.message);}
+      }else setError((e as Error).message);
+    }finally{setBusy(false);}
   }
-  return <form className="request-form" onSubmit={submit}><a href={home}>← All requests</a><h1>{type.name}</h1>
+  return <form className="request-form" onChange={e=>{dirty.current=true;e.currentTarget.dataset.dirty='true'}} onSubmit={submit}>
+    <button className="back-link" type="button" onClick={back}><ArrowLeft size={16}/>Back to request types</button>
+    <h2><RequestIcon name={type.icon}/>{type.name}</h2>{type.description&&<p>{type.description}</p>}
     {type.offerings.length>0 && <label>Offering<select name="offering" value={selection} onChange={e=>setSelection(e.target.value)}><option value="">General request</option>{type.offerings.map(o=><option key={o.id} value={o.id}>{o.name} — {o.description}</option>)}</select></label>}
     {offering && <section key={offering.id}><p>{offering.description}</p>{['Version','Component'].map(kind=>{
       const choices=offering.choices.filter(c=>c.kind===kind);
       return !!choices.length && <label key={kind}>{kind}<select name="choice"><option value="">Unspecified</option>{choices.map(c=><option value={c.key} key={c.key}>{c.name}</option>)}</select></label>;
-    })}{offering.help.map(a=><p key={a.slug}>{a.kind==='KNOWN_ISSUE'?'Known issue':'Guide'} · <a href={home+'/help/'+a.slug} target="_blank" rel="noreferrer">{a.title}</a></p>)}
+    })}{offering.help.map(a=><p key={a.slug}>{a.kind==='KNOWN_ISSUE'?'Known issue':'Guide'} · <a href={articleBase+a.slug} target="_blank" rel="noreferrer">{a.title}</a></p>)}
       {!!offering.help.length && <h2>Still need help?</h2>}</section>}
-    {type.fields.map(f=><label key={f.key}>{f.label}{f.type==='TEXTAREA'?<textarea name={f.key} required={f.required} maxLength={12000}/>:['SINGLE_SELECT','MULTI_SELECT'].includes(f.type)?
+    {type.fields.map(f=><label key={f.key+'-'+f.type}>{f.label}{f.required?' *':''}{f.type==='TEXTAREA'?<textarea name={f.key} required={f.required} maxLength={12000}/>:['SINGLE_SELECT','MULTI_SELECT'].includes(f.type)?
       <select name={f.key} required={f.required} multiple={f.type==='MULTI_SELECT'}>{f.type==='SINGLE_SELECT'&&<option value="">Select</option>}{f.options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}</select>:
       <input name={f.key} type={f.type==='NUMBER'?'number':f.type==='DATE'?'date':f.type==='TOGGLE'?'checkbox':'text'} required={f.required && f.type!=='TOGGLE'} maxLength={12000}/>}
       {f.help && <small>{f.help}</small>}</label>)}
     <label>Who can see this request?<select name="audience" defaultValue={audience}><option value="OWN">Only me and support staff</option>{base!=='/orgs/me'&&<option value="ORGANIZATION">Members of this organisation and support staff</option>}</select></label>
-    {error && <p role="alert">{error}</p>}<button disabled={busy}>Submit request</button></form>;
+    {error && <p role="alert">{error}</p>}<div className="desk-actions"><button type="button" disabled={busy} onClick={back}>Cancel</button><button type="submit" disabled={busy||unavailable}>{initial.revision!==type.revision?'Confirm and submit':'Submit request'}</button></div></form>;
 }
-function Conversation({item,base,reload}:{item:Detail;base:string;reload:()=>void}){
-  const [body,setBody]=useState(''),[key,setKey]=useState(()=>crypto.randomUUID()),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  async function send(){
-    setBusy(true);
-    try{await publicRequest(base+'/requests/'+item.ref+'/messages','POST',{body},undefined,key);setBody('');setKey(crypto.randomUUID());reload();}
-    catch(e){setError((e as Error).message);}finally{setBusy(false);}
-  }
-  return <section><h1>{item.title}</h1><p>{item.status} · {item.visibility==='ORGANIZATION'?'Shared with organisation':'Requester only'}</p>
-    {item.transitions.length>0 && <fieldset><legend>Available actions</legend>{item.transitions.map(t=><button key={t.id} disabled={busy} onClick={async()=>{
-      setBusy(true);setError('');
-      try { await publicRequest(base+'/requests/'+item.ref+'/transitions','POST',{edgeId:t.id});reload(); }
-      catch(e){setError((e as Error).message);reload();}finally{setBusy(false);}
-    }}>Move to {t.label}</button>)}</fieldset>}
-    {item.answers.map((a,i)=><p key={i}><strong>{a.label}</strong><br/>{a.value}</p>)}
-    <h2>Conversation</h2><ol>{item.messages.map(m=><li key={m.id}><strong>{m.authorKind==='AGENT'?'Support':'Customer'}</strong> · {new Date(m.createdAt).toLocaleString()}<p>{m.body}</p></li>)}</ol>
-    <form onSubmit={e=>{e.preventDefault();void send();}}><label>Reply<textarea required maxLength={12000} value={body} onChange={e=>setBody(e.target.value)}/></label>
-      <button disabled={busy || !body.trim()}>Send reply</button></form>{error && <p role="alert">{error}</p>}</section>;
+function RequestIcon({name}:{name:string}){
+  const Icon=curatedIcon(name);
+  return <Icon size={19} aria-hidden="true"/>;
 }
+
+function useDeskRoute(){
+  const [path,setPath]=useState(portalRoute);
+  useEffect(()=>{
+    const pop=()=>{
+      if(document.querySelector('.request-form[data-dirty]')&&!confirm('Discard your unsent request?')){
+        history.pushState(null,'',basePath+path);
+        return;
+      }
+      setPath(portalRouteFromPath());
+    };
+    window.addEventListener('popstate',pop);
+    return ()=>window.removeEventListener('popstate',pop);
+  },[path]);
+  return {path,go:(next:string,replace=false)=>{
+    if(next===path)return;
+    history[replace?'replaceState':'pushState'](null,'',basePath+next);
+    setPath(next);
+  }};
+}
+
 export default function Support({chart,welcome,sections=['welcome','help','report']}:{welcome?:string;sections?:string[];chart:string}){
-  const [orgs,setOrgs]=useState<Org[]|null>(null),[desk,setDesk]=useState<Desk|null>(null),[item,setItem]=useState<Detail|null>(null),[article,setArticle]=useState<{title:string;body:string}|null>(null);
-  const [scope,setScope]=useState('all'),[q,setQ]=useState(''),[status,setStatus]=useState(''),[error,setError]=useState(''),[load,setLoad]=useState(0);
-  const [orgQuery,setOrgQuery]=useState(''),[orgCursor,setOrgCursor]=useState('');
-  const [orgNext,setOrgNext]=useState<string|null>(null);
-  const requestOnly=portalRoute.match(/^\/requests\/([a-zA-Z0-9_-]+)$/)?.[1];
-  const [,prefix,org='',section='',slug='']=portalRoute.split('/');
-  const oid=prefix==='o'?org:'',home=basePath+'/o/'+oid,base='/orgs/'+oid;
-  const requestHref=(ref:string)=>spaceKind==='support'?basePath+'/requests/'+ref:home+'/requests/'+ref;
-  const [sort,setSort]=useState('updated'),[page,setPage]=useState<string[]>([]);
-  const filter=new URLSearchParams({scope,q,status,sort}).toString();
-  const params=filter+(page[0]===filter&&page.length>1?'&cursor='+encodeURIComponent(page[page.length-1]):'');
+  const {path,go}=useDeskRoute();
+  const [, ,oid,section,key]=path.split('/');
+  const legacy=path.startsWith('/o/');
+  const [error,setError]=useState('');
+  const [desk,setDesk]=useState<Desk>();
+  const [article,setArticle]=useState<{title:string;body:string}>();
+  const requests=path==='/requests'||path.startsWith('/requests/');
+  const [group,setGroup]=useState(''),[query,setQuery]=useState('');
+  const [selected,setSelected]=useState('');
+  const panel=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    if(!requestOnly)return;
-    const c=new AbortController();
-    publicRequest<{oid:string;ref:string}>('/requests/'+requestOnly,'GET',undefined,c.signal)
-      .then(row=>{if(!c.signal.aborted)location.replace(basePath+'/o/'+row.oid+'/requests/'+row.ref);})
-      .catch(e=>{if(!c.signal.aborted)setError(e.message);});
-    return ()=>c.abort();
-  },[requestOnly]);
+    if(requests)return;
+    const controller=new AbortController();
+    const read=<T,>(url:string)=>publicRequest<T>(url,'GET',undefined,controller.signal);
+    async function load(){
+      setError('');
+      const org=legacy?oid:(await read<{organizations:Org[]}>('/orgs')).organizations[0]?.id||'me';
+      const base='/orgs/'+org;
+      if(legacy&&section==='help'){
+        setArticle(await read(base+'/help/'+key));return;
+      }
+      const fresh=await read<Desk>(base+'?catalogue=1');
+      if(controller.signal.aborted)return;
+      setDesk(fresh);
+      if(legacy)go(section==='requests'?'/requests'+(key?'/'+key:''):section==='new'?'/new/'+key:'/',true);
+    }
+    void load().catch(e=>{if(!controller.signal.aborted)setError(e.message)});
+    return ()=>controller.abort();
+  },[requests,legacy,legacy?path:'']);
   useEffect(()=>{
-    if(requestOnly)return;
-    const c=new AbortController();
-    const params=new URLSearchParams({q:orgQuery,cursor:orgCursor});
-    const timer=window.setTimeout(()=>{
-      publicRequest<{organizations:Org[];next:string|null}>('/orgs?'+params,'GET',undefined,c.signal).then(r=>{
-        if(c.signal.aborted)return;
-        setOrgs(r.organizations);setOrgNext(r.next);
-        if(!oid)location.replace(basePath+'/o/'+(r.organizations[0]?.id||'me'));
-      }).catch(e=>{if(!c.signal.aborted)setError(e.message);});
-    },orgQuery?250:0);
-    return ()=>{clearTimeout(timer);c.abort();};
-  },[oid,orgQuery,orgCursor]);
-  useEffect(()=>{
-    if(!oid)return;
-    const c=new AbortController();
-    const timer=window.setTimeout(()=>{Promise.all([publicRequest<Desk>(base+'?'+params,'GET',undefined,c.signal),
-      section==='requests'&&slug?publicRequest<Detail>(base+'/requests/'+slug,'GET',undefined,c.signal):null,
-      section==='help'&&slug?publicRequest<{title:string;body:string}>(base+'/help/'+slug,'GET',undefined,c.signal):null])
-      .then(([d,r,a])=>{if(!c.signal.aborted){setDesk(d);setItem(r);setArticle(a);setError('');}})
-      .catch(e=>{if(!c.signal.aborted){setDesk(null);setItem(null);setArticle(null);setError(e.message);}});},120);
-    return ()=>{c.abort();clearTimeout(timer);};
-  },[base,oid,section,slug,params,load]);
-  if(error)return <p role="alert">{error}</p>;
-  if(!orgs)return <p role="status">Loading support…</p>;
-  if(!oid)return <p role="status">Loading support…</p>;
-  if(!desk)return <p role="status">Loading organisation…</p>;
-  const type=desk.types.find(t=>t.slug===slug);
-  return <><nav className="org-switch" aria-label="Organisation">{desk.organization.hasLogo&&<img className="org-logo" alt="" src={publicApi+base+'/logo'}/>}<a href={home}>{desk.organization.name}</a>{oid!=='me'&&orgs.length>0&&<> · <a href={basePath+'/o/me'}>Personal requests</a></>}{oid==='me'&&orgs[0]&&<> · <a href={basePath+'/o/'+orgs[0].id}>{orgs[0].brandName}</a></>}</nav>
-    {section==='new'?type?<RequestForm type={type} base={base} home={home} audience={desk.organization.sharingDefault}/>:<p>Request type unavailable.</p>:
-      item?<Conversation item={item} base={base} reload={()=>setLoad(n=>n+1)}/>:article?<article><h1>{article.title}</h1><PublishedArticle body={article.body} articleBase={home+'/help/'}/></article>:
-      <><h1>{oid==='me'?'Personal':desk.organization.name} support</h1>
-        {supportSections(sections).map(k=><section key={k} className="support-module">
-          {k==='table'&&<>
-            <div className="request-tools"><h2>Requests</h2>
-              <SegmentedTabs aria-label="Request order" value={sort}
-                items={[{value:'updated',label:'Updated'},{value:'created',label:'Created'}]}
-                onChange={value=>{setSort(value);setPage([])}}/>
-            </div>
-            <div className="request-scroll"><table className="support-requests">
-              <thead><tr><th>Request</th><th>Status</th><th>{sort==='created'?'Created':'Updated'}</th></tr></thead>
-              <tbody>{desk.requests.map(r=><tr key={r.ref}>
-                <td><a href={requestHref(r.ref)}>{r.title}</a></td><td><span className="request-status">{r.status}</span></td>
-                <td>{new Date(sort==='created'?r.createdAt:r.updatedAt).toLocaleDateString()}</td>
-              </tr>)}</tbody>
-            </table></div>
-            {!desk.requests.length&&<p>No matching requests.</p>}
-            {page[0]===filter&&page.length>1&&<button onClick={()=>setPage(page.slice(0,-1))}>Previous</button>}
-            {desk.next&&<button onClick={()=>setPage([...(page[0]===filter?page:[filter]),desk.next!])}>Next 20</button>}
-          </>}
-          {k==='new'&&<>
-        <h2>New request</h2>{desk.types.length?<div className="request-groups">{Array.from(new Set(desk.types.map(t=>t.category))).map(group=><section key={group}><h3>{group}</h3>
-        <ul className="request-types">{desk.types.filter(t=>t.category===group).map(t=><li key={t.slug}><a href={home+'/new/'+t.slug}>{t.name}<ArrowUpRight size={18} aria-hidden="true"/></a></li>)}</ul></section>)}</div>:<p>No request types are available.</p>}
-          </>}
-          {k==='search'&&<>
-        <label>Search requests, offerings and help<input type="search" value={q} onChange={e=>setQ(e.target.value)}/></label>
-
-        {q.trim() && <section><h2>Products and services</h2><ul>{desk.types.flatMap(t=>t.offerings
-          .filter(o=>(o.name+' '+o.description).toLowerCase().includes(q.trim().toLowerCase()))
-          .map(o=><li key={t.slug+o.id}><a href={home+'/new/'+t.slug}>{o.name} · {t.name}</a></li>))}</ul></section>}
-          </>}
-          {k==='mine'&&<>
-        <div className="request-tools">
-          <h2>My requests</h2>
-          <SegmentedTabs aria-label="Show" value={scope}
-            items={[{value:'all',label:'All visible'},{value:'mine',label:'Created by me'},
-              ...(oid!=='me'?[{value:'shared',label:'Shared with organisation'}]:[])]}
-            onChange={value=>{setScope(value);setPage([])}}/>
+    if(!desk||requests)return;
+    if(path.startsWith('/new/')){
+      panel.current?.focus({preventScroll:true});
+      if(window.matchMedia('(max-width: 740px)').matches)window.scrollTo(0,0);
+    }else if(selected)document.getElementById('type-'+selected)?.focus();
+  },[path,desk]);
+  if(requests)return <RequestWorkspace reference={path.split('/')[2]} go={go} chart={chart} report={sections.includes('report')}/>;
+  if(error)return <Failure message={error}/>;
+  if(legacy&&article)return <div className="desk-view"><a href={basePath||'/'}>Back to request types</a><h1>{article.title}</h1><p className="desk-text">{article.body}</p></div>;
+  if(!desk)return <p role="status">Loading request types…</p>;
+  const base='/orgs/'+desk.organization.id;
+  const articleBase=desk.docsSlug?'/help/docs/'+desk.docsSlug+'/articles/':basePath+'/o/'+desk.organization.id+'/help/';
+  const groups=Array.from(new Map(desk.types.flatMap(t=>t.groups.map(g=>[g.id,g] as const))).values());
+  const items=desk.types.filter(t=>(!group||t.groups.some(g=>g.id===group))&&
+    [t.name,t.description,...t.groups.map(g=>g.name),...t.offerings.map(o=>o.name+' '+o.description)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  const type=desk.types.find(t=>t.slug===path.split('/')[2]);
+  const form=path.startsWith('/new/');
+  function choose(id:string){
+    if(form&&!discard())return;
+    setGroup(id);setQuery('');setSelected('');if(form)go('/',true);
+  }
+  function discard(){
+    return !panel.current?.querySelector('form[data-dirty]')||confirm('Discard your unsent request?');
+  }
+  const back=()=>{if(discard()){if(selected){panel.current?.querySelector('form')?.removeAttribute('data-dirty');history.back()}else go('/',true)}};
+  return <div className={'desk-view catalogue'+(form?' creating':'')}>
+    <h1>Raise a request</h1>
+    {welcome&&sections.includes('welcome')&&<p>{welcome}</p>}
+    <div className="catalogue-columns">
+      <aside aria-label="Request groups">
+        <h2>Groups</h2>
+        <div className="group-list">{[{id:'',name:'All groups',icon:'Layers',description:''},...groups].map(g=>
+          <button key={g.id} aria-pressed={group===g.id} onClick={()=>choose(g.id)}>
+            <RequestIcon name={g.icon}/><span><strong>{g.name}</strong>{g.description&&<small>{g.description}</small>}</span>
+            <small>{g.id?desk.types.filter(t=>t.groups.some(row=>row.id===g.id)).length:desk.types.length}</small>
+          </button>)}
         </div>
-
-          </>}
-        {k==='welcome' && welcome && <p>{welcome}</p>}{k==='help' && (desk.articles.length>0 && <section><h2>Help articles</h2><ul>{desk.articles.map(a=><li key={a.slug}><a href={home+'/help/'+a.slug}>{a.title}</a></li>)}</ul></section>)}{k==='report' && (<div className="report"><button aria-pressed={!status} onClick={()=>setStatus('')}>All statuses</button>{Object.entries(desk.counts).map(([k,count])=><button key={k} aria-pressed={status===k} onClick={()=>setStatus(k)}>{k} ({count}) {chart==='BARS' && <meter aria-label={k} value={count} max={Math.max(1,...Object.values(desk.counts))}/>}</button>)}</div>)}
-        </section>)}</>}
-    </>;
+        <select aria-label="Request group" value={group} onChange={e=>choose(e.target.value)}><option value="">All groups</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
+      </aside>
+      <div className="catalogue-body" ref={panel} tabIndex={-1}>
+        {form?type?<RequestForm key={type.slug} type={type} base={base} back={back} audience={desk.organization.sharingDefault} articleBase={articleBase}/>:
+        <><button onClick={back}>Back to request types</button><p role="alert">This request type is unavailable.</p></>:<>
+          <SearchBox value={query} onChange={setQuery} label="Search request types"/>
+          <div className="type-list">{items.map(t=><a key={t.slug} id={'type-'+t.slug} href={basePath+'/new/'+t.slug} onClick={e=>{
+            if(modified(e))return;e.preventDefault();setSelected(t.slug);go('/new/'+t.slug);
+          }}><span className="type-icon"><RequestIcon name={t.icon}/></span>
+            <span><strong>{t.name}</strong>{t.description&&<small>{t.description}</small>}</span><ArrowRight size={18}/>
+          </a>)}</div>
+          {!items.length&&(desk.types.length?<p>No matching request types. <button onClick={()=>choose('')}>Clear search</button></p>:<p>No request types are available yet.</p>)}
+          {sections.includes('help')&&!!desk.articles.length&&<section className="desk-help"><h2>Help articles</h2>{desk.articles.map(a=><a key={a.slug} href={articleBase+a.slug}>{a.title}</a>)}</section>}
+        </>}
+      </div>
+    </div>
+  </div>;
 }

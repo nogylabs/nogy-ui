@@ -596,7 +596,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
         {!contentLoading && !error && pageId && !page && <p style={{ padding: 20 }}>Page not found.</p>}
         {!contentLoading && !error && page && (
           <WikiPageEditor
-            visibilityAction={workspaceId && caps.canEditWiki && workspaceCaps?.workspaceType==='DOCUMENTATION' && !page.archivedAt && !isWikiHomeNode(page) ? renderVisibility?.(workspaceId,page.id) : null}
+            visibilityAction={workspaceId && caps.canEditWiki && (workspaceCaps?.workspaceType==='DOCUMENTATION'||workspaceCaps?.workspaceType==='SERVICE_DESK') && !page.archivedAt && !isWikiHomeNode(page) ? renderVisibility?.(workspaceId,page.id) : null}
             page={page}
             tree={tree}
             workspaceId={workspaceId}

@@ -12,7 +12,7 @@ const titles={
 type Mode=keyof typeof titles;
 export default function SupportAuth({site,token,centre=false}:{site:Site;token:string;centre?:boolean}){
   const request = centre ? centreRequest : publicRequest;
-  const destination = centre ? (location.pathname.startsWith('/help/docs/') ? location.pathname : '/help/support') : portalRoute;
+  const destination = centre ? (location.pathname.startsWith('/help/docs/') || location.pathname==='/help/account' || /^\/help\/support\/(?!sign-in)/.test(location.pathname) ? location.pathname.replace(/\/$/, '') : '/help/support') : portalRoute;
   const after = centre ? '/help/support' : homeUrl;
   const [kind,code,returnState]=token.split('.');
   const [mode,setMode]=useState<Mode>(kind==='activate'||kind==='reset-password'?kind:'password');

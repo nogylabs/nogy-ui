@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket, LayoutPanelLeft, Clock3 } from 'lucide-react';
 import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { useParams } from 'react-router-dom';
@@ -34,7 +34,6 @@ export default function Topbar({
   const [creationPolicy, setCreationPolicy] = useState<WorkspaceCreationPolicy | null>(null);
   const [createActivityModalOpen, setCreateActivityModalOpen] = useState(false);
   const [joinChallengeModalOpen, setJoinChallengeModalOpen] = useState(false);
-  const navigate = useNavigate();
   const { id: legacyWorkspaceId } = useParams<{ workspaceId?: string; id?: string }>();
   const { workspaceId } = useWorkspaceRouteIds();
   const workspaceIdResolved = workspaceId || legacyWorkspaceId;
@@ -75,16 +74,14 @@ export default function Topbar({
     setProfileOpen((open) => !open);
   };
 
-  const handleMenuClick = (path: string) => {
+  const closeMenus = () => {
     setSettingsOpen(false);
     setProfileOpen(false);
-    navigate(path);
   };
 
-  const handleProfileClick = (path: string) => {
-    setProfileOpen(false);
-    setSettingsOpen(false);
-    navigate(path);
+  const menuLinkStyle: React.CSSProperties = {
+    ...menuItem,
+    textDecoration: 'none',
   };
 
   const handleLogout = () => {
@@ -137,27 +134,27 @@ export default function Topbar({
               >
                 <FolderPlus size={16} /> Create workspace
               </div>
-              <div style={menuItem} onClick={() => handleMenuClick(manageWorkspacesPath)}>
+              <NavLink to={manageWorkspacesPath} style={menuLinkStyle} onClick={closeMenus}>
                 <Folders size={16} /> Manage workspaces
-              </div>
+              </NavLink>
               {isAdminOrSystemAdmin ? (
-                <div style={menuItem} onClick={() => handleMenuClick('/settings/workspace-settings')}>
+                <NavLink to="/settings/workspace-settings" style={menuLinkStyle} onClick={closeMenus}>
                   <FolderCog size={16} /> Workspace settings
-                </div>
+                </NavLink>
               ) : null}
 
               {isAdminOrSystemAdmin && (
                 <>
                   <div style={{ ...menuDivider }} />
-                  <div style={menuItem} onClick={() => handleMenuClick('/settings/global')}>
+                  <NavLink to="/settings/global" style={menuLinkStyle} onClick={closeMenus}>
                     <Gauge size={16} /> Global Settings
-                  </div>
-                  <div style={menuItem} onClick={() => handleMenuClick('/settings/users')}>
+                  </NavLink>
+                  <NavLink to="/settings/users" style={menuLinkStyle} onClick={closeMenus}>
                     <Users size={16} /> Manage users
-                  </div>
-                  <div style={menuItem} onClick={() => handleMenuClick('/settings/apps')}>
+                  </NavLink>
+                  <NavLink to="/settings/apps" style={menuLinkStyle} onClick={closeMenus}>
                     <Package size={16} /> Manage apps
-                  </div>
+                  </NavLink>
                 </>
               )}
             </div>
@@ -176,15 +173,15 @@ export default function Topbar({
           />
           {profileOpen && (
             <div style={dropdownStyle} onMouseLeave={() => setProfileOpen(false)}>
-              <div style={menuItem} onClick={() => handleProfileClick('/home/my-work')}>
+              <NavLink to="/home/my-work" style={menuLinkStyle} onClick={closeMenus}>
                 <Briefcase size={16} /> My Work
-              </div>
-              <div style={menuItem} onClick={() => handleProfileClick('/account')}>
+              </NavLink>
+              <NavLink to="/account" style={menuLinkStyle} onClick={closeMenus}>
                 <User size={16} /> Manage Account
-              </div>
-              <div style={menuItem} onClick={() => handleProfileClick('/account/time')}>
+              </NavLink>
+              <NavLink to="/account/time" style={menuLinkStyle} onClick={closeMenus}>
                 <Clock3 size={16} /> My Time
-              </div>
+              </NavLink>
               <div
                 style={menuItem}
                 onClick={() => {
@@ -218,9 +215,9 @@ export default function Topbar({
                   <ListChecks size={16} /> Onboarding tasks
                 </div>
               ) : null}
-              <div style={menuItem} onClick={() => handleProfileClick('/account/configure-layout')}>
+              <NavLink to="/account/configure-layout" style={menuLinkStyle} onClick={closeMenus}>
                 <LayoutPanelLeft size={16} /> Configure layout
-              </div>
+              </NavLink>
               <div style={menuDivider} />
               <div style={menuItem} onClick={handleLogout}>
                 <LogOut size={16} /> Log out

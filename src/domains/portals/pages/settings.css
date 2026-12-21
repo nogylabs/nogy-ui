@@ -23,7 +23,7 @@
 .portal-settings .portal-list li { padding:10px 0; border-bottom:1px solid var(--ng-border,#D0D5DD); }
 .portal-settings .portal-list small { margin-left:12px; color:var(--ng-fg-muted,#475467); }
 @media(max-width:720px) { .portal-settings .columns { grid-template-columns:1fr; } }
-.portal-settings .portal-general-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; }
+.portal-settings .portal-general-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; align-items:start; }
 @media(max-width:800px) { .portal-settings .portal-general-columns { grid-template-columns:1fr; } }
 
 .portal-settings table{width:100%;border-collapse:collapse;text-align:left}
@@ -128,3 +128,5 @@ dialog.page-publication::backdrop{background:rgb(15 23 42 / .45);backdrop-filter
 .portal-settings .grant-form {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-block:16px}
 .portal-settings .grant-form label {margin:0;flex:0 1 360px}
 .portal-settings .grant-form button {min-height:38px}
+
+.request-editor-edge {display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--ng-border);justify-content:space-between}

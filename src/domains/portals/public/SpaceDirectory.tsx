@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, LifeBuoy } from 'lucide-react';
 
-type Space = { slug: string; name: string; articleCount?: number };
+type Space = { slug: string; name: string; articleCount?: number; description?:string; requestTypeCount?:number };
 type Article = { space: string; spaceName: string; slug: string; title: string };
 
 export default function SpaceDirectory({
@@ -46,6 +46,8 @@ export default function SpaceDirectory({
                 <span>
                   <Icon size={18} aria-hidden="true" />
                   <strong>{space.name}</strong>
+                  {space.description&&<small className="space-description">{space.description}</small>}
+                  {kind==='support'&&<span>{space.requestTypeCount===1?'1 request type':(space.requestTypeCount??0)+' request types'}</span>}
                   {kind === 'docs' && <span>{space.articleCount ? space.articleCount === 1 ? '1 article' : space.articleCount + ' articles' : 'No published articles yet'}</span>}
                 </span>
                 <ArrowRight size={18} aria-hidden="true" />

@@ -90,3 +90,9 @@
     display: none;
   }
 }
+
+.ng-field-configuration { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px }
+@media(max-width:720px) {
+ .ng-field-configuration { grid-template-columns:minmax(0,1fr);gap:16px }
+ .ng-form-wizard__footer { flex-wrap:wrap;gap:6px;padding:12px }
+}

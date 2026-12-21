@@ -372,3 +372,8 @@ main fieldset { border: 1px solid var(--ng-border, #eaecf0); border-radius: 8px;
   .help-portal .portal-preview-header nav { gap:18px; }
   .help-portal .portal-preview-header__brand strong { white-space:normal; overflow-wrap:anywhere; }
 }
+
+.help-spaces .space-description,.request-types small {display:block;white-space:pre-line;overflow-wrap:anywhere;font-size:.9rem;line-height:1.5;margin:4px 0}
+.help-spaces a,.request-types a {box-sizing:border-box;height:100%;overflow-wrap:anywhere}
+.request-tools {flex-wrap:wrap}
+.request-tools input,.request-tools select {min-width:0;max-width:100%}

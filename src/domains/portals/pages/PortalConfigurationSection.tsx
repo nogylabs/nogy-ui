@@ -1,5 +1,7 @@
+import RequestTypesSection from './sections/RequestTypesSection';
 import SettingsHeader from '../../../shared/components/settings/SettingsHeader';
 import SearchableSingleSelect from '../../../shared/components/SearchableSingleSelect';
+import HelpCentreEditableValue, { helpCentreInputStyle } from '../components/HelpCentreEditableValue';
 import { showConfirm } from '../../../shared/components/notice';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -22,7 +24,7 @@ import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 const WIKI_SECTIONS = ['general', 'published-content'] as const;
-const SUPPORT_SECTIONS = ['general', 'overview'] as const;
+const SUPPORT_SECTIONS = ['general', 'overview','request-types','offerings','published-content'] as const;
 
 type WikiSection = (typeof WIKI_SECTIONS)[number];
 type SupportSection = (typeof SUPPORT_SECTIONS)[number];
@@ -52,6 +54,7 @@ function sectionLabel(section: string): string {
     'customers-access': 'Customers & access',
     'customer-home': 'Customer home',
     overview: 'Overview',
+    'request-types':'Request types', offerings:'Offerings',
   };
   return map[section] || section;
 }
@@ -103,7 +106,7 @@ export default function PortalConfigurationSection() {
   if (!workspaceId || !kindOk) {
     return <Navigate to={`/workspaces/${workspaceId || ''}/settings`} replace />;
   }
-  if (caps && !caps.canViewPortalSettings && !(kind === 'support' && caps.canAccessDeskCustomers)) {
+  if (caps && !caps.canViewPortalSettings && !(kind === 'support' && section==='general' && caps.canAccessDeskCustomers)) {
     return (
       <SettingsCardShell style={{ padding: 24 }}>
         <h2>Portal settings unavailable</h2>
@@ -127,6 +130,9 @@ export default function PortalConfigurationSection() {
         replace
       />
     );
+  }
+  if(kind==='support'&&['transitions','customer-actions','forms'].includes(section)){
+    return <Navigate to={`/workspaces/${workspaceId}/settings/configuration/support/request-types${portalId?'?portal='+portalId:''}`} replace/>;
   }
   if (!sectionOk) {
     return (
@@ -213,13 +219,21 @@ export default function PortalConfigurationSection() {
 
   return (
     <section className="portal-settings portal-workspace">
-      <SettingsHeader title={section === 'general' ? 'Portal settings' : sectionLabel(section)} description={portal.name}>
-        {list.length > 1 && <div style={{width:220,maxWidth:'100%'}}>
+      {section === 'request-types' ? (
+        list.length > 1 ? <div style={{width:220,maxWidth:'100%',marginLeft:'auto'}}>
           <SearchableSingleSelect options={list.map(p=>({id:p.id,label:p.name}))}
             value={portal.id} allowClear={false} disabled={busy}
             onChange={id=>{if(id)setSearchParams({portal:id});}} />
-        </div>}
-      </SettingsHeader>
+        </div> : null
+      ) : (
+        <SettingsHeader title={section === 'general' ? 'Portal settings' : sectionLabel(section)} description={portal.name}>
+          {list.length > 1 && <div style={{width:220,maxWidth:'100%'}}>
+            <SearchableSingleSelect options={list.map(p=>({id:p.id,label:p.name}))}
+              value={portal.id} allowClear={false} disabled={busy}
+              onChange={id=>{if(id)setSearchParams({portal:id});}} />
+          </div>}
+        </SettingsHeader>
+      )}
       {message && <p role="status">{message}</p>}
       <SettingsCardShell key={portal.id + section} style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
         {section === 'general' && (
@@ -230,12 +244,15 @@ export default function PortalConfigurationSection() {
             workspaceId={workspaceId!}
             disabled={busy || !caps?.canManagePortals}
             save={async (slug) => {
-              await change('', { slug }, 'PATCH');
+              await change('', { slug }, 'PATCH', true);
+            }}
+            saveDescriptions={async (data) => {
+              await change('', data, 'PATCH', true);
             }}
             saveAccess={async (portalAccess) => {
               const confirmPublic = portalAccess === 'PUBLIC';
-              if (confirmPublic && !await showConfirm({title:'Make documentation public?',message:'Anyone on the web will be able to read all published pages and their displayed files.',confirmLabel:'Make public'})) return;
-              await change('', { portalAccess, confirmPublic }, 'PATCH');
+              if (confirmPublic && !await showConfirm({title:'Make documentation public?',message:'Anyone on the web will be able to read all published pages and their displayed files.',confirmLabel:'Make public'})) throw new Error('Portal access was not changed');
+              await change('', { portalAccess, confirmPublic }, 'PATCH', true);
             }}
           />
           </>
@@ -249,7 +266,12 @@ export default function PortalConfigurationSection() {
           <CustomerHomeSection portal={portal} disabled={busy} save={data=>change('',data,'PATCH')}
           />
         )}
-        {section === 'overview' && (
+        {section==='request-types'&&<>
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Request types</h3>
+          <RequestTypesSection key={path} path={path} revision={portal.revision}
+            canManage={!!caps?.canManagePortals} busy={busy} save={data=>change('/desk',data,'POST',true)}/>
+        </>}
+        {(section==='overview'||section==='offerings') && (
           <SupportOverviewSection
             workspaceId={workspaceId}
             portalId={portal.id}
@@ -285,56 +307,70 @@ function GeneralSection({
   workspaceId,
   disabled,
   save,
-  saveAccess,
+  saveAccess,saveDescriptions,
 }: {
   portal: Portal;
   workspaceId: string;
   disabled: boolean;
   save: (slug: string) => Promise<void>;
+  saveDescriptions:(data:Record<string,string>)=>Promise<void>;
   saveAccess?: (portalAccess: 'PUBLIC' | 'OPEN' | 'RESTRICTED') => Promise<void>;
 }) {
-  const [slug, setSlug] = useState(portal.slug);
-  const [access, setAccess] = useState<'PUBLIC' | 'OPEN' | 'RESTRICTED'>(portal.portalAccess ?? 'OPEN');
-  useEffect(() => setSlug(portal.slug), [portal.slug]);
-  useEffect(() => setAccess(portal.portalAccess ?? 'OPEN'), [portal.portalAccess]);
+  const access = portal.portalAccess ?? 'OPEN';
   const organisations = portal.organisations || [];
   const count = portal.organisationCount ?? organisations.length;
   const emptyRestricted = access === 'RESTRICTED' && (portal.organisationScope !== 'SELECTED' || count === 0);
+  const accessLabel = access === 'PUBLIC' ? 'Public' : access === 'RESTRICTED' ? 'Restricted' : 'Open';
+  const fieldStyle = helpCentreInputStyle({ maxWidth: '100%', width: '100%' });
   return (
     <div className={saveAccess ? 'portal-general-columns' : undefined}>
       <div>
-      <p className="portal-help">The public slug is independent of the internal workspace name and key.</p>
-      <label style={{ display: 'block', marginBottom: 12 }}>
-        Portal slug
-        <input
-          value={slug}
-          disabled={disabled}
-          readOnly={disabled}
-          onChange={(e) => setSlug(e.target.value.toLowerCase())}
-          style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px' }}
-        />
-      </label>
-      {!disabled ? (
-      <ActionButton
-        text="Save slug"
-        enabled={slug !== portal.slug}
-        onClick={() => void save(slug)}
-      />
-      ) : (
-        <p className="portal-help">These portal settings are read-only for members.</p>
-      )}
+      <HelpCentreEditableValue
+        label="Portal slug"
+        description="The public slug is independent of the internal workspace name and key."
+        display={portal.slug}
+        isReadOnly={disabled}
+        disabled={disabled}
+        editLabel="Edit portal slug"
+        initialValue={portal.slug}
+        onSave={(slug) => save(slug.toLowerCase())}
+      >
+        {({ value, setValue }) => (
+          <input
+            aria-label="Portal slug"
+            value={value}
+            onChange={(event) => setValue(event.target.value.toLowerCase())}
+            style={fieldStyle}
+            autoFocus
+          />
+        )}
+      </HelpCentreEditableValue>
+      {disabled ? <p className="portal-help">These portal settings are read-only for members.</p> : null}
       </div>
       {saveAccess && (
         <div>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Portal access</h3>
-          <SearchableSingleSelect value={access} allowClear={false} disabled={disabled}
-            options={[
-              ...(portal.type==='DOCUMENTATION'?[{id:'PUBLIC',label:'Public',secondary:'Anyone can read published pages'}]:[]),
-              {id:'OPEN',label:'Open',secondary:'Any signed-in customer or internal user'},
-              {id:'RESTRICTED',label:'Restricted',secondary:'Selected organisations only'},
-            ]}
-            onChange={id=>{if(id==='PUBLIC'||id==='OPEN'||id==='RESTRICTED')setAccess(id)}}/>
-          <p className="portal-help">{access==='PUBLIC'?'Anyone can read published pages on the web.':access==='OPEN'?'Available to signed-in customers and internal users.':'Available to members of selected organisations only.'}</p>
+          <HelpCentreEditableValue
+            label="Portal access"
+            description={access==='PUBLIC'?'Anyone can read published pages on the web.':access==='OPEN'?'Available to signed-in customers and internal users.':'Available to members of selected organisations only.'}
+            display={accessLabel}
+            isReadOnly={disabled}
+            disabled={disabled}
+            editLabel="Edit portal access"
+            initialValue={access}
+            onSave={(next) => {
+              if (next === 'PUBLIC' || next === 'OPEN' || next === 'RESTRICTED') return saveAccess(next);
+            }}
+          >
+            {({ value, setValue }) => (
+              <SearchableSingleSelect value={value} allowClear={false} disabled={disabled}
+                options={[
+                  ...(portal.type==='DOCUMENTATION'?[{id:'PUBLIC',label:'Public',secondary:'Anyone can read published pages'}]:[]),
+                  {id:'OPEN',label:'Open',secondary:'Any signed-in customer or internal user'},
+                  {id:'RESTRICTED',label:'Restricted',secondary:'Selected organisations only'},
+                ]}
+                onChange={id=>{if(id==='PUBLIC'||id==='OPEN'||id==='RESTRICTED')setValue(id)}}/>
+            )}
+          </HelpCentreEditableValue>
           {access === 'RESTRICTED' && (
             <div>
               <p>Associated organisations: {count}</p>
@@ -351,15 +387,40 @@ function GeneralSection({
               </p>
             </div>
           )}
-          {!disabled ? (
-          <ActionButton
-            text="Save portal access"
-            enabled={access !== (portal.portalAccess ?? 'OPEN')}
-            onClick={() => void saveAccess(access)}
-          />
-          ) : null}
         </div>
       )}
+      <div>
+        {portal.type==='SERVICE_DESK'&&(
+          <HelpCentreEditableValue
+            label="Service Desk description"
+            description="Shown on the Service Desk card in the Help Centre."
+            display={portal.supportDescription?.trim() ? portal.supportDescription : 'NONE'}
+            isReadOnly={disabled}
+            disabled={disabled}
+            editLabel="Edit Service Desk description"
+            initialValue={portal.supportDescription || ''}
+            onSave={async (supportDescription) => { await saveDescriptions({ supportDescription }); }}
+          >
+            {({ value, setValue }) => (
+              <textarea aria-label="Service Desk description" rows={2} maxLength={500} value={value} onChange={(event) => setValue(event.target.value)} style={fieldStyle} autoFocus />
+            )}
+          </HelpCentreEditableValue>
+        )}
+        <HelpCentreEditableValue
+          label="Documentation description"
+          description="Shown on the Documentation card in the Help Centre."
+          display={portal.documentationDescription?.trim() ? portal.documentationDescription : 'NONE'}
+          isReadOnly={disabled}
+          disabled={disabled}
+          editLabel="Edit documentation description"
+          initialValue={portal.documentationDescription || ''}
+            onSave={async (documentationDescription) => { await saveDescriptions({ documentationDescription }); }}
+        >
+          {({ value, setValue }) => (
+            <textarea aria-label="Documentation description" rows={2} maxLength={500} value={value} onChange={(event) => setValue(event.target.value)} style={fieldStyle} autoFocus />
+          )}
+        </HelpCentreEditableValue>
+      </div>
     </div>
   );
 }

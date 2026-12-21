@@ -76,7 +76,9 @@ export default function HelpCentrePresentation({
         {supportEnabled ? (
           <section id="preview-support">
             <strong>Support</strong>
-            {supportModules.map((id) => <p key={id}>{sectionLabels[id] || id}</p>)}
+            <p>Raise a request · Groups and request types</p>
+            {supportModules.includes('help') && <p>Help articles</p>}
+            <p>Requests · Search and filter{supportModules.includes('report') ? ' · Status chart' : ''}</p>
           </section>
         ) : null}
       </main>

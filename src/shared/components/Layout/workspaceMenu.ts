@@ -338,11 +338,20 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
         label: 'Portal settings',
         to: configPath(wid, 'support', 'general'),
         icon: SettingsIcon,
-        matchPrefix: `/workspaces/${wid}/settings/configuration`,
+        matchPrefix: configPath(wid,'support','general'),
+      },
+      ...(canViewPortalSettings(args.caps)?[{
+        kind:'link' as const,id:'request-types',label:'Request types',icon:ClipboardList,
+        to:configPath(wid,'support','request-types'),matchPrefix:configPath(wid,'support','request-types'),
+      }]:[]),
+    ]);
+    if(canViewPortalSettings(args.caps))appendSection(items,section('service-configuration','Service configuration'),[{
+        kind:'link',id:'desk-offerings',label:'Offerings',icon:Briefcase,
+        to:configPath(wid,'support','offerings'),matchPrefix:configPath(wid,'support','offerings'),
       },
     ]);
   }
-  appendSection(items, section('administration', 'Administration', true), administrationItems(args));
+  appendSection(items, section('administration', 'Administration', true), administrationItems(args).filter(item=>item.id!=='forms'));
   return items;
 }
 

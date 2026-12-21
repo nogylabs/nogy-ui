@@ -23,7 +23,7 @@ export default function HomeModules({ sections, type, onChange, disabled }: { se
       <table style={settingsTableStyle}>
         <thead>
           <tr style={settingsHeaderRowStyle}>
-            {['Module', 'Visibility', 'Position'].map((label) => (
+            {['Module', 'Visibility', type==='SERVICE_DESK'?'Location':'Position'].map((label) => (
               <th key={label} style={settingsHeaderCellStyle}>{label}</th>
             ))}
           </tr>
@@ -50,7 +50,7 @@ export default function HomeModules({ sections, type, onChange, disabled }: { se
                   )}
                 </td>
                 <td style={settingsCellStyle}>
-                  {shown ? (
+                  {type==='SERVICE_DESK' ? (['table','mine','report'].includes(id)?'Requests':id==='search'?'Both pages':'Raise a request') : shown ? (
                     <div style={{ display: 'flex', gap: 6 }}>
                       <ActionButton icon={ArrowUp} text="Up" enabled={!disabled && index > 0} onClick={() => move(index, -1)} />
                       <ActionButton icon={ArrowDown} text="Down" enabled={!disabled && index < sections.length - 1} onClick={() => move(index, 1)} />
