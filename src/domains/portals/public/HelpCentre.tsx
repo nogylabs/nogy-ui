@@ -1,3 +1,4 @@
+import { helpPath, hostedHelp, helpLocation } from './client';
 import CustomerAccount, { CustomerMenu, type Customer } from './CustomerAccount';
 import { ArrowRight, BookOpen, LifeBuoy, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -25,6 +26,7 @@ type Space = { slug: string; name: string; articleCount?: number; description?:s
 type Hit = { space: string; spaceName: string; slug: string; title: string };
 
 export async function tryStaffExchange() {
+  if (hostedHelp) return false;
   if(sessionStorage.getItem('help-signed-out')) return false;
   const token = localStorage.getItem('token');
   if (!token) return false;
@@ -42,7 +44,7 @@ export async function tryStaffExchange() {
 
 export default function HelpCentre() {
   const { root, theme, toggle } = usePortalTheme();
-  const rawPath = location.pathname.replace(/\/$/, '') || '/help';
+  const rawPath = helpLocation.replace(/\/$/, '') || '/help';
   const path = rawPath === '/help/support/sign-in/sign-in' ? '/help/support/sign-in' : rawPath;
   const [centre, setCentre] = useState<Centre | null>(null);
   const [spaces, setSpaces] = useState<Space[] | null>(null);
@@ -60,7 +62,7 @@ export default function HelpCentre() {
 
   useEffect(() => {
     if (rawPath === '/help/support/sign-in/sign-in') {
-      history.replaceState(null, '', '/help/support/sign-in' + location.search + location.hash);
+      history.replaceState(null, '', helpPath('/support/sign-in') + location.search + location.hash);
     }
   }, [rawPath]);
 
@@ -94,7 +96,7 @@ export default function HelpCentre() {
   }, [path]);
 
   useEffect(()=>{
-    if(signed&&path==='/help/support/sign-in'&&!hash&&!location.search&&centre?.supportEnabled)location.replace('/help/support');
+    if(signed&&path==='/help/support/sign-in'&&!hash&&!location.search&&centre?.supportEnabled)location.replace(helpPath('/support'));
   },[signed,path,hash,centre?.supportEnabled]);
   const [cursor,setCursor]=useState('');
   useEffect(() => {
@@ -129,11 +131,11 @@ export default function HelpCentre() {
         setCsrf(session.csrf);
         const next=await centreRequest<{path:string}>('/session/return-state/consume','POST',{state:returnState});
         location.replace(next.path);
-      }else location.replace('/help/support');
+      }else location.replace(helpPath('/support'));
     }).catch((error) => setMessage(error.message));
   }, [token, loading]);
 
-  const logo = centre && (centre.hasLogo || centre.inheritedLogo) ? '/help/api/help-centre/logo' : null;
+  const logo = centre && (centre.hasLogo || centre.inheritedLogo) ? helpPath('/api/help-centre/logo') : null;
   const site: Site = { canRegister: Boolean(centre?.canRegister), name: (centre?.applicationName || 'Help Centre') + ' Support', type: 'SERVICE_DESK', mode: 'CUSTOMER', branding: {} };
   const title = (centre?.applicationName || 'Help') + ' Help Centre';
 
@@ -142,13 +144,13 @@ export default function HelpCentre() {
       <PortalHeader
         kind={path.startsWith('/help/docs') ? 'documentation' : 'service'}
         title={title}
-        home="/help"
+        home={helpPath()}
         logo={logo}
         theme={theme}
         toggleTheme={toggle}
         navigation={centre ? <>
-          {centre.documentationEnabled && <a href="/help/docs" aria-current={path.startsWith('/help/docs') ? 'page' : undefined}>Documentation</a>}
-          {centre.supportEnabled && <a href={signed ? '/help/support' : '/help/support/sign-in'} aria-current={path.startsWith('/help/support') ? 'page' : undefined}>Support</a>}
+          {centre.documentationEnabled && <a href={helpPath('/docs')} aria-current={path.startsWith('/help/docs') ? 'page' : undefined}>Documentation</a>}
+          {centre.supportEnabled && <a href={signed ? helpPath('/support') : helpPath('/support/sign-in')} aria-current={path.startsWith('/help/support') ? 'page' : undefined}>Support</a>}
         </> : null}
         actions={customer?<CustomerMenu customer={customer}/>:null}
       />
@@ -167,13 +169,13 @@ export default function HelpCentre() {
             </section>
             <nav className="community-portal-preview__quick-actions" aria-label="Help Centre actions">
               {centre.documentationEnabled && (
-                <a href="/help/docs">
+                <a href={helpPath('/docs')}>
                   <span><BookOpen size={19} aria-hidden="true" /><span className="help-card-copy"><strong>Browse documentation</strong><small>{centre.documentationDescription}</small></span></span>
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
               )}
               {centre.supportEnabled && (
-                <a href={signed ? '/help/support' : '/help/support/sign-in'}>
+                <a href={signed ? helpPath('/support') : helpPath('/support/sign-in')}>
                   <span><LifeBuoy size={19} aria-hidden="true" /><span className="help-card-copy"><strong>Get support</strong><small>{centre.supportDescription}</small></span></span>
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
@@ -200,7 +202,7 @@ export default function HelpCentre() {
         {!loading && centre && path === '/help/support' && (
           signed && spaces
             ? <SpaceDirectory kind="support" spaces={spaces} empty="No support desks are available for your account yet." />
-            : <section className="signin"><h1>Sign in to get support</h1><p>Support desks appear after you sign in.</p><p><a href="/help/support/sign-in">Continue to sign in</a></p></section>
+            : <section className="signin"><h1>Sign in to get support</h1><p>Support desks appear after you sign in.</p><p><a href={helpPath('/support/sign-in')}>Continue to sign in</a></p></section>
         )}
         {!loading && centre && path === '/help/support/sign-in' && (!token || accountAction) && (
           signed && !accountAction && !location.search && centre.supportEnabled ? <p role="status">Opening support…</p> : <SupportAuth site={site} token={accountAction ? hash : ''} centre />

@@ -1,3 +1,4 @@
+import { helpPath } from './client';
 import PasswordValidator from '../../identity/components/auth/PasswordValidator';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, LogOut, UserRound, Camera, LockKeyhole } from 'lucide-react';
@@ -32,7 +33,7 @@ export function CustomerMenu({customer}:{customer:Customer}) {
       await centreRequest('/session','DELETE').catch(e=>{if(!(e instanceof PublicError&&e.status===401))throw e});
       setCsrf('');
       sessionStorage.setItem('help-signed-out','1');
-      location.replace('/help');
+      location.replace(helpPath());
     }catch{setError('Could not log out. Try again.')}
   }
   return <div className="customer-menu" ref={root}>
@@ -40,7 +41,7 @@ export function CustomerMenu({customer}:{customer:Customer}) {
       <Picture key={customer.version} customer={customer}/>
     </button>
     {open&&<div className="account-options">
-      <a href={'/help/account'+(spaceKind==='support'?'?desk='+basePath.split('/').pop():'')}><UserRound size={16}/>Account</a>
+      <a href={helpPath('/account')+(spaceKind==='support'?'?desk='+basePath.split('/').pop():'')}><UserRound size={16}/>Account</a>
       <button onClick={logout}><LogOut size={16}/>Log out</button>
       {error&&<p role="alert">{error}</p>}
     </div>}
@@ -49,7 +50,7 @@ export function CustomerMenu({customer}:{customer:Customer}) {
 
 type Preferences={chartView:string;emailNotifications:boolean;report:boolean;name:string};
 const desk=new URLSearchParams(location.search).get('desk')||'';
-const deskPath=/^[a-z0-9-]{1,80}$/.test(desk)&&desk!=='sign-in'?'/help/support/'+desk:'';
+const deskPath=/^[a-z0-9-]{1,80}$/.test(desk)&&desk!=='sign-in'?helpPath('/support/')+desk:'';
 const deskApi=deskPath+'/api/public/portals';
 
 export default function CustomerAccount({customer,update}:{customer:Customer;update:(user:Customer)=>void}){
@@ -101,11 +102,11 @@ export default function CustomerAccount({customer,update}:{customer:Customer;upd
       if(fields.newPassword!==fields.confirmPassword)throw Error('Passwords do not match.');
       await centreRequest('/session/change-password','POST',fields);
       sessionStorage.setItem('help-signed-out','1');
-      location.replace('/help/support/sign-in');
+      location.replace(helpPath('/support/sign-in'));
     },'Password updated. Sign in again.');
   }
   return <div className="desk-view customer-account">
-    <a className="back-link" href={prefs?deskPath:'/help'}><ArrowLeft size={16}/>{prefs?.name||'Help Centre'}</a>
+    <a className="back-link" href={prefs?deskPath:helpPath()}><ArrowLeft size={16}/>{prefs?.name||'Help Centre'}</a>
     <h1>Account</h1>
     <SettingsSection title="Profile">
       <div className="account-row"><Picture key={customer.version} customer={customer}/><div><strong>Profile picture</strong><small>PNG, JPEG, GIF or WebP. Photos are resized automatically.</small></div>

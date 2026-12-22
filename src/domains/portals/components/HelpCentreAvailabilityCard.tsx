@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { SettingsCardShell } from '../../../shared/components/settings/SettingsCardShell';
 import SettingsToggleRow from '../../../shared/components/settings/SettingsToggleRow';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
@@ -12,15 +13,11 @@ const cardBodyStyle: React.CSSProperties = { padding: 16 };
 const columnLabelStyle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
-  color: '#667085',
+  color: 'var(--ng-fg-muted, #667085)',
   textTransform: 'uppercase',
   letterSpacing: '0.02em',
   marginBottom: 8,
 };
-
-const splitHosts = (input: string) => input.split(/[\s,]+/).filter(Boolean);
-const listDisplay = (values: string[]) => (values.length ? values.join('\n') : 'NONE');
-const textDisplay = (value: string | null | undefined) => (value && value.trim() ? value : 'NONE');
 
 type Patch = Record<string, unknown>;
 
@@ -33,18 +30,32 @@ type Props = {
 export default function HelpCentreAvailabilityCard({ payload, busy, onSave }: Props) {
   const stacked = !useMediaQuery(DETAIL_SPLIT_MEDIA_QUERY);
   const isReadOnly = !payload.canEdit;
+  const { customDomain, allowedCustomDomain, localPreview, helpCentreUrl } = payload;
+  const example = localPreview ? 'portal.example.com' : allowedCustomDomain;
+  let hint = 'Leave blank to use /help.';
+  if (localPreview) {
+    hint = 'Local changes are saved for preview only. The Help Centre stays at /help.';
+  } else if (customDomain && customDomain !== allowedCustomDomain) {
+    hint = 'The saved domain no longer matches this installation. Clear it to keep using /help.';
+  } else if (customDomain) {
+    hint = payload.enabled
+      ? 'The Help Centre uses this domain. Clear the field to restore /help.'
+      : 'The domain is saved. Enable the Help Centre to use it.';
+  } else if (!allowedCustomDomain) {
+    hint = 'This installation uses /help. No public hostname has been assigned.';
+  }
 
   return (
     <SettingsCardShell style={{ marginBottom: 18 }}>
       <div style={cardHeaderStyle}>
         <div style={cardTitleStyle}>Availability</div>
-        <div style={cardSubtitleStyle}>Turn the Help Centre and its Documentation and Support areas on or off. Advanced fields stay available without crowding the page.</div>
+        <div style={cardSubtitleStyle}>Turn the Help Centre and its Documentation and Support areas on or off.</div>
       </div>
       <div style={cardBodyStyle}>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: stacked ? '1fr' : 'minmax(0, 1fr) minmax(0, 3fr)',
+            gridTemplateColumns: stacked ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr)',
             gap: 24,
             alignItems: 'start',
           }}
@@ -77,140 +88,42 @@ export default function HelpCentreAvailabilityCard({ payload, busy, onSave }: Pr
             />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={columnLabelStyle}>Advanced availability</div>
-            <p style={{ fontSize: 12, color: '#667085', margin: '0 0 12px', lineHeight: 1.45 }}>
-              Domain, TLS and capacity checks used when workspace portals are published. Custom domains stay optional.
-            </p>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: stacked ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)',
-                gap: 24,
-                alignItems: 'start',
-              }}
+            <div style={columnLabelStyle}>Public address</div>
+            {(localPreview || payload.customDomainEnabled) && <HelpCentreEditableValue
+              label="Custom domain"
+              description={example ? `Enter a hostname like ${example} without https:// or a path. ${hint}` : hint}
+              display={customDomain || 'Not set'}
+              isReadOnly={isReadOnly || (!example && !customDomain)}
+              disabled={busy}
+              editLabel="Edit custom domain"
+              initialValue={customDomain ?? ''}
+              onSave={(value) => onSave({ customDomain: value.trim() || null })}
             >
-              <div style={{ minWidth: 0 }}>
-                <HelpCentreEditableValue
-                  label="TLS management"
-                  description="Choose whether certificates are handled by an external controller or managed Caddy."
-                  display={payload.ingressMode === 'MANAGED_CADDY' ? 'Managed Caddy' : 'External controller'}
-                  isReadOnly={isReadOnly}
+              {({ value, setValue, descriptionId, error }) => (
+                <input
+                  aria-label="Custom domain"
+                  aria-describedby={descriptionId}
+                  aria-invalid={Boolean(error)}
+                  autoFocus
+                  autoCapitalize="none"
+                  spellCheck={false}
                   disabled={busy}
-                  editLabel="Edit TLS management"
-                  initialValue={payload.ingressMode}
-                  onSave={(ingressMode) => onSave({ ingressMode })}
-                >
-                  {({ value, setValue }) => (
-                    <select value={value} onChange={(event) => setValue(event.target.value)} style={helpCentreInputStyle({ width: '100%', maxWidth: '100%', flex: 'none' })} autoFocus>
-                      <option value="EXTERNAL">External controller</option>
-                      <option value="MANAGED_CADDY">Managed Caddy</option>
-                    </select>
-                  )}
-                </HelpCentreEditableValue>
-                <HelpCentreEditableValue
-                  label="DNS target"
-                  description="Hostname workspace portals should point at when custom domains are used."
-                  display={textDisplay(payload.dnsTarget)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit DNS target"
-                  initialValue={payload.dnsTarget || ''}
-                  onSave={(value) => onSave({ dnsTarget: value.trim() || null })}
-                >
-                  {({ value, setValue }) => (
-                    <input value={value} onChange={(event) => setValue(event.target.value)} style={helpCentreInputStyle({ width: '100%', maxWidth: '100%' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-                <HelpCentreEditableValue
-                  label="Proof lifetime"
-                  description="Seconds a domain ownership proof remains valid."
-                  display={payload.proofTtlSeconds + ' seconds'}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit proof lifetime"
-                  initialValue={String(payload.proofTtlSeconds)}
-                  onSave={(value) => onSave({ proofTtlSeconds: Number(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <input type="number" min={1} max={86400} value={value} onChange={(event) => setValue(event.target.value)} style={helpCentreInputStyle({ width: '100%', maxWidth: 120, flex: 'none' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <HelpCentreEditableValue
-                  label="Portals per workspace"
-                  description="Maximum number of portals a workspace may create."
-                  display={String(payload.maxPortals)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit portals per workspace"
-                  initialValue={String(payload.maxPortals)}
-                  onSave={(value) => onSave({ maxPortals: Number(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <input type="number" min={1} value={value} onChange={(event) => setValue(event.target.value)} style={helpCentreInputStyle({ width: 100, flex: 'none' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-                <HelpCentreEditableValue
-                  label="Domains per portal"
-                  description="Maximum number of hostnames a portal may attach."
-                  display={String(payload.maxDomains)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit domains per portal"
-                  initialValue={String(payload.maxDomains)}
-                  onSave={(value) => onSave({ maxDomains: Number(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <input type="number" min={1} value={value} onChange={(event) => setValue(event.target.value)} style={helpCentreInputStyle({ width: 100, flex: 'none' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-                <HelpCentreEditableValue
-                  label="Permitted domain suffixes"
-                  description="Suffixes workspace managers may attach. One host per line."
-                  display={listDisplay(payload.permittedSuffixes)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit permitted domain suffixes"
-                  initialValue={payload.permittedSuffixes.join('\n')}
-                  onSave={(value) => onSave({ permittedSuffixes: splitHosts(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <textarea value={value} onChange={(event) => setValue(event.target.value)} rows={3} style={helpCentreInputStyle({ maxWidth: '100%', width: '100%' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <HelpCentreEditableValue
-                  label="Approved hostnames"
-                  description="Hostnames already approved for portal routing. One host per line."
-                  display={listDisplay(payload.approvedHostnames)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit approved hostnames"
-                  initialValue={payload.approvedHostnames.join('\n')}
-                  onSave={(value) => onSave({ approvedHostnames: splitHosts(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <textarea value={value} onChange={(event) => setValue(event.target.value)} rows={3} style={helpCentreInputStyle({ maxWidth: '100%', width: '100%' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-                <HelpCentreEditableValue
-                  label="Reserved hostnames"
-                  description="Hostnames that cannot be claimed by workspace portals. One host per line."
-                  display={listDisplay(payload.reservedHosts)}
-                  isReadOnly={isReadOnly}
-                  disabled={busy}
-                  editLabel="Edit reserved hostnames"
-                  initialValue={payload.reservedHosts.join('\n')}
-                  onSave={(value) => onSave({ reservedHosts: splitHosts(value) })}
-                >
-                  {({ value, setValue }) => (
-                    <textarea value={value} onChange={(event) => setValue(event.target.value)} rows={3} style={helpCentreInputStyle({ maxWidth: '100%', width: '100%' })} autoFocus />
-                  )}
-                </HelpCentreEditableValue>
-              </div>
-            </div>
+                  value={value}
+                  placeholder={example ?? undefined}
+                  onChange={(event) => setValue(event.target.value)}
+                  style={helpCentreInputStyle({ width: '100%', maxWidth: '100%', flex: 'none' })}
+                />
+              )}
+            </HelpCentreEditableValue>}
+            <div style={columnLabelStyle}>Help Centre URL</div>
+            <a
+              href={helpCentreUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'var(--ng-fg)', overflowWrap: 'anywhere', fontSize: 14 }}
+            >
+              {helpCentreUrl} <ExternalLink size={14} aria-hidden="true" />
+            </a>
           </div>
         </div>
       </div>

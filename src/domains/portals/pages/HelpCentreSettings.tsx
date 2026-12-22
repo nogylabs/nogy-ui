@@ -83,6 +83,7 @@ export default function HelpCentreSettings() {
     setBusy(true);
     try {
       const saved = await portalRequest<HelpCentrePayload>(path, 'PATCH', { settings: extra?.settings ?? draft, ...extra }, payload.revision);
+      setMessage('');
       setPayload(saved);
       setDraft(saved.settings);
       showNotice({ variant: 'info', message: 'Help Centre settings saved.' });

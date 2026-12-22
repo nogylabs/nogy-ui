@@ -1,7 +1,11 @@
-const spaceMatch = location.pathname.match(/^\/help\/(docs|support)\/(?!sign-in(?:\/|$))([a-z0-9]+(?:-[a-z0-9]+)*)(?=\/|$)/);
+// Core marks only a validated, installation-wide custom Help Centre host.
+export const hostedHelp = typeof document !== 'undefined' && Boolean(document.querySelector('meta[name="nogy-help-root"]'));
+export const helpPath = (suffix = '') => hostedHelp ? suffix || '/' : '/help' + suffix;
+export const helpLocation = hostedHelp ? '/help' + location.pathname : location.pathname;
+const spaceMatch = helpLocation.match(/^\/help\/(docs|support)\/(?!sign-in(?:\/|$))([a-z0-9]+(?:-[a-z0-9]+)*)(?=\/|$)/);
 export const spaceKind = spaceMatch?.[1] || '';
-export const centreRoute = !spaceMatch && (location.pathname === '/help' || location.pathname.startsWith('/help/'));
-export const basePath = spaceMatch ? spaceMatch[0] : centreRoute ? '/help' : '';
+export const centreRoute = !spaceMatch && (helpLocation === '/help' || helpLocation.startsWith('/help/'));
+export const basePath = spaceMatch ? helpPath(spaceMatch[0].slice(5)) : centreRoute && !hostedHelp ? '/help' : '';
 export function portalRouteFromPath(pathname = location.pathname) {
   const raw = pathname.slice(basePath.length) || '/';
   return spaceKind === 'docs' && /^\/articles\/[a-z0-9-]+$/.test(raw)
@@ -11,8 +15,8 @@ export function portalRouteFromPath(pathname = location.pathname) {
 export const portalRoute = portalRouteFromPath();
 export const homeUrl = spaceKind === 'docs' ? basePath : basePath + '/';
 export const articleHref = (slug: string) => (spaceKind === 'docs' ? basePath + '/articles/' : (basePath || '') + '/docs/') + slug;
-export const publicApi = centreRoute && !spaceMatch ? '/help/api/help-centre' : (basePath || '') + '/api/public/portals';
-export const centreApi = '/help/api/help-centre';
+export const publicApi = centreRoute && !spaceMatch ? helpPath('/api/help-centre') : (basePath || '') + '/api/public/portals';
+export const centreApi = helpPath('/api/help-centre');
 
 export class PublicError extends Error { constructor(readonly status:number,message:string){super(message);} }
 let csrf = '';

@@ -24,6 +24,11 @@ export interface HelpCentreSettings {
   documentationModules: string[]; supportModules: string[]; documentationEnabled: boolean; supportEnabled: boolean;
 }
 export interface HelpCentrePayload {
+  customDomain: string | null;
+  allowedCustomDomain: string | null;
+  customDomainEnabled: boolean;
+  localPreview: boolean;
+  helpCentreUrl: string;
   canEdit: boolean; revision: number; enabled: boolean; ingressMode: string; dnsTarget: string | null;
   permittedSuffixes: string[]; reservedHosts: string[]; approvedHostnames: string[];
   maxPortals: number; maxDomains: number; proofTtlSeconds: number; settings: HelpCentreSettings;

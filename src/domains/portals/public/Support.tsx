@@ -1,3 +1,4 @@
+import { helpPath } from './client';
 import {curatedIcon} from '../../../shared/components/curatedIcons';
 import {ArrowLeft, ArrowRight} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -138,7 +139,7 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
   if(legacy&&article)return <div className="desk-view"><a href={basePath||'/'}>Back to request types</a><h1>{article.title}</h1><p className="desk-text">{article.body}</p></div>;
   if(!desk)return <p role="status">Loading request types…</p>;
   const base='/orgs/'+desk.organization.id;
-  const articleBase=desk.docsSlug?'/help/docs/'+desk.docsSlug+'/articles/':basePath+'/o/'+desk.organization.id+'/help/';
+  const articleBase=desk.docsSlug?helpPath('/docs/')+desk.docsSlug+'/articles/':basePath+'/o/'+desk.organization.id+'/help/';
   const groups=Array.from(new Map(desk.types.flatMap(t=>t.groups.map(g=>[g.id,g] as const))).values());
   const items=desk.types.filter(t=>(!group||t.groups.some(g=>g.id===group))&&
     [t.name,t.description,...t.groups.map(g=>g.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));

@@ -1,3 +1,4 @@
+import { helpPath } from './client';
 import { ArrowRight, BookOpen, LifeBuoy } from 'lucide-react';
 
 type Space = { slug: string; name: string; articleCount?: number; description?:string; requestTypeCount?:number };
@@ -16,7 +17,7 @@ export default function SpaceDirectory({
   articles?: Article[];
   more?: React.ReactNode;
 }) {
-  const prefix = kind === 'docs' ? '/help/docs/' : '/help/support/';
+  const prefix = kind === 'docs' ? helpPath('/docs/') : helpPath('/support/');
   const Icon = kind === 'docs' ? BookOpen : LifeBuoy;
   return (
     <section className="help-directory">
@@ -26,7 +27,7 @@ export default function SpaceDirectory({
         <ul className="article-list">
           {articles.map((article) => (
             <li key={article.space + article.slug}>
-              <a href={'/help/docs/' + article.space + '/articles/' + article.slug}>
+              <a href={helpPath('/docs/') + article.space + '/articles/' + article.slug}>
                 <span>
                   <strong>{article.title}</strong>
                   <span>{article.spaceName}</span>

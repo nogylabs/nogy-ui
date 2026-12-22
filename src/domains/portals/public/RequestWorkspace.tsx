@@ -1,3 +1,4 @@
+import { helpPath } from './client';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpDown, ChevronDown, ChevronUp, FilterX, Search, Send } from 'lucide-react';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -16,7 +17,7 @@ export function modified(e:MouseEvent){
   return e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0;
 }
 export function Failure({message}:{message:string}){
-  return <div role="alert"><p>{message}</p><button onClick={()=>location.reload()}>Try again</button> <a href="/help/support">Back to support</a></div>;
+  return <div role="alert"><p>{message}</p><button onClick={()=>location.reload()}>Try again</button> <a href={helpPath('/support')}>Back to support</a></div>;
 }
 export function SearchBox({value,onChange,label}:{value:string;onChange:(s:string)=>void;label:string}){
   return <label className="desk-search"><Search size={17} aria-hidden="true"/>

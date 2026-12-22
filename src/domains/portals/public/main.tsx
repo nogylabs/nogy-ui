@@ -1,3 +1,4 @@
+import { helpPath } from './client';
 import {CustomerMenu,type Customer} from './CustomerAccount';
 import {Plus} from 'lucide-react';
 import SupportAuth from './SupportAuth';
@@ -74,7 +75,7 @@ function Entry(){
     if(!loading&&(!site||site.mode!=='PUBLIC'))document.getElementById('initial-article')?.remove();
   },[loading,site]);
   if(loading&&document.getElementById('initial-article'))return null;
-  const docsHome = spaceKind ? '/help' : homeUrl;
+  const docsHome = spaceKind ? helpPath() : homeUrl;
   const available=Boolean(site) && (signed || (site!.type==='DOCUMENTATION'&&site!.mode==='PUBLIC'));
   return <div ref={root} className="help-portal" data-theme={theme}>
     <PortalHeader
@@ -84,13 +85,13 @@ function Entry(){
       logo={site?.branding.hasLogo ? publicApi+'/logo' : null}
       theme={theme}
       toggleTheme={toggle}
-      navigation={spaceKind ? customer?<>{links?.documentationEnabled&&<a href="/help/docs">Documentation</a>}
-        {links?.supportEnabled&&<a href="/help/support">Support</a>}
+      navigation={spaceKind ? customer?<>{links?.documentationEnabled&&<a href={helpPath('/docs')}>Documentation</a>}
+        {links?.supportEnabled&&<a href={helpPath('/support')}>Support</a>}
         {spaceKind==='support'&&signed&&<><a href={basePath+'/requests'}>Requests</a><a className="desk-primary" href={basePath}><Plus size={16}/>Request</a></>}
-      </>:<><a href="/help">Help Centre</a>{spaceKind==='docs'&&site?.supportEnabled&&<a href="/help/support">Support</a>}</> : undefined}
+      </>:<><a href={helpPath()}>Help Centre</a>{spaceKind==='docs'&&site?.supportEnabled&&<a href={helpPath('/support')}>Support</a>}</> : undefined}
       actions={customer?<CustomerMenu customer={customer}/>:signed&&!spaceKind?<button className="help-sign-out" onClick={async()=>{await publicRequest('/session','DELETE');setCsrf('');location.replace(homeUrl);}}>Sign out</button>:null}
     />
-    {(loading || !site) ? <main><p role="status">{message||'Opening portal…'}</p>{!loading&&spaceKind&&<a href="/help">Back to Help Centre</a>}</main> :
+    {(loading || !site) ? <main><p role="status">{message||'Opening portal…'}</p>{!loading&&spaceKind&&<a href={helpPath()}>Back to Help Centre</a>}</main> :
     <main>{signed && message && <p role="status">{message}</p>}{available && portalRoute!=='/sign-in' ? site.type==='DOCUMENTATION' ? <Reader sections={site.branding.sections} welcome={site.branding.welcome}/> : <Support chart={chart} sections={site.branding.sections} welcome={site.branding.welcome}/> :
     spaceKind?<SupportAuth site={site} centre token=""/>:
     site.type==='SERVICE_DESK' && (!token||token.startsWith('activate.')||token.startsWith('reset-password.'))?
