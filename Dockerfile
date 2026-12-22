@@ -40,5 +40,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:${PORT}/ || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["sh", "-c", "/docker-entrypoint.d/30-inject-env-vars.sh && serve -s dist -l ${PORT}"]
+CMD ["sh", "-c", "/docker-entrypoint.d/30-inject-env-vars.sh && serve --no-request-logging -s dist -l ${PORT}"]
 

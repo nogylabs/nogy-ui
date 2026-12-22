@@ -42,3 +42,9 @@ const legacy = parseSystemUsersResponse([{ id: '1' }]);
 expect(legacy.users.length === 1, 'legacy array');
 expect(legacy.viewer.canCreateUsers === false, 'legacy viewer fail-closed');
 expect(legacy.viewer.creatableRoles.length === 0, 'legacy creatableRoles fail-closed');
+
+expect(!legacy.viewer.manualInvitations, 'legacy payload cannot offer invitation links');
+for (const globalRole of ['ADMIN', 'USER', 'SYSTEM_ADMIN']) {
+  const { viewer } = parseSystemUsersResponse({ users: [], viewer: { globalRole, manualInvitations: true } });
+  expect(viewer.manualInvitations === (globalRole === 'SYSTEM_ADMIN'), 'only system admins create manual invitations');
+}
