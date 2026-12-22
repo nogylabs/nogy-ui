@@ -1,18 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
-import {
-  buildWorkspaceMenu,
-  type WorkspaceMenuBoard,
-} from './workspaceMenu';
+import { useEffect, useRef, useState } from 'react';
+import type { WorkspaceMenuItem } from './workspaceMenu';
 import WorkspaceMenuSections from './WorkspaceMenuSections';
 
 type Props = {
   workspaceId: string;
-  workspaceType?: string;
+  items: WorkspaceMenuItem[];
   workspaceIcon: React.ReactNode;
-  boards: WorkspaceMenuBoard[];
-  scrumActiveSprintMap: Map<string, boolean>;
-  caps?: WorkspaceCapabilities;
   onCreateBoard: () => void;
 };
 
@@ -37,28 +30,12 @@ const compactLinkStyle = (active: boolean): React.CSSProperties => ({
 
 export default function WorkspaceCollapsedMenu({
   workspaceId,
-  workspaceType,
+  items,
   workspaceIcon,
-  boards,
-  scrumActiveSprintMap,
-  caps,
   onCreateBoard,
 }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const items = useMemo(
-    () =>
-      buildWorkspaceMenu({
-        workspaceId,
-        workspaceType,
-        caps,
-        boards,
-        scrumActiveSprintMap,
-        configurationRoutesEnabled: true,
-      }),
-    [workspaceId, workspaceType, caps, boards, scrumActiveSprintMap],
-  );
 
   useEffect(() => {
     if (!open) return;

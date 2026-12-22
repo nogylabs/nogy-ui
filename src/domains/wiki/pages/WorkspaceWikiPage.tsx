@@ -3,7 +3,7 @@ import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import MobileWikiPage from '../components/MobileWikiPage';
 import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import { showToast } from '../../../shared/components/toast';
@@ -82,6 +82,7 @@ export default function WorkspaceWikiPage(props:PublicationProps) {
 
 function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   const { workspaceId, pageId, workspacePath } = useWorkspaceRouteIds();
+  const { key: locationKey } = useLocation();
   const pending = useResolvedWorkspaceRoute()?.contentReady === false;
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
@@ -121,7 +122,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   const [workspaces, setWorkspaces] = useState<WorkspaceSelectorOption[]>([]);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
   const treeCollapsedTouchedRef = useRef(false);
-  const redirectedToRootRef = useRef(false);
+  const redirectedRootKey = useRef<string | null>(null);
   const sidebarWidthTouchedRef = useRef(false);
   const [sidebarWidthPx, setSidebarWidthPx] = useState(WIKI_SIDEBAR_WIDTH_DEFAULT);
 
@@ -140,7 +141,6 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   useEffect(() => {
     treeCollapsedTouchedRef.current = false;
     sidebarWidthTouchedRef.current = false;
-    redirectedToRootRef.current = false;
   }, [workspaceId]);
 
   useEffect(() => {
@@ -211,7 +211,6 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   const selectedPage = useRef(pageId);
   useLayoutEffect(() => {
     selectedPage.current = pageId;
-    if (pageId) redirectedToRootRef.current = false;
     setPage(null);
     setRestrictedPage(null);
     setPageError(null);
@@ -262,13 +261,15 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   }, [workspaceId, pageId, page, preferences.wikiTree, patchWikiTreeWorkspace]);
 
   useEffect(() => {
-    if (pending || pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
-    redirectedToRootRef.current = true;
+    // Another click on Wiki can cancel the previous page lookup before pageId resolves.
+    if (pending || pageId || navLoading || !firstRootId || !workspaceId || redirectedRootKey.current === locationKey) return;
+    redirectedRootKey.current = locationKey;
     const lastId = preferences.wikiTree?.byWorkspace?.[workspaceId]?.lastOpenedPageId;
     const target =
       lastId && (!tree.length || Boolean(findWikiTreeNode(tree, lastId))) ? lastId : firstRootId;
     navigate(wikiPagePath(workspaceId, target, findWikiTreeNode(tree, target)?.canonicalPath), { replace: true });
   }, [
+    locationKey,
     pageId,
     pending,
     navLoading,

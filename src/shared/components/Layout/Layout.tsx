@@ -555,11 +555,8 @@ export default function Layout() {
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
                 <WorkspaceCollapsedMenu
                   workspaceId={effectiveSelected.id}
-                  workspaceType={routeWorkspaceDetail?.type || effectiveSelected.type}
+                  items={workspaceMenuItems}
                   workspaceIcon={getWorkspaceIcon(routeWorkspaceDetail?.type || effectiveSelected.type, 20)}
-                  boards={boards}
-                  scrumActiveSprintMap={scrumActiveSprintMap}
-                  caps={workspaceCaps}
                   onCreateBoard={() => setShowCreateBoardModal(true)}
                 />
               </>

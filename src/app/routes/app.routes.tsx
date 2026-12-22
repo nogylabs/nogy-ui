@@ -5,6 +5,7 @@ import ActivityDetailModal from '../../domains/activities/components/ActivityDet
 import {isMobileShellViewport} from '../../shared/lib/viewportBreakpoints';
 import {useNavigate} from 'react-router-dom';
 import AgentQueue from '../../domains/portals/pages/AgentQueue';
+import { subscribeActivityUpdated } from '../../domains/activities/lib/activity-updated-bridge';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import Layout from '../../shared/components/Layout/Layout';
@@ -200,7 +201,7 @@ export default function AppRoutes() {
               <Route path="/workspaces/:workspaceId" element={<WorkspaceLandingRedirect />} />
               <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
               <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
-              <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
+              <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue subscribeActivityUpdated={subscribeActivityUpdated} renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
               <Route
                 path="/workspaces/:workspaceId/insights"
                 element={
@@ -247,7 +248,7 @@ export default function AppRoutes() {
               <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
               <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
               <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
-              <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue renderActivity={renderQueueActivity}/>}/>
+              <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue subscribeActivityUpdated={subscribeActivityUpdated} renderActivity={renderQueueActivity}/>}/>
               <Route path="/workspaces/:workspaceId/settings/configuration/:kind/:section" element={<PortalConfigurationSection />} />
               <Route path="/workspaces/:workspaceId/settings/configuration" element={<PortalConfigurationHub />} />
               <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<LegacyPortalSettingsRedirect />} />

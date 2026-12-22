@@ -1,4 +1,3 @@
-import { useActivityUpdatedSync } from '../../activities/hooks/useActivityUpdatedSync';
 import SlaIndicator, { type SlaClock } from '../../../shared/components/SlaIndicator';
 import {useRef} from 'react';
 import {ChevronDown,ChevronLeft,ChevronRight,Download,Search,Settings2,Shapes} from 'lucide-react';
@@ -25,7 +24,11 @@ type RequestRow={activityId:string;updatedAt:string;requestType:string;requestTy
 type Board={id:string;name:string;portalId?:string;filter:string;sort:string;columns:string[];requestTypeIds?:string[];dataSource?:unknown};
 type Result={requests:RequestRow[];next:string|null;setup?:string;counts:Record<string,number>};
 type ThreadLookup={activityId:string;activityKey:string;answers:{label:string;value:string}[]};
-type Props={board?:Board;renderActivity:(id:string,content:React.ReactNode,close:()=>Promise<boolean>)=>React.ReactNode};
+type Props={
+  board?:Board;
+  subscribeActivityUpdated:(refresh:()=>void)=>()=>void;
+  renderActivity:(id:string,content:React.ReactNode,close:()=>Promise<boolean>)=>React.ReactNode;
+};
 const QUEUE_COLUMNS=['Key','Summary','Request type','Requester','Organisation','Assignee','Status','SLAs','Updated'];
 const PAGE=50;
 function initialColumns(board?:Board){
@@ -40,10 +43,10 @@ function csvCell(value:string){
   return /[",\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
 }
 
-export default function AgentQueue({board,renderActivity}:Props){
+export default function AgentQueue({board,renderActivity,subscribeActivityUpdated}:Props){
   const {portalId:routePortal}=useParams();
   const {workspaceId,workspacePath}=useWorkspaceRouteIds();
-  const {caps}=useWorkspaceCapabilities(workspaceId);
+  const {caps,loading:loadingCapabilities}=useWorkspaceCapabilities(workspaceId);
   const portalId=board?.portalId||routePortal;
   const root='/api/workspaces/'+workspaceId+'/portals/';
   const [filter,setFilter]=useState(board?.filter||'All'),[sort,setSort]=useState(board?.sort||'Newest');
@@ -113,7 +116,7 @@ export default function AgentQueue({board,renderActivity}:Props){
     history.replaceState(history.state,'',url);
     return true;
   }
-  useActivityUpdatedSync(()=>{resetPaging();setLoad(v=>v+1)});
+  useEffect(()=>subscribeActivityUpdated(()=>{resetPaging();setLoad(v=>v+1)}),[subscribeActivityUpdated]);
   useEffect(()=>{
     const refreshClocks=()=>{if (!document.hidden) {resetPaging();setLoad(v=>v+1)}};
     document.addEventListener('visibilitychange',refreshClocks);
@@ -170,7 +173,7 @@ export default function AgentQueue({board,renderActivity}:Props){
         <ActionButton text={checked.size?`Export (${checked.size})`:'Export'} icon={Download} color="gray"
           enabled={checked.size>0} onClick={exportCsv}
           title={checked.size?'Export selected requests to CSV':'Select requests to export'}/>
-        <ActionIconButton icon={Settings2} title="Configure columns" onClick={()=>setSettingsOpen(true)}/>
+        <ActionIconButton icon={Settings2} title="Configure columns" disabled={!!board && loadingCapabilities} onClick={()=>setSettingsOpen(true)}/>
       </div>
     </SettingsHeader>
     <div className="queue-filters">

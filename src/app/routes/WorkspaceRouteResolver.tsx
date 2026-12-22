@@ -1,5 +1,5 @@
 import { readableAddressesEnabled } from '../../shared/routing/readable-path';
-import { startTransition, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getToken, IDENTITY_USER_UPDATED_EVENT } from '../../shared/lib/auth';
 import { getRuntimeApiBase } from '../../shared/lib/runtime-api-base';
@@ -61,7 +61,9 @@ export default function WorkspaceRouteResolver() {
     latest.current = { location, navigate, navigationType };
   }, [location, navigate, navigationType]);
 
-  useLayoutEffect(() => {
+  // Start network work in a passive effect so StrictMode can clean up its
+  // first mount before the queued fetch starts.
+  useEffect(() => {
     const expected = replacement.current;
     replacement.current = null;
     if (!kind || !workspaceToken) return;
@@ -70,6 +72,7 @@ export default function WorkspaceRouteResolver() {
 
     const controller = new AbortController();
     const { signal } = controller;
+    const isCurrent = () => !signal.aborted && session === getToken() && latest.current.location.pathname === pathname;
     const query = new URLSearchParams({ workspace: workspaceToken, kind, path: pathname });
     const resource = resourceToken(pathname, kind);
     if (resource) query.set('resource', resource);
@@ -77,12 +80,12 @@ export default function WorkspaceRouteResolver() {
     async function resolve(targetKind: ResolvedWorkspaceRoute['kind']) {
       // StrictMode can discard the first mount before any request is sent.
       await Promise.resolve();
-      if (signal.aborted) return;
+      if (!isCurrent()) return;
       const unavailable = { session, pathname, canonical: null, workspaceKey: null, route: null };
       try {
         const response = await fetch(`${getRuntimeApiBase()}/api/route-resolution?${query}`, { signal });
         const body = await response.json();
-        if (signal.aborted || session !== getToken()) return;
+        if (!isCurrent()) return;
         const restricted = response.status === 403 && body?.access === 'restricted';
         if ((!restricted && (!response.ok || body?.access !== 'allowed')) ||
             !body?.workspaceId || (resource && !body.resourceId)) {
@@ -117,7 +120,7 @@ export default function WorkspaceRouteResolver() {
           );
         });
       } catch {
-        if (!signal.aborted && session === getToken()) setResult(unavailable);
+        if (isCurrent()) setResult(unavailable);
       }
     }
     void resolve(kind);
