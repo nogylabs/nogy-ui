@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Filter, Layers, ListFilter } from 'lucide-react';
+import ActivityTypeHierarchy, { type ActivityTypeHierarchyLevel } from '../../../../shared/components/ActivityTypeHierarchy';
+import ActivityTypeTagSelector, { type ActivityTypeTagOption } from '../../../../shared/components/ActivityTypeTagSelector';
 import SegmentedTabs from '../../../../shared/components/SegmentedTabs';
 import SavedFilterSelector, {
   savedFiltersFromListResponse,
@@ -15,11 +17,22 @@ import {
 } from '../lib/board-data-source';
 import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
 
-type ActivityTypeOption = {
+type ActivityTypeOption = ActivityTypeTagOption & {
   id: string;
-  key: string;
-  name: string;
+  level: number;
+  orderIndex: number;
 };
+
+function hierarchyLevels(types: ActivityTypeOption[]): ActivityTypeHierarchyLevel[] {
+  const levels = new Map<number, { type: ActivityTypeOption }[]>();
+  const orderedTypes = [...types].sort((a, b) => a.orderIndex - b.orderIndex || a.name.localeCompare(b.name));
+  for (const type of orderedTypes) {
+    const assignments = levels.get(type.level);
+    if (assignments) assignments.push({ type });
+    else levels.set(type.level, [{ type }]);
+  }
+  return [...levels].map(([level, assignments]) => ({ level, assignments }));
+}
 
 type Props = {
   workspaceId: string;
@@ -55,11 +68,14 @@ export default function BoardDataSourceFields({ workspaceId, value, onChange, co
   const [types, setTypes] = useState<ActivityTypeOption[]>([]);
   const [filters, setFilters] = useState<SavedFilterSelectorOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [typeOptionsError, setTypeOptionsError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setTypes([]);
+      setTypeOptionsError(false);
       try {
         const token = getToken();
         const base = getRuntimeApiBase();
@@ -67,15 +83,21 @@ export default function BoardDataSourceFields({ workspaceId, value, onChange, co
           fetch(`${base}/api/workspaces/${workspaceId}/activity-type-options`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             credentials: 'include',
-          }),
+          }).catch(() => null),
           listSavedFilters().catch(() => ({ owned: [], sharedWithMe: [], allUsers: [] })),
         ]);
         if (cancelled) return;
-        if (typesRes.ok) {
-          const rows = (await typesRes.json()) as ActivityTypeOption[];
+        if (typesRes?.ok) {
+          const rows: unknown = await typesRes.json().catch(() => null);
+          if (cancelled) return;
           setTypes(Array.isArray(rows) ? rows.filter((r) => r.id && r.key) : []);
+          if (!Array.isArray(rows)) setTypeOptionsError(true);
+        } else {
+          setTypeOptionsError(true);
         }
         setFilters(savedFiltersFromListResponse(saved));
+      } catch {
+        if (!cancelled) setTypeOptionsError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -125,6 +147,9 @@ export default function BoardDataSourceFields({ workspaceId, value, onChange, co
     onChange({ version: 1, mode: 'TYPES', activityTypeIds: [...set] });
   };
 
+  const showsCreateTypes = compact && value.mode !== 'FILTER' && !loading;
+  const selectedIds = value.mode === 'TYPES' ? value.activityTypeIds : [];
+
   return (
     <div style={{ marginBottom: compact ? 16 : 20 }}>
       <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#344054', marginBottom: 8 }}>
@@ -150,7 +175,30 @@ export default function BoardDataSourceFields({ workspaceId, value, onChange, co
         <div style={{ fontSize: 12, color: '#98A2B3' }}>Loading options…</div>
       ) : null}
 
-      {value.mode === 'TYPES' ? (
+      {showsCreateTypes && (typeOptionsError || types.length === 0) ? (
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--ng-fg-muted, #667085)' }}>
+          {typeOptionsError ? 'Workspace activity types could not be loaded.' : 'No activity types in this workspace.'}
+        </p>
+      ) : null}
+      {showsCreateTypes && types.length > 0 && value.mode === 'ALL' ? (
+        <ActivityTypeHierarchy levels={hierarchyLevels(types)} />
+      ) : null}
+      {showsCreateTypes && types.length > 0 && value.mode === 'TYPES' ? (
+        <ActivityTypeTagSelector
+          types={types}
+          value={types.filter(({ id }) => selectedIds.includes(id)).map(({ key }) => key)}
+          onChange={(keys) => onChange({
+            version: 1,
+            mode: 'TYPES',
+            activityTypeIds: types.filter(({ key }) => keys.includes(key)).map(({ id }) => id),
+          })}
+          placeholder="Select activity types"
+          multiple
+          maxResults={types.length}
+          dropdownInFlow
+        />
+      ) : null}
+      {value.mode === 'TYPES' && !compact ? (
         <div
           style={{
             display: 'flex',

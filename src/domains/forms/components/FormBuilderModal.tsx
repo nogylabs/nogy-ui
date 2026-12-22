@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import ActivityFieldConfiguration from '../../../shared/components/fields/ActivityFieldConfiguration';
 import { ChevronLeft, ChevronRight, ClipboardList, LayoutList, LockOpen, Mail, Rocket } from 'lucide-react';
 import UserSelector from '../../../shared/components/UserSelector';
 import MatrixCheckbox from '../../../shared/components/MatrixCheckbox';
@@ -25,8 +24,6 @@ import {
   type FormFieldDraft,
 } from '../api/forms.api';
 import ConfirmationBodyEditor from './ConfirmationBodyEditor';
-import FormFieldPicker from './FormFieldPicker';
-import FormFieldSettings from './FormFieldSettings';
 import FormWizardDetailsStep, { type FormActivityTypeOption } from './FormWizardDetailsStep';
 import FormWizardShell from './FormWizardShell';
 import FormWizardSummaryStep from './FormWizardSummaryStep';
@@ -72,7 +69,7 @@ export default function FormBuilderModal({
   const [pendingLogo, setPendingLogo] = useState<File | null>(null);
   const [clearLogo, setClearLogo] = useState(false);
   const loadedType = useRef<string | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
   const isAdmin = getCurrentUser()?.globalRole === 'SYSTEM_ADMIN';
   const typeLocked = draft.status === 'PUBLISHED' || draft.status === 'DISABLED';
 
@@ -251,19 +248,6 @@ export default function FormBuilderModal({
     }
   }
 
-  function onFieldDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    setDraft((current) => {
-      const oldIndex = current.fields.findIndex((field) => field.fieldId === active.id);
-      const newIndex = current.fields.findIndex((field) => field.fieldId === over.id);
-      if (oldIndex < 0 || newIndex < 0) return current;
-      const fields = arrayMove(current.fields, oldIndex, newIndex).map((field, position) => ({ ...field, position }));
-      return { ...current, fields };
-    });
-    setDirty(true);
-  }
-
   function goNext() {
     if (stepIndex === 0 && (!draft.name.trim() || !draft.activityTypeId)) {
       setError('Name and activity type are required');
@@ -275,22 +259,6 @@ export default function FormBuilderModal({
     }
     setError('');
     setStepIndex((current) => Math.min(current + 1, STEPS.length - 1));
-  }
-
-  function addField(field: ScreenField) {
-    const next: FormFieldDraft = {
-      fieldId: field.id,
-      key: field.key,
-      type: field.type,
-      position: draft.fields.length,
-      label: field.name,
-      sourceName: field.name,
-      helpText: '',
-      required: false,
-      optionIds: (field.options ?? []).map((option) => option.id),
-      options: (field.options ?? []).map((option) => ({ id: option.id, label: option.label })),
-    };
-    patch({ fields: [...draft.fields, next] });
   }
 
   const typeName = types.find((type) => type.id === draft.activityTypeId)?.name ?? '';
@@ -341,30 +309,7 @@ export default function FormBuilderModal({
       {stepIndex === 1 ? (
         <div>
           <h2 style={titleStyle}>Fields</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 24 }}>
-            <FormFieldPicker available={available} selectedIds={draft.fields.map((field) => field.fieldId)} onAdd={addField} />
-            <div>
-              <h3 style={sectionTitle}>On this form ({draft.fields.length})</h3>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onFieldDragEnd}>
-                <SortableContext items={draft.fields.map((field) => field.fieldId)} strategy={verticalListSortingStrategy}>
-                  {draft.fields.map((field, index) => (
-                    <FormFieldSettings
-                      key={field.fieldId}
-                      field={field}
-                      onChange={(next) => {
-                        const fields = draft.fields.slice();
-                        fields[index] = next;
-                        patch({ fields });
-                      }}
-                      onRemove={field.key === 'SUMMARY' ? undefined : () => {
-                        patch({ fields: draft.fields.filter((row) => row.fieldId !== field.fieldId).map((row, position) => ({ ...row, position })) });
-                      }}
-                    />
-                  ))}
-                </SortableContext>
-              </DndContext>
-            </div>
-          </div>
+          <ActivityFieldConfiguration available={available} fields={draft.fields} onChange={fields=>patch({fields})}/>
         </div>
       ) : null}
       {stepIndex === 2 ? (

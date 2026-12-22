@@ -6,10 +6,11 @@ interface AddUserModalProps {
   onClose: () => void;
   onCreated?: () => void;
   /** Roles the viewer may create (from GET /api/system/users viewer). */
-  creatableRoles?: Array<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>;
+  creatableRoles?: Array<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER'>;
 }
 
-const ROLE_LABELS: Record<'USER' | 'ADMIN' | 'SYSTEM_ADMIN', string> = {
+const ROLE_LABELS: Record<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER', string> = {
+  CUSTOMER: 'Customer (portal only)',
   USER: 'User',
   ADMIN: 'Admin',
   SYSTEM_ADMIN: 'System Admin',
@@ -21,7 +22,7 @@ export default function AddUserModal({ isOpen, onClose, onCreated, creatableRole
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [passwordOption, setPasswordOption] = useState<'password' | 'email'>('password');
-  const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN'>('USER');
+  const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER'>('USER');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [smtpEnabled, setSmtpEnabled] = useState(false);

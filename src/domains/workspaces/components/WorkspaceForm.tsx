@@ -162,7 +162,7 @@ export default function WorkspaceForm({
       {/* Parent Workspace Selector — DEVELOPMENT / OPS / BIZ_DEV / MARKETING / PROGRAM / CUSTOM */}
       {(type === 'DEVELOPMENT' ||
         type === 'OPS' ||
-        type === 'BIZ_DEV' ||
+        type === 'SERVICE_DESK' || type === 'DOCUMENTATION' || type === 'BIZ_DEV' ||
         type === 'MARKETING' ||
         type === 'PROGRAM' ||
         type === 'CUSTOM' ||

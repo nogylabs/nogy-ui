@@ -1,3 +1,4 @@
+import { activityHref, workspaceHref } from '../../../shared/routing/readable-path';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, ListTodo, Download, Settings2 } from 'lucide-react';
@@ -48,6 +49,7 @@ import { STANDARD_ACTIVITY_TABLE_COLUMNS } from '../lib/activityTableColumns';
 
 import { fetchBoardToolbarFilterOptions } from '../../boards/shared/board-toolbar-filter-options';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 type Activity = {
   id: string;
@@ -110,7 +112,7 @@ type FieldDefinition = {
 };
 
 export default function ActivitiesList() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
   const listPermissions = useMemo(
     () =>
@@ -945,7 +947,7 @@ export default function ActivitiesList() {
             This workspace needs a Screen Scheme configured before activities can be created.
           </p>
           <button
-            onClick={() => navigate(`/workspaces/${workspaceId}/settings`)}
+            onClick={() => navigate(`${workspacePath}/settings`)}
             style={configureBtnStyle}
           >
             Go to Settings
@@ -1097,7 +1099,7 @@ export default function ActivitiesList() {
               });
               return;
             }
-            navigate(`/workspaces/${workspaceId}/activities/${activity.key}`);
+            navigate(activityHref(workspaceId!, activity.id, activity.canonicalPath));
           }}
           onToggleSelect={(activity) => {
             setSelectedActivities((prev) => {
@@ -1167,6 +1169,7 @@ export default function ActivitiesList() {
             return;
           }
           if (nextWorkspaceId && workspaceId && nextWorkspaceId !== workspaceId) {
+            const nextPath = workspaceHref(nextWorkspaceId, filterWorkspaces.find((ws) => ws.id === nextWorkspaceId)?.canonicalPath);
             setFiltersOpen(false);
             const params = new URLSearchParams();
             if (draft.q) params.set('q', draft.q);
@@ -1178,8 +1181,8 @@ export default function ActivitiesList() {
             const query = params.toString();
             navigate(
               query
-                ? `/workspaces/${nextWorkspaceId}/activities?${query}`
-                : `/workspaces/${nextWorkspaceId}/activities`,
+                ? `${nextPath}/activities?${query}`
+                : `${nextPath}/activities`,
             );
             return;
           }
@@ -1209,7 +1212,7 @@ export default function ActivitiesList() {
         defaultWorkspaceId={workspaceId}
         onSuccess={(payload) => {
           setCreateOpen(false);
-          navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
+          navigate(`${workspaceHref(payload.workspaceId, payload.workspacePath)}/activities?highlight=${payload.activityId}`);
           showToast({
             variant: 'green',
             rich: true,
@@ -1217,7 +1220,7 @@ export default function ActivitiesList() {
             title: `${payload.key} created`,
             subtitle: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+            navigateTo: activityHref(payload.workspaceId, payload.activityId, payload.canonicalPath),
           });
         }}
       />
@@ -1389,7 +1392,7 @@ export default function ActivitiesList() {
         <ActivityDetailOverlay
           activityId={detailActivityId}
           onClose={closeDetail}
-          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}
@@ -1397,7 +1400,7 @@ export default function ActivitiesList() {
         <ActivityDetailModal
           activityId={detailActivityId}
           onClose={closeDetail}
-          onExpand={(key: string) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedActivityId(target.id)}
         />
       ) : null}

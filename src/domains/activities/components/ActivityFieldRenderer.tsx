@@ -1,3 +1,4 @@
+import SlaIndicator, { type SlaClock } from '../../../shared/components/SlaIndicator';
 import React from 'react';
 import UserSelector from '../../../shared/components/UserSelector';
 import ActivitySelector, { ActivitySelectorItem } from '../../../shared/components/ActivitySelector';
@@ -92,6 +93,9 @@ export default function ActivityFieldRenderer({
   onStartEdit,
   readOnly = false,
 }: ActivityFieldRendererProps) {
+  if (field.fieldType === 'SLA') {
+    return <SlaIndicator clock={field.value as SlaClock} />;
+  }
   const fieldEditable = field.isEditable && !readOnly;
   const isEditing = editingField === field.fieldId;
   const value = editValue !== null ? editValue : field.value || '';

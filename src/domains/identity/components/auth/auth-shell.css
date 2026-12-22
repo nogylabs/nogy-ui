@@ -245,53 +245,6 @@
   color: rgba(255, 255, 255, 0.45);
 }
 
-.ng-auth-field {
-  display: grid;
-  gap: 6px;
-}
-
-.ng-auth-field__label {
-  font-size: 13px;
-  font-weight: 500;
-  color: #344054;
-}
-
-.ng-auth-field__required {
-  color: #b42318;
-  margin-left: 2px;
-}
-
-.ng-auth-field__control {
-  position: relative;
-}
-
-.ng-auth-field__icon {
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #98a2b3;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.ng-auth-field__control--multiline .ng-auth-field__icon {
-  top: 13px;
-  transform: none;
-}
-
-.ng-auth-field__control input:focus,
-.ng-auth-field__control textarea:focus {
-  outline: none;
-  border-color: #98a2b3;
-  box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
-}
-
-.ng-auth-field__control input::placeholder,
-.ng-auth-field__control textarea::placeholder {
-  color: #98a2b3;
-}
-
 .ng-auth button[type='submit']:not(:disabled):hover {
   opacity: 0.88;
 }

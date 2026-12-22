@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
@@ -48,6 +49,7 @@ import { SHAPE_BORDERS, SHAPE_FILLS, STICKY_PRESETS, TEXT_COLORS } from '../lib/
 import { DEFAULT_VIEWPORT, fitElementsToScreen, screenToCanvas, zoomAtPoint } from '../lib/whiteboard-viewport';
 import { applyDetailToEditor, useWhiteboardAutosave } from '../hooks/useWhiteboardAutosave';
 import { useWhiteboardSocket } from '../hooks/useWhiteboardSocket';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 const TOOLS: { id: WhiteboardTool; icon: React.ElementType; label: string; shortcut?: string }[] = [
   { id: 'select', icon: MousePointer2, label: 'Select', shortcut: 'V' },
@@ -131,7 +133,7 @@ export default function WhiteboardEditorPage() {
 
 function DesktopWhiteboardEditorPage() {
   const navigate = useNavigate();
-  const { workspaceId, whiteboardId } = useParams<{ workspaceId: string; whiteboardId: string }>();
+  const { workspaceId, workspacePath, whiteboardId } = useWorkspaceRouteIds();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -615,7 +617,7 @@ function DesktopWhiteboardEditorPage() {
     try {
       await deleteWhiteboard(workspaceId, whiteboardId);
       showToast({ variant: 'yellow', message: 'Whiteboard archived', icon: { name: 'Archive' } });
-      navigate(`/workspaces/${workspaceId}/whiteboards`);
+      navigate(`${workspacePath}/whiteboards`);
     } catch (e) {
       showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Delete failed' });
     } finally {
@@ -630,7 +632,7 @@ function DesktopWhiteboardEditorPage() {
     try {
       const board = await cloneWhiteboard(workspaceId, whiteboardId);
       showToast({ variant: 'green', message: 'Whiteboard cloned', icon: { name: 'Presentation' } });
-      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+      navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`));
     } catch (e) {
       showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Clone failed' });
     }
@@ -788,7 +790,7 @@ function DesktopWhiteboardEditorPage() {
         </div>
       ) : null}
       <header style={{ height: 48, display: 'flex', alignItems: 'center', gap: 12, padding: '0 16px', borderBottom: '1px solid #EAECF0', flexShrink: 0, zIndex: 30 }}>
-        <button type="button" onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards`)}
+        <button type="button" onClick={() => navigate(`${workspacePath}/whiteboards`)}
           style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#667085', border: 'none', background: 'transparent', cursor: 'pointer' }}>
           <ChevronLeft size={14} /> <span>Whiteboards</span>
         </button>

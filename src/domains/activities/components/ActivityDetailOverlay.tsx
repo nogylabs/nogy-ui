@@ -15,10 +15,11 @@ const OVERLAY_Z_INDEX = 900;
 type ActivityDetailOverlayProps = {
   activityId: string;
   onClose: () => void;
-  onExpand?: (key: string) => void;
+  onExpand?: (id: string, canonicalPath?: string) => void;
   /** Open another activity inside this same overlay without changing the URL (NGDEV-462). */
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */
+  conversation?: React.ReactNode;
   boardId?: string;
 };
 
@@ -31,6 +32,7 @@ export default function ActivityDetailOverlay({
   onClose,
   onExpand,
   onOpenRelatedActivity,
+  conversation,
   boardId,
 }: ActivityDetailOverlayProps) {
   const { widthPx, onWidthChange, onWidthCommit } = useActivityDetailPanelWidth();
@@ -72,7 +74,7 @@ export default function ActivityDetailOverlay({
             onClose={handleClose}
             onExpand={onExpand}
             onOpenRelatedActivity={onOpenRelatedActivity}
-            boardId={boardId}
+            boardId={boardId} conversation={conversation}
           />
         </div>
       </div>

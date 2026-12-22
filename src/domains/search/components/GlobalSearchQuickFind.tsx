@@ -79,6 +79,7 @@ export default function GlobalSearchQuickFind() {
         key: hit.key,
         summary: hit.summary,
         workspaceId: hit.workspace.id,
+        canonicalPath: hit.canonicalPath,
         workspaceName: hit.workspace.name,
         activityTypeIcon: hit.activityType.icon,
         activityTypeColor: hit.activityType.color,
@@ -96,6 +97,7 @@ export default function GlobalSearchQuickFind() {
         pageId: hit.pageId,
         title: hit.title,
         workspaceId: hit.workspace.id,
+        canonicalPath: hit.canonicalPath,
         workspaceName: hit.workspace.name,
         openedAt: Date.now(),
       });
@@ -113,9 +115,9 @@ export default function GlobalSearchQuickFind() {
         const item = row.item;
         close();
         if (item.kind === 'activity') {
-          navigate(activityDetailPath(item.workspaceId, item.key));
+          navigate(activityDetailPath(item.workspaceId, item.id, item.canonicalPath));
         } else {
-          navigate(wikiPagePath(item.workspaceId, item.pageId));
+          navigate(wikiPagePath(item.workspaceId, item.pageId, item.canonicalPath));
         }
         return;
       }
@@ -123,13 +125,13 @@ export default function GlobalSearchQuickFind() {
         pushRecentQuery(trimmed);
         recordActivity(row.hit);
         close();
-        navigate(activityDetailPath(row.hit.workspace.id, row.hit.key));
+        navigate(activityDetailPath(row.hit.workspace.id, row.hit.id, row.hit.canonicalPath));
         return;
       }
       pushRecentQuery(trimmed);
       recordWiki(row.hit);
       close();
-      navigate(wikiPagePath(row.hit.workspace.id, row.hit.pageId));
+      navigate(wikiPagePath(row.hit.workspace.id, row.hit.pageId, row.hit.canonicalPath));
     },
     [close, navigate, pushRecentQuery, recordActivity, recordWiki, trimmed],
   );

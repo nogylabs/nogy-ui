@@ -5,6 +5,7 @@ import ChallengeAttendeeWaitingHud from './attendee/ChallengeAttendeeWaitingHud'
 import ChallengeScoreToastStack from './attendee/ChallengeScoreToastStack';
 import { authHeaders, fetchParticipantLive, getApiBase } from '../api/challenges.api';
 import { useWorkspaceNavigationTelemetry } from '../hooks/useWorkspaceNavigationTelemetry';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 const CHALLENGE_SESSION_KEY = 'nogy_active_challenge_id';
 
@@ -18,7 +19,7 @@ export function getActiveChallengeSession(): string | null {
 }
 
 export default function ChallengePlayOverlay() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const challengeId = getActiveChallengeSession();
   const [myState, setMyState] = useState<{
     score: number;

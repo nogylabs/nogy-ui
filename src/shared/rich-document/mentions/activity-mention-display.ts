@@ -37,7 +37,7 @@ export function buildActivityMentionEditorMarkup(params: ActivityMentionEditorPa
   const key = params.key.trim() || 'Activity';
   const title = params.title.trim() || key;
   const href =
-    `/workspaces/${encodeURIComponent(params.workspaceId)}/activities/${encodeURIComponent(key)}` +
+    `/workspaces/${encodeURIComponent(params.workspaceId)}/activities/${encodeURIComponent(params.activityId)}` +
     `?ngm=activity&aid=${encodeURIComponent(params.activityId)}&oid=${encodeURIComponent(params.occurrenceId)}`;
   const label = `${key}: ${title}`;
   return `<a href="${escapeAttr(href)}" data-nogy-mention="activity" data-activity-id="${escapeAttr(params.activityId)}" data-occurrence-id="${escapeAttr(params.occurrenceId)}" class="nogy-inline-activity-ref">${escapeHtmlText(label)}</a>`;

@@ -3,54 +3,54 @@ import {
   Check,
   ChevronDown,
   FolderClock,
-  FolderCode,
-  FolderDot,
-  FolderGit2,
-  FolderKanban,
-  FolderRoot,
-  Megaphone,
+  type LucideIcon,
 } from 'lucide-react';
+import { workspaceTypeIcon } from '../lib/workspaceTypeIcon';
 
 export type WorkspaceTypeSelectorValue =
   | 'PORTFOLIO'
   | 'DEVELOPMENT'
   | 'CUSTOM'
   | 'OPS'
+  | 'SERVICE_DESK'
+  | 'DOCUMENTATION'
   | 'BIZ_DEV'
   | 'MARKETING';
 
-type Option = {
+export type WorkspaceTypeOption = {
   value: WorkspaceTypeSelectorValue;
   label: string;
   description?: string;
-  icon: React.ComponentType<{ size?: number }>;
+  icon: LucideIcon;
 };
 
-const OPTIONS: Option[] = [
-  { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: FolderRoot },
-  { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: FolderCode },
+export const WORKSPACE_TYPE_OPTIONS: WorkspaceTypeOption[] = [
+  { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: workspaceTypeIcon('PORTFOLIO') },
+  { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: workspaceTypeIcon('DEVELOPMENT') },
   {
     value: 'OPS',
     label: 'Operations',
     description:
       'Day-to-day operations — requests, incidents, problems, and tasks. Entry-level ops template; richer ops templates may follow later.',
-    icon: FolderKanban,
+    icon: workspaceTypeIcon('OPS'),
   },
   {
     value: 'BIZ_DEV',
     label: 'Business Development',
     description:
       'Partners, opportunities, and follow-up. Entry-level BD template; richer CRM-style templates may follow later.',
-    icon: FolderGit2,
+    icon: workspaceTypeIcon('BIZ_DEV'),
   },
   {
     value: 'MARKETING',
     label: 'Marketing & Community',
     description:
       'Campaigns, content, events, and community work. Entry-level marketing template; richer templates may follow later.',
-    icon: Megaphone,
+    icon: workspaceTypeIcon('MARKETING'),
   },
-  { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: FolderDot },
+  { value: 'SERVICE_DESK', label: 'Service Management', description: 'Manage service requests, customers and SLAs.', icon: workspaceTypeIcon('SERVICE_DESK') },
+  { value: 'DOCUMENTATION', label: 'Documentation', description: 'Write articles and publish a documentation portal.', icon: workspaceTypeIcon('DOCUMENTATION') },
+  { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: workspaceTypeIcon('CUSTOM') },
 ];
 
 export default function WorkspaceTypeSelector({
@@ -69,13 +69,13 @@ export default function WorkspaceTypeSelector({
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const visibleOptions = useMemo(() => {
-    if (!allowedTypes?.length) return OPTIONS;
+    if (!allowedTypes?.length) return WORKSPACE_TYPE_OPTIONS;
     const allowed = new Set(allowedTypes);
-    return OPTIONS.filter((o) => allowed.has(o.value));
+    return WORKSPACE_TYPE_OPTIONS.filter((o) => allowed.has(o.value));
   }, [allowedTypes]);
 
   const selected = useMemo(
-    () => visibleOptions.find((o) => o.value === value) || visibleOptions[0] || OPTIONS[0],
+    () => visibleOptions.find((o) => o.value === value) || visibleOptions[0] || WORKSPACE_TYPE_OPTIONS[0],
     [value, visibleOptions]
   );
   const SelectedIcon = selected.icon || FolderClock;

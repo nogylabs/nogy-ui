@@ -1,0 +1,6 @@
+@media(max-width: 840px) {
+  .catalogue-association {grid-template-columns:minmax(0,1fr)!important}
+  .catalogue-association>aside {min-height:0!important}
+}
+.catalogue-association > div {min-width:0}
+.catalogue-association button:focus-visible {outline:2px solid var(--ng-primary,#111827)}

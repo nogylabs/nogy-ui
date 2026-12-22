@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
@@ -41,13 +42,13 @@ import PlanTimelineDependencyOverlay, { type PlanDependencyPreview } from './Pla
 
 const LEFT_W = 320;
 const ROW_MIN_W = 1200;
-const PLAN_ROW_HEIGHT = 81;
+const PLAN_ROW_HEIGHT = 52;
 const DEFAULT_PLAN_MARKER_FORM_LINE = KANBAN_COLUMN_COLOR_OPTIONS[0]!.value;
 
 /** Frozen Activity column while the plan timeline scrolls horizontally (NG-603 Ph2c). */
-function planLeftStickyCell(background: string, zIndex = 3): CSSProperties {
+function planLeftStickyCell(background: string, width: number, zIndex = 20): CSSProperties {
   return {
-    width: LEFT_W,
+    width,
     flexShrink: 0,
     position: 'sticky',
     left: 0,
@@ -87,9 +88,9 @@ function formatGhostScheduleDate(ymd: string): string {
 }
 
 /** X position for a % along the timeline track, relative to full row width (matches milestone header %). */
-function timelineXCalc(percentAlongTimeline: number): string {
+function timelineXCalc(percentAlongTimeline: number, leftWidth: number): string {
   const f = Math.max(0, Math.min(1, percentAlongTimeline / 100));
-  return `calc(${LEFT_W}px + (100% - ${LEFT_W}px) * ${f})`;
+  return `calc(${leftWidth}px + (100% - ${leftWidth}px) * ${f})`;
 }
 
 function findPlanActivity(nodes: PlanActivityApi[], id: string): PlanActivityApi | null {
@@ -243,11 +244,106 @@ export default function WorkspacePlanView({
   }, []);
 
   const [timelineScale, setTimelineScale] = useState<PlanToolbarScale>('month');
+  const [timelineZoom, setTimelineZoom] = useState(1);
+  const [leftWidth, setLeftWidth] = useState(LEFT_W);
   const [viewRangeStart, setViewRangeStart] = useState<Date | null>(null);
+  const timelinePanRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startScrollLeft: number;
+    source: 'header' | 'body';
+  } | null>(null);
+
+  const beginTimelinePan = useCallback(
+    (source: 'header' | 'body', event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
+      const target = event.target as HTMLElement;
+      if (
+        target.closest(
+          'button, [data-plan-bar-id], [data-plan-dependency-handle], [data-plan-tree-resizer], input, textarea, a'
+        )
+      ) {
+        return;
+      }
+      const scroller = source === 'header' ? planHeaderScrollRef.current : planBodyScrollRef.current;
+      if (!scroller) return;
+      timelinePanRef.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startScrollLeft: scroller.scrollLeft,
+        source,
+      };
+      scroller.setPointerCapture(event.pointerId);
+      scroller.style.cursor = 'grabbing';
+      document.body.style.cursor = 'grabbing';
+    },
+    []
+  );
+
+  const moveTimelinePan = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const pan = timelinePanRef.current;
+      if (!pan || pan.pointerId !== event.pointerId) return;
+      const scroller = pan.source === 'header' ? planHeaderScrollRef.current : planBodyScrollRef.current;
+      if (!scroller) return;
+      const delta = event.clientX - pan.startX;
+      if (Math.abs(delta) > 2) event.preventDefault();
+      scroller.scrollLeft = pan.startScrollLeft - delta;
+      syncPlanHorizontalScroll(pan.source);
+    },
+    [syncPlanHorizontalScroll]
+  );
+
+  const endTimelinePan = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const pan = timelinePanRef.current;
+    if (!pan || pan.pointerId !== event.pointerId) return;
+    const scroller = pan.source === 'header' ? planHeaderScrollRef.current : planBodyScrollRef.current;
+    if (scroller) {
+      if (scroller.hasPointerCapture(event.pointerId)) {
+        scroller.releasePointerCapture(event.pointerId);
+      }
+      scroller.style.cursor = pan.source === 'header' ? 'grab' : '';
+    }
+    document.body.style.cursor = '';
+    timelinePanRef.current = null;
+  }, []);
+
+  const panTimelineWithWheel = useCallback(
+    (source: 'header' | 'body', event: React.WheelEvent<HTMLDivElement>) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const scroller = source === 'header' ? planHeaderScrollRef.current : planBodyScrollRef.current;
+      if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+      scroller.scrollLeft += event.deltaY;
+      syncPlanHorizontalScroll(source);
+      event.preventDefault();
+    },
+    [syncPlanHorizontalScroll]
+  );
+
+  const beginTreeResize = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const startX = event.clientX;
+      const startWidth = leftWidth;
+      const move = (moveEvent: PointerEvent) => {
+        setLeftWidth(Math.max(260, Math.min(560, startWidth + moveEvent.clientX - startX)));
+      };
+      const stop = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', stop);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', stop);
+    },
+    [leftWidth]
+  );
 
   useEffect(() => {
     setViewRangeStart(null);
     setTimelineScale('month');
+    setTimelineZoom(1);
+    setLeftWidth(LEFT_W);
   }, [workspaceId]);
 
   useLayoutEffect(() => {
@@ -314,15 +410,18 @@ export default function WorkspacePlanView({
     return [];
   }, [plan, viewRangeStart, timelineScale]);
 
-  const timelineMinW = useMemo(() => getTimelineMinWidthPx(viewRangeStart ? timelineScale : 'month'), [timelineScale, viewRangeStart]);
+  const timelineMinW = useMemo(
+    () => Math.round(getTimelineMinWidthPx(viewRangeStart ? timelineScale : 'month') * timelineZoom),
+    [timelineScale, timelineZoom, viewRangeStart]
+  );
 
-  const rowMinW = useMemo(() => Math.max(ROW_MIN_W, LEFT_W + timelineMinW), [timelineMinW]);
+  const rowMinW = useMemo(() => Math.max(ROW_MIN_W, leftWidth + timelineMinW), [leftWidth, timelineMinW]);
 
   const headerColumnMinW = useMemo(() => {
-    if (timelineScale === 'year') return YEAR_COLUMN_MIN_PX;
-    if (timelineScale === 'quarter') return 100;
-    return 120;
-  }, [timelineScale]);
+    if (timelineScale === 'year') return YEAR_COLUMN_MIN_PX * timelineZoom;
+    if (timelineScale === 'quarter') return 100 * timelineZoom;
+    return 120 * timelineZoom;
+  }, [timelineScale, timelineZoom]);
 
   const todayPct = useMemo(() => getPositionInTimeline(new Date(), timelineStart, timelineEnd), [timelineStart, timelineEnd]);
 
@@ -904,7 +1003,7 @@ export default function WorkspacePlanView({
   const onRowPointerDown = (e: React.PointerEvent, activity: PlanActivityApi) => {
     if (e.button !== 0 || interactionModeRef.current !== 'idle') return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, input, textarea, select, [data-plan-bar-id], [data-plan-dependency-handle]')) return;
+    if (target.closest('button, input, textarea, select, [data-plan-bar-id], [data-plan-dependency-handle], [data-plan-track]')) return;
     interactionModeRef.current = 'selecting';
     rowDragRef.current = {
       activityId: activity.id,
@@ -1020,7 +1119,10 @@ export default function WorkspacePlanView({
             }
           }}
           onPointerDown={(ev) => onRowPointerDown(ev, activity)}
-          onClick={() => guardedSelectActivity(activity.id)}
+          onClick={(ev) => {
+            if ((ev.target as HTMLElement).closest('[data-plan-track]')) return;
+            guardedSelectActivity(activity.id);
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1060,8 +1162,8 @@ export default function WorkspacePlanView({
         >
           <div
             style={{
-              ...planLeftStickyCell(selectedId === activity.id ? '#F2F4F7' : '#FFFFFF', 2),
-              padding: 12,
+              ...planLeftStickyCell(selectedId === activity.id ? '#F2F4F7' : '#FFFFFF', leftWidth),
+              padding: '4px 12px',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
@@ -1109,15 +1211,30 @@ export default function WorkspacePlanView({
               </div>
             </div>
           </div>
-          <div data-plan-track style={{ flex: 1, padding: 12, position: 'relative', minWidth: timelineMinW, minHeight: 56 }}>
+          <div
+            data-plan-track
+            style={{
+              flex: 1,
+              padding: '2px 12px',
+              position: 'relative',
+              minWidth: timelineMinW,
+              minHeight: 48,
+              cursor: isGhostScheduleEligible(activity) ? undefined : 'grab',
+            }}
+          >
             <div
-              style={{ position: 'relative', height: 56, width: '100%' }}
+              style={{
+                position: 'relative',
+                height: 48,
+                width: '100%',
+                cursor: isGhostScheduleEligible(activity) ? undefined : 'grab',
+              }}
               onPointerEnter={(ev) => onGhostTrackPointerMove(ev, activity)}
               onPointerMove={(ev) => onGhostTrackPointerMove(ev, activity)}
               onPointerLeave={() => onGhostTrackPointerLeave(activity)}
               onPointerDown={(ev) => onGhostTrackPointerDown(ev, activity)}
               onClick={(ev) => {
-                if (isGhostScheduleEligible(activity)) ev.stopPropagation();
+                ev.stopPropagation();
               }}
             >
               {timelineColumns.map((_, idx) =>
@@ -1127,7 +1244,7 @@ export default function WorkspacePlanView({
                     style={{
                       position: 'absolute',
                       top: 0,
-                      height: 56,
+                      height: 48,
                       width: 1,
                       background: 'rgba(16, 24, 40, 0.08)',
                       left: `${(idx / Math.max(timelineColumns.length, 1)) * 100}%`,
@@ -1142,7 +1259,7 @@ export default function WorkspacePlanView({
                     aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      top: 4,
+                      top: 2,
                       left: `${ghostPreview.leftPct}%`,
                       width: `${ghostPreview.widthPct}%`,
                       height: hasChildren ? 32 : 24,
@@ -1194,7 +1311,7 @@ export default function WorkspacePlanView({
                   }}
                   style={{
                     position: 'absolute',
-                    top: 4,
+                    top: 2,
                     left: `${dims.leftPct}%`,
                     width: `${dims.widthPct}%`,
                     height: hasChildren ? 32 : 24,
@@ -1279,7 +1396,7 @@ export default function WorkspacePlanView({
                   ) : null}
                 </div>
               ) : null}
-              <div style={{ position: 'absolute', top: 40, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
+              <div style={{ position: 'absolute', top: 37, left: 0, fontSize: 10, color: '#667085', display: 'flex', gap: 8, zIndex: 3 }}>
                 <span style={{ fontWeight: 600 }}>{activity.assigneeLabel}</span>
                 {effectiveDates(activity).startDate && effectiveDates(activity).dueDate ? (
                   <>
@@ -1321,6 +1438,7 @@ export default function WorkspacePlanView({
     ghostSchedulePreview,
     timelineColumns,
     timelineMinW,
+    leftWidth,
     effectiveDates,
     toggle,
     guardedSelectActivity,
@@ -1511,7 +1629,7 @@ export default function WorkspacePlanView({
               position: 'absolute',
               top: 0,
               bottom: 0,
-              left: timelineXCalc(pos),
+              left: timelineXCalc(pos, leftWidth),
               transform: 'translateX(-50%)',
               zIndex: 2,
               display: 'flex',
@@ -1556,7 +1674,7 @@ export default function WorkspacePlanView({
               position: 'absolute',
               top: 0,
               bottom: 0,
-              left: timelineXCalc(pos),
+              left: timelineXCalc(pos, leftWidth),
               transform: 'translateX(-50%)',
               zIndex: 2,
               display: 'flex',
@@ -1585,7 +1703,7 @@ export default function WorkspacePlanView({
               position: 'absolute',
               top: 0,
               bottom: 0,
-              left: timelineXCalc(pos),
+              left: timelineXCalc(pos, leftWidth),
               transform: 'translateX(-50%)',
               zIndex: 2,
               display: 'flex',
@@ -1630,7 +1748,7 @@ export default function WorkspacePlanView({
               position: 'absolute',
               top: 0,
               bottom: 0,
-              left: timelineXCalc(pos),
+              left: timelineXCalc(pos, leftWidth),
               transform: 'translateX(-50%)',
               zIndex: 2,
               display: 'flex',
@@ -1649,10 +1767,10 @@ export default function WorkspacePlanView({
     ];
 
     return { header, grid };
-  }, [plan, timelineStart, timelineEnd, canConfigure, openMilestoneEditor, openReleaseEditor]);
+  }, [plan, timelineStart, timelineEnd, canConfigure, leftWidth, openMilestoneEditor, openReleaseEditor]);
 
   const dependencyOverlayHeight = activityRows.length * PLAN_ROW_HEIGHT;
-  const dependencyTimelineWidth = rowMinW - LEFT_W;
+  const dependencyTimelineWidth = rowMinW - leftWidth;
 
   const kpis = plan?.kpis;
 
@@ -1871,11 +1989,34 @@ export default function WorkspacePlanView({
           <div
             ref={planHeaderScrollRef}
             onScroll={() => syncPlanHorizontalScroll('header')}
-            style={{ flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' }}
+            onWheel={(event) => panTimelineWithWheel('header', event)}
+            onPointerDown={(event) => beginTimelinePan('header', event)}
+            onPointerMove={moveTimelinePan}
+            onPointerUp={endTimelinePan}
+            onPointerCancel={endTimelinePan}
+            style={{ flexShrink: 0, overflowX: 'auto', overflowY: 'hidden', cursor: 'grab' }}
           >
             <div style={{ minWidth: rowMinW }}>
               <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F9FAFB' }}>
-                <div style={{ ...planLeftStickyCell('#F9FAFB', 5), padding: 12, fontSize: 14, fontWeight: 600 }}>Activity</div>
+                <div style={{ ...planLeftStickyCell('#F9FAFB', leftWidth, 30), padding: 12, fontSize: 14, fontWeight: 600, position: 'sticky' }}>
+                  Activity
+                  <div
+                    data-plan-tree-resizer
+                    role="separator"
+                    aria-label="Resize activity column"
+                    aria-orientation="vertical"
+                    onPointerDown={beginTreeResize}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      right: -3,
+                      bottom: 0,
+                      width: 7,
+                      cursor: 'col-resize',
+                      zIndex: 6,
+                    }}
+                  />
+                </div>
                 <div style={{ flex: 1, display: 'flex', minWidth: timelineMinW }}>
                   {timelineColumns.map((m, i) => (
                     <div
@@ -1900,7 +2041,7 @@ export default function WorkspacePlanView({
               <div style={{ display: 'flex', borderBottom: '1px solid #EAECF0', background: '#F2F4F7' }}>
                 <div
                   style={{
-                    ...planLeftStickyCell('#F2F4F7', 5),
+                    ...planLeftStickyCell('#F2F4F7', leftWidth, 30),
                     padding: 12,
                     display: 'flex',
                     alignItems: 'center',
@@ -1967,7 +2108,12 @@ export default function WorkspacePlanView({
           <div
             ref={planBodyScrollRef}
             onScroll={() => syncPlanHorizontalScroll('body')}
-            style={{ flex: 1, minHeight: 0, overflow: 'auto' }}
+            onWheel={(event) => panTimelineWithWheel('body', event)}
+            onPointerDown={(event) => beginTimelinePan('body', event)}
+            onPointerMove={moveTimelinePan}
+            onPointerUp={endTimelinePan}
+            onPointerCancel={endTimelinePan}
+            style={{ flex: 1, minHeight: 0, overflow: 'auto', touchAction: 'pan-x pan-y' }}
           >
             <div style={{ position: 'relative', minWidth: rowMinW }}>
               {activityRows}
@@ -1991,7 +2137,7 @@ export default function WorkspacePlanView({
                   background: '#101828',
                   pointerEvents: 'none',
                   zIndex: 4,
-                  left: timelineXCalc(todayPct),
+                  left: timelineXCalc(todayPct, leftWidth),
                   transform: 'translateX(-50%)',
                 }}
               />
@@ -2141,6 +2287,7 @@ export default function WorkspacePlanView({
         >
           <PlanTimelineToolbar
             scale={timelineScale}
+            zoom={timelineZoom}
             onScaleChange={(ns) => {
               const mid = getViewportMidMs(viewRangeStart, timelineScale);
               setTimelineScale(ns);
@@ -2149,6 +2296,8 @@ export default function WorkspacePlanView({
             onPrev={() => setViewRangeStart((r) => (r ? panRangeStart(r, timelineScale, -1) : r))}
             onNext={() => setViewRangeStart((r) => (r ? panRangeStart(r, timelineScale, 1) : r))}
             onToday={() => setViewRangeStart(rangeStartForScaleAndCenter(timelineScale, Date.now()))}
+            onZoomOut={() => setTimelineZoom((current) => Math.max(0.75, Math.round((current - 0.25) * 100) / 100))}
+            onZoomIn={() => setTimelineZoom((current) => Math.min(2, Math.round((current + 0.25) * 100) / 100))}
           />
         </div>
       ) : null}
@@ -2179,7 +2328,7 @@ export default function WorkspacePlanView({
         <ActivityDetailOverlay
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}
@@ -2187,7 +2336,7 @@ export default function WorkspacePlanView({
         <ActivityDetailModal
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}

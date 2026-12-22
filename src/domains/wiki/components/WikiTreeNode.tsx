@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
+import { wikiPagePath } from '../utils/wiki-page-path';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import {
   ChevronDown,
@@ -26,7 +29,7 @@ type Props = {
   canManage: boolean;
   isExpanded: (pageId: string, depth: number) => boolean;
   onToggleExpand: (pageId: string) => void;
-  onSelect: (pageId: string) => void;
+  onSelect: () => void;
   onNewSubPage: (parentId: string) => void;
   onChangeParent?: (pageId: string) => void;
   onMove?: (pageId: string) => void;
@@ -54,6 +57,7 @@ export default function WikiTreeNode({
   dndActive,
 }: Props) {
   const open = isExpanded(node.id, depth);
+  const { workspaceId } = useWorkspaceRouteIds();
   const [menuOpen, setMenuOpen] = useState(false);
   const [starred, setStarred] = useState(() => isWikiPageStarred(node.id));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -78,13 +82,26 @@ export default function WikiTreeNode({
     disabled: !canManage,
   });
 
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const setRowRef = useCallback(
     (el: HTMLDivElement | null) => {
+      rowRef.current = el;
       setDragRef(el);
       setDropRef(el);
     },
     [setDragRef, setDropRef]
   );
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!selected || !row) return;
+    const scroller = row.closest('.wiki-sidebar-tree');
+    if (!(scroller instanceof HTMLElement)) return;
+    const rowRect = row.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    if (rowRect.top >= box.top && rowRect.bottom <= box.bottom) return;
+    scroller.scrollTop += rowRect.top - box.top - (box.height - rowRect.height) / 2;
+  }, [selected]);
 
   const rowStyle = {
     paddingLeft: padLeft,
@@ -120,6 +137,7 @@ export default function WikiTreeNode({
       <div
         ref={setRowRef}
         className={`wiki-tree-row${selected ? ' is-selected' : ''}${isOver && canManage ? ' is-drop-target' : ''}${isDragging ? ' is-dragging' : ''}${canDrag ? ' is-draggable' : ''}${menuOpen ? ' is-menu-open' : ''}`}
+        aria-current={selected ? 'page' : undefined}
         style={rowStyle}
         onPointerEnter={() => {
           if (hasChildren && !node.childrenLoaded) onPrefetchIntent?.(node.id);
@@ -141,18 +159,18 @@ export default function WikiTreeNode({
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </button>
         <FileText size={14} style={{ flexShrink: 0, opacity: 0.5 }} />
-        <button
-          type="button"
+        <Link
+          to={wikiPagePath(workspaceId!, node.id, node.canonicalPath)}
           className="wiki-tree-label"
           title={node.title}
           onClick={(e) => {
             e.stopPropagation();
-            onSelect(node.id);
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) onSelect();
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {node.title}
-        </button>
+        </Link>
         {starred && <Star size={12} fill="#fbbf24" color="#fbbf24" style={{ flexShrink: 0 }} />}
         {canEdit && (
           <div className="wiki-tree-actions">

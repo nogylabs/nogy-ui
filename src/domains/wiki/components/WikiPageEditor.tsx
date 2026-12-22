@@ -1,3 +1,5 @@
+import { activityHref } from '../../../shared/routing/readable-path';
+import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
@@ -67,6 +69,7 @@ type Snapshot = {
 };
 
 type Props = {
+  visibilityAction?: React.ReactNode;
   page: WikiPage;
   tree: WikiTreeNode[];
   workspaceId: string;
@@ -218,6 +221,7 @@ function WikiMacroConfigFields({
 }
 
 export default function WikiPageEditor({
+  visibilityAction,
   page,
   tree,
   workspaceId,
@@ -237,6 +241,7 @@ export default function WikiPageEditor({
   initialMode = 'view',
   onExitEdit,
 }: Props) {
+  const navigate = useNavigate();
   const [mode, setMode] = useState<'view' | 'edit'>(presentation === 'mobile' ? initialMode : 'view');
   const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
   const [snapshot, setSnapshot] = useState<Snapshot>(() => buildSnapshot(page));
@@ -976,11 +981,11 @@ export default function WikiPageEditor({
         commitTitleOnBlur={mode === 'view'}
         leadingActions={
           presentation !== 'mobile' ? (
-            <WikiPageWidthToggle
+            <>{mode === 'view' && visibilityAction}<WikiPageWidthToggle
               width={pageWidth}
               onChange={handlePageWidthChange}
               disabled={saving}
-            />
+            /></>
           ) : null
         }
         draftStatusSlot={
@@ -1163,7 +1168,7 @@ export default function WikiPageEditor({
                   }}
                   onDownloadAttachment={downloadAttachmentById}
                   onOpenActivity={(activityId, wsId) => {
-                    window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                    navigate(activityHref(wsId, activityId));
                   }}
                 />
               </>
@@ -1214,7 +1219,7 @@ export default function WikiPageEditor({
                       onNavigate={onNavigate}
                       onDownloadAttachment={downloadAttachmentById}
                       onOpenActivity={(activityId, wsId) => {
-                        window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                        navigate(activityHref(wsId, activityId));
                       }}
                     />
                   </div>

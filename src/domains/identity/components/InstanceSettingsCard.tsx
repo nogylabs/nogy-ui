@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Edit, Image, Save } from 'lucide-react';
+import { Edit, Save } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
+import SettingsLogoTile from '../../../shared/components/settings/SettingsLogoTile';
 import {
   cardBodyStyle,
   cardHeaderStyle,
@@ -91,46 +92,12 @@ export default function InstanceSettingsCard({
         <div style={gridStyle}>
           <div>
             <div style={columnLabelStyle}>Logo</div>
-            <div
-              style={{
-                border: '1px solid #EAECF0',
-                borderRadius: 8,
-                padding: 12,
-                minHeight: 88,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
-                background: '#F9FAFB',
-              }}
-            >
-              {logo ? (
-                <img src={logo} alt="Instance logo" style={{ maxWidth: '100%', maxHeight: 56, objectFit: 'contain' }} />
-              ) : (
-                <span style={{ fontSize: 12, color: '#98A2B3' }}>No logo</span>
-              )}
-              {!isReadOnly ? (
-                <button
-                  type="button"
-                  onClick={() => setLogoModalOpen(true)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: '#175CD3',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Image size={14} />
-                  Change logo
-                </button>
-              ) : null}
-            </div>
+            <SettingsLogoTile
+              src={logo}
+              alt="Instance logo"
+              isReadOnly={isReadOnly}
+              onChange={() => setLogoModalOpen(true)}
+            />
           </div>
 
           <div>

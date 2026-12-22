@@ -19,7 +19,8 @@ type InstanceSettings = {
   defaultTimezone?: string;
   smtpEnabled: boolean;
   logoData?: string;
-  selfRegistrationEnabled?: boolean;
+  customerSelfRegistrationEnabled?: boolean;
+  userSelfRegistrationEnabled?: boolean;
   allowLoggedInUserDevelopmentWorkspaceCreate?: boolean;
   accessRequestExpirationDays?: number;
   allowAccountDeletion?: boolean;
@@ -51,7 +52,8 @@ export default function SystemSettings() {
     appearanceDensity: null,
     updatedAt: null,
   });
-  const [selfRegistrationEnabled, setSelfRegistrationEnabled] = useState(false);
+  const [customerSelfRegistrationEnabled,setCustomerSelfRegistrationEnabled]=useState(false);
+  const [userSelfRegistrationEnabled, setUserSelfRegistrationEnabled] = useState(false);
   const [expirationDays, setExpirationDays] = useState(30);
   const [userDevWorkspaceCreateEnabled, setUserDevWorkspaceCreateEnabled] = useState(true);
   const [allowAccountDeletion, setAllowAccountDeletion] = useState(true);
@@ -78,7 +80,8 @@ export default function SystemSettings() {
       setTokenTTL(data?.passwordTokenTTLHours || 48);
       setDefaultTimezone(data?.defaultTimezone || 'UTC');
       setLogo(data?.logoData || null);
-      setSelfRegistrationEnabled(data?.selfRegistrationEnabled ?? false);
+      setCustomerSelfRegistrationEnabled(data?.customerSelfRegistrationEnabled??false);
+      setUserSelfRegistrationEnabled(data?.userSelfRegistrationEnabled ?? false);
       setUserDevWorkspaceCreateEnabled(data?.allowLoggedInUserDevelopmentWorkspaceCreate ?? true);
       setExpirationDays(data?.accessRequestExpirationDays ?? 30);
       setAllowAccountDeletion(data?.allowAccountDeletion ?? true);
@@ -254,19 +257,19 @@ export default function SystemSettings() {
     await fetchSettings();
   };
 
-  const handleToggleRegistration = async (newValue: boolean) => {
+  const handleToggleRegistration = async (newValue: boolean, customerOnly=false) => {
     try {
       const response = await fetch(`${apiBase()}/api/system/settings/registration`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ selfRegistrationEnabled: newValue }),
+        body: JSON.stringify(customerOnly?{customerSelfRegistrationEnabled:newValue}:{ userSelfRegistrationEnabled: newValue }),
       });
       if (!response.ok) {
         showNotice({ variant: 'warning', message: 'Failed to update registration settings' });
         return;
       }
-      setSelfRegistrationEnabled(newValue);
+      if(customerOnly)setCustomerSelfRegistrationEnabled(newValue);else setUserSelfRegistrationEnabled(newValue);
       await fetchSettings();
     } catch (error) {
       console.error('Failed to update registration settings:', error);
@@ -409,7 +412,7 @@ export default function SystemSettings() {
       </div>
 
       <RegistrationLifecycleSettingsCard
-        selfRegistrationEnabled={selfRegistrationEnabled}
+        userSelfRegistrationEnabled={userSelfRegistrationEnabled}
         smtpEnabled={Boolean(settings?.smtpEnabled)}
         expirationDays={expirationDays}
         allowAccountDeletion={allowAccountDeletion}
@@ -417,6 +420,8 @@ export default function SystemSettings() {
         allowUserAnonymization={allowUserAnonymization}
         enableOnboardingWizard={enableOnboardingWizard}
         isReadOnly={isReadOnly}
+        customerSelfRegistrationEnabled={customerSelfRegistrationEnabled}
+        onToggleCustomer={v=>void handleToggleRegistration(v,true)}
         onToggleRegistration={(v) => void handleToggleRegistration(v)}
         onExpirationChange={setExpirationDays}
         onExpirationBlur={() => void handleExpirationBlur()}

@@ -15,6 +15,7 @@ export interface ScrumSprint {
 }
 
 export interface ScrumTask {
+  canonicalPath?: string;
   id: string;
   key: string;
   title: string;

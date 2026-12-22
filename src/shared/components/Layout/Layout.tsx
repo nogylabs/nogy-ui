@@ -1,14 +1,18 @@
+import { workspaceHref, readablePath } from '../../routing/readable-path';
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useWorkspaceRouteIds } from '../../routing/workspace-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, ChevronDown, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderClock, FolderKanban, ListTodo, Folders, CopyPlus, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, LogOut, Star, Filter, Search, Menu, ListTodo, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package } from 'lucide-react';
+import { WorkspaceTypeGlyph } from '../../lib/workspaceTypeIcon';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
 import MobilePageChrome from './MobilePageChrome';
 import WorkspaceCollapsedMenu from './WorkspaceCollapsedMenu';
+import { buildWorkspaceMenu } from './workspaceMenu';
+import WorkspaceMenuSections from './WorkspaceMenuSections';
 import ChatWidget from '../chat/ChatWidget';
 import CreateBoardModal from '../../../domains/boards/shared/components/CreateBoardModal';
-import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 import { InstanceBrand, usePublicBrand } from '../LogoDisplay';
 import PoweredByNoGy, { appVersionLabel } from '../PoweredByNoGy';
 import FirstSessionOnboardingModal from '../../../domains/onboarding/components/FirstSessionOnboardingModal';
@@ -31,7 +35,6 @@ import ChallengePlayOverlay from '../../../domains/challenge/components/Challeng
 import JoinChallengeByCodeModal from '../../../domains/challenge/components/attendee/JoinChallengeByCodeModal';
 import { navigateToOnboardingMissionsBoard, runWizardOffFirstLoginBootstrap } from '../../../domains/onboarding/lib/onboarding-finish-navigation';
 import { showToast } from '../toast';
-import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-board-url';
 import { useScrumBoardActiveSprintMap } from '../../../domains/boards/scrum/hooks/useScrumBoardActiveSprintMap';
 import { usePreferences } from '../../lib/usePreferences';
 import DoneTimeConfirmHost from '../../../domains/activities/components/time/DoneTimeConfirmHost';
@@ -40,10 +43,12 @@ import { fetchWorkingCalendar } from '../../../domains/identity/api/working-cale
 import type { WorkspaceCapabilities } from '../../capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../capabilities/useWorkspaceCapabilities';
 import { getRuntimeApiBase } from '../../lib/runtime-api-base';
+import { workspaceLandingPath } from '../../../domains/workspaces/lib/workspaceLandingPath';
 
 const SELECTED_WS_KEY = 'nogy.selectedWorkspaceId';
 
 type Workspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -52,6 +57,7 @@ type Workspace = {
 };
 
 type Board = {
+  canonicalPath?: string;
   id: string;
   name: string;
   type: string;
@@ -70,28 +76,7 @@ const MOBILE_CATEGORIES: Array<{
   { key: 'DONE', icon: CircleCheckBig },
 ];
 
-const getWorkspaceIcon = (type: string, size = 16) => {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    case 'OPS':
-      return <FolderKanban size={size} />;
-    case 'BIZ_DEV':
-      return <FolderGit2 size={size} />;
-    case 'MARKETING':
-      return <FolderDot size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
-};
+const getWorkspaceIcon = (type: string, size = 16) => <WorkspaceTypeGlyph type={type} size={size} />;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -106,11 +91,11 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ id?: string; workspaceId?: string }>();
+  const resolvedRoute = useWorkspaceRouteIds();
   const { preferences, setNamespace } = usePreferences();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [joinChallengeOpen, setJoinChallengeOpen] = useState(false);
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false);
@@ -219,16 +204,21 @@ export default function Layout() {
   }, [location.search]);
 
   useEffect(() => {
-    if (selectedWorkspaceId) {
-      const base = getRuntimeApiBase();
-      const token = localStorage.getItem('token');
-      fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
-        headers: { Authorization: `Bearer ${token}` },
+    setBoards([]);
+    if (!selectedWorkspaceId) return;
+    const controller = new AbortController();
+    const base = getRuntimeApiBase();
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data)) setBoards(data);
       })
-        .then((r) => r.json())
-        .then((data) => setBoards(Array.isArray(data) ? data : []))
-        .catch(() => setBoards([]));
-    }
+      .catch(() => { /* Keep the menu empty on failure. */ });
+    return () => controller.abort();
   }, [selectedWorkspaceId]);
 
   useEffect(() => {
@@ -249,11 +239,11 @@ export default function Layout() {
 
   // Sync sidebar workspace from URL when inside /workspaces/:workspaceId/...
   useEffect(() => {
-    const routeWorkspaceId = params.workspaceId || params.id || null;
+    const routeWorkspaceId = resolvedRoute.workspaceId || params.workspaceId || params.id || null;
     if (routeWorkspaceId && routeWorkspaceId !== selectedWorkspaceId) {
       setSelectedWorkspaceId(routeWorkspaceId);
     }
-  }, [params.workspaceId, params.id, selectedWorkspaceId]);
+  }, [resolvedRoute.workspaceId, params.workspaceId, params.id, selectedWorkspaceId]);
 
   /** Home hub routes (/home, /home/...) — no workspace in URL; keep picker empty until user chooses (MVP0).
    * Wiki and whiteboard feeds keep the selected workspace as their filter. */
@@ -269,7 +259,7 @@ export default function Layout() {
     }
   }, [location.pathname, location.search, selectedWorkspaceId]);
 
-  const routeWorkspaceId = params.workspaceId || params.id || null;
+  const routeWorkspaceId = resolvedRoute.workspaceId || params.workspaceId || params.id || null;
   useEffect(() => {
     if (!routeWorkspaceId) {
       setRouteWorkspaceDetail(null);
@@ -290,6 +280,7 @@ export default function Layout() {
           id: data.id,
           name: data.name,
           slug: data.slug,
+          canonicalPath: data.canonicalPath,
           type: data.type,
           lifecycleStatus: data.lifecycleStatus,
         });
@@ -311,6 +302,24 @@ export default function Layout() {
     if (routeWorkspaceDetail && routeWorkspaceDetail.id === selectedWorkspaceId) return routeWorkspaceDetail;
     return null;
   }, [selectedFromList, routeWorkspaceDetail, selectedWorkspaceId]);
+
+  const workspaceMenuItems = useMemo(() => {
+    if (!effectiveSelected) return [];
+    return buildWorkspaceMenu({
+      workspaceId: effectiveSelected.id,
+      workspacePath: effectiveSelected.canonicalPath,
+      workspaceType: effectiveSelected.type,
+      caps: workspaceCaps,
+      boards: boards.filter((board) => !board.workspaceId || board.workspaceId === effectiveSelected.id),
+      scrumActiveSprintMap,
+      configurationRoutesEnabled: true,
+    });
+  }, [
+    effectiveSelected,
+    workspaceCaps,
+    boards,
+    scrumActiveSprintMap,
+  ]);
 
   useEffect(() => {
     setMobileDrawerOpen(false);
@@ -339,9 +348,11 @@ export default function Layout() {
     if (workspaceId) {
       if (isMobileShell) {
         const params = applyMobileOwnWorkAssignee(new URLSearchParams());
-        navigate(`/workspaces/${workspaceId}/activities?${params.toString()}`);
+        navigate(`${workspaceHref(workspaceId, workspaces.find((w) => w.id === workspaceId)?.canonicalPath)}/activities?${params.toString()}`);
       } else {
-        navigate(`/workspaces/${workspaceId}/activities`);
+        const workspace = workspaces.find((entry) => entry.id === workspaceId)
+          ?? (routeWorkspaceDetail?.id === workspaceId ? routeWorkspaceDetail : null);
+        navigate(workspaceLandingPath(workspaceId, workspace?.type, workspace?.canonicalPath));
       }
       return;
     }
@@ -416,7 +427,7 @@ export default function Layout() {
       : null;
     const workspaceId = effectiveSelected?.id ?? feedWorkspaceId;
     const path = workspaceId
-      ? `/workspaces/${workspaceId}/activities`
+      ? `${workspaceHref(workspaceId, effectiveSelected?.canonicalPath)}/activities`
       : '/home/search';
     const nextParams = location.pathname === path
       ? new URLSearchParams(location.search)
@@ -480,7 +491,12 @@ export default function Layout() {
               <InstanceBrand size={24} />
             </button>
           )}
-          <button onClick={handleToggleSidebarCollapsed} style={sidebarToggleStyle}>
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={handleToggleSidebarCollapsed}
+            style={sidebarToggleStyle}
+          >
             <Menu size={20} />
           </button>
         </div>
@@ -511,86 +527,12 @@ export default function Layout() {
                 />
               </div>
               {effectiveSelected && (
-                <>
-                  <button onClick={() => setWorkspaceExpanded(!workspaceExpanded)} style={workspaceHeaderStyle}>
-                    <ChevronDown size={14} style={{ transform: workspaceExpanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{effectiveSelected.name}</span>
-                  </button>
-                  {workspaceExpanded && (
-                    <div style={{ marginLeft: 12 }}>
-                      <NavLink to={`/workspaces/${effectiveSelected.id}/activities`} style={({ isActive }) => linkStyle(isActive)}><ListTodo size={16} /> Activities</NavLink>
-                      <NavLink to={`/workspaces/${effectiveSelected.id}/insights`} style={({ isActive }) => linkStyle(isActive)}><LineChart size={16} /> Insights</NavLink>
-                      <NavLink to={`/workspaces/${effectiveSelected.id}/plan`} style={({ isActive }) => linkStyle(isActive)}><ChartGantt size={16} /> Plan</NavLink>
-                      <NavLink to={`/workspaces/${effectiveSelected.id}/wiki`} style={({ isActive }) => linkStyle(isActive)}><BookOpen size={16} /> Wiki</NavLink>
-                      {workspaceCaps?.canViewWhiteboard !== false ? (
-                        <NavLink to={`/workspaces/${effectiveSelected.id}/whiteboards`} style={({ isActive }) => linkStyle(isActive)}><Presentation size={16} /> Whiteboards</NavLink>
-                      ) : null}
-                      {routeWorkspaceDetail?.type === 'PORTFOLIO' ? (
-                        <NavLink
-                          to={`/workspaces/${effectiveSelected.id}/child-workspaces`}
-                          style={({ isActive }) => linkStyle(isActive)}
-                        >
-                          <Briefcase size={16} /> Child Workspaces
-                        </NavLink>
-                      ) : null}
-                      <div role="separator" aria-label="Custom boards" style={{ height: 1, background: '#D0D5DD', margin: '10px 12px 8px' }} />
-                      {boards.map((board) => {
-                        const IconComponent = getBoardIconComponent(board.type);
-                        return (
-                          <NavLink
-                            key={board.id}
-                            to={workspaceBoardNavPath(
-                              effectiveSelected.id,
-                              board,
-                              scrumActiveSprintMap.get(board.id),
-                            )}
-                            style={({ isActive }) => linkStyle(isActive)}
-                          >
-                            <IconComponent size={16} /> {board.name}
-                          </NavLink>
-                        );
-                      })}
-                      {workspaceCaps?.canManageBoards ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowCreateBoardModal(true)}
-                          style={{
-                            ...linkStyle(false),
-                            width: 'calc(100% - 16px)',
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            border: 'none',
-                            outline: 'none',
-                            boxShadow: 'none',
-                          }}
-                        >
-                          <CopyPlus size={16} /> Create Board
-                        </button>
-                      ) : null}
-                      {(workspaceCaps?.canManageBoards || workspaceCaps?.canAccessWorkspaceSettings) ? (
-                        <div style={{ height: 1, background: '#EAECF0', margin: '8px 12px' }} />
-                      ) : null}
-                      {workspaceCaps?.canAccessWorkspaceSettings ? (
-                        <NavLink to={`/workspaces/${effectiveSelected.id}/forms`} style={({ isActive }) => linkStyle(isActive)}>
-                          <ClipboardList size={16} /> Forms
-                        </NavLink>
-                      ) : null}
-                      {workspaceCaps?.canAccessWorkspaceSettings ? (
-                        <NavLink to={`/workspaces/${effectiveSelected.id}/settings`} style={({ isActive }) => linkStyle(isActive)}>
-                          <SettingsIcon size={16} /> Settings
-                        </NavLink>
-                      ) : null}
-                      {workspaceCaps?.canViewArchive ? (
-                        <NavLink to={`/workspaces/${effectiveSelected.id}/archive`} style={({ isActive }) => linkStyle(isActive)}>
-                          <Archive size={16} /> Archive
-                          {typeof workspaceCaps.archiveCounts?.total === 'number' && workspaceCaps.archiveCounts.total > 0
-                            ? ` (${workspaceCaps.archiveCounts.total})`
-                            : ''}
-                        </NavLink>
-                      ) : null}
-                    </div>
-                  )}
-                </>
+                <WorkspaceMenuSections
+                  workspaceId={effectiveSelected.id}
+                  items={workspaceMenuItems}
+                  linkStyle={linkStyle}
+                  onCreateBoard={() => setShowCreateBoardModal(true)}
+                />
               )}
             </Section>
             <PoweredByNoGy />
@@ -613,11 +555,8 @@ export default function Layout() {
                 <div style={{ height: 1, background: '#EAECF0', margin: '4px 8px' }} />
                 <WorkspaceCollapsedMenu
                   workspaceId={effectiveSelected.id}
-                  workspaceIcon={getWorkspaceIcon(effectiveSelected.type, 20)}
-                  boards={boards}
-                  scrumActiveSprintMap={scrumActiveSprintMap}
-                  caps={workspaceCaps}
-                  isPortfolio={routeWorkspaceDetail?.type === 'PORTFOLIO'}
+                  items={workspaceMenuItems}
+                  workspaceIcon={getWorkspaceIcon(routeWorkspaceDetail?.type || effectiveSelected.type, 20)}
                   onCreateBoard={() => setShowCreateBoardModal(true)}
                 />
               </>
@@ -696,6 +635,15 @@ export default function Layout() {
               allOptionLabel="All spaces"
             />
           </div>
+          {effectiveSelected && (
+            <WorkspaceMenuSections
+              workspaceId={effectiveSelected.id}
+              items={workspaceMenuItems}
+              linkStyle={(active) => mobileDrawerItemStyle(active)}
+              onCreateBoard={() => setShowCreateBoardModal(true)}
+              compact
+            />
+          )}
         </div>
 
         <div role="separator" style={mobileDrawerDividerStyle} />
@@ -812,7 +760,7 @@ export default function Layout() {
           workspaceSlug={effectiveSelected.slug}
           workspaceType={effectiveSelected.type}
           onClose={() => setShowCreateBoardModal(false)}
-          onSuccess={(boardId) => {
+          onSuccess={(boardId, canonicalPath) => {
             // Fetch updated boards list
             const base = getRuntimeApiBase();
             const token = localStorage.getItem('token');
@@ -824,7 +772,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
+            navigate(readablePath(canonicalPath, `/workspaces/${effectiveSelected.id}/boards/${boardId}`));
           }}
         />
       )}
@@ -910,21 +858,6 @@ function iconOnlyStyle(active: boolean): React.CSSProperties {
     textDecoration: 'none',
   };
 }
-
-const workspaceHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  width: 'calc(100% - 16px)',
-  padding: '7px 8px',
-  margin: '0 8px 2px',
-  borderRadius: 6,
-  border: 'none',
-  background: 'transparent',
-  color: 'var(--ng-shell-fg, var(--ng-fg, #344054))',
-  fontSize: 13,
-  cursor: 'pointer',
-};
 
 const archivedBannerStyle: React.CSSProperties = {
   padding: '12px 20px',

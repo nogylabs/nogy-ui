@@ -1,3 +1,4 @@
+import { useWorkspaceHref } from '../routing/workspace-route';
 import { useNavigate } from 'react-router-dom';
 import { Archive } from 'lucide-react';
 
@@ -21,17 +22,17 @@ const HEADINGS: Record<ArchivedElementKind, string> = {
   'archive-page': 'Archive Unavailable',
 };
 
-function defaultPrimaryHref(kind: ArchivedElementKind, workspaceId?: string): string | null {
-  if (!workspaceId) return null;
+function defaultPrimaryHref(kind: ArchivedElementKind, workspacePath?: string): string | null {
+  if (!workspacePath) return null;
   switch (kind) {
     case 'activity':
-      return `/workspaces/${workspaceId}/activities`;
+      return `${workspacePath}/activities`;
     case 'wiki':
-      return `/workspaces/${workspaceId}/wiki`;
+      return `${workspacePath}/wiki`;
     case 'whiteboard':
-      return `/workspaces/${workspaceId}/whiteboards`;
+      return `${workspacePath}/whiteboards`;
     case 'archive-page':
-      return `/workspaces/${workspaceId}/activities`;
+      return `${workspacePath}/activities`;
     default:
       return null;
   }
@@ -72,7 +73,8 @@ export default function ArchivedElementRestrictedView({
   const navigate = useNavigate();
   const compact = surface === 'panel' || surface === 'modal';
   const heading = HEADINGS[kind];
-  const primaryHref = defaultPrimaryHref(kind, workspaceId);
+  const workspacePath = useWorkspaceHref(workspaceId);
+  const primaryHref = defaultPrimaryHref(kind, workspaceId ? workspacePath : undefined);
   const primaryLabel = defaultPrimaryLabel(kind);
 
   const goPrimary = () => {

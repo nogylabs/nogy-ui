@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -6,11 +7,6 @@ import {
   Settings,
   Trash2,
   Plus,
-  FolderCode,
-  FolderGit2,
-  FolderRoot,
-  FolderDot,
-  FolderClock,
   Search,
   RotateCcw,
   UserCheck,
@@ -26,23 +22,9 @@ import { useClientTablePage } from '../../../shared/components/settings/useClien
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import { showToast } from '../../../shared/components/toast';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { WorkspaceTypeGlyph } from '../../../shared/lib/workspaceTypeIcon';
 
-const getWorkspaceIcon = (type: string) => {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={16} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={16} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={16} />;
-    case 'CUSTOM':
-      return <FolderDot size={16} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={16} />;
-    default:
-      return <FolderCode size={16} />;
-  }
-};
+const getWorkspaceIcon = (type: string) => <WorkspaceTypeGlyph type={type} size={16} />;
 
 type PurgePreviewDto = {
   eligible: boolean;
@@ -66,6 +48,7 @@ type LinkedSchemes = {
 };
 
 type Workspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -505,7 +488,7 @@ export default function ManageWorkspaces() {
                     <td style={{ ...cellStyle, textAlign: 'center' }}>{getWorkspaceIcon(workspace.type)}</td>
                     <td style={cellStyle}>
                       <Link
-                        to={`/workspaces/${workspace.id}/settings`}
+                        to={`${workspaceHref(workspace.id, workspace.canonicalPath)}/settings`}
                         style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}
                         onMouseEnter={(e) => {
                           (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'underline';

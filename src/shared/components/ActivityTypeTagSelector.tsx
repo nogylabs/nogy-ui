@@ -36,7 +36,7 @@ type PropsMulti = {
   onOpenChange?: (open: boolean) => void;
 };
 
-type Props = PropsSingle | PropsMulti;
+type Props = (PropsSingle | PropsMulti) & { dropdownInFlow?: boolean };
 
 export default function ActivityTypeTagSelector({
   types,
@@ -49,11 +49,13 @@ export default function ActivityTypeTagSelector({
   maxResults = 20,
   variant = 'default',
   onOpenChange,
+  dropdownInFlow = false,
 }: Props) {
   const iconOnly = variant === 'icon' && !multiple;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const controlRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onOpenChange?.(open);
@@ -134,15 +136,34 @@ export default function ActivityTypeTagSelector({
       : '#667085';
 
   return (
-    <div ref={wrapperRef} style={{ ...containerStyle, ...(iconOnly ? { width: 'auto' } : null) }}>
+    <div
+      ref={wrapperRef}
+      style={{ ...containerStyle, ...(iconOnly ? { width: 'auto' } : null) }}
+      onKeyDown={dropdownInFlow && open ? (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        controlRef.current?.focus();
+      } : undefined}
+    >
       <div
+        ref={controlRef}
         style={{
           ...controlStyle,
           ...(iconOnly ? iconControlStyle : null),
           ...(disabled ? disabledControlStyle : null),
         }}
         title={iconOnly ? selectedSingle?.name || placeholder : undefined}
-        aria-label={iconOnly ? selectedSingle?.name || placeholder : undefined}
+        aria-label={iconOnly ? selectedSingle?.name || placeholder : dropdownInFlow ? 'Activity types' : undefined}
+        aria-expanded={dropdownInFlow ? open : undefined}
+        role={dropdownInFlow ? 'button' : undefined}
+        tabIndex={dropdownInFlow && !disabled ? 0 : undefined}
+        onKeyDown={dropdownInFlow ? (event) => {
+          if (disabled || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          setOpen((v) => !v);
+        } : undefined}
         onClick={() => {
           if (disabled) return;
           setOpen((v) => !v);
@@ -183,7 +204,7 @@ export default function ActivityTypeTagSelector({
       </div>
 
       {open && !disabled && (
-        <div style={{ ...dropdownStyle, ...(iconOnly ? iconDropdownStyle : null) }}>
+        <div style={{ ...dropdownStyle, ...(iconOnly ? iconDropdownStyle : null), ...(dropdownInFlow ? inlineDropdownStyle : null) }}>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -320,6 +341,8 @@ const dropdownStyle: React.CSSProperties = {
   // Above form-wizard overlay chrome (z-index 2000) so options are not clipped under the modal.
   zIndex: 3000,
 };
+
+const inlineDropdownStyle: React.CSSProperties = { position: 'static', marginTop: 4 };
 
 const searchStyle: React.CSSProperties = {
   width: '100%',

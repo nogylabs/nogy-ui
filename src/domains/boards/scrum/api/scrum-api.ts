@@ -38,6 +38,7 @@ export type ApiSprint = {
 };
 
 export type ScrumActivityDto = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;

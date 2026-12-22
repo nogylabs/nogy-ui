@@ -14,18 +14,8 @@ async function send<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export type FormFieldDraft = {
-  fieldId: string;
-  key: string;
-  type: string;
-  position: number;
-  label: string;
-  sourceName: string;
-  helpText: string;
-  required: boolean;
-  optionIds: string[];
-  options: Array<{ id: string; label: string }>;
-};
+import type { FormFieldDraft } from '../../../shared/components/fields/ActivityFieldConfiguration';
+export type { FormFieldDraft };
 
 export type FormDraft = {
   id: string;

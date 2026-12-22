@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CheckCircle2, KeyRound, LayoutDashboard, Network, type LucideIcon } from 'lucide-react';
 import { usePublicBrand } from '../../../../shared/components/LogoDisplay';
 import NogyBrandMark from '../../../../shared/components/NogyBrandMark';
@@ -92,31 +92,7 @@ export default function AuthPageLayout({
   );
 }
 
-interface AuthFieldProps {
-  label: string;
-  icon: LucideIcon;
-  required?: boolean;
-  multiline?: boolean;
-  children: ReactElement;
-}
-
-export function AuthField({ label, icon: Icon, required, multiline, children }: AuthFieldProps) {
-  return (
-    <label className="ng-auth-field">
-      <span className="ng-auth-field__label">
-        {label}
-        {required && <span className="ng-auth-field__required" aria-hidden="true">*</span>}
-      </span>
-      <span
-        className={`ng-auth-field__control${multiline ? ' ng-auth-field__control--multiline' : ''}`}
-        style={{ display: 'block' }}
-      >
-        <Icon size={16} className="ng-auth-field__icon" aria-hidden="true" />
-        {children}
-      </span>
-    </label>
-  );
-}
+export {AuthField} from './AuthField';
 
 const ASIDE_ITEMS: { icon: LucideIcon; title: string; detail: string }[] = [
   { icon: LayoutDashboard, title: 'Plan the work', detail: 'Workspaces, boards and roadmaps' },

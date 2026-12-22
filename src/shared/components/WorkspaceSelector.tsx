@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderClock, FolderCode, FolderDot, FolderGit2, FolderRoot, Folders, X } from 'lucide-react';
+import { Folders, X } from 'lucide-react';
+import { WorkspaceTypeGlyph } from '../lib/workspaceTypeIcon';
 import ResponsiveSheet from './ResponsiveSheet';
 
 export type WorkspaceSelectorAllowedTypes = 'PORTFOLIO' | 'DEVELOPMENT' | 'ANY';
 
 export type WorkspaceSelectorOption = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -51,20 +53,7 @@ type WorkspaceSelectorPropsMulti = {
 type WorkspaceSelectorProps = WorkspaceSelectorPropsSingle | WorkspaceSelectorPropsMulti;
 
 function getWorkspaceTypeIcon(type: string, size = 16) {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    default:
-      return <Folders size={size} />;
-  }
+  return <WorkspaceTypeGlyph type={type} size={size} />;
 }
 
 export default function WorkspaceSelector({

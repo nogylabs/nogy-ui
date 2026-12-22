@@ -23,7 +23,7 @@ type Props = {
   preferredParent?: ActivityMovePreferredParent | null;
   onExpand?: () => void;
   onAfterArchive?: () => void;
-  onAfterClone?: (result: { id?: string; key?: string }) => void | Promise<void>;
+  onAfterClone?: (result: { id?: string; key?: string; canonicalPath?: string }) => void | Promise<void>;
   onAfterMove?: () => void | Promise<void>;
   canMove?: boolean;
   canCreate?: boolean;

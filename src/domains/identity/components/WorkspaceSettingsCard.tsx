@@ -7,7 +7,7 @@ import {
   cardSubtitleStyle,
   cardTitleStyle,
 } from './settings/settingsCardStyles';
-import SettingsToggleRow from './settings/SettingsToggleRow';
+import SettingsToggleRow from '../../../shared/components/settings/SettingsToggleRow';
 
 type WorkspaceSettingsCardProps = {
   userDevWorkspaceCreateEnabled: boolean;

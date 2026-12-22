@@ -1,3 +1,4 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -299,7 +300,7 @@ export default function MyTimePage() {
   };
 
   const onOpenActivity = (activity: MyTimeActivityRow) => {
-    navigate(`/workspaces/${activity.workspaceId}/activities/${activity.key}`);
+    navigate(activityHref(activity.workspaceId, activity.id, activity.canonicalPath));
   };
 
   const user = getCurrentUser();

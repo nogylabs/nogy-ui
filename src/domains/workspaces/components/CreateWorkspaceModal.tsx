@@ -1,3 +1,5 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
+import {showNotice} from '../../../shared/components/notice';
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -70,6 +72,8 @@ export default function CreateWorkspaceModal({
       'DEVELOPMENT',
       'CUSTOM',
       'OPS',
+      'SERVICE_DESK',
+      'DOCUMENTATION',
       'BIZ_DEV',
       'MARKETING',
     ]) as WorkspaceTypeSelectorValue[];
@@ -189,7 +193,8 @@ export default function CreateWorkspaceModal({
           });
           if (res.ok) {
             const data = await res.json();
-            list = Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : [];
+            const rows=Array.isArray(data)?data:Array.isArray(data?.users)?data.users:[];
+            list=rows.filter((row:{globalRole?:string})=>row.globalRole!=='CUSTOMER');
           }
         }
       } catch (err) {
@@ -206,7 +211,7 @@ export default function CreateWorkspaceModal({
   }, [isOpen, showOwnerPicker, lockedParentId]);
 
   const needsPortfolioParent =
-    type === 'DEVELOPMENT' || type === 'OPS' || type === 'BIZ_DEV' || type === 'MARKETING';
+    type === 'DEVELOPMENT' || type === 'OPS' || type === 'SERVICE_DESK' || type === 'DOCUMENTATION' || type === 'BIZ_DEV' || type === 'MARKETING';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -276,7 +281,7 @@ export default function CreateWorkspaceModal({
 
     setLoading(true);
 
-    const hasTemplate = type !== 'CUSTOM';
+    const hasTemplate = type !== 'CUSTOM' && type !== 'DOCUMENTATION';
     if (hasTemplate) {
       setShowProgress(true);
       setProgressStage(1);
@@ -307,9 +312,7 @@ export default function CreateWorkspaceModal({
       } else if ((needsPortfolioParent || type === 'CUSTOM') && parentId) {
         payload.parentId = parentId;
       }
-      if (isPrivateWorkspace) {
-        payload.visibility = 'PRIVATE';
-      }
+      payload.visibility = isPrivateWorkspace ? 'PRIVATE' : 'OPEN';
       if (type === 'PORTFOLIO') {
         payload.portfolioTemplate = portfolioTemplate;
       }
@@ -338,7 +341,9 @@ export default function CreateWorkspaceModal({
       let createdWorkspace;
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data?.message || 'Failed to create workspace');
+        if (data?.code === 'WORKSPACE_CREATE_FAILED') {
+          showNotice({variant:'warning',title:'Workspace creation failed',message:data.message});
+        } else setError(data?.message || 'Failed to create workspace');
         setLoading(false);
         setShowProgress(false);
         return;
@@ -359,6 +364,10 @@ export default function CreateWorkspaceModal({
       }
 
       const schemesCloned = createdWorkspace.schemesCloned || createdWorkspace.hasTemplate;
+      const workspacePath = workspaceHref(workspaceId, createdWorkspace.workspace?.canonicalPath ?? createdWorkspace.canonicalPath);
+      let destination = workspacePath + '/settings';
+      if (type === 'DOCUMENTATION') destination = workspacePath + '/wiki';
+      if (type === 'SERVICE_DESK') destination = workspacePath;
 
       if (hasTemplate) {
         setProgressStage(6);
@@ -377,7 +386,7 @@ export default function CreateWorkspaceModal({
         setLoading(false);
         onCreated?.();
         
-        navigate(`/workspaces/${workspaceId}/settings`);
+        navigate(destination);
       }, hasTemplate ? 2000 : 500);
     } catch (err) {
       setError('Network error. Please try again.');
@@ -420,7 +429,7 @@ export default function CreateWorkspaceModal({
           workspaceKey={key}
           onKeyChange={setKey}
           type={type}
-          onTypeChange={setType}
+          onTypeChange={next => { setType(next); setIsPrivateWorkspace(next === 'SERVICE_DESK'); }}
           isPrivateWorkspace={isPrivateWorkspace}
           onIsPrivateWorkspaceChange={setIsPrivateWorkspace}
           description={description}

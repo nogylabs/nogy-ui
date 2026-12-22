@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState } from 'react';
 const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 import { useNavigate } from 'react-router-dom';
@@ -301,12 +302,12 @@ export default function ActivityFieldSchemes() {
                             .then((r) => (r.ok ? r.json() : null))
                             .then((data) => {
                               const total: number | undefined = data?.total;
-                              const workspaces: Array<{ id: string; name: string; slug: string }> | undefined = data?.workspaces;
+                              const workspaces: Array<{ id: string; name: string; slug: string; canonicalPath?: string }> | undefined = data?.workspaces;
                               if (typeof total !== 'number' || total <= 0) return;
                               const bullets: Array<string | { label: string; href?: string }> = [];
                               bullets.push(`${total} workspaces are using this scheme`);
                               for (const w of (workspaces || []).slice(0, 8)) {
-                                bullets.push({ label: `${w.name} (${w.slug})`, href: `/workspaces/${w.id}/activities` });
+                                bullets.push({ label: `${w.name} (${w.slug})`, href: `${workspaceHref(w.id, w.canonicalPath)}/activities` });
                               }
                               setDeleteWarningBullets(bullets);
                             })

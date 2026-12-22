@@ -5,6 +5,7 @@ export type MobileActivityPriority = {
 };
 
 export type MobileActivityCardModel = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;

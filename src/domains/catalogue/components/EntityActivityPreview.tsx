@@ -1,8 +1,12 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { CatalogueKind } from '../api/catalogue.api';
 
+type ActivityPreviewKind = CatalogueKind | 'organisation';
+
 type ActivityRow = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;
@@ -23,12 +27,26 @@ type Summary = {
 type ActivityFilter = 'all' | 'open' | 'completed';
 
 type Props = {
-  kind: CatalogueKind;
+  kind: ActivityPreviewKind;
   entityId: string;
 };
 
 function plural(kind: CatalogueKind): string {
   return kind === 'product' ? 'products' : kind === 'service' ? 'services' : 'components';
+}
+
+function organisationRecent(data: any): ActivityRow[] {
+  const rows = Array.isArray(data?.recent) ? data.recent : Array.isArray(data?.items) ? data.items : [];
+  return rows.map((row: any) => ({
+    canonicalPath: row.canonicalPath,
+    id: String(row.id || row.key || ''),
+    key: String(row.key || ''),
+    summary: String(row.summary || ''),
+    statusKey: String(row.statusKey || row.currentStatus?.key || row.currentStatus?.name || ''),
+    statusCategory: String(row.statusCategory || row.currentStatus?.category || ''),
+    workspaceId: String(row.workspaceId || ''),
+    updatedAt: String(row.updatedAt || ''),
+  }));
 }
 
 function apiBase(): string {
@@ -49,12 +67,33 @@ export default function EntityActivityPreview({ kind, entityId }: Props) {
     (async () => {
       try {
         setError(null);
-        const res = await fetch(`${apiBase()}/api/catalogue/${plural(kind)}/${entityId}/activity-summary`, {
-          credentials: 'include',
-        });
+        const token = localStorage.getItem('token');
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const path =
+          kind === 'organisation'
+            ? `${apiBase()}/api/catalogue/organisations/${entityId}/activities?page=0`
+            : `${apiBase()}/api/catalogue/${plural(kind as CatalogueKind)}/${entityId}/activity-summary`;
+        const res = await fetch(path, { credentials: 'include', headers });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error((data as any)?.error || 'Failed to load activity summary');
-        if (!cancelled) setSummary(data as Summary);
+        if (!cancelled) {
+          if (kind === 'organisation') {
+            const recent = organisationRecent(data);
+            const total = Number((data as any).counts?.total ?? (data as any).total ?? recent.length);
+            const completed = Number(
+              (data as any).counts?.completed ?? recent.filter((row) => isCompleted(row)).length,
+            );
+            const open = Number((data as any).counts?.open ?? Math.max(0, total - completed));
+            setSummary({
+              bindingReady: true,
+              counts: { total, open, completed },
+              recent,
+              viewAllQuery: { catalogueEntityKind: '', catalogueEntityId: '' },
+            });
+          } else {
+            setSummary(data as Summary);
+          }
+        }
       } catch (e: unknown) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load');
       }
@@ -125,10 +164,10 @@ export default function EntityActivityPreview({ kind, entityId }: Props) {
           {visible.map((a) => (
             <Link
               key={a.id}
-              to={`/workspaces/${a.workspaceId}/activities/${a.key}`}
+              to={activityHref(a.workspaceId, a.id, a.canonicalPath)}
               style={rowLink}
             >
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ng-primary, #2563eb)' }}>{a.key}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ng-primary, #2563eb)', whiteSpace: 'nowrap' }}>{a.key}</span>
               <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {a.summary}
               </span>
@@ -140,11 +179,13 @@ export default function EntityActivityPreview({ kind, entityId }: Props) {
         <p style={{ fontSize: 13, color: '#94a3b8', margin: '10px 0 0' }}>No {filter} activities.</p>
       )}
 
-      <div style={{ marginTop: 10 }}>
-        <Link to={viewAllHref} style={{ fontSize: 13, fontWeight: 600, color: 'var(--ng-primary, #2563eb)' }}>
-          View all activities
-        </Link>
-      </div>
+      {summary.viewAllQuery.catalogueEntityKind ? (
+        <div style={{ marginTop: 10 }}>
+          <Link to={viewAllHref} style={{ fontSize: 13, fontWeight: 600, color: 'var(--ng-primary, #2563eb)' }}>
+            View all activities
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -202,7 +243,7 @@ const listBox: CSSProperties = {
 
 const rowLink: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: '70px minmax(0, 1fr) auto',
+  gridTemplateColumns: 'minmax(72px, max-content) minmax(0, 1fr) auto',
   gap: 8,
   alignItems: 'center',
   padding: '10px 12px',

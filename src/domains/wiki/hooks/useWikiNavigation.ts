@@ -448,7 +448,8 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
       let paintedFromCache = false;
       if (!opts?.forceCold && cacheKey) {
         const snapshot = await getWikiTreeSnapshot(cacheKey);
-        if (snapshot?.branches?.length && gen === workspaceGenRef.current) {
+        if (ac.signal.aborted || gen !== workspaceGenRef.current) return;
+        if (snapshot?.branches?.length) {
           paintedFromCache = hydrateFromSnapshot(snapshot.branches);
           if (paintedFromCache) {
             setLoading(false);
@@ -499,11 +500,16 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
     const workspaceChanged = lastWorkspaceRef.current !== workspaceId;
     lastWorkspaceRef.current = workspaceId;
 
-    const pageAlreadyLoaded =
-      !!selectedPageId &&
-      !!findNodeInTree(buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current), selectedPageId);
-
-    if (!workspaceChanged && pageAlreadyLoaded) return;
+    // The wiki root and a pending page lookup both have no selected ID.
+    // Keep the current tree available for the redirect, even on a cold first visit.
+    if (!workspaceChanged) {
+      const loadedTree = buildTreeFromBranches(branchesRef.current, loadedChildrenRef.current);
+      if (selectedPageId ? findNodeInTree(loadedTree, selectedPageId) : loadedTree.length > 0) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+    }
 
     if (workspaceChanged) {
       workspaceGenRef.current += 1;
@@ -516,7 +522,7 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
     return () => {
       abortRef.current?.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Reboot only for navigation, not for updates to the tree being loaded.
   }, [workspaceId, selectedPageId]);
 
   useEffect(() => {
@@ -632,6 +638,7 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
         if (!item && node) {
           item = {
             id: node.id,
+            canonicalPath: node.canonicalPath,
             parentId: args.toParentId,
             title: node.title,
             slug: node.slug,

@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useDraggable } from '@dnd-kit/core';
 import { GripVertical, MoreVertical } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -93,7 +94,7 @@ export default function ScrumTaskCard({
     <LetterFaceBadge letter="U" size={24} />
   );
 
-  const activityUrl = `/workspaces/${workspaceId}/activities/${task.key}`;
+  const activityUrl = activityHref(workspaceId, task.id, task.canonicalPath);
 
   const saveStoryPoints = async () => {
     setEditingPoints(false);

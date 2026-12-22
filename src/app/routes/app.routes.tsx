@@ -1,6 +1,17 @@
+import { activityHref } from '../../shared/routing/readable-path';
+import PagePublicationDialog from '../../domains/portals/components/PagePublicationDialog';
+import ActivityDetailOverlay from '../../domains/activities/components/ActivityDetailOverlay';
+import ActivityDetailModal from '../../domains/activities/components/ActivityDetailModal';
+import {isMobileShellViewport} from '../../shared/lib/viewportBreakpoints';
+import {useNavigate} from 'react-router-dom';
+import AgentQueue from '../../domains/portals/pages/AgentQueue';
+import { subscribeActivityUpdated } from '../../domains/activities/lib/activity-updated-bridge';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import Layout from '../../shared/components/Layout/Layout';
+import WorkspaceRouteResolver from './WorkspaceRouteResolver';
+import WorkspaceContentGate from './WorkspaceContentGate';
+import { useWorkspaceRouteIds } from '../../shared/routing/workspace-route';
 import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
 import { NgLoading } from '../../shared/loading';
 
@@ -19,13 +30,16 @@ import Browse from '../../domains/activities/pages/Browse';
 import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
 import Settings from '../../domains/workspaces/pages/Settings';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
-import WikiLegacyPagesPathRedirect from '../../domains/wiki/components/WikiLegacyPagesPathRedirect';
 import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
 import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
 import ProductsServicesPage from '../../domains/catalogue/pages/ProductsServicesPage';
 import ManageWorkspaces from '../../domains/workspaces/pages/ManageWorkspaces';
+import HelpCentreSettings from '../../domains/portals/pages/HelpCentreSettings';
+import PortalConfigurationHub from '../../domains/portals/pages/PortalConfigurationHub';
+import PortalConfigurationSection from '../../domains/portals/pages/PortalConfigurationSection';
 import WorkspaceSettings from '../../domains/workspaces/pages/WorkspaceSettings';
+import WorkspaceLandingRedirect from '../../domains/workspaces/pages/WorkspaceLandingRedirect';
 import WorkspaceArchive from '../../domains/workspaces/pages/WorkspaceArchive';
 import SystemSettings from '../../domains/identity/pages/SystemSettings';
 import GlobalSettingsHub from '../../domains/identity/pages/GlobalSettingsHub';
@@ -103,14 +117,31 @@ function LazyWikiRoute({ children }: { children: ReactNode }) {
 }
 
 function WorkspaceFormsRedirect() {
-  const { workspaceId } = useParams();
-  return <Navigate to={`/workspaces/${workspaceId}/forms`} replace />;
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
+  return <Navigate to={`${workspacePath}/forms`} replace />;
 }
 
 function RedirectReportToInsights() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   if (!workspaceId) return <Navigate to="/home" replace />;
-  return <Navigate to={`/workspaces/${workspaceId}/insights`} replace />;
+  return <Navigate to={`${workspacePath}/insights`} replace />;
+}
+
+function LegacyPortalSettingsRedirect() {
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
+  if (!workspaceId) return <Navigate to="/home" replace />;
+  return <Navigate to={`${workspacePath}/settings/configuration`} replace />;
+}
+
+function QueueActivity({activityId,conversation,onClose}:{activityId:string;conversation:ReactNode;onClose:()=>Promise<boolean>}){
+  const navigate=useNavigate();
+  const {workspaceId}=useWorkspaceRouteIds();
+  const Panel=isMobileShellViewport()?ActivityDetailModal:ActivityDetailOverlay;
+  return <Panel key={activityId} activityId={activityId} conversation={conversation} onClose={onClose}
+    onExpand={async (id, path) => { if (workspaceId && await onClose()) navigate(activityHref(workspaceId, id, path)); }}/>;
+}
+function renderQueueActivity(activityId:string,conversation:ReactNode,onClose:()=>Promise<boolean>){
+  return <QueueActivity {...{activityId,conversation,onClose}}/>;
 }
 
 export default function AppRoutes() {
@@ -157,62 +188,76 @@ export default function AppRoutes() {
           <Route path="/home/products-services" element={<ProductsServicesPage />} />
           <Route path="/home/configure-layout" element={<Navigate to="/account/configure-layout" replace />} />
           <Route path="/workspaces" element={<Navigate to="/home" replace />} />
-          <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
-          <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
-          <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard />} />
-          <Route
-            path="/workspaces/:workspaceId/insights"
-            element={
-              <LazyPageRoute label="Loading insights…">
-                <WorkspaceInsightsShell />
-              </LazyPageRoute>
-            }
-          />
-          <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
-          <Route
-            path="/workspaces/:workspaceId/wiki"
-            element={
-              <LazyWikiRoute>
-                <WorkspaceWikiPage />
-              </LazyWikiRoute>
-            }
-          />
-          <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
-          {/* NG-749-P0 / NGB-099: legacy /wiki/pages/:pageId → canonical /wiki/:pageId (must be before :pageId) */}
-          <Route
-            path="/workspaces/:workspaceId/wiki/pages/:pageId"
-            element={<WikiLegacyPagesPathRedirect />}
-          />
-          <Route
-            path="/workspaces/:workspaceId/wiki/:pageId"
-            element={
-              <LazyWikiRoute>
-                <WorkspaceWikiPage />
-              </LazyWikiRoute>
-            }
-          />
-          <Route
-            path="/workspaces/:workspaceId/wiki/:pageId/:slug"
-            element={
-              <LazyWikiRoute>
-                <WorkspaceWikiPage />
-              </LazyWikiRoute>
-            }
-          />
-          <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
-          <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
-          <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
-          <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
-          <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
-          <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings />} />
-          <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
-          <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
           <Route path="/account/configure-layout" element={<ConfigureLayout />} />
           <Route path="/account/time" element={<MyTimePage />} />
           <Route path="/account" element={<ManageAccount />} />
           <Route path="/account/:userId" element={<ManageAccount />} />
           <Route path="/people/:userId" element={<PeopleToAccountRedirect />} />
           <Route path="/challenges/:id/waiting" element={<ChallengeWaitingPage />} />
+        </Route>
+        <Route element={<WorkspaceRouteResolver />}>
+          <Route element={<Layout />}>
+            <Route element={<WorkspaceContentGate />}>
+              <Route path="/workspaces/:workspaceId" element={<WorkspaceLandingRedirect />} />
+              <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
+              <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
+              <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue subscribeActivityUpdated={subscribeActivityUpdated} renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
+              <Route
+                path="/workspaces/:workspaceId/insights"
+                element={
+                  <LazyPageRoute label="Loading insights…">
+                    <WorkspaceInsightsShell />
+                  </LazyPageRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
+              <Route
+                path="/workspaces/:workspaceId/wiki"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
+              <Route
+                path="/workspaces/:workspaceId/wiki/pages/:pageId"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route
+                path="/workspaces/:workspaceId/wiki/:pageId"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route
+                path="/workspaces/:workspaceId/wiki/:pageId/:slug"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
+              <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
+              <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
+              <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
+              <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue subscribeActivityUpdated={subscribeActivityUpdated} renderActivity={renderQueueActivity}/>}/>
+              <Route path="/workspaces/:workspaceId/settings/configuration/:kind/:section" element={<PortalConfigurationSection />} />
+              <Route path="/workspaces/:workspaceId/settings/configuration" element={<PortalConfigurationHub />} />
+              <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<LegacyPortalSettingsRedirect />} />
+              <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
+              <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
+              <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
+              <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
+            </Route>
+          </Route>
         </Route>
       </Route>
 
@@ -221,6 +266,8 @@ export default function AppRoutes() {
         <Route element={<SettingsLayout />}>
           <Route path="/settings/global" element={<GlobalSettingsHub />} />
           <Route path="/settings/workspace-settings" element={<WorkspaceSettingsHub />} />
+          <Route path="/settings/help-centre" element={<HelpCentreSettings />} />
+          <Route path="/settings/portals" element={<Navigate to="/settings/help-centre" replace />} />
           <Route path="/settings/system" element={<SystemSettings />} />
           <Route path="/settings/working-calendar" element={<WorkingCalendarSettings />} />
           <Route path="/settings/notifications" element={<SystemNotifications />} />

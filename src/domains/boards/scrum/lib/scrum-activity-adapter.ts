@@ -23,6 +23,7 @@ export function activityToScrumTask(activity: ScrumActivityDto, sprintId?: strin
   return {
     id: activity.id,
     key: activity.key,
+    canonicalPath: activity.canonicalPath,
     title: activity.summary,
     description: '',
     assigneeName,

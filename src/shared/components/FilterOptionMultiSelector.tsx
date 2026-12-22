@@ -5,6 +5,7 @@ export type FilterOptionItem = {
   id: string;
   label: string;
   color?: string | null;
+  icon?: string | null;
 };
 
 type Props = {

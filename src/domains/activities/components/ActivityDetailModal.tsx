@@ -25,15 +25,17 @@ export type ActivityDetailPresentation = 'modal' | 'panel';
 interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
-  onExpand?: (key: string) => void;
+  onExpand?: (id: string, canonicalPath?: string) => void;
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** When set, activity GET includes sprint membership on this board (SPRINT field display). */
+  conversation?: React.ReactNode;
   boardId?: string;
   /** `panel` = embedded right rail (no overlay); default full-screen modal */
   presentation?: ActivityDetailPresentation;
 }
 
 interface ActivityDetails {
+  canonicalPath?: string;
   id: string;
   key: string;
   workspaceId?: string;
@@ -85,6 +87,7 @@ export default function ActivityDetailModal({
   onClose,
   onExpand,
   onOpenRelatedActivity,
+  conversation,
   boardId,
   presentation = 'modal',
 }: ActivityDetailModalProps) {
@@ -334,10 +337,12 @@ export default function ActivityDetailModal({
           if (isParent) {
             setActivity((prev: any) => {
               if (!prev) return prev;
+              const nextParent = updated?.parent ?? null;
               const next = {
                 ...prev,
                 parentId: updated?.parentId ?? parentPayload.parentId,
-                parent: updated?.parent ?? null,
+                parent: nextParent,
+                parentChain: nextParent ? [nextParent] : [],
               };
               if (Array.isArray(next.fields)) {
                 next.fields = next.fields.map((f: any) =>
@@ -529,12 +534,12 @@ export default function ActivityDetailModal({
       (activity as { workspace?: { id?: string } }).workspace?.id ||
       '';
     if (onExpand) {
-      onExpand(activity.key);
+      onExpand(activity.id, activity.canonicalPath);
       onClose();
       return;
     }
     if (workspaceId && activity.key) {
-      navigate(activityFullPagePath({ workspaceId, key: activity.key }));
+      navigate(activityFullPagePath({ workspaceId, id: activity.id, canonicalPath: activity.canonicalPath }));
       // URL change closes overlay hosts via useCloseDetailOnLocationChange
     }
   };
@@ -600,7 +605,7 @@ export default function ActivityDetailModal({
 
   const body = (
     <ActivityPermissionsProvider value={activityPermissions}>
-    <ActivityDetailExperience
+    <ActivityDetailExperience conversation={conversation}
       surface={isPanel ? 'panel' : 'modal'}
       activity={activity}
       users={users}

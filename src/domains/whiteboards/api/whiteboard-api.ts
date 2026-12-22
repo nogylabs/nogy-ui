@@ -60,6 +60,7 @@ export type WhiteboardDocumentV1 = {
 };
 
 export type WhiteboardListItem = {
+  canonicalPath?: string;
   id: string;
   workspaceId: string;
   title: string;

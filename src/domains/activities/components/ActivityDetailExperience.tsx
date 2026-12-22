@@ -1,3 +1,6 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
+import { subscribeActivityUpdated } from '../lib/activity-updated-bridge';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
@@ -9,6 +12,7 @@ import ActivityFieldRenderer from './ActivityFieldRenderer';
 import {
   getAdditionalPropertyFields,
   getExtraPlanningDateFields,
+  getSlaPropertyFields,
   isPlanningDueField,
   isPlanningStartField,
   toDateInputValue,
@@ -84,6 +88,7 @@ type ActivityHistoryItem = {
 };
 
 type ActivityDetailExperienceProps = {
+  conversation?: React.ReactNode;
   surface: ActivityDetailShellSurface;
   presentation?: 'desktop' | 'mobile';
   onDescriptionDirtyChange?: (dirty: boolean) => void;
@@ -134,6 +139,7 @@ const SCOE_SAMPLE_FALLBACKS: Record<string, { description: string; assignee: str
 };
 
 export default function ActivityDetailExperience({
+  conversation,
   surface,
   presentation = 'desktop',
   onDescriptionDirtyChange,
@@ -180,8 +186,8 @@ export default function ActivityDetailExperience({
         });
         return;
       }
-      if (ws && target.key) {
-        navigate(activityFullPagePath({ workspaceId: ws, key: target.key }));
+      if (ws && target.id) {
+        navigate(activityFullPagePath({ workspaceId: ws, id: target.id, canonicalPath: target.canonicalPath }));
       }
     },
     [activity, navigate, onOpenRelatedActivity, panelInPlaceNav],
@@ -435,6 +441,36 @@ export default function ActivityDetailExperience({
   }, []);
   const additionalPropertyFields = useMemo(() => getAdditionalPropertyFields(fields), [fields]);
   const extraPlanningDateFields = useMemo(() => getExtraPlanningDateFields(fields), [fields]);
+  const isServiceRequest = Boolean(activity.serviceDesk);
+  const [clockUpdate, setClockUpdate] = useState<{id:string; fields:DetailField[]}>();
+  useEffect(()=>{
+    if (!isServiceRequest || !activity.id) return;
+    const id=activity.id;
+    let pending:AbortController | undefined;
+    const refresh=async()=>{
+      if (document.hidden) return;
+      pending?.abort();
+      const controller=pending=new AbortController();
+      try {
+        const response=await fetch(getRuntimeApiBase()+'/api/activities/'+encodeURIComponent(id),{
+          headers:{ Authorization:'Bearer '+localStorage.getItem('token') }, signal:controller.signal,
+        });
+        if (!response.ok) return;
+        const next=await response.json();
+        if (!controller.signal.aborted) setClockUpdate({id,fields:getSlaPropertyFields<DetailField>(next.fields || [])});
+      } catch { /* Keep the last server baseline while offline. */ }
+    };
+    const off=subscribeActivityUpdated(event=>{if(event.activityId===id)void refresh()});
+    document.addEventListener('visibilitychange',refresh);
+    const daily=window.setInterval(refresh,86400000);
+    return ()=>{off();pending?.abort();document.removeEventListener('visibilitychange',refresh);window.clearInterval(daily)};
+  },[isServiceRequest,activity.id]);
+  const slaPropertyFields = useMemo(()=>{
+    const current=getSlaPropertyFields(fields);
+    const latest=clockUpdate && clockUpdate.id===activity.id ? clockUpdate.fields : [];
+    const stamp=(list:DetailField[])=>Math.max(0,...list.map(f=>f.value?.serverTime||0));
+    return (stamp(latest)>stamp(current)?latest:current).filter(f=>f.value?.state);
+  },[fields,clockUpdate,activity.id]);
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
   const activityHistory = getActivityHistory(activity, assigneeLabel, reporterLabel, activityHistoryItems);
   const visibleHistory = activityHistory.slice(0, visibleHistoryCount);
@@ -609,7 +645,7 @@ export default function ActivityDetailExperience({
             onClick={() => {
               const workspaceId = activity.workspaceId || activity.workspace?.id;
               if (workspaceId) {
-                window.location.href = `/workspaces/${workspaceId}/activities`;
+                navigate(`${workspaceHref(workspaceId, activity.workspacePath)}/activities`);
               }
             }}
           >
@@ -887,6 +923,7 @@ export default function ActivityDetailExperience({
                           openActivityTarget(
                             {
                               id: child.id,
+                              canonicalPath: child.canonicalPath,
                               key: child.key,
                               workspaceId:
                                 c.workspaceId || activity.workspaceId || activity.workspace?.id,
@@ -985,6 +1022,11 @@ export default function ActivityDetailExperience({
           controller={sharedComments}
           highlightId={highlightedCommentId}
           canCompose={perms.canComment}
+          serviceDesk={activity.serviceDesk ? {
+            workspaceId: activity.workspaceId || activity.workspace?.id || '',
+            portalId: activity.serviceDesk.portalId,
+            ref: activity.serviceDesk.ref,
+          } : undefined}
         />
       </section>
       {worklogsSectionEarly}
@@ -1002,6 +1044,22 @@ export default function ActivityDetailExperience({
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1 || !perms.canTransition}
             onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
           />
+          {slaPropertyFields.map((field) => (
+            <div key={field.fieldId}>
+              <PropertyLabel label={field.fieldName} />
+              <ActivityFieldRenderer
+                field={field as any}
+                editingField={null}
+                editValue={null}
+                users={selectorUsers}
+                onChange={() => undefined}
+                onCommit={() => undefined}
+                onKeyDown={() => undefined}
+                onStartEdit={() => undefined}
+                readOnly
+              />
+            </div>
+          ))}
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
@@ -1012,8 +1070,8 @@ export default function ActivityDetailExperience({
             />
           )}
 
-          {/* Parent must appear before Assignee */}
-          {fields.find((f) => f.fieldKey === 'PARENT') ? (
+          {/* Parent before Assignee — hidden on service-desk requests (G8). */}
+          {!isServiceRequest && fields.find((f) => f.fieldKey === 'PARENT') ? (
             <>
               <PropertyLabel label="Parent" />
               <ActivitySelector
@@ -1248,6 +1306,11 @@ export default function ActivityDetailExperience({
         highlightId={highlightedCommentId}
         canCompose={perms.canComment}
         onRequestCompose={presentation === 'mobile' ? () => setQuickCommentOpen(true) : undefined}
+        serviceDesk={activity.serviceDesk ? {
+          workspaceId: activity.workspaceId || activity.workspace?.id || '',
+          portalId: activity.serviceDesk.portalId,
+          ref: activity.serviceDesk.ref,
+        } : undefined}
       />
     </section>
   );

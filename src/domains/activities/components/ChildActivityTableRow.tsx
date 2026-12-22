@@ -1,3 +1,5 @@
+import { activityHref } from '../../../shared/routing/readable-path';
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as LucideIcons from 'lucide-react';
@@ -34,6 +36,7 @@ export type ChildTypeOption = {
 };
 
 export type ChildRowActivity = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;
@@ -162,6 +165,7 @@ export default function ChildActivityTableRow({
   const [statusTransitions, setStatusTransitions] = useState<ChildValidTransitions | null>(null);
   const [feedback, setFeedback] = useState<{ title: string; message: string } | null>(null);
 
+  const navigate = useNavigate();
   const typeAnchorRef = useRef<HTMLButtonElement>(null);
   const assigneeAnchorRef = useRef<HTMLButtonElement>(null);
   const statusAnchorRef = useRef<HTMLButtonElement>(null);
@@ -178,7 +182,7 @@ export default function ChildActivityTableRow({
       return;
     }
     if (workspaceId && child.key) {
-      window.location.href = `/workspaces/${workspaceId}/activities/${child.key}`;
+      navigate(activityHref(workspaceId, child.id, child.canonicalPath));
     }
   };
 

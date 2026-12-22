@@ -1,4 +1,7 @@
-import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import {CatalogueSheet,tableCardStyle,thStyle,tdStyle,emptyCellStyle} from '../components/CatalogueSheet';
+import OrganisationDirectory from '../components/OrganisationDirectory';
+import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, UsersRound, X } from 'lucide-react';
+import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -77,6 +80,8 @@ export default function ProductsServicesPage() {
   const manageGlobal = canManageGlobally(user?.globalRole);
 
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [organisations,showOrganisations]=useState(false);
+  const [createOrg,setCreateOrg]=useState(false);
   const [tab, setTab] = useState<CatalogueKind>('product');
   const [status, setStatus] = useState<StatusFilter>('active');
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
@@ -86,7 +91,9 @@ export default function ProductsServicesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<CatalogueEntity[]>([]);
-  const [counts, setCounts] = useState({ product: 0, service: 0, component: 0 });
+  const [counts, setCounts] = useState({ product: 0, service: 0, component: 0, organisation: 0 });
+  const [selectedOrganisation, setSelectedOrganisation] = useState<string | null>(null);
+  const [reverseOrganisations, setReverseOrganisations] = useState<{ id: string; name: string }[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogueEntity | null>(null);
@@ -115,7 +122,7 @@ export default function ProductsServicesPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${apiBase()}/api/system/users?lifecycle=all`, { credentials: 'include' });
+        const res = await fetch(`${apiBase()}/api/system/users?lifecycle=active`, { credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return;
         const itemsRaw = Array.isArray((data as any).items)
@@ -127,12 +134,15 @@ export default function ProductsServicesPage() {
               : [];
         if (cancelled) return;
         setDirectoryUsers(
-          itemsRaw.map((u: any) => ({
-            id: String(u.id),
-            email: String(u.email || ''),
-            fullName: u.fullName || undefined,
-            avatarFileId: u.avatarFileId ?? null,
-          })),
+          itemsRaw
+            .filter((u: any) => (u.lifecycleStatus || 'ACTIVE') === 'ACTIVE' && u.isAccountEnabled !== false)
+            .map((u: any) => ({
+              id: String(u.id),
+              email: String(u.email || ''),
+              fullName: u.fullName || undefined,
+              avatarFileId: u.avatarFileId ?? null,
+              lifecycleStatus: u.lifecycleStatus ?? 'ACTIVE',
+            })),
         );
       } catch {
         /* ignore */
@@ -161,12 +171,16 @@ export default function ProductsServicesPage() {
         ),
       );
       const map: Record<string, { name: string; type: CatalogueKind }> = {};
-      const nextCounts = { product: 0, service: 0, component: 0 };
+      const nextCounts = { product: 0, service: 0, component: 0, organisation: 0 };
       (['product', 'service', 'component'] as CatalogueKind[]).forEach((kind, idx) => {
         nextCounts[kind] = allPages[idx].items.length;
         for (const e of allPages[idx].items) map[e.id] = { name: e.name, type: e.type };
       });
       setNameById(map);
+      if (manageGlobal) {
+        const orgRes = await fetch(`${apiBase()}/api/catalogue/organisations`, { credentials: 'include' });
+        if (orgRes.ok) nextCounts.organisation = ((await orgRes.json()) as unknown[]).length;
+      }
       setCounts(nextCounts);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load catalogue');
@@ -174,7 +188,7 @@ export default function ProductsServicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [tab, status, debouncedQ, ownerFilter]);
+  }, [tab, status, debouncedQ, ownerFilter, manageGlobal]);
 
   useEffect(() => {
     void load();
@@ -207,6 +221,12 @@ export default function ProductsServicesPage() {
     try {
       const full = await getCatalogueEntity(entity.type, entity.id);
       setSelected(full);
+      try {
+        const reverse = await fetch(`${apiBase()}/api/catalogue/organisations/by-entity/${entity.id}`, { credentials: 'include' });
+        setReverseOrganisations(reverse.ok ? ((await reverse.json()).organisations || []) : []);
+      } catch {
+        setReverseOrganisations([]);
+      }
       if (entity.type === 'product') {
         const v = await listProductVersions(entity.id);
         const items = v.items || [];
@@ -354,6 +374,7 @@ export default function ProductsServicesPage() {
           </p>
         </div>
         {manageGlobal ? (
+          organisations?<ActionButton text="Create organisation" icon={Plus} color="black" onClick={()=>setCreateOrg(true)}/>:
           <ActionButton text={createLabel} icon={Plus} color="black" onClick={openCreate} />
         ) : null}
       </div>
@@ -361,8 +382,8 @@ export default function ProductsServicesPage() {
       <div style={typeViewRowStyle}>
         <SegmentedTabs
           aria-label="Catalogue type"
-          value={tab}
-          onChange={setTab}
+          value={organisations?'organisation':tab}
+          onChange={(value:CatalogueKind|'organisation')=>{setSelected(null);setCreateOrg(false);showOrganisations(value==='organisation');if(value!=='organisation')setTab(value)}}
           items={[
             { value: 'product', label: 'Products', icon: catalogueKindMeta('product').icon, count: counts.product },
             { value: 'service', label: 'Services', icon: catalogueKindMeta('service').icon, count: counts.service },
@@ -372,6 +393,7 @@ export default function ProductsServicesPage() {
               icon: catalogueKindMeta('component').icon,
               count: counts.component,
             },
+            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',icon:UsersRound,count:counts.organisation}]:[]),
           ]}
         />
         <SegmentedTabs
@@ -388,9 +410,84 @@ export default function ProductsServicesPage() {
       {viewMode === 'relationships' ? (
         <CatalogueRelationshipsGraph
           onOpenEntity={(kind, id) => {
+            if (kind === 'organisation') {
+              showOrganisations(true);
+              setViewMode('list');
+              setSelectedOrganisation(id);
+              return;
+            }
             void openDetail({ id, type: kind });
           }}
         />
+      ) : organisations&&manageGlobal? (
+        <>
+          <div style={filtersRowStyle}>
+            <div style={searchWrapStyle}>
+              <Search size={16} color="#94a3b8" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search organisations…"
+                style={searchInputStyle}
+              />
+              {q ? (
+                <button type="button" style={iconBtnStyle} aria-label="Clear search" onClick={() => setQ('')}>
+                  <X size={14} />
+                </button>
+              ) : null}
+            </div>
+            <label style={selectLabelStyle}>
+              Status
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                style={selectStyle}
+                data-testid="catalogue-status-filter"
+              >
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+            <div style={{ minWidth: 220, flex: '0 1 260px' }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 }}>Owner</div>
+              <UserSelector
+                users={directoryUsers}
+                value={ownerFilter}
+                onChange={(v) => setOwnerFilter(typeof v === 'string' ? v : null)}
+                allowClear
+                placeholder="All owners"
+              />
+            </div>
+            {(status !== 'active' || ownerFilter) && (
+              <button
+                type="button"
+                style={clearFiltersBtn}
+                onClick={() => {
+                  setStatus('active');
+                  setOwnerFilter(null);
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <OrganisationDirectory
+            creating={createOrg}
+            cancel={()=>setCreateOrg(false)}
+            selectedId={selectedOrganisation}
+            query={debouncedQ}
+            status={status}
+            ownerFilter={ownerFilter}
+            directoryUsers={directoryUsers}
+            onOpenRelated={(kind, id) => {
+              setSelectedOrganisation(null);
+              showOrganisations(false);
+              setTab(kind);
+              void openDetail({ id, type: kind });
+            }}
+          />
+        </>
       ) : (
         <>
           <div style={filtersRowStyle}>
@@ -539,8 +636,7 @@ export default function ProductsServicesPage() {
       )}
 
       {selected ? (
-        <div style={sheetOverlayStyle} onClick={() => setSelected(null)}>
-          <aside style={sheetStyle} onClick={(e) => e.stopPropagation()} aria-label="Catalogue detail">
+        <CatalogueSheet close={()=>setSelected(null)}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <CatalogueTypeIcon kind={selected.type} size={20} box={40} />
@@ -634,6 +730,20 @@ export default function ProductsServicesPage() {
                     ))
                   )}
                 </section>
+
+                {reverseOrganisations.length ? (
+                  <section style={sectionBlock}>
+                    <h3 style={sectionTitleStyle}>Organisations ({reverseOrganisations.length})</h3>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {reverseOrganisations.map((org) => (
+                        <button key={org.id} type="button" onClick={() => { showOrganisations(true); setSelected(null); setSelectedOrganisation(org.id); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--ng-border, #e2e8f0)', borderRadius: 999, padding: '4px 10px 4px 4px', background: '#f8fafc', cursor: 'pointer' }}>
+                          <OrganisationTypeIcon size={12} box={20} />
+                          {org.name}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
 
                 {selected.type === 'product' ? (
                   <section style={sectionBlock}>
@@ -732,8 +842,7 @@ export default function ProductsServicesPage() {
                 </section>
               </>
             )}
-          </aside>
-        </div>
+        </CatalogueSheet>
       ) : null}
 
       <CatalogueEntityFormModal
@@ -856,22 +965,9 @@ const clearFiltersBtn: CSSProperties = {
   fontFamily: 'inherit',
 };
 
-const tableCardStyle: CSSProperties = {
-  background: 'var(--ng-surface, #fff)',
-  border: '1px solid var(--ng-border, #e2e8f0)',
-  borderRadius: 12,
-  overflow: 'hidden',
-};
 
-const thStyle: CSSProperties = {
-  textAlign: 'left',
-  padding: '12px 14px',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#64748b',
-  textTransform: 'uppercase',
-  letterSpacing: 0.3,
-};
+
+
 
 const activityLinkStyle: CSSProperties = {
   border: 'none',
@@ -888,17 +984,7 @@ const activityLinkStyle: CSSProperties = {
   textUnderlineOffset: 3,
 };
 
-const tdStyle: CSSProperties = {
-  padding: '12px 14px',
-  fontSize: 14,
-  verticalAlign: 'middle',
-};
 
-const emptyCellStyle: CSSProperties = {
-  padding: 40,
-  textAlign: 'center',
-  color: '#94a3b8',
-};
 
 const descEllipsis: CSSProperties = {
   fontSize: 12,
@@ -929,24 +1015,9 @@ const errorBannerStyle: CSSProperties = {
   fontSize: 13,
 };
 
-const sheetOverlayStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'rgba(15, 23, 42, 0.35)',
-  zIndex: 900,
-  display: 'flex',
-  justifyContent: 'flex-end',
-};
 
-const sheetStyle: CSSProperties = {
-  width: 'min(520px, 100%)',
-  height: '100%',
-  background: 'var(--ng-surface, #fff)',
-  boxShadow: '-12px 0 40px rgba(15,23,42,0.18)',
-  padding: 24,
-  overflowY: 'auto',
-  boxSizing: 'border-box',
-};
+
+
 
 const sectionBlock: CSSProperties = {
   marginTop: 24,

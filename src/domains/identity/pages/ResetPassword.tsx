@@ -16,6 +16,7 @@ import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 export default function ResetPassword() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const [customer,setCustomer]=useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -106,6 +107,7 @@ export default function ResetPassword() {
       }
 
       // Auto-login with the returned token
+      if(data.customer){setCustomer(true);return;}
       if (data.token) {
         localStorage.setItem('token', data.token);
         if (data.user) {
@@ -124,6 +126,7 @@ export default function ResetPassword() {
     }
   };
 
+  if(customer)return <main style={{maxWidth:480,margin:'12vh auto',padding:24}}><h1>Customer account ready</h1><p>Open the support portal address provided by your organisation and request a sign-in link with this email.</p></main>;
   if (loading) {
     return (
       <AuthPageLayout

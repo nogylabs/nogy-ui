@@ -54,6 +54,7 @@ export type MyTimeActivityDay = {
 };
 
 export type MyTimeActivityRow = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;

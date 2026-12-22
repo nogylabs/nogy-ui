@@ -1,11 +1,13 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { useState, type CSSProperties } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Clock, LayoutGrid, List, Presentation, Search, Star } from 'lucide-react';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 export default function MobileWhiteboardBrowser() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const { boards, loading, error, caps, search, setSearch, activeTab, setActiveTab } = useWhiteboardList(workspaceId);
   const [view, setView] = useState<'list' | 'grid'>('list');
@@ -52,7 +54,7 @@ export default function MobileWhiteboardBrowser() {
         {view === 'grid' ? (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {boards.map((board) => (
-              <button key={board.id} type="button" onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`)} style={cardStyle}>
+              <button key={board.id} type="button" onClick={() => navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`))} style={cardStyle}>
                 <Presentation size={18} />
                 <span style={titleStyle}>{board.title}</span>
                 <span style={metaStyle}>{board.elementCount} elements · {formatRelativeTime(board.updatedAt)}</span>
@@ -61,7 +63,7 @@ export default function MobileWhiteboardBrowser() {
           </div>
         ) : (
           boards.map((board) => (
-            <button key={board.id} type="button" onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`)} style={rowStyle}>
+            <button key={board.id} type="button" onClick={() => navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`))} style={rowStyle}>
               <Presentation size={18} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ ...titleStyle, display: 'block' }}>{board.title}</span>

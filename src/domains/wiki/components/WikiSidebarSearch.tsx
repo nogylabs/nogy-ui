@@ -8,12 +8,13 @@ import { searchWikiPages, type WikiSearchHit } from '../api/wiki-attachments-api
 type Props = {
   workspaceId: string;
   workspaceName?: string;
-  onSelectPage: (pageId: string) => void;
+  onSelectPage: (pageId: string, canonicalPath?: string) => void;
 };
 
 function toGlobalWikiHit(hit: WikiSearchHit, workspaceId: string, workspaceName: string): GlobalSearchWikiHit {
   return {
     pageId: hit.pageId,
+    canonicalPath: hit.canonicalPath,
     title: hit.title,
     slug: hit.slug,
     snippet: hit.snippet,
@@ -70,7 +71,7 @@ export default function WikiSidebarSearch({ workspaceId, workspaceName = '', onS
                   hit: toGlobalWikiHit(h, workspaceId, workspaceName),
                 }}
                 onSelect={() => {
-                  onSelectPage(h.pageId);
+                  onSelectPage(h.pageId, h.canonicalPath);
                   setQ('');
                   setFocused(false);
                 }}

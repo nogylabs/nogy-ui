@@ -1,3 +1,4 @@
+import './catalogue-association.css';
 import { Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
@@ -13,8 +14,8 @@ import {
 } from '../../catalogue/api/catalogue.api';
 import CatalogueEntityFormModal, {
   type CatalogueEntityFormValues,
-} from '../../catalogue/components/CatalogueEntityFormModal';
-import CatalogueTypeIcon, { catalogueKindMeta } from '../../catalogue/components/CatalogueTypeIcon';
+} from '../../../shared/components/CatalogueEntityFormModal';
+import CatalogueTypeIcon, { catalogueKindMeta } from '../../../shared/components/CatalogueTypeIcon';
 import ActionButton from '../../../shared/components/ActionButton';
 import ConfirmActionModal from '../../../shared/components/ConfirmActionModal';
 import type { UserSelectorOption } from '../../../shared/components/UserSelector';
@@ -43,10 +44,6 @@ function ownerLabel(row: WorkspaceCatalogueRow): string {
 export default function WorkspaceCatalogueSettingsPanel({ workspaceId, readOnly }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <p style={{ margin: 0, fontSize: 13, color: '#667085', maxWidth: 820, lineHeight: 1.55 }}>
-        Attach shared catalogue Products, Services, and Components to this workspace. Removing an association does not
-        delete the global entity. Components may also appear through Product/Service inheritance.
-      </p>
       <CatalogueSection workspaceId={workspaceId} kind="product" readOnly={readOnly} />
       <CatalogueSection workspaceId={workspaceId} kind="service" readOnly={readOnly} />
       <CatalogueSection workspaceId={workspaceId} kind="component" readOnly={readOnly} />
@@ -154,10 +151,10 @@ function CatalogueSection({
     if (rightPage >= rightPageCount) setRightPage(Math.max(0, rightPageCount - 1));
   }, [rightPage, rightPageCount]);
 
-  const onAttach = async (entity: CatalogueEntity) => {
-    if (readOnly || attachedIds.has(entity.id)) return;
+  const onAttach = async (id: string) => {
+    if (readOnly || attachedIds.has(id)) return;
     try {
-      await attachWorkspaceCatalogue(workspaceId, kind, entity.id);
+      await attachWorkspaceCatalogue(workspaceId, kind, id);
       showToast({ variant: 'green', message: `${meta.label} attached` });
       await load();
     } catch (e: unknown) {
@@ -237,7 +234,45 @@ function CatalogueSection({
           />
         ) : null}
       </div>
-      <div style={twoColStyle}>
+      <AssociationTable {...{kind,meta,leftQ,setLeftQ,loading,leftPage,setLeftPage,rightPage,setRightPage,leftPageCount,rightPageCount,leftSlice,rightSlice,attachedIds,readOnly}}
+        icon={<CatalogueTypeIcon kind={kind} size={13} box={24}/>} details={ownerLabel}
+        onAttach={id=>void onAttach(id)} onRemove={row=>setPending({kind,row})}/>
+      <ConfirmActionModal
+        open={Boolean(pending)}
+        title={removeTitle}
+        message={removeMessage}
+        subtitle={removeSubtitle}
+        warningBullets={removeBullets}
+        confirmLabel="Remove from Workspace"
+        cancelLabel="Cancel"
+        loading={removing}
+        onCancel={() => !removing && setPending(null)}
+        onConfirm={() => void onConfirmRemove()}
+      />
+
+      <CatalogueEntityFormModal
+        open={createOpen}
+        kind={kind}
+        saving={creating}
+        directoryUsers={directoryUsers}
+        initialWorkspaceIds={[workspaceId]}
+        onClose={() => !creating && setCreateOpen(false)}
+        onSubmit={onCreate}
+      />
+    </section>
+  );
+}
+
+export function AssociationTable<T extends Pick<WorkspaceCatalogueRow,'entityId'|'name'|'archivedAt'|'activityCount'|'canRemoveDirect'|'source'>>({
+  kind,meta,leftQ,setLeftQ,loading,leftPage,setLeftPage,rightPage,setRightPage,leftPageCount,rightPageCount,leftSlice,rightSlice,attachedIds,readOnly,icon,details,onAttach,onRemove
+}:{
+  kind:SectionKind|'organisation';meta:{plural:string};leftQ:string;setLeftQ:(v:string)=>void;loading:boolean;
+  leftPage:number;rightPage:number;leftPageCount:number;rightPageCount:number;setLeftPage:(v:number)=>void;setRightPage:(v:number)=>void;
+  leftSlice:{id:string;name:string}[];rightSlice:T[];attachedIds:Set<string>;readOnly?:boolean;
+  icon:React.ReactNode;details:(row:T)=>React.ReactNode;onAttach:(id:string)=>void;onRemove:(row:T)=>void;
+}){
+  return (
+      <div className="catalogue-association" style={twoColStyle}>
         <aside style={leftColStyle}>
           <div style={searchWrapStyle}>
             <Search size={14} color="#64748b" />
@@ -259,7 +294,7 @@ function CatalogueSection({
                 return (
                   <li key={entity.id} style={listItemStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-                      <CatalogueTypeIcon kind={kind} size={13} box={24} />
+                      {icon}
                       <span style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {entity.name}
                       </span>
@@ -273,7 +308,7 @@ function CatalogueSection({
                         opacity: already || readOnly ? 0.35 : 1,
                         cursor: already || readOnly ? 'not-allowed' : 'pointer',
                       }}
-                      onClick={() => void onAttach(entity)}
+                      onClick={() => void onAttach(entity.id)}
                     >
                       <Plus size={15} />
                     </button>
@@ -292,8 +327,8 @@ function CatalogueSection({
                 <th style={thStyle}>Name</th>
                 {kind === 'component' ? <th style={thStyle}>Source</th> : null}
                 <th style={thStyle}>Status</th>
-                <th style={thStyle}>Activities</th>
-                <th style={thStyle}>Owner</th>
+                {kind!=='organisation'&&<th style={thStyle}>Activities</th>}
+                <th style={thStyle}>{kind==='organisation'?'Customers':'Owner'}</th>
                 <th style={{ ...thStyle, width: 72 }}>Actions</th>
               </tr>
             </thead>
@@ -318,7 +353,7 @@ function CatalogueSection({
                     <tr key={row.entityId} style={{ borderBottom: '1px solid var(--ng-border, #f1f5f9)' }}>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <CatalogueTypeIcon kind={kind} size={13} box={24} />
+                          {icon}
                           <span style={{ fontWeight: 600 }}>{row.name}</span>
                         </div>
                       </td>
@@ -330,8 +365,8 @@ function CatalogueSection({
                           {row.archivedAt ? 'Archived' : 'Active'}
                         </span>
                       </td>
-                      <td style={tdStyle}>{row.activityCount}</td>
-                      <td style={tdStyle}>{ownerLabel(row)}</td>
+                      {kind!=='organisation'&&<td style={tdStyle}>{row.activityCount}</td>}
+                      <td style={tdStyle}>{details(row)}</td>
                       <td style={tdStyle}>
                         <button
                           type="button"
@@ -348,7 +383,7 @@ function CatalogueSection({
                             opacity: canRemove ? 1 : 0.35,
                             cursor: canRemove ? 'pointer' : 'not-allowed',
                           }}
-                          onClick={() => canRemove && setPending({ kind, row })}
+                          onClick={() => canRemove && onRemove(row)}
                         >
                           <X size={15} />
                         </button>
@@ -363,29 +398,6 @@ function CatalogueSection({
         </div>
       </div>
 
-      <ConfirmActionModal
-        open={Boolean(pending)}
-        title={removeTitle}
-        message={removeMessage}
-        subtitle={removeSubtitle}
-        warningBullets={removeBullets}
-        confirmLabel="Remove from Workspace"
-        cancelLabel="Cancel"
-        loading={removing}
-        onCancel={() => !removing && setPending(null)}
-        onConfirm={() => void onConfirmRemove()}
-      />
-
-      <CatalogueEntityFormModal
-        open={createOpen}
-        kind={kind}
-        saving={creating}
-        directoryUsers={directoryUsers}
-        initialWorkspaceIds={[workspaceId]}
-        onClose={() => !creating && setCreateOpen(false)}
-        onSubmit={onCreate}
-      />
-    </section>
   );
 }
 

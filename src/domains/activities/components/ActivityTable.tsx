@@ -1,3 +1,4 @@
+import RecordTable,{tableHeaderRowStyle,tableHeaderStyle,tableRowStyle,tableCellStyle} from '../../../shared/components/RecordTable';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, MoreHorizontal, GripVertical } from 'lucide-react';
 import StatusLabel from '../../../shared/components/StatusLabel';
@@ -170,8 +171,7 @@ export default function ActivityTable({
   const tableMinWidth = useMemo(() => activityTableMinWidth(displayColumns.length + 1), [displayColumns.length]);
 
   return (
-    <div style={tableContainerStyle}>
-      <table style={{ ...tableStyle, minWidth: tableMinWidth }}>
+    <RecordTable minWidth={tableMinWidth} footer={portalMenu}>
         <thead>
           <tr style={tableHeaderRowStyle}>
             {enableDragAndDrop ? <th style={{ ...tableHeaderStyle, width: 24, padding: '10px 8px' }}></th> : null}
@@ -444,19 +444,9 @@ export default function ActivityTable({
             );
           })}
         </tbody>
-      </table>
-      {portalMenu}
-    </div>
+    </RecordTable>
   );
 }
-
-const tableContainerStyle: React.CSSProperties = { background: 'var(--ng-surface-panel, #fff)', border: '1px solid #EAECF0', borderRadius: 8, overflowX: 'auto', overflowY: 'visible', width: '100%' };
-const tableStyle: React.CSSProperties = { width: 'max-content', minWidth: '100%', borderCollapse: 'collapse' };
-const tableHeaderRowStyle: React.CSSProperties = { background: '#F9FAFB', borderBottom: '1px solid #EAECF0' };
-const tableHeaderStyle: React.CSSProperties = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#667085', textTransform: 'uppercase' };
-const tableRowStyle: React.CSSProperties = { borderBottom: '1px solid #EAECF0', cursor: 'pointer' };
-const tableCellStyle: React.CSSProperties = { padding: '10px 12px' };
-const statusBadgeStyle: React.CSSProperties = { display: 'inline-block', padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 500 };
 
 const actionsButtonStyle: React.CSSProperties = {
   border: '1px solid transparent',

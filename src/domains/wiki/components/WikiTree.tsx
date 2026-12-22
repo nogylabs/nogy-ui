@@ -33,7 +33,7 @@ type Props = {
   canManage: boolean;
   isExpanded: (pageId: string, depth: number) => boolean;
   onToggleExpand: (pageId: string) => void;
-  onSelect: (pageId: string) => void;
+  onSelect: () => void;
   onCreateChild: (parentPageId: string | null) => void;
   onChangeParent?: (pageId: string) => void;
   onMove?: (pageId: string) => void;

@@ -12,6 +12,7 @@ export type SearchableSingleSelectOption = {
   id: string;
   label: string;
   secondary?: string;
+  leading?: ReactNode;
   /** Shown when count > 1 (shared across parents). */
   sharedUsage?: SearchableSingleSelectSharedUsage;
 };
@@ -54,10 +55,13 @@ function OptionLabel({ option }: { option: SearchableSingleSelectOption }) {
   const shared =
     option.sharedUsage && option.sharedUsage.count > 1 ? option.sharedUsage : undefined;
   return (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>{option.label}</span>
-      {option.secondary ? <span style={{ fontSize: 12, color: '#667085' }}>{option.secondary}</span> : null}
-      {shared ? <SharedUsageHint usage={shared} /> : null}
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, textAlign: 'left' }}>
+      {option.leading}
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>{option.label}</span>
+        {option.secondary ? <span style={{ fontSize: 12, color: '#667085' }}>{option.secondary}</span> : null}
+        {shared ? <SharedUsageHint usage={shared} /> : null}
+      </span>
     </span>
   );
 }
@@ -145,9 +149,12 @@ export default function SearchableSingleSelect({
     selected?.sharedUsage && selected.sharedUsage.count > 1 ? selected.sharedUsage : undefined;
 
   const closedLabel: ReactNode = selected ? (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-      <span style={{ color: '#111827', fontWeight: 500 }}>{selected.label}</span>
-      {selectedShared ? <SharedUsageHint usage={selectedShared} /> : null}
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      {selected.leading}
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{ color: '#111827', fontWeight: 500 }}>{selected.label}</span>
+        {selectedShared ? <SharedUsageHint usage={selectedShared} /> : null}
+      </span>
     </span>
   ) : (
     <span style={{ color: '#98A2B3' }}>{placeholder}</span>

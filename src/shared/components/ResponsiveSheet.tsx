@@ -9,7 +9,7 @@ type ResponsiveSheetProps = {
   titleLabel?: string;
   onClose: () => void;
   children: ReactNode;
-  placement?: 'drawer' | 'full-height' | 'bottom';
+  placement?: 'drawer' | 'form' | 'full-height' | 'bottom';
   footer?: ReactNode;
   zIndex?: number;
   /** Bottom sheet only — overrides default `85vh` (NGB-065 move step). */
@@ -79,6 +79,8 @@ export default function ResponsiveSheet({
           width: 'min(88vw, 360px)',
           borderRight: '1px solid var(--ng-shell-border, var(--ng-border, #EAECF0))',
         }
+      : placement === 'form'
+        ? { ...basePanelStyle, top: 0, bottom: 0, right: 0, width: 'min(520px, 100%)' }
       : placement === 'bottom'
         ? {
             ...basePanelStyle,

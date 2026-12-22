@@ -2,6 +2,7 @@ import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 export type KnowledgeWorkspace = { id: string; name: string; slug: string };
 
 export type WikiSearchFeedItem = {
+  canonicalPath?: string;
   pageId: string;
   title: string;
   createdAt: string;
@@ -11,6 +12,7 @@ export type WikiSearchFeedItem = {
 };
 
 export type WhiteboardSearchFeedItem = {
+  canonicalPath?: string;
   id: string;
   title: string;
   description: string | null;

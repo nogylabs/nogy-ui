@@ -9,6 +9,7 @@ interface ActionIconButtonProps {
   color?: string;
   size?: number;
   disabled?: boolean;
+  className?: string;
 }
 
 export default function ActionIconButton({
@@ -19,10 +20,12 @@ export default function ActionIconButton({
   color = '#667085',
   size = 16,
   disabled = false,
+  className,
 }: ActionIconButtonProps) {
   return (
     <button
       type="button"
+      className={className}
       onClick={onClick}
       style={{ ...btnStyle, color, opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}
       title={title}

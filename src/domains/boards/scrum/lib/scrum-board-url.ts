@@ -19,11 +19,12 @@ export function defaultScrumTabSlug(hasActiveSprint: boolean): ScrumTabSlug {
   return hasActiveSprint ? 'active-sprint' : 'backlog';
 }
 
-export function scrumBoardPath(workspaceId: string, boardId: string, tab: ScrumTabSlug): string {
-  return `/workspaces/${workspaceId}/boards/${boardId}?tab=${tab}`;
+export function scrumBoardPath(workspaceId: string, boardId: string, tab: ScrumTabSlug, canonicalPath?: string): string {
+  return `${workspaceBoardPath(workspaceId, boardId, false, canonicalPath)}?tab=${tab}`;
 }
 
 type BoardNav = {
+  canonicalPath?: string;
   id: string;
   type: string;
   defaultAssigneeFilterCurrentUser?: boolean;
@@ -35,11 +36,12 @@ export function workspaceBoardNavPath(
   hasActiveScrumSprint?: boolean,
 ): string {
   if (board.type === 'SCRUM') {
-    return scrumBoardPath(workspaceId, board.id, defaultScrumTabSlug(Boolean(hasActiveScrumSprint)));
+    return scrumBoardPath(workspaceId, board.id, defaultScrumTabSlug(Boolean(hasActiveScrumSprint)), board.canonicalPath);
   }
   return workspaceBoardPath(
     workspaceId,
     board.id,
     board.type === 'KANBAN' && Boolean(board.defaultAssigneeFilterCurrentUser),
+    board.canonicalPath,
   );
 }

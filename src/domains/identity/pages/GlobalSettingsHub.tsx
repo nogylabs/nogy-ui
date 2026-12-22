@@ -129,6 +129,14 @@ export default function GlobalSettingsHub() {
         tabGroup: 'SYSTEM',
       },
       {
+        id: 'help-centre',
+        name: 'Help Centre',
+        description: 'Public brand, welcome text, directories and homepage sections.',
+        path: '/settings/help-centre',
+        icon: <Gauge size={22} />,
+        tabGroup: 'SYSTEM',
+      },
+      {
         id: 'calendar',
         name: 'Working Calendar',
         description: 'Business days and working hours for planning and time tracking.',

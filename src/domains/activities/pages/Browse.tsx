@@ -1,9 +1,11 @@
+import { activityHref, workspaceHref } from '../../../shared/routing/readable-path';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import { NgLoading } from '../../../shared/loading';
 import MobileActivityDetailHost from '../components/MobileActivityDetailHost';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import { ChevronLeft, X } from 'lucide-react';
 import LazyWorkflowModal from '../../activity-flows/components/LazyWorkflowModal';
 import ActivityDetailView from '../components/ActivityDetailView';
@@ -20,6 +22,7 @@ import { deriveActivityPermissions } from '../../../shared/capabilities/activity
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 interface ActivityDetails {
+  workspacePath?: string;
   id: string;
   key: string;
   workspaceId: string;
@@ -74,7 +77,7 @@ interface ActivityDetails {
 }
 
 export default function Browse() {
-  const { key } = useParams<{ workspaceId: string; key: string }>();
+  const { key } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   const [descriptionDirty, setDescriptionDirty] = useState(false);
@@ -355,6 +358,47 @@ export default function Browse() {
         return false;
       }
 
+      if (fieldKey === 'PARENT') {
+        const parentId = value && typeof value === 'object' ? value.id : (value || null);
+        const parentResponse = await fetch(`${base}/api/activities/${id}/parent`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ parentId }),
+        });
+        if (!parentResponse.ok) {
+          const failed = await parentResponse.json().catch(() => null);
+          setSaveStatus(failed?.error || 'Error');
+          setTimeout(() => setSaveStatus(''), 3000);
+          return false;
+        }
+        const updated = await parentResponse.json().catch(() => null);
+        setActivity((prev) => {
+          if (!prev) return null;
+          const nextParent = updated?.parent ?? null;
+          const next = {
+            ...prev,
+            parentId: updated?.parentId ?? parentId,
+            parent: nextParent,
+            parentChain: nextParent ? [nextParent] : [],
+          };
+          if (Array.isArray(next.fields)) {
+            next.fields = next.fields.map((f: any) =>
+              f.fieldKey === 'PARENT'
+                ? { ...f, value: updated?.parent ?? (parentId ? f.value : null) }
+                : f,
+            );
+          }
+          return next;
+        });
+        setSaveStatus('Saved');
+        setTimeout(() => setSaveStatus(''), 2000);
+        setEditingField(null);
+        return true;
+      }
+
       const payload =
         fieldId === 'assigneeId'
           ? { assigneeId: value || null }
@@ -502,7 +546,7 @@ export default function Browse() {
       return;
     }
     if (window.history.length <= 1) {
-      navigate(activity.workspaceId ? `/workspaces/${activity.workspaceId}/activities` : '/home/search');
+      navigate(activity.workspaceId ? `${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities` : '/home/search');
       return;
     }
     navigate(-1);
@@ -576,13 +620,13 @@ export default function Browse() {
                   canMove={activityPermissions.canMove}
                   canCreate={activityPermissions.canCreate}
                   canArchive={activityPermissions.canArchive}
-                  onAfterArchive={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
+                  onAfterArchive={() => navigate(`${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities`)}
                   onAfterClone={(result) => {
-                    if (result.key && activity.workspaceId) {
-                      navigate(`/workspaces/${activity.workspaceId}/activities/${result.key}`);
+                    if (result.id && activity.workspaceId) {
+                      navigate(activityHref(activity.workspaceId, result.id, result.canonicalPath));
                     }
                   }}
-                  onAfterMove={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
+                  onAfterMove={() => navigate(`${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities`)}
                 />
               ) : null}
               <button onClick={leaveDetail} style={iconButtonStyle} title="Close">

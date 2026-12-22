@@ -95,7 +95,7 @@ export default function MobileWikiFeedPage() {
         contentMarkdown: '',
       });
       setCreateOpen(false);
-      navigate(wikiPagePath(targetWorkspaceId, created.id), {
+      navigate(wikiPagePath(targetWorkspaceId, created.id, created.canonicalPath), {
         state: { wikiNav: true, startEditing: true },
       });
     } catch (e: unknown) {
@@ -138,7 +138,7 @@ export default function MobileWikiFeedPage() {
             key={item.id}
             item={item}
             sortBy={sortBy}
-            onOpen={() => navigate(wikiPagePath(item.workspace.id, item.pageId), { state: { wikiNav: true } })}
+            onOpen={() => navigate(wikiPagePath(item.workspace.id, item.pageId, item.canonicalPath), { state: { wikiNav: true } })}
             onActions={() => setActionsItem(item)}
           />
         ))}

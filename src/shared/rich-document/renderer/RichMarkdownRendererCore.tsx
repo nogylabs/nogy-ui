@@ -1,10 +1,8 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Element } from 'hast';
-import ReactMarkdown from 'react-markdown';
+import ReadOnlyMarkdown from './ReadOnlyMarkdown';
 import {
   isExternalHref,
-  richDocumentRehypePlugins,
-  richDocumentRemarkPlugins,
 } from './rich-document-sanitize';
 import { isAllowedExternalImageSrc } from '../serializer/image-markdown-helpers';
 import MermaidRenderer from '../mermaid/MermaidRenderer';
@@ -252,11 +250,7 @@ export default function RichMarkdownRendererCore({
 
   return (
     <div className={rootClass}>
-      <ReactMarkdown
-        remarkPlugins={richDocumentRemarkPlugins}
-        rehypePlugins={
-          richDocumentRehypePlugins as unknown as ComponentProps<typeof ReactMarkdown>['rehypePlugins']
-        }
+      <ReadOnlyMarkdown
         components={{
           pre: ({ children }) => <div className="wiki-pre-wrap">{children}</div>,
           code: ({ className: codeClass, children }) => {
@@ -356,7 +350,7 @@ export default function RichMarkdownRendererCore({
         }}
       >
         {viewMarkdown || emptyPlaceholder}
-      </ReactMarkdown>
+      </ReadOnlyMarkdown>
     </div>
   );
 }

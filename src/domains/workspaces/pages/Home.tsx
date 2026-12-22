@@ -1,3 +1,4 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -6,11 +7,6 @@ import {
   Briefcase,
   ClipboardList,
   Filter,
-  FolderCode,
-  FolderClock,
-  FolderDot,
-  FolderGit2,
-  FolderRoot,
   Plus,
   Star,
   TrendingUp,
@@ -21,8 +17,11 @@ import CreateActivityModal from '../../activities/components/CreateActivityModal
 import QuickActivitiesPanel from '../../activities/components/quick-activities/QuickActivitiesPanel';
 import ActionButton from '../../../shared/components/ActionButton';
 import { showToast } from '../../../shared/components/toast';
+import { workspaceLandingPath } from '../lib/workspaceLandingPath';
+import { WorkspaceTypeGlyph } from '../../../shared/lib/workspaceTypeIcon';
 
 type ApiWorkspaceRow = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -69,20 +68,7 @@ type HomeSummary = {
 };
 
 function getWorkspaceIcon(type: string, size = 18) {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
+  return <WorkspaceTypeGlyph type={type} size={size} />;
 }
 
 function startOfWeekMondayLocal(d: Date) {
@@ -379,7 +365,7 @@ export default function Home() {
                     return (
                       <div
                         key={ws.id}
-                        onClick={() => navigate(`/workspaces/${ws.id}/activities`)}
+                        onClick={() => navigate(workspaceLandingPath(ws.id, ws.type, ws.canonicalPath))}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -494,7 +480,7 @@ export default function Home() {
             title: payload.key,
             message: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.key}`,
+            navigateTo: activityHref(payload.workspaceId, payload.activityId, payload.canonicalPath),
           });
         }}
       />

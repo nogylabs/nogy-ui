@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { useEffect, useState } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
@@ -11,12 +12,13 @@ import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import { showToast } from '../../../shared/components/toast';
 import { accentForTitle } from '../lib/whiteboard-palettes';
 import { formatRelativeTime, useWhiteboardList, type WhiteboardFilterTab } from '../hooks/useWhiteboardList';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 type NameModalMode = 'create' | 'edit';
 
 export default function WhiteboardListPage() {
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   if (isMobileShell) {
     const target = workspaceId ? `/home/whiteboards?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/whiteboards';
     return <Navigate to={target} replace />;
@@ -25,7 +27,7 @@ export default function WhiteboardListPage() {
 }
 
 function DesktopWhiteboardListPage() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const {
     boards, loading, error, caps, search, setSearch, activeTab, setActiveTab,
@@ -74,7 +76,7 @@ function DesktopWhiteboardListPage() {
         const board = await create(nameValue.trim());
         closeNameModal();
         showToast({ variant: 'green', message: 'Whiteboard created', icon: { name: 'Presentation' } });
-        navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+        navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`));
       } else if (nameModalTargetId) {
         await rename(nameModalTargetId, nameValue.trim());
         closeNameModal();
@@ -116,7 +118,7 @@ function DesktopWhiteboardListPage() {
     try {
       const board = await clone(id);
       showToast({ variant: 'green', message: 'Whiteboard cloned', icon: { name: 'Presentation' } });
-      navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`);
+      navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`));
     } catch (e) {
       showToast({ variant: 'red', message: e instanceof Error ? e.message : 'Clone failed' });
     }
@@ -238,8 +240,8 @@ function DesktopWhiteboardListPage() {
                   key={board.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/workspaces/${workspaceId}/whiteboards/${board.id}`); }}
+                  onClick={() => navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') navigate(readablePath(board.canonicalPath, `/workspaces/${workspaceId}/whiteboards/${board.id}`)); }}
                   style={{
                     height: 208, borderRadius: 12, border: '1px solid #EAECF0', background: '#FFFFFF',
                     cursor: 'pointer', display: 'flex', flexDirection: 'column',

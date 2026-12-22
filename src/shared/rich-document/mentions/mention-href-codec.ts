@@ -4,7 +4,7 @@ import type { ActivityMentionPayload } from './mention-types';
 const NGM = 'ngm';
 
 export function buildActivityMentionHref(payload: ActivityMentionPayload): string {
-  const base = `/workspaces/${payload.workspaceId}/activities/${encodeURIComponent(payload.key)}`;
+  const base = `/workspaces/${payload.workspaceId}/activities/${encodeURIComponent(payload.activityId)}`;
   const q = new URLSearchParams();
   q.set(NGM, '1');
   q.set('aid', payload.activityId);
@@ -83,8 +83,8 @@ export function parsePlainActivityMentionLink(
   };
 }
 
-export function activityMentionPath(payload: Pick<ActivityMentionPayload, 'workspaceId' | 'key'>): string {
-  return `/workspaces/${payload.workspaceId}/activities/${encodeURIComponent(payload.key)}`;
+export function activityMentionPath(payload: Pick<ActivityMentionPayload, 'workspaceId' | 'activityId'>): string {
+  return `/workspaces/${payload.workspaceId}/activities/${encodeURIComponent(payload.activityId)}`;
 }
 
 export function mergeTitleIntoMentionPayload(

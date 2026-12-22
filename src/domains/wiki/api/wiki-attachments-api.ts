@@ -10,6 +10,7 @@ export type WikiAttachment = {
 };
 
 export type WikiSearchHit = {
+  canonicalPath?: string;
   pageId: string;
   title: string;
   slug: string;

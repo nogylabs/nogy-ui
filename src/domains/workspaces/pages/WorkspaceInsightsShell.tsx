@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import WorkspaceInsightsView from '../insights/components/WorkspaceInsightsView';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 export default function WorkspaceInsightsShell() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const [workspaceName, setWorkspaceName] = useState('');
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
 

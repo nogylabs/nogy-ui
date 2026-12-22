@@ -52,6 +52,8 @@ export type User = {
 };
 
 export type CreateActivitySuccessPayload = {
+  canonicalPath?: string;
+  workspacePath?: string;
   workspaceId: string;
   activityId: string;
   key: string;
@@ -462,6 +464,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       const createdData = (await response.json()) as {
         success?: boolean;
         activity?: {
+          canonicalPath?: string;
+          workspacePath?: string;
           id: string;
           key: string;
           summary: string;
@@ -540,6 +544,8 @@ export function useActivityForm({ open, defaultWorkspaceId, onSuccess, onClose }
       onSuccess({
         workspaceId: selectedWorkspaceId,
         activityId: act.id,
+        canonicalPath: act.canonicalPath,
+        workspacePath: act.workspacePath,
         key: act.key,
         summary: act.summary,
         reporter: reporterPayload,

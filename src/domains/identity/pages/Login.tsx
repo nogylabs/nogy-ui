@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
 import AuthPageLayout, { AuthField } from '../components/auth/AuthPageLayout';
@@ -41,6 +41,13 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const gameToken = searchParams.get('game')?.trim().toUpperCase() || null;
   const registerHref = gameToken ? `/register?game=${encodeURIComponent(gameToken)}` : '/register';
+  const [help, setHelp] = useState<{ documentationEnabled: boolean; supportEnabled: boolean } | null>(null);
+  useEffect(() => {
+    void fetch('/help/api/help-centre', { credentials: 'same-origin' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => { if (payload?.enabled) setHelp({ documentationEnabled: payload.documentationEnabled, supportEnabled: payload.supportEnabled }); })
+      .catch(() => undefined);
+  }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +64,10 @@ export default function Login() {
       if (res.status === 503 && data?.setupState) {
         setError(data?.message || 'Setup is not complete.');
         navigate('/setup', { replace: true });
+        return;
+      }
+      if (res.status === 403 && data?.customer) {
+        location.replace(typeof data.redirect === 'string' ? data.redirect : '/help/support/sign-in');
         return;
       }
       setError(data?.message || 'Login failed');
@@ -132,6 +143,12 @@ export default function Login() {
       </AuthField>
 
       <button type="submit" style={authButton}>Login</button>
+      {help && (help.documentationEnabled || help.supportEnabled) && (
+        <p style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 16 }}>
+          {help.documentationEnabled && <a href="/help/docs" style={authLink}>Documentation</a>}
+          {help.supportEnabled && <a href="/help/support" style={authLink}>Get support</a>}
+        </p>
+      )}
     </AuthPageLayout>
   );
 }

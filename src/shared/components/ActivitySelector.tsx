@@ -1,9 +1,12 @@
+import { activityHref } from '../routing/readable-path';
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { FolderGit2, Search, X } from 'lucide-react';
 
 type ActivityType = { key: string; name: string; icon?: string | null; color?: string | null };
 export type ActivitySelectorItem = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;
@@ -56,6 +59,7 @@ export default function ActivitySelector({
 }: ActivitySelectorProps) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
   const token = localStorage.getItem('token');
+  const navigate = useNavigate();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -120,9 +124,9 @@ export default function ActivitySelector({
               return;
             }
             const ws = resolveWorkspaceId(workspaceId);
-            const keyOrId = value.key || value.id;
+            const keyOrId = value.id;
             if (ws && keyOrId) {
-              window.location.href = `/workspaces/${ws}/activities/${keyOrId}`;
+              navigate(activityHref(ws, keyOrId, value.canonicalPath));
               return;
             }
           }

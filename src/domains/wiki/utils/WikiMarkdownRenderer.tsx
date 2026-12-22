@@ -47,11 +47,11 @@ export default function WikiMarkdownRenderer({ markdown, className, onImageClick
         navigate(`/account/${userId}`);
       }}
       onActivityMentionClick={({ activityId, key, workspaceId }) => {
-        if (workspaceId && key) {
-          navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(key)}`);
+        if (workspaceId && activityId) {
+          navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(activityId)}`);
           return;
         }
-        navigate(`/activities/${encodeURIComponent(key || activityId)}`);
+        navigate(`/activities/${encodeURIComponent(activityId || key)}`);
       }}
       onWikiMentionClick={({ pageId, workspaceId }) => {
         navigate(wikiPagePath(workspaceId, pageId));

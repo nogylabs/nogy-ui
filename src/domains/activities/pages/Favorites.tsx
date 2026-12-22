@@ -1,7 +1,9 @@
-import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
+import { readablePath } from '../../../shared/routing/readable-path';
+import { Filter, Folders, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
+import { workspaceLandingPath } from '../../workspaces/lib/workspaceLandingPath';
 import SavedFilterEntityCard from '../components/SavedFilterEntityCard';
 import { deleteFavorite, listFavorites, type FavoriteListItem } from '../../../shared/lib/favoritesApi';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -121,7 +123,7 @@ export default function Favorites() {
         }}
         isFavorited
         onToggleFavorite={() => void removeWhiteboardFavorite(f)}
-        onClick={() => navigate(`/workspaces/${c.workspaceId}/whiteboards/${c.id}`)}
+        onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/whiteboards/${c.id}`))}
       />
     );
   };
@@ -168,7 +170,7 @@ export default function Favorites() {
               onChange={setTypeFilter}
               items={[
                 { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
-                { value: 'WORKSPACE', label: 'Workspaces', icon: FolderCode, count: tabCounts.WORKSPACE },
+                { value: 'WORKSPACE', label: 'Workspaces', icon: Folders, count: tabCounts.WORKSPACE },
                 { value: 'SAVED_FILTER', label: 'Saved views', icon: FolderRoot, count: tabCounts.SAVED_FILTER },
                 { value: 'BOARD', label: 'Boards', icon: PanelsTopLeft, count: tabCounts.BOARD },
                 { value: 'WHITEBOARD', label: 'Whiteboards', icon: Presentation, count: tabCounts.WHITEBOARD },
@@ -228,7 +230,7 @@ export default function Favorites() {
                           console.error('Failed to remove favorite:', e);
                         }
                       }}
-                      onClick={() => navigate(`/workspaces/${c.workspaceId}/boards/${c.id}`)}
+                      onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/boards/${c.id}`))}
                     />
                   );
                 })}
@@ -269,7 +271,7 @@ export default function Favorites() {
                         }
                       }}
                       canManage={false}
-                      onClick={() => navigate(`/workspaces/${f.targetId}/activities`)}
+                      onClick={() => navigate(workspaceLandingPath(f.targetId, f.card.type, f.card.canonicalPath))}
                     />
                   ))}
                 </div>
@@ -350,7 +352,7 @@ export default function Favorites() {
                             console.error('Failed to remove favorite:', e);
                           }
                         }}
-                        onClick={() => navigate(`/workspaces/${c.workspaceId}/boards/${c.id}`)}
+                        onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/boards/${c.id}`))}
                       />
                     );
                   })}

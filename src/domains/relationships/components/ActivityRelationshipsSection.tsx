@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -82,13 +83,13 @@ export default function ActivityRelationshipsSection({
           });
           return;
         }
-        navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.key || item.id)}`);
+        navigate(readablePath(item.canonicalPath, `/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.id)}`));
         break;
       case 'WIKI_PAGE':
-        navigate(wikiPagePath(item.workspaceId, item.id));
+        navigate(wikiPagePath(item.workspaceId, item.id, item.canonicalPath));
         break;
       case 'WHITEBOARD':
-        navigate(`/workspaces/${item.workspaceId}/whiteboards/${item.id}`);
+        navigate(readablePath(item.canonicalPath, `/workspaces/${item.workspaceId}/whiteboards/${item.id}`));
         break;
     }
   };

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderCode, FolderRoot, Link2, Plus, Search } from 'lucide-react';
+import { FolderGit2, Link2, Plus, Search } from 'lucide-react';
 import CreateWorkspaceModal from './CreateWorkspaceModal';
 import LinkChildWorkspaceModal from './LinkChildWorkspaceModal';
 import EditWorkspaceModal from './EditWorkspaceModal';
 import { getCurrentUser } from '../../../shared/lib/auth';
 import WorkspaceEntityCard from './WorkspaceEntityCard';
+import { workspaceLandingPath } from '../lib/workspaceLandingPath';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import { createFavorite, deleteFavorite, listFavorites } from '../../../shared/lib/favoritesApi';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
@@ -13,9 +14,15 @@ import {
   fetchWorkspaceCreationPolicy,
   type WorkspaceCreationPolicy,
 } from '../../../shared/lib/workspaceCreationPolicy';
-import type { WorkspaceTypeSelectorValue } from '../../../shared/components/WorkspaceTypeSelector';
+import {
+  WORKSPACE_TYPE_OPTIONS,
+  type WorkspaceTypeSelectorValue,
+} from '../../../shared/components/WorkspaceTypeSelector';
+
+type DiscoveryTypeFilter = 'ALL' | string;
 
 export type DiscoveryWorkspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -42,7 +49,7 @@ export type DiscoveryWorkspace = {
 export type WorkspacesDiscoveryViewProps = {
   title: string;
   description: string;
-  /** Home discovery: All / Portfolio / Development toggles. */
+  /** Home discovery: All plus each workspace type that has an active workspace. */
   showTypeTabs?: boolean;
   /** Portfolio child panel: load GET /api/workspaces/:portfolioId/child-workspaces */
   portfolioParentId?: string;
@@ -71,7 +78,7 @@ export default function WorkspacesDiscoveryView({
   const [workspaces, setWorkspaces] = useState<DiscoveryWorkspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'PORTFOLIO' | 'DEVELOPMENT'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<DiscoveryTypeFilter>('ALL');
   const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
   const [editWorkspace, setEditWorkspace] = useState<Pick<DiscoveryWorkspace, 'id' | 'name' | 'slug' | 'type'> | null>(
     null,
@@ -149,7 +156,7 @@ export default function WorkspacesDiscoveryView({
         setCanManagePortfolioChildren(Boolean(data?.canManage));
         const types = Array.isArray(data?.allowedChildTypes)
           ? (data.allowedChildTypes as WorkspaceTypeSelectorValue[])
-          : (['DEVELOPMENT', 'CUSTOM', 'OPS', 'BIZ_DEV', 'MARKETING'] as WorkspaceTypeSelectorValue[]);
+          : (['DEVELOPMENT', 'CUSTOM', 'OPS', 'BIZ_DEV', 'MARKETING', 'SERVICE_DESK', 'DOCUMENTATION'] as WorkspaceTypeSelectorValue[]);
         setPortfolioChildTypes(types);
         setCreationPolicy({ canCreate: true, allowedTypes: types });
       })
@@ -184,14 +191,36 @@ export default function WorkspacesDiscoveryView({
     );
   }, [searchQuery, workspaces]);
 
-  const tabCounts = useMemo(
-    () => ({
-      ALL: searchedWorkspaces.length,
-      PORTFOLIO: searchedWorkspaces.filter((w) => w.type === 'PORTFOLIO').length,
-      DEVELOPMENT: searchedWorkspaces.filter((w) => w.type === 'DEVELOPMENT').length,
-    }),
-    [searchedWorkspaces],
-  );
+  const typeTabItems = useMemo(() => {
+    const presentTypes = new Set(workspaces.map((w) => w.type));
+    const catalogueTabs = WORKSPACE_TYPE_OPTIONS.filter((option) => presentTypes.has(option.value)).map((option) => ({
+      value: option.value,
+      label: option.label,
+      icon: option.icon,
+      count: searchedWorkspaces.filter((w) => w.type === option.value).length,
+    }));
+    const extraTabs = [...presentTypes]
+      .filter((type) => !WORKSPACE_TYPE_OPTIONS.some((option) => option.value === type))
+      .sort()
+      .map((type) => ({
+        value: type,
+        label: type === 'PROGRAM' ? 'Program' : type,
+        icon: type === 'PROGRAM' ? FolderGit2 : undefined,
+        count: searchedWorkspaces.filter((w) => w.type === type).length,
+      }));
+    return [
+      { value: 'ALL', label: 'All', count: searchedWorkspaces.length },
+      ...catalogueTabs,
+      ...extraTabs,
+    ];
+  }, [searchedWorkspaces, workspaces]);
+
+  useEffect(() => {
+    if (!showTypeTabs || typeFilter === 'ALL') return;
+    if (!typeTabItems.some((item) => item.value === typeFilter)) {
+      setTypeFilter('ALL');
+    }
+  }, [showTypeTabs, typeFilter, typeTabItems]);
 
   const filtered = useMemo(() => {
     if (!showTypeTabs || typeFilter === 'ALL') return searchedWorkspaces;
@@ -319,8 +348,8 @@ export default function WorkspacesDiscoveryView({
           {description}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ position: 'relative', flex: 1, maxWidth: 520 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: 1, maxWidth: 520, minWidth: 220 }}>
             <Search
               size={16}
               style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#667085' }}
@@ -334,16 +363,12 @@ export default function WorkspacesDiscoveryView({
           </div>
 
           {showTypeTabs ? (
-            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', minWidth: 0 }}>
-              <SegmentedTabs<'ALL' | 'PORTFOLIO' | 'DEVELOPMENT'>
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+              <SegmentedTabs<DiscoveryTypeFilter>
                 aria-label="Workspace types"
                 value={typeFilter}
                 onChange={setTypeFilter}
-                items={[
-                  { value: 'ALL', label: 'All', count: tabCounts.ALL },
-                  { value: 'PORTFOLIO', label: 'Portfolio', icon: FolderRoot, count: tabCounts.PORTFOLIO },
-                  { value: 'DEVELOPMENT', label: 'Development', icon: FolderCode, count: tabCounts.DEVELOPMENT },
-                ]}
+                items={typeTabItems}
               />
             </div>
           ) : null}
@@ -384,7 +409,7 @@ export default function WorkspacesDiscoveryView({
                       : undefined
                   }
                   onDelete={canManageWorkspace ? () => setDeleteWorkspace(ws) : undefined}
-                  onClick={() => navigate(`/workspaces/${ws.id}/activities`)}
+                  onClick={() => navigate(workspaceLandingPath(ws.id, ws.type, ws.canonicalPath))}
                 />
               );
             })}

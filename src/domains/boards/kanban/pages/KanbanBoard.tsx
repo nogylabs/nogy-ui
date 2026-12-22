@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -60,6 +61,7 @@ import {
   KANBAN_DRAG_ZONE_OVER_BORDER,
 } from '../../../../shared/components/kanban';
 import { getRuntimeApiBase } from '../../../../shared/lib/runtime-api-base';
+import { useWorkspaceRouteIds } from '../../../../shared/routing/workspace-route';
 
 function csv(values: string[]) {
   return values.filter(Boolean).join(',');
@@ -118,8 +120,8 @@ type Board = {
   columns: BoardColumn[];
 };
 
-export default function KanbanBoard() {
-  const { workspaceId, boardId } = useParams<{ workspaceId: string; boardId: string }>();
+export default function KanbanBoard({renderQueue}:{renderQueue?:(id:string,name:string,config:{portalId:string;filter:string;sort:string;columns:string[]})=>React.ReactNode}) {
+  const { workspaceId, workspacePath, boardId } = useWorkspaceRouteIds();
   const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
   const boardPermissions = useMemo(
     () =>
@@ -387,6 +389,7 @@ export default function KanbanBoard() {
     );
   }
 
+  if (board.type === 'QUEUE') return <>{renderQueue?.(board.id,board.name,board.configuration)}</>;
   if (board.type === 'SCRUM') {
     return <ScrumBoard workspaceId={workspaceId!} boardId={boardId!} initialBoard={board} />;
   }
@@ -413,7 +416,7 @@ export default function KanbanBoard() {
           boardName={formatBoardToolbarTitle(workspaceSlug, board.name)}
           sortBy={sortBy}
           showSortMenu={showSortMenu}
-          onBack={() => navigate(`/workspaces/${workspaceId}`)}
+          onBack={() => navigate(workspacePath)}
           onSortChange={(sort) => {
             setSortBy(sort);
             setShowSortMenu(false);
@@ -530,7 +533,7 @@ export default function KanbanBoard() {
         <ActivityDetailOverlay
           activityId={expandedActivityId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
@@ -538,7 +541,7 @@ export default function KanbanBoard() {
         <ActivityDetailModal
           activityId={expandedActivityId}
           onClose={closeDetail}
-          onExpand={(key) => navigate(`/workspaces/${workspaceId}/activities/${key}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}

@@ -19,6 +19,7 @@ function headers(): HeadersInit {
 }
 
 export type WikiTreeNode = {
+  canonicalPath?: string;
   id: string;
   title: string;
   slug: string;
@@ -36,6 +37,7 @@ export type WikiTreeNode = {
 };
 
 export type WikiNavBranchItem = {
+  canonicalPath?: string;
   id: string;
   parentId: string | null;
   title: string;
@@ -53,6 +55,7 @@ export type WikiNavBranchResponse = {
 };
 
 export type WikiNavAncestorItem = {
+  canonicalPath?: string;
   id: string;
   parentId: string | null;
   title: string;
@@ -61,6 +64,7 @@ export type WikiNavAncestorItem = {
 };
 
 export type WikiPage = {
+  canonicalPath?: string;
   id: string;
   wikiSpaceId: string;
   workspaceId: string;
@@ -150,6 +154,7 @@ export async function fetchWikiPageAncestors(
 export function branchItemToTreeNode(item: WikiNavBranchItem): WikiTreeNode {
   return {
     id: item.id,
+    canonicalPath: item.canonicalPath,
     title: item.title,
     slug: item.slug,
     sortOrder: item.sortOrder,

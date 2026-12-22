@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import WorkspacesDiscoveryView from '../components/WorkspacesDiscoveryView';
+import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 /** NG-606 Ph9 / NG-775-P5.a — child workspaces under a Portfolio (+ create/link). */
 export default function ChildWorkspaces() {
-  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const { workspaceId } = useWorkspaceRouteIds();
   const [portfolioName, setPortfolioName] = useState<string | undefined>();
 
   useEffect(() => {
