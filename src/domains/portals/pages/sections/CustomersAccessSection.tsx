@@ -1,3 +1,4 @@
+import { useWorkspaceHref } from '../../../../shared/routing/workspace-route';
 import { Mail, Pencil, Plus, Power } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -35,6 +36,7 @@ type Props = {
 };
 
 export default function CustomersAccessSection(props: Props) {
+  const workspacePath = useWorkspaceHref(props.workspaceId);
   const [organisations, setOrganisations] = useState<DeskOrganisation[]>([]);
   const [customers, setCustomers] = useState<DeskCustomer[]>([]);
   const [role, setRole] = useState<'OWNER' | 'MANAGER' | 'MEMBER'>('MEMBER');
@@ -323,7 +325,7 @@ export default function CustomersAccessSection(props: Props) {
             <div style={{ marginTop: 16 }}>
               <h3 style={{ fontSize: 14 }}>{activityPanel.customer.fullName} · {activityPanel.status}</h3>
               {activities.map((item) => (
-                <p key={item.key}><Link to={'/workspaces/' + props.workspaceId + '/activities/' + item.key}>{item.key} · {item.summary}</Link> · {item.status}</p>
+                <p key={item.key}><Link to={workspacePath + '/activities/' + item.key}>{item.key} · {item.summary}</Link> · {item.status}</p>
               ))}
               {!activities.length ? <p>No matching activities.</p> : null}
             </div>

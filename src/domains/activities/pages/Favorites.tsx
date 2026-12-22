@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -122,7 +123,7 @@ export default function Favorites() {
         }}
         isFavorited
         onToggleFavorite={() => void removeWhiteboardFavorite(f)}
-        onClick={() => navigate(`/workspaces/${c.workspaceId}/whiteboards/${c.id}`)}
+        onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/whiteboards/${c.id}`))}
       />
     );
   };
@@ -229,7 +230,7 @@ export default function Favorites() {
                           console.error('Failed to remove favorite:', e);
                         }
                       }}
-                      onClick={() => navigate(`/workspaces/${c.workspaceId}/boards/${c.id}`)}
+                      onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/boards/${c.id}`))}
                     />
                   );
                 })}
@@ -270,7 +271,7 @@ export default function Favorites() {
                         }
                       }}
                       canManage={false}
-                      onClick={() => navigate(workspaceLandingPath(f.targetId, f.card.type))}
+                      onClick={() => navigate(workspaceLandingPath(f.targetId, f.card.type, f.card.canonicalPath))}
                     />
                   ))}
                 </div>
@@ -351,7 +352,7 @@ export default function Favorites() {
                             console.error('Failed to remove favorite:', e);
                           }
                         }}
-                        onClick={() => navigate(`/workspaces/${c.workspaceId}/boards/${c.id}`)}
+                        onClick={() => navigate(readablePath(c.canonicalPath, `/workspaces/${c.workspaceId}/boards/${c.id}`))}
                       />
                     );
                   })}

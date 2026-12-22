@@ -39,15 +39,11 @@ function WorkspaceMenuSectionsContent({
   const { pathname } = useLocation();
   const route = useResolvedWorkspaceRoute();
   const idPrefix = useId();
-  // Menu URLs use UUIDs even when the browser displays workspace keys and board aliases.
-  let activePath = pathname.replace(/\/+$/, '');
-  if (route) {
-    activePath = activePath.replace(/^\/workspaces\/[^/]+/, `/workspaces/${route.workspaceId}`);
-    if (route.kind === 'board' && route.resourceId) {
-      activePath = activePath.replace(/\/boards\/[^/]+$/, `/boards/${route.resourceId}`);
-    }
-  }
-  const activeItem = getActiveWorkspaceMenuItem(items, activePath);
+  const activePath = pathname.replace(/\/+$/, '');
+  // Compare board identity even if a rename changed the display portion of its address.
+  const activeItem = route?.workspaceId === workspaceId && route.kind === 'board' && route.resourceId
+    ? items.find((item) => item.id === `board-${route.resourceId}`)
+    : getActiveWorkspaceMenuItem(items, activePath);
   const sections = useMemo(() => {
     const groups: { heading: Extract<WorkspaceMenuItem, { kind: 'section' }>; children: WorkspaceMenuItem[] }[] = [];
     for (const item of items) {

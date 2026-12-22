@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -66,6 +67,7 @@ type LinkedSchemes = {
 };
 
 type Workspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -505,7 +507,7 @@ export default function ManageWorkspaces() {
                     <td style={{ ...cellStyle, textAlign: 'center' }}>{getWorkspaceIcon(workspace.type)}</td>
                     <td style={cellStyle}>
                       <Link
-                        to={`/workspaces/${workspace.id}/settings`}
+                        to={`${workspaceHref(workspace.id, workspace.canonicalPath)}/settings`}
                         style={{ color: '#111827', textDecoration: 'none', fontWeight: 500 }}
                         onMouseEnter={(e) => {
                           (e.currentTarget as HTMLAnchorElement).style.textDecoration = 'underline';

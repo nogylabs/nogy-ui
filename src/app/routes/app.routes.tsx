@@ -1,3 +1,4 @@
+import { activityHref } from '../../shared/routing/readable-path';
 import PagePublicationDialog from '../../domains/portals/components/PagePublicationDialog';
 import ActivityDetailOverlay from '../../domains/activities/components/ActivityDetailOverlay';
 import ActivityDetailModal from '../../domains/activities/components/ActivityDetailModal';
@@ -28,7 +29,6 @@ import Browse from '../../domains/activities/pages/Browse';
 import LegacyActivityRedirect from '../../domains/activities/pages/LegacyActivityRedirect';
 import Settings from '../../domains/workspaces/pages/Settings';
 import WorkspacePlanShell from '../../domains/workspaces/pages/WorkspacePlanShell';
-import WikiLegacyPagesPathRedirect from '../../domains/wiki/components/WikiLegacyPagesPathRedirect';
 import WhiteboardListPage from '../../domains/whiteboards/pages/WhiteboardListPage';
 import WhiteboardEditorPage from '../../domains/whiteboards/pages/WhiteboardEditorPage';
 import HomeBoards from '../../domains/boards/pages/HomeBoards';
@@ -116,20 +116,20 @@ function LazyWikiRoute({ children }: { children: ReactNode }) {
 }
 
 function WorkspaceFormsRedirect() {
-  const { workspaceId } = useWorkspaceRouteIds();
-  return <Navigate to={`/workspaces/${workspaceId}/forms`} replace />;
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
+  return <Navigate to={`${workspacePath}/forms`} replace />;
 }
 
 function RedirectReportToInsights() {
-  const { workspaceId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   if (!workspaceId) return <Navigate to="/home" replace />;
-  return <Navigate to={`/workspaces/${workspaceId}/insights`} replace />;
+  return <Navigate to={`${workspacePath}/insights`} replace />;
 }
 
 function LegacyPortalSettingsRedirect() {
-  const { workspaceId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   if (!workspaceId) return <Navigate to="/home" replace />;
-  return <Navigate to={`/workspaces/${workspaceId}/settings/configuration`} replace />;
+  return <Navigate to={`${workspacePath}/settings/configuration`} replace />;
 }
 
 function QueueActivity({activityId,conversation,onClose}:{activityId:string;conversation:ReactNode;onClose:()=>Promise<boolean>}){
@@ -137,7 +137,7 @@ function QueueActivity({activityId,conversation,onClose}:{activityId:string;conv
   const {workspaceId}=useWorkspaceRouteIds();
   const Panel=isMobileShellViewport()?ActivityDetailModal:ActivityDetailOverlay;
   return <Panel key={activityId} activityId={activityId} conversation={conversation} onClose={onClose}
-    onExpand={async key=>{if(await onClose())navigate('/workspaces/'+workspaceId+'/activities/'+key)}}/>;
+    onExpand={async (id, path) => { if (workspaceId && await onClose()) navigate(activityHref(workspaceId, id, path)); }}/>;
 }
 function renderQueueActivity(activityId:string,conversation:ReactNode,onClose:()=>Promise<boolean>){
   return <QueueActivity {...{activityId,conversation,onClose}}/>;
@@ -221,7 +221,11 @@ export default function AppRoutes() {
               <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
               <Route
                 path="/workspaces/:workspaceId/wiki/pages/:pageId"
-                element={<WikiLegacyPagesPathRedirect />}
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
               />
               <Route
                 path="/workspaces/:workspaceId/wiki/:pageId"

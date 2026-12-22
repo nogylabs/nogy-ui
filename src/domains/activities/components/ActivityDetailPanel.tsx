@@ -4,7 +4,7 @@ import ActivityDetailModal from './ActivityDetailModal';
 type ActivityDetailPanelProps = {
   activityId: string;
   onClose: () => void;
-  onExpand?: (key: string) => void;
+  onExpand?: (id: string, canonicalPath?: string) => void;
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */
   conversation?: React.ReactNode;

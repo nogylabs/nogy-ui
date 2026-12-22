@@ -1,3 +1,4 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { CatalogueKind } from '../api/catalogue.api';
@@ -5,6 +6,7 @@ import type { CatalogueKind } from '../api/catalogue.api';
 type ActivityPreviewKind = CatalogueKind | 'organisation';
 
 type ActivityRow = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;
@@ -36,6 +38,7 @@ function plural(kind: CatalogueKind): string {
 function organisationRecent(data: any): ActivityRow[] {
   const rows = Array.isArray(data?.recent) ? data.recent : Array.isArray(data?.items) ? data.items : [];
   return rows.map((row: any) => ({
+    canonicalPath: row.canonicalPath,
     id: String(row.id || row.key || ''),
     key: String(row.key || ''),
     summary: String(row.summary || ''),
@@ -161,7 +164,7 @@ export default function EntityActivityPreview({ kind, entityId }: Props) {
           {visible.map((a) => (
             <Link
               key={a.id}
-              to={`/workspaces/${a.workspaceId}/activities/${a.id}`}
+              to={activityHref(a.workspaceId, a.id, a.canonicalPath)}
               style={rowLink}
             >
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ng-primary, #2563eb)', whiteSpace: 'nowrap' }}>{a.key}</span>

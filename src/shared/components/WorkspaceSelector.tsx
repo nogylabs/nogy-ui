@@ -5,6 +5,7 @@ import ResponsiveSheet from './ResponsiveSheet';
 export type WorkspaceSelectorAllowedTypes = 'PORTFOLIO' | 'DEVELOPMENT' | 'ANY';
 
 export type WorkspaceSelectorOption = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;

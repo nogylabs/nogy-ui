@@ -1,3 +1,4 @@
+import { activityHref, workspaceHref } from '../../../shared/routing/readable-path';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Download, Filter, FilterX, Search as SearchIcon, Settings2 } from 'lucide-react';
@@ -633,7 +634,7 @@ export default function Search() {
                 return;
               }
               if (!activity.workspace?.id) return;
-              navigate(`/workspaces/${activity.workspace.id}/activities/${activity.id}`);
+              navigate(activityHref(activity.workspace.id, activity.id, activity.canonicalPath));
             }}
             onToggleSelect={(activity) => {
               setSelectedIds((prev) => prev.includes(activity.id) ? prev.filter((id) => id !== activity.id) : [...prev, activity.id]);
@@ -700,7 +701,7 @@ export default function Search() {
           onClose={() => setCreateOpen(false)}
           onSuccess={(payload) => {
             setCreateOpen(false);
-            navigate(`/workspaces/${payload.workspaceId}/activities?highlight=${payload.activityId}`);
+            navigate(`${workspaceHref(payload.workspaceId, payload.workspacePath)}/activities?highlight=${payload.activityId}`);
             showToast({
               variant: 'green',
               rich: true,
@@ -708,7 +709,7 @@ export default function Search() {
               title: `${payload.key} created`,
               subtitle: payload.summary,
               reporter: payload.reporter,
-              navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.activityId}`,
+              navigateTo: activityHref(payload.workspaceId, payload.activityId, payload.canonicalPath),
             });
           }}
         />

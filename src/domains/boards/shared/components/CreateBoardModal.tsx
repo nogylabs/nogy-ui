@@ -35,7 +35,7 @@ export default function CreateBoardModal({
   workspaceSlug: string;
   workspaceType?: string;
   onClose: () => void;
-  onSuccess: (boardId: string) => void;
+  onSuccess: (boardId: string, canonicalPath?: string) => void;
 }) {
   const [boardName, setBoardName] = useState('');
   const [boardType, setBoardType] = useState<BoardTypeKey>('KANBAN');
@@ -99,7 +99,7 @@ export default function CreateBoardModal({
       }
 
       const board = await response.json();
-      onSuccess(board.id);
+      onSuccess(board.id, board.canonicalPath);
       onClose();
     } catch (err: any) {
       setError(err.message || 'Failed to create board');

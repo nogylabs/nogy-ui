@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
 import {showNotice} from '../../../shared/components/notice';
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
@@ -363,9 +364,10 @@ export default function CreateWorkspaceModal({
       }
 
       const schemesCloned = createdWorkspace.schemesCloned || createdWorkspace.hasTemplate;
-      let destination='/workspaces/'+workspaceId+'/settings';
-      if(type==='DOCUMENTATION')destination='/workspaces/'+workspaceId+'/wiki';
-      if(type==='SERVICE_DESK') destination='/workspaces/'+workspaceId;
+      const workspacePath = workspaceHref(workspaceId, createdWorkspace.workspace?.canonicalPath ?? createdWorkspace.canonicalPath);
+      let destination = workspacePath + '/settings';
+      if (type === 'DOCUMENTATION') destination = workspacePath + '/wiki';
+      if (type === 'SERVICE_DESK') destination = workspacePath;
 
       if (hasTemplate) {
         setProgressStage(6);

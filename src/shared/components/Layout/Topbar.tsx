@@ -1,3 +1,4 @@
+import { activityHref } from '../../routing/readable-path';
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Plus, Settings as SettingsIcon, Users, Briefcase, Gauge, Package, User, LogOut, Folders, FolderPlus, FolderCog, ListChecks, Gamepad2, Rocket, LayoutPanelLeft, Clock3 } from 'lucide-react';
@@ -254,7 +255,7 @@ export default function Topbar({
             title: payload.key,
             message: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${ws}/activities/${payload.activityId}`,
+            navigateTo: activityHref(payload.workspaceId, payload.activityId, payload.canonicalPath),
           });
         }}
         defaultWorkspaceId={workspaceIdResolved}

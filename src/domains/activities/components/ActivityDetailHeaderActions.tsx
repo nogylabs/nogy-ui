@@ -16,7 +16,7 @@ type Props = {
   /** When true, hide Clone/Archive (Q715.P5.4 → A). */
   isArchived?: boolean;
   onAfterArchive?: () => void;
-  onAfterClone?: (result: { id?: string; key?: string }) => void | Promise<void>;
+  onAfterClone?: (result: { id?: string; key?: string; canonicalPath?: string }) => void | Promise<void>;
 };
 
 /** Clone + Archive icon buttons for activity detail chrome (NG-715-P5 Part 5). */

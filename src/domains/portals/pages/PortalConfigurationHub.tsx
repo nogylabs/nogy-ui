@@ -20,14 +20,14 @@ function kindFor(type: PortalType): 'wiki' | 'support' {
   return type === 'DOCUMENTATION' ? 'wiki' : 'support';
 }
 
-function sectionPath(workspaceId: string, portal: Portal, section?: string): string {
+function sectionPath(workspacePath: string, portal: Portal, section?: string): string {
   const kind = kindFor(portal.type);
   const sec = section || defaultSection(portal.type);
-  return `/workspaces/${workspaceId}/settings/configuration/${kind}/${sec}?portal=${portal.id}`;
+  return `${workspacePath}/settings/configuration/${kind}/${sec}?portal=${portal.id}`;
 }
 
 export default function PortalConfigurationHub({ scope: requestedScope }: { scope?: PortalType }) {
-  const { workspaceId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   const [searchParams] = useSearchParams();
   const portalQuery = searchParams.get('portal');
   const base = `/api/workspaces/${workspaceId}/portals`;
@@ -72,7 +72,7 @@ export default function PortalConfigurationHub({ scope: requestedScope }: { scop
 
   const filtered = sites || [];
   if (filtered.length === 1 && (!portalQuery || portalQuery === filtered[0].id)) {
-    return <Navigate to={sectionPath(workspaceId, filtered[0])} replace />;
+    return <Navigate to={sectionPath(workspacePath, filtered[0])} replace />;
   }
 
   return (
@@ -97,12 +97,12 @@ export default function PortalConfigurationHub({ scope: requestedScope }: { scop
               <small>{typeLabel(site.type)}</small>
               <h3 style={{ margin: '4px 0' }}>{site.name}</h3>
             </div>
-            <Link to={sectionPath(workspaceId, site)}>
+            <Link to={sectionPath(workspacePath, site)}>
               <ActionButton text="Open configuration" />
             </Link>
           </div>
           <p>
-            <Link to={sectionPath(workspaceId, site)}>{defaultSection(site.type)}</Link>
+            <Link to={sectionPath(workspacePath, site)}>{defaultSection(site.type)}</Link>
           </p>
         </SettingsCardShell>
       ))}

@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { useEffect, useState } from 'react';
 import { ExternalLink, Link2 } from 'lucide-react';
 import RelationshipEntityIcon from './RelationshipEntityIcon';
@@ -57,7 +58,7 @@ export default function WhiteboardReferencedBy({ whiteboardId }: Props) {
               key={item.relationshipId}
               type="button"
               onClick={() =>
-                navigate(`/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.id)}`)
+                navigate(readablePath(item.canonicalPath, `/workspaces/${item.workspaceId}/activities/${encodeURIComponent(item.id)}`))
               }
               style={rowStyle}
             >

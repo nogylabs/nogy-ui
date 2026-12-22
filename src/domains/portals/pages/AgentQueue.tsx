@@ -41,8 +41,8 @@ function csvCell(value:string){
 }
 
 export default function AgentQueue({board,renderActivity}:Props){
-  const {portalId:routePortal,workspaceId:routeWorkspace}=useParams();
-  const {workspaceId}=useWorkspaceRouteIds();
+  const {portalId:routePortal}=useParams();
+  const {workspaceId,workspacePath}=useWorkspaceRouteIds();
   const {caps}=useWorkspaceCapabilities(workspaceId);
   const portalId=board?.portalId||routePortal;
   const root='/api/workspaces/'+workspaceId+'/portals/';
@@ -206,7 +206,7 @@ export default function AgentQueue({board,renderActivity}:Props){
             onChange={e=>{const next=new Set(checked);if(e.target.checked)next.add(r.ref);else next.delete(r.ref);setChecked(next)}}/>
         </td>
         {columns.includes('Key')&&<td style={tableCellStyle} onClick={e=>e.stopPropagation()}>
-          <Link className="queue-key" to={'/workspaces/'+(routeWorkspace||workspaceId)+'/activities/'+encodeURIComponent(r.activityKey)}
+          <Link className="queue-key" to={workspacePath+'/activities/'+encodeURIComponent(r.activityKey)}
             onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();void open(r)}}>{r.activityKey}</Link>
         </td>}
         {columns.includes('Summary')&&<td style={{...tableCellStyle,minWidth:145,maxWidth:240,whiteSpace:'normal',overflowWrap:'anywhere',fontWeight:500}}>{r.title}</td>}
@@ -232,7 +232,7 @@ export default function AgentQueue({board,renderActivity}:Props){
       </tbody>
     </RecordTable>
     <div className="queue-filters">
-      {(caps?.canAccessDeskCustomers||caps?.canConfigureWorkspace)&&<Link to={'/workspaces/'+workspaceId+'/settings/configuration/support/general'}>Customers &amp; access</Link>}
+      {(caps?.canAccessDeskCustomers||caps?.canConfigureWorkspace)&&<Link to={workspacePath+'/settings/configuration/support/general'}>Customers &amp; access</Link>}
     </div>
     {selected&&renderActivity(selected.activityId,null,()=>open())}
     {settingsOpen&&<FieldCustomizationModal columnNames={QUEUE_COLUMNS} selectedFields={columns}

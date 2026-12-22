@@ -62,7 +62,7 @@ type WorkspaceCaps = {
 
 export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (type: 'DOCUMENTATION' | 'SERVICE_DESK') => React.ReactNode }) {
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-  const { workspaceId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -96,31 +96,31 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
       setSearchParams({ tab }, { replace: true });
       return;
     }
-    navigate(`/workspaces/${workspaceId}/settings?tab=${tab}`, { replace: true });
+    navigate(`${workspacePath}/settings?tab=${tab}`, { replace: true });
   };
 
   useEffect(() => {
     if (rawTab === 'forms' && workspaceId) {
-      navigate(`/workspaces/${workspaceId}/forms`, { replace: true });
+      navigate(`${workspacePath}/forms`, { replace: true });
       return;
     }
     // Normalize legacy /settings/defaults → ?tab=defaults (same page chrome)
     if (onDefaultsPath && workspaceId) {
-      navigate(`/workspaces/${workspaceId}/settings?tab=defaults`, { replace: true });
+      navigate(`${workspacePath}/settings?tab=defaults`, { replace: true });
       return;
     }
     if (!onDefaultsPath && rawTab && !VALID_SETTINGS_TABS.has(rawTab) && rawTab !== 'portal') {
       setSearchParams({ tab: 'access' }, { replace: true });
     }
-  }, [rawTab, setSearchParams, onDefaultsPath, workspaceId, navigate]);
+  }, [rawTab, setSearchParams, onDefaultsPath, workspaceId, workspacePath, navigate]);
 
   useEffect(() => {
     // Portal tab → URL-owned configuration shell (NG-796-P2)
     if (rawTab !== 'portal' || !workspaceId || !portalType) return;
     const kind = portalType === 'DOCUMENTATION' ? 'wiki' : 'support';
     const section = 'general';
-    navigate(`/workspaces/${workspaceId}/settings/configuration/${kind}/${section}`, { replace: true });
-  }, [rawTab, workspaceId, portalType, navigate]);
+    navigate(`${workspacePath}/settings/configuration/${kind}/${section}`, { replace: true });
+  }, [rawTab, workspaceId, workspacePath, portalType, navigate]);
 
   useEffect(() => {
     if (workspaceId) {
@@ -318,7 +318,7 @@ export default function WorkspaceSettings({ renderPortal }: { renderPortal?: (ty
           Settings are available to workspace members, managers, and the owner. Guest access does not include this page.
         </p>
         <Link
-          to={`/workspaces/${workspaceId}/activities`}
+          to={`${workspacePath}/activities`}
           style={{ display: 'inline-block', marginTop: 16, fontSize: 14, fontWeight: 600, color: '#111827' }}
         >
           Back to activities

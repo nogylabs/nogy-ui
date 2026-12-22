@@ -1143,6 +1143,7 @@
 }
 
 .wiki-tree-label {
+  text-decoration: none;
   flex: 1;
   min-width: 0;
   overflow: hidden;

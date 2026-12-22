@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -120,7 +121,7 @@ type Board = {
 };
 
 export default function KanbanBoard({renderQueue}:{renderQueue?:(id:string,name:string,config:{portalId:string;filter:string;sort:string;columns:string[]})=>React.ReactNode}) {
-  const { workspaceId, boardId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath, boardId } = useWorkspaceRouteIds();
   const { caps, loading: capsLoading } = useWorkspaceCapabilities(workspaceId);
   const boardPermissions = useMemo(
     () =>
@@ -415,7 +416,7 @@ export default function KanbanBoard({renderQueue}:{renderQueue?:(id:string,name:
           boardName={formatBoardToolbarTitle(workspaceSlug, board.name)}
           sortBy={sortBy}
           showSortMenu={showSortMenu}
-          onBack={() => navigate(`/workspaces/${workspaceId}`)}
+          onBack={() => navigate(workspacePath)}
           onSortChange={(sort) => {
             setSortBy(sort);
             setShowSortMenu(false);
@@ -532,7 +533,7 @@ export default function KanbanBoard({renderQueue}:{renderQueue?:(id:string,name:
         <ActivityDetailOverlay
           activityId={expandedActivityId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
@@ -540,7 +541,7 @@ export default function KanbanBoard({renderQueue}:{renderQueue?:(id:string,name:
         <ActivityDetailModal
           activityId={expandedActivityId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}

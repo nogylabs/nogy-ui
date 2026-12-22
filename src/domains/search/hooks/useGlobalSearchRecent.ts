@@ -15,6 +15,7 @@ export type GlobalSearchRecentItem =
       workspaceName: string;
       activityTypeIcon: string | null;
       activityTypeColor: string | null;
+      canonicalPath?: string;
       openedAt: number;
     }
   | {
@@ -24,6 +25,7 @@ export type GlobalSearchRecentItem =
       title: string;
       workspaceId: string;
       workspaceName: string;
+      canonicalPath?: string;
       openedAt: number;
     };
 

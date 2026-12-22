@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../../shared/routing/readable-path';
 import { subscribeActivityUpdated } from '../lib/activity-updated-bridge';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
@@ -186,7 +187,7 @@ export default function ActivityDetailExperience({
         return;
       }
       if (ws && target.id) {
-        navigate(activityFullPagePath({ workspaceId: ws, id: target.id }));
+        navigate(activityFullPagePath({ workspaceId: ws, id: target.id, canonicalPath: target.canonicalPath }));
       }
     },
     [activity, navigate, onOpenRelatedActivity, panelInPlaceNav],
@@ -644,7 +645,7 @@ export default function ActivityDetailExperience({
             onClick={() => {
               const workspaceId = activity.workspaceId || activity.workspace?.id;
               if (workspaceId) {
-                window.location.href = `/workspaces/${workspaceId}/activities`;
+                navigate(`${workspaceHref(workspaceId, activity.workspacePath)}/activities`);
               }
             }}
           >
@@ -922,6 +923,7 @@ export default function ActivityDetailExperience({
                           openActivityTarget(
                             {
                               id: child.id,
+                              canonicalPath: child.canonicalPath,
                               key: child.key,
                               workspaceId:
                                 c.workspaceId || activity.workspaceId || activity.workspace?.id,

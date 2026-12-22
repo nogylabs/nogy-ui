@@ -1,3 +1,4 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { AlertTriangle, ExternalLink, FileText } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { RelationshipImpactActivity } from '../api/relationships-api';
@@ -24,7 +25,7 @@ export default function ImpactExpanderPanel({
   if (!open) return null;
 
   const openActivity = (item: RelationshipImpactActivity) => {
-    navigate(`/workspaces/${workspaceId}/activities/${encodeURIComponent(item.id)}`);
+    navigate(activityHref(workspaceId, item.id, item.canonicalPath));
   };
 
   return (

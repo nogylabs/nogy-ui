@@ -25,7 +25,7 @@ export type ActivityDetailPresentation = 'modal' | 'panel';
 interface ActivityDetailModalProps {
   activityId: string;
   onClose: () => void;
-  onExpand?: (key: string) => void;
+  onExpand?: (id: string, canonicalPath?: string) => void;
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** When set, activity GET includes sprint membership on this board (SPRINT field display). */
   conversation?: React.ReactNode;
@@ -35,6 +35,7 @@ interface ActivityDetailModalProps {
 }
 
 interface ActivityDetails {
+  canonicalPath?: string;
   id: string;
   key: string;
   workspaceId?: string;
@@ -533,12 +534,12 @@ export default function ActivityDetailModal({
       (activity as { workspace?: { id?: string } }).workspace?.id ||
       '';
     if (onExpand) {
-      onExpand(activity.id);
+      onExpand(activity.id, activity.canonicalPath);
       onClose();
       return;
     }
     if (workspaceId && activity.key) {
-      navigate(activityFullPagePath({ workspaceId, id: activity.id }));
+      navigate(activityFullPagePath({ workspaceId, id: activity.id, canonicalPath: activity.canonicalPath }));
       // URL change closes overlay hosts via useCloseDetailOnLocationChange
     }
   };

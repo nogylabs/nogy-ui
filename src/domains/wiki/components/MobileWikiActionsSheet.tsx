@@ -69,7 +69,7 @@ export default function MobileWikiActionsSheet({ item, workspaces, onClose, onCh
 
   const edit = () => {
     closeSheet();
-    navigate(wikiPagePath(item.workspace.id, item.pageId), {
+    navigate(wikiPagePath(item.workspace.id, item.pageId, item.canonicalPath), {
       state: { wikiNav: true, startEditing: true },
     });
   };
@@ -82,7 +82,7 @@ export default function MobileWikiActionsSheet({ item, workspaces, onClose, onCh
       showToast({ variant: 'green', message: 'Page cloned' });
       closeSheet();
       onChanged();
-      navigate(wikiPagePath(page.workspaceId || item.workspace.id, page.id), {
+      navigate(wikiPagePath(page.workspaceId || item.workspace.id, page.id, page.canonicalPath), {
         state: { wikiNav: true, startEditing: true },
       });
     } catch (error) {

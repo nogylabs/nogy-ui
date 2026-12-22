@@ -15,7 +15,7 @@ const OVERLAY_Z_INDEX = 900;
 type ActivityDetailOverlayProps = {
   activityId: string;
   onClose: () => void;
-  onExpand?: (key: string) => void;
+  onExpand?: (id: string, canonicalPath?: string) => void;
   /** Open another activity inside this same overlay without changing the URL (NGDEV-462). */
   onOpenRelatedActivity?: (target: ActivityNavTarget) => void;
   /** Scrum board context: show sprint membership in SPRINT field. */

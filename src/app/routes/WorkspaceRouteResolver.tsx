@@ -1,3 +1,4 @@
+import { readableAddressesEnabled } from '../../shared/routing/readable-path';
 import { startTransition, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getToken, IDENTITY_USER_UPDATED_EVENT } from '../../shared/lib/auth';
@@ -41,12 +42,6 @@ function resourceToken(pathname: string, kind: ResolvedWorkspaceRoute['kind']): 
   if (kind === 'activity' || kind === 'board' || kind === 'whiteboard') return parts[3] || '';
   if (kind === 'wiki') return parts[3] === 'pages' ? parts[4] || '' : parts[3] || '';
   return '';
-}
-
-function replacementEnabled(): boolean {
-  const flag = (window as { _env_?: { REACT_APP_READABLE_ADDRESS?: string } })._env_
-    ?.REACT_APP_READABLE_ADDRESS;
-  return flag !== 'false' && flag !== '0';
 }
 
 export default function WorkspaceRouteResolver() {
@@ -94,12 +89,13 @@ export default function WorkspaceRouteResolver() {
           setResult(unavailable);
           return;
         }
-        const canonical = !restricted && replacementEnabled() ? body.canonicalPath ?? null : null;
+        const canonical = !restricted && readableAddressesEnabled() ? body.canonicalPath ?? null : null;
         const next: Resolution = {
           session, pathname, canonical,
           workspaceKey: restricted ? null : body.workspaceKey,
           route: {
             workspaceId: body.workspaceId,
+            workspacePath: restricted ? undefined : body.workspacePath,
             resourceId: body.resourceId ?? null,
             kind: targetKind,
             restricted,
@@ -110,7 +106,7 @@ export default function WorkspaceRouteResolver() {
           return;
         }
         // Commit identity and URL together. An intermediate render could run the
-        // legacy Wiki redirect or a landing page redirect against the old URL.
+        // Wiki content or a landing page redirect against the old URL.
         const { location: current, navigate: replace } = latest.current;
         replacement.current = next;
         startTransition(() => {
@@ -146,6 +142,7 @@ export default function WorkspaceRouteResolver() {
     (workspaceToken === previous.workspaceId || workspaceToken === current.workspaceKey);
   const route = exact ? current.route : sameWorkspace ? {
     workspaceId: previous.workspaceId,
+    workspacePath: previous.workspacePath,
     resourceId: null,
     kind,
     contentReady: kind === 'workspace',

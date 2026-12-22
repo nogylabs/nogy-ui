@@ -9,6 +9,7 @@ export type ActivityQuickAssignee = {
 } | null;
 
 export type ActivityQuickItem = {
+  canonicalPath?: string;
   activityId?: string;
   activityKey: string;
   title: string;

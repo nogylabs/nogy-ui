@@ -81,7 +81,7 @@ export default function WorkspaceWikiPage(props:PublicationProps) {
 }
 
 function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
-  const { workspaceId, pageId } = useWorkspaceRouteIds();
+  const { workspaceId, pageId, workspacePath } = useWorkspaceRouteIds();
   const pending = useResolvedWorkspaceRoute()?.contentReady === false;
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
@@ -232,12 +232,12 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   }, []);
 
   const goToPage = useCallback(
-    (id: string) => {
+    (id: string, canonicalPath?: string) => {
       if (!workspaceId) return;
       cancelPrefetch();
-      navigate(wikiPagePath(workspaceId, id));
+      navigate(wikiPagePath(workspaceId, id, canonicalPath ?? findWikiTreeNode(tree, id)?.canonicalPath));
     },
-    [workspaceId, navigate, cancelPrefetch]
+    [workspaceId, navigate, cancelPrefetch, tree]
   );
 
   useEffect(() => {
@@ -267,7 +267,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
     const lastId = preferences.wikiTree?.byWorkspace?.[workspaceId]?.lastOpenedPageId;
     const target =
       lastId && (!tree.length || Boolean(findWikiTreeNode(tree, lastId))) ? lastId : firstRootId;
-    navigate(wikiPagePath(workspaceId, target), { replace: true });
+    navigate(wikiPagePath(workspaceId, target, findWikiTreeNode(tree, target)?.canonicalPath), { replace: true });
   }, [
     pageId,
     pending,
@@ -295,7 +295,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
       });
       setCreateOpen(false);
       await invalidateAffectedParents([createParentId]);
-      goToPage(created.id);
+      goToPage(created.id, created.canonicalPath);
     } catch (e: unknown) {
       showToast({ variant: 'red', message: (e as Error)?.message || 'Create failed' });
     }
@@ -306,7 +306,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
       const parent = findParentId(tree, id);
       const created = await duplicateWikiPage(id);
       await invalidateAffectedParents([parent === undefined ? null : parent]);
-      goToPage(created.id);
+      goToPage(created.id, created.canonicalPath);
     } catch (e: unknown) {
       showToast({ variant: 'red', message: (e as Error)?.message || 'Duplicate failed' });
     }
@@ -443,7 +443,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
       setDeleteTarget(null);
       await invalidateAffectedParents([parentId === undefined ? null : parentId]);
       if (pageId === deleteTarget.id && workspaceId) {
-        navigate(`/workspaces/${workspaceId}/wiki`);
+        navigate(`${workspacePath}/wiki`);
         setPage(null);
       }
       showToast({ variant: 'yellow', message: 'Wiki page archived', icon: { name: 'Archive' } });
@@ -556,7 +556,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
               canManage={!!caps.canManageWiki}
               isExpanded={isExpanded}
               onToggleExpand={toggleExpanded}
-              onSelect={goToPage}
+              onSelect={cancelPrefetch}
               onCreateChild={openCreate}
               onChangeParent={caps.canManageWiki ? requestChangeParent : undefined}
               onMove={caps.canManageWiki ? requestMove : undefined}
@@ -677,7 +677,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
             const movedId = moveTarget.pageId;
             setMoveTarget(null);
             if (moved.workspaceId !== workspaceId) {
-              navigate(wikiPagePath(moved.workspaceId, moved.id), { state: { wikiNav: true } });
+              navigate(wikiPagePath(moved.workspaceId, moved.id, moved.canonicalPath), { state: { wikiNav: true } });
               showToast({ variant: 'blue', message: 'Wiki page moved', icon: { name: 'BookOpen' } });
               return;
             }

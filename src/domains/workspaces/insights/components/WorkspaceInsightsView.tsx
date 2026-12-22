@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -131,7 +132,7 @@ function AttentionCard({
   label: string;
   count: number;
   description: string;
-  examples: { id: string; key: string; summary: string; dwellLabel: string }[];
+  examples: { canonicalPath?: string; id: string; key: string; summary: string; dwellLabel: string }[];
   icon: typeof AlertCircle;
   workspaceId: string;
   tone: 'danger' | 'warning';
@@ -149,7 +150,7 @@ function AttentionCard({
         <p>{description}</p>
         <div className="workspace-insights__attention-list">
           {examples.slice(0, 3).map((item) => (
-            <Link key={item.id} to={`/workspaces/${workspaceId}/activities/${item.id}`}>
+            <Link key={item.id} to={activityHref(workspaceId, item.id, item.canonicalPath)}>
               <span>{item.summary}</span>
               <small>{item.dwellLabel}</small>
             </Link>
@@ -221,7 +222,7 @@ function AgingTable({ rows, workspaceId }: { rows: InsightsV1['agingActivities']
             {rows.map((activity) => (
               <tr key={activity.id}>
                 <td>
-                  <Link to={`/workspaces/${workspaceId}/activities/${activity.id}`}>
+                  <Link to={activityHref(workspaceId, activity.id, activity.canonicalPath)}>
                     <strong>{activity.summary}</strong>
                     <small>{activity.key}</small>
                   </Link>
@@ -439,7 +440,7 @@ export default function WorkspaceInsightsView({
             />
             <div className="workspace-insights__priority-list">
               {data.highPriorityActivities.map((activity) => (
-                <Link key={activity.id} to={`/workspaces/${workspaceId}/activities/${activity.id}`}>
+                <Link key={activity.id} to={activityHref(workspaceId, activity.id, activity.canonicalPath)}>
                   <div>
                     <strong>{activity.summary}</strong>
                     <small>{activity.key}</small>

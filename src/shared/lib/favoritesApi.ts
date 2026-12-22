@@ -11,6 +11,7 @@ export type FavoriteListItem =
       createdAt: string;
       cardType: 'WORKSPACE';
       card: {
+        canonicalPath?: string;
         id: string;
         name: string;
         slug: string;
@@ -28,6 +29,7 @@ export type FavoriteListItem =
       createdAt: string;
       cardType: 'SAVED_FILTER';
       card: {
+        canonicalPath?: string;
         id: string;
         ownerUserId: string;
         name: string;
@@ -44,6 +46,7 @@ export type FavoriteListItem =
       createdAt: string;
       cardType: 'BOARD';
       card: {
+        canonicalPath?: string;
         id: string;
         name: string;
         type: string;
@@ -59,6 +62,7 @@ export type FavoriteListItem =
       createdAt: string;
       cardType: 'WHITEBOARD';
       card: {
+        canonicalPath?: string;
         id: string;
         title: string;
         description?: string | null;

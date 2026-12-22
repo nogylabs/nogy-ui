@@ -632,6 +632,7 @@ export function useWikiNavigation(workspaceId: string | undefined, selectedPageI
         if (!item && node) {
           item = {
             id: node.id,
+            canonicalPath: node.canonicalPath,
             parentId: args.toParentId,
             title: node.title,
             slug: node.slug,

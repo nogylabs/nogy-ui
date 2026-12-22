@@ -1,8 +1,10 @@
+import { workspaceHref } from './readable-path';
 import { createContext, useContext, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 
 export type ResolvedWorkspaceRoute = {
   workspaceId: string;
+  workspacePath?: string;
   resourceId: string | null;
   kind: 'workspace' | 'activity' | 'board' | 'wiki' | 'whiteboard';
   contentReady?: boolean;
@@ -25,6 +27,11 @@ export function useResolvedWorkspaceRoute(): ResolvedWorkspaceRoute | null {
   return useContext(WorkspaceRouteContext);
 }
 
+export function useWorkspaceHref(workspaceId?: string): string {
+  const route = useResolvedWorkspaceRoute();
+  return workspaceHref(workspaceId ?? '', route && route.workspaceId === workspaceId ? route.workspacePath : undefined);
+}
+
 /** Resolved UUIDs when the workspace route gate has run; otherwise the raw route params. */
 export function useWorkspaceRouteIds() {
   const resolved = useResolvedWorkspaceRoute();
@@ -37,6 +44,7 @@ export function useWorkspaceRouteIds() {
   }>();
   return {
     workspaceId: resolved?.workspaceId ?? params.workspaceId,
+    workspacePath: workspaceHref(resolved?.workspaceId ?? params.workspaceId ?? '', resolved?.workspacePath),
     key: resolved?.kind === 'activity' ? resolved.resourceId ?? undefined : params.key,
     boardId: resolved?.kind === 'board' ? resolved.resourceId ?? undefined : params.boardId,
     pageId: resolved?.kind === 'wiki' ? resolved.resourceId ?? undefined : params.pageId,
@@ -45,9 +53,7 @@ export function useWorkspaceRouteIds() {
   };
 }
 
-export function activityIdHref(workspaceId: string, activityId: string): string {
-  return `/workspaces/${workspaceId}/activities/${activityId}`;
-}
+export { activityHref as activityIdHref } from './readable-path';
 
 export function wikiPageIdHref(workspaceId: string, pageId: string): string {
   return `/workspaces/${workspaceId}/wiki/${pageId}`;

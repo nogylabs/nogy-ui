@@ -1,3 +1,4 @@
+import { activityHref, workspaceHref } from '../../../shared/routing/readable-path';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
@@ -21,6 +22,7 @@ import { deriveActivityPermissions } from '../../../shared/capabilities/activity
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 interface ActivityDetails {
+  workspacePath?: string;
   id: string;
   key: string;
   workspaceId: string;
@@ -544,7 +546,7 @@ export default function Browse() {
       return;
     }
     if (window.history.length <= 1) {
-      navigate(activity.workspaceId ? `/workspaces/${activity.workspaceId}/activities` : '/home/search');
+      navigate(activity.workspaceId ? `${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities` : '/home/search');
       return;
     }
     navigate(-1);
@@ -618,13 +620,13 @@ export default function Browse() {
                   canMove={activityPermissions.canMove}
                   canCreate={activityPermissions.canCreate}
                   canArchive={activityPermissions.canArchive}
-                  onAfterArchive={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
+                  onAfterArchive={() => navigate(`${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities`)}
                   onAfterClone={(result) => {
-                    if (result.key && activity.workspaceId) {
-                      navigate(`/workspaces/${activity.workspaceId}/activities/${result.id}`);
+                    if (result.id && activity.workspaceId) {
+                      navigate(activityHref(activity.workspaceId, result.id, result.canonicalPath));
                     }
                   }}
-                  onAfterMove={() => navigate(`/workspaces/${activity.workspaceId}/activities`)}
+                  onAfterMove={() => navigate(`${workspaceHref(activity.workspaceId, activity.workspacePath)}/activities`)}
                 />
               ) : null}
               <button onClick={leaveDetail} style={iconButtonStyle} title="Close">

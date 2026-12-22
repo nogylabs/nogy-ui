@@ -1,3 +1,4 @@
+import { readablePath } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Presentation } from 'lucide-react';
@@ -63,7 +64,7 @@ export default function MobileWhiteboardFeedPage() {
         <button
           key={item.id}
           type="button"
-          onClick={() => navigate(`/workspaces/${item.workspace.id}/whiteboards/${item.id}`)}
+          onClick={() => navigate(readablePath(item.canonicalPath, `/workspaces/${item.workspace.id}/whiteboards/${item.id}`))}
           style={rowStyle}
         >
           <Presentation size={18} color="#344054" style={{ flexShrink: 0 }} />

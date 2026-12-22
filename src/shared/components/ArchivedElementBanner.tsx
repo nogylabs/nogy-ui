@@ -1,3 +1,4 @@
+import { useWorkspaceHref } from '../routing/workspace-route';
 import { Link } from 'react-router-dom';
 import { Archive } from 'lucide-react';
 
@@ -8,12 +9,13 @@ type Props = {
 
 /** Read-only callout when viewing an archived workspace element (NG-715-P5). */
 export default function ArchivedElementBanner({ workspaceId, elementLabel = 'This item' }: Props) {
+  const workspacePath = useWorkspaceHref(workspaceId);
   return (
     <div style={bannerStyle}>
       <Archive size={16} style={{ flexShrink: 0, color: '#B54708' }} />
       <span>
         <strong>{elementLabel} has been archived.</strong> It is read-only here.{' '}
-        <Link to={`/workspaces/${workspaceId}/archive`} style={linkStyle}>
+        <Link to={`${workspacePath}/archive`} style={linkStyle}>
           Open workspace Archive
         </Link>{' '}
         to restore or permanently delete.

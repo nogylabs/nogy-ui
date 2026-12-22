@@ -6,7 +6,7 @@ type Props = {
   defaultSummary?: string;
   defaultDescription?: string;
   onClose: () => void;
-  onCloned?: (result: { id?: string; key?: string }) => void | Promise<void>;
+  onCloned?: (result: { id?: string; key?: string; canonicalPath?: string }) => void | Promise<void>;
 };
 
 export default function ActivityCloneModal({

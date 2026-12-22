@@ -1,3 +1,5 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
+import { useWorkspaceHref } from '../../../../shared/routing/workspace-route';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import BoardLayoutShell from '../../shared/layouts/BoardLayoutShell';
@@ -101,6 +103,7 @@ type Props = {
 };
 
 export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props) {
+  const workspacePath = useWorkspaceHref(workspaceId);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { caps } = useWorkspaceCapabilities(workspaceId);
@@ -460,7 +463,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
       boardName={boardToolbarTitle}
       sortBy={sortBy}
       showSortMenu={showSortMenu}
-      onBack={() => navigate(`/workspaces/${workspaceId}`)}
+      onBack={() => navigate(workspacePath)}
       onSortChange={(s) => {
         setSortBy(s);
         setShowSortMenu(false);
@@ -630,7 +633,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           activityId={expandedActivityId}
           boardId={boardId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}
@@ -639,7 +642,7 @@ export default function ScrumBoard({ workspaceId, boardId, initialBoard }: Props
           activityId={expandedActivityId}
           boardId={boardId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setExpandedActivityId(target.id)}
         />
       ) : null}

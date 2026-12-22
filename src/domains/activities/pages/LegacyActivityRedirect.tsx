@@ -1,13 +1,15 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import { useParams, useLocation, Navigate } from 'react-router-dom';
 
 type ResolveState =
   | { status: 'loading' }
-  | { status: 'ready'; workspaceId: string; activityId: string }
+  | { status: 'ready'; canonicalPath?: string; workspaceId: string; activityId: string }
   | { status: 'not-found' };
 
 export default function LegacyActivityRedirect() {
+  const location = useLocation();
   const { key } = useParams<{ key: string }>();
   const [state, setState] = useState<ResolveState>({ status: 'loading' });
   const base = (window as any)._env_?.REACT_APP_API_BASE_URL || '';
@@ -34,7 +36,7 @@ export default function LegacyActivityRedirect() {
 
         const activity = await response.json();
         if (!cancelled && activity?.workspaceId && activity?.id) {
-          setState({ status: 'ready', workspaceId: activity.workspaceId, activityId: activity.id });
+          setState({ status: 'ready', canonicalPath: activity.canonicalPath, workspaceId: activity.workspaceId, activityId: activity.id });
           return;
         }
 
@@ -52,7 +54,7 @@ export default function LegacyActivityRedirect() {
   }, [base, key]);
 
   if (state.status === 'ready') {
-    return <Navigate to={`/workspaces/${state.workspaceId}/activities/${state.activityId}`} replace />;
+    return <Navigate to={{ pathname: activityHref(state.workspaceId, state.activityId, state.canonicalPath), search: location.search, hash: location.hash }} state={location.state} replace />;
   }
 
   if (state.status === 'not-found') {

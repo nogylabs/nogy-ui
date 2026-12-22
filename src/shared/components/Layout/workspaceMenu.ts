@@ -1,3 +1,4 @@
+import { workspaceHref } from '../../routing/readable-path';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlarmClock,
@@ -18,6 +19,7 @@ import { workspaceBoardNavPath } from '../../../domains/boards/scrum/lib/scrum-b
 import { getBoardIconComponent } from '../../../domains/boards/shared/boardTypeCatalog';
 
 export type WorkspaceMenuBoard = {
+  canonicalPath?: string;
   id: string;
   name: string;
   type: string;
@@ -50,6 +52,7 @@ export type WorkspaceMenuItem =
   | { kind: 'section'; id: string; label: string; defaultCollapsed: boolean };
 
 export type BuildWorkspaceMenuArgs = {
+  workspacePath?: string;
   workspaceId: string;
   workspaceType: string | undefined;
   caps: WorkspaceCapabilities | undefined;
@@ -59,8 +62,8 @@ export type BuildWorkspaceMenuArgs = {
   configurationRoutesEnabled?: boolean;
 };
 
-function configPath(workspaceId: string, kind: 'wiki' | 'support', section: string): string {
-  return `/workspaces/${workspaceId}/settings/configuration/${kind}/${section}`;
+function configPath(base: string, kind: 'wiki' | 'support', section: string): string {
+  return `${base}/settings/configuration/${kind}/${section}`;
 }
 
 function capsReady(caps: WorkspaceCapabilities | undefined): boolean {
@@ -110,22 +113,23 @@ function boardItems(args: BuildWorkspaceMenuArgs, includeCreate: boolean): Works
 }
 
 function administrationItems(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
+  const base = workspaceHref(args.workspaceId, args.workspacePath);
   const items: WorkspaceMenuItem[] = [];
   if (canAccessSettings(args.caps)) {
     items.push({
       kind: 'link',
       id: 'forms',
       label: 'Forms',
-      to: `/workspaces/${args.workspaceId}/forms`,
+      to: `${base}/forms`,
       icon: ClipboardList,
     });
     items.push({
       kind: 'link',
       id: 'settings',
       label: 'Workspace settings',
-      to: `/workspaces/${args.workspaceId}/settings`,
+      to: `${base}/settings`,
       icon: SettingsIcon,
-      matchPrefix: `/workspaces/${args.workspaceId}/settings`,
+      matchPrefix: `${base}/settings`,
     });
   }
   if (args.caps?.canViewArchive === true) {
@@ -134,7 +138,7 @@ function administrationItems(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] 
       kind: 'link',
       id: 'archive',
       label: typeof total === 'number' && total > 0 ? `Archive (${total})` : 'Archive',
-      to: `/workspaces/${args.workspaceId}/archive`,
+      to: `${base}/archive`,
       icon: Archive,
     });
   }
@@ -147,15 +151,15 @@ function appendSection(items: WorkspaceMenuItem[], heading: WorkspaceMenuItem, c
 }
 
 function operationsItems(args: BuildWorkspaceMenuArgs, includeInsights: boolean): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
+  const base = workspaceHref(args.workspaceId, args.workspacePath);
   const items: WorkspaceMenuItem[] = [
     {
       kind: 'link',
       id: 'activities',
       label: 'Activities',
-      to: `/workspaces/${wid}/activities`,
+      to: `${base}/activities`,
       icon: ListTodo,
-      matchPrefix: `/workspaces/${wid}/activities`,
+      matchPrefix: `${base}/activities`,
     },
   ];
   if (includeInsights) {
@@ -164,17 +168,17 @@ function operationsItems(args: BuildWorkspaceMenuArgs, includeInsights: boolean)
         kind: 'link',
         id: 'insights',
         label: 'Insights',
-        to: `/workspaces/${wid}/insights`,
+        to: `${base}/insights`,
         icon: LineChart,
-        matchPrefix: `/workspaces/${wid}/insights`,
+        matchPrefix: `${base}/insights`,
       },
       {
         kind: 'link',
         id: 'plan',
         label: 'Plan',
-        to: `/workspaces/${wid}/plan`,
+        to: `${base}/plan`,
         icon: ChartGantt,
-        matchPrefix: `/workspaces/${wid}/plan`,
+        matchPrefix: `${base}/plan`,
       },
     );
   }
@@ -182,18 +186,18 @@ function operationsItems(args: BuildWorkspaceMenuArgs, includeInsights: boolean)
     kind: 'link',
     id: 'wiki',
     label: 'Wiki',
-    to: `/workspaces/${wid}/wiki`,
+    to: `${base}/wiki`,
     icon: BookOpen,
-    matchPrefix: `/workspaces/${wid}/wiki`,
+    matchPrefix: `${base}/wiki`,
   });
   if (args.caps?.canViewWhiteboard !== false) {
     items.push({
       kind: 'link',
       id: 'whiteboards',
       label: 'Whiteboards',
-      to: `/workspaces/${wid}/whiteboards`,
+      to: `${base}/whiteboards`,
       icon: Presentation,
-      matchPrefix: `/workspaces/${wid}/whiteboards`,
+      matchPrefix: `${base}/whiteboards`,
     });
   }
   if (args.workspaceType === 'PORTFOLIO') {
@@ -201,47 +205,47 @@ function operationsItems(args: BuildWorkspaceMenuArgs, includeInsights: boolean)
       kind: 'link',
       id: 'child-workspaces',
       label: 'Child Workspaces',
-      to: `/workspaces/${wid}/child-workspaces`,
+      to: `${base}/child-workspaces`,
       icon: Briefcase,
-      matchPrefix: `/workspaces/${wid}/child-workspaces`,
+      matchPrefix: `${base}/child-workspaces`,
     });
   }
   return items;
 }
 
 function planningItems(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
+  const base = workspaceHref(args.workspaceId, args.workspacePath);
   return [
     {
       kind: 'link',
       id: 'insights',
       label: 'Insights',
-      to: `/workspaces/${wid}/insights`,
+      to: `${base}/insights`,
       icon: LineChart,
-      matchPrefix: `/workspaces/${wid}/insights`,
+      matchPrefix: `${base}/insights`,
     },
     {
       kind: 'link',
       id: 'plan',
       label: 'Plan',
-      to: `/workspaces/${wid}/plan`,
+      to: `${base}/plan`,
       icon: ChartGantt,
-      matchPrefix: `/workspaces/${wid}/plan`,
+      matchPrefix: `${base}/plan`,
     },
   ];
 }
 
 function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
+  const base = workspaceHref(args.workspaceId, args.workspacePath);
   const items: WorkspaceMenuItem[] = [];
   const docs: WorkspaceMenuItem[] = [
     {
       kind: 'link',
       id: 'wiki',
       label: 'Wiki',
-      to: `/workspaces/${wid}/wiki`,
+      to: `${base}/wiki`,
       icon: BookOpen,
-      matchPrefix: `/workspaces/${wid}/wiki`,
+      matchPrefix: `${base}/wiki`,
     },
   ];
   if (args.configurationRoutesEnabled && canViewPortalSettings(args.caps)) {
@@ -249,9 +253,9 @@ function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem
       kind: 'link',
       id: 'published-content',
       label: 'Published content',
-      to: configPath(wid, 'wiki', 'published-content'),
+      to: configPath(base, 'wiki', 'published-content'),
       icon: Eye,
-      matchPrefix: configPath(wid, 'wiki', 'published-content'),
+      matchPrefix: configPath(base, 'wiki', 'published-content'),
     });
   }
   if (args.caps?.canViewWhiteboard !== false) {
@@ -259,18 +263,18 @@ function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem
       kind: 'link',
       id: 'whiteboards',
       label: 'Whiteboards',
-      to: `/workspaces/${wid}/whiteboards`,
+      to: `${base}/whiteboards`,
       icon: Presentation,
-      matchPrefix: `/workspaces/${wid}/whiteboards`,
+      matchPrefix: `${base}/whiteboards`,
     });
   }
   docs.push({
     kind: 'link',
     id: 'activities',
     label: 'Activities',
-    to: `/workspaces/${wid}/activities`,
+    to: `${base}/activities`,
     icon: ListTodo,
-    matchPrefix: `/workspaces/${wid}/activities`,
+    matchPrefix: `${base}/activities`,
   });
   appendSection(items, section('documentation', 'Documentation'), docs);
   if (args.configurationRoutesEnabled && canViewPortalSettings(args.caps)) {
@@ -279,9 +283,9 @@ function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem
         kind: 'link',
         id: 'portal-settings',
         label: 'Portal settings',
-        to: configPath(wid, 'wiki', 'general'),
+        to: configPath(base, 'wiki', 'general'),
         icon: SettingsIcon,
-        matchPrefix: `/workspaces/${wid}/settings/configuration`,
+        matchPrefix: `${base}/settings/configuration`,
       },
     ]);
   }
@@ -290,7 +294,7 @@ function buildDocumentationMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem
 }
 
 function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
-  const wid = args.workspaceId;
+  const base = workspaceHref(args.workspaceId, args.workspacePath);
   const items: WorkspaceMenuItem[] = [];
   const queues = args.boards.filter((board) => board.type === 'QUEUE');
   const otherBoards = args.boards.filter((board) => board.type !== 'QUEUE');
@@ -298,7 +302,7 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
     kind: 'board' as const,
     id: `board-${board.id}`,
     label: board.name === 'Queue' ? 'All requests' : board.name,
-    to: workspaceBoardNavPath(wid, board, args.scrumActiveSprintMap.get(board.id)),
+    to: workspaceBoardNavPath(args.workspaceId, board, args.scrumActiveSprintMap.get(board.id)),
     icon: getBoardIconComponent(board.type),
   }));
   appendSection(items, section('queues', 'Queues'), queueItems);
@@ -307,26 +311,26 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
       kind: 'link',
       id: 'activities',
       label: 'Activities',
-      to: `/workspaces/${wid}/activities`,
+      to: `${base}/activities`,
       icon: ListTodo,
-      matchPrefix: `/workspaces/${wid}/activities`,
+      matchPrefix: `${base}/activities`,
     },
     {
       kind: 'link',
       id: 'wiki',
       label: 'Wiki',
-      to: `/workspaces/${wid}/wiki`,
+      to: `${base}/wiki`,
       icon: BookOpen,
-      matchPrefix: `/workspaces/${wid}/wiki`,
+      matchPrefix: `${base}/wiki`,
     },
     ...(args.caps?.canViewWhiteboard !== false
       ? [{
           kind: 'link' as const,
           id: 'whiteboards',
           label: 'Whiteboards',
-          to: `/workspaces/${wid}/whiteboards`,
+          to: `${base}/whiteboards`,
           icon: Presentation,
-          matchPrefix: `/workspaces/${wid}/whiteboards`,
+          matchPrefix: `${base}/whiteboards`,
         }]
       : []),
   ]);
@@ -337,16 +341,16 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
         kind: 'link',
         id: 'portal-settings',
         label: 'Portal settings',
-        to: configPath(wid, 'support', 'general'),
+        to: configPath(base, 'support', 'general'),
         icon: SettingsIcon,
-        matchPrefix: configPath(wid,'support','general'),
+        matchPrefix: configPath(base,'support','general'),
       },
       ...(canViewPortalSettings(args.caps)?[{
         kind:'link' as const,id:'request-types',label:'Request types',icon:ClipboardList,
-        to:configPath(wid,'support','request-types'),matchPrefix:configPath(wid,'support','request-types'),
+        to:configPath(base,'support','request-types'),matchPrefix:configPath(base,'support','request-types'),
       },{
         kind:'link' as const,id:'desk-slas',label:'SLAs',icon:AlarmClock,
-        to:configPath(wid,'support','slas'),matchPrefix:configPath(wid,'support','slas'),
+        to:configPath(base,'support','slas'),matchPrefix:configPath(base,'support','slas'),
       }]:[]),
     ]);
   }

@@ -22,6 +22,7 @@ import {
 type DiscoveryTypeFilter = 'ALL' | string;
 
 export type DiscoveryWorkspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -408,7 +409,7 @@ export default function WorkspacesDiscoveryView({
                       : undefined
                   }
                   onDelete={canManageWorkspace ? () => setDeleteWorkspace(ws) : undefined}
-                  onClick={() => navigate(workspaceLandingPath(ws.id, ws.type))}
+                  onClick={() => navigate(workspaceLandingPath(ws.id, ws.type, ws.canonicalPath))}
                 />
               );
             })}

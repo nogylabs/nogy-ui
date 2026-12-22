@@ -1,3 +1,4 @@
+import { workspaceHref, readablePath } from '../../routing/readable-path';
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useWorkspaceRouteIds } from '../../routing/workspace-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -46,6 +47,7 @@ import { workspaceLandingPath } from '../../../domains/workspaces/lib/workspaceL
 const SELECTED_WS_KEY = 'nogy.selectedWorkspaceId';
 
 type Workspace = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -54,6 +56,7 @@ type Workspace = {
 };
 
 type Board = {
+  canonicalPath?: string;
   id: string;
   name: string;
   type: string;
@@ -223,16 +226,21 @@ export default function Layout() {
   }, [location.search]);
 
   useEffect(() => {
-    if (selectedWorkspaceId) {
-      const base = getRuntimeApiBase();
-      const token = localStorage.getItem('token');
-      fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
-        headers: { Authorization: `Bearer ${token}` },
+    setBoards([]);
+    if (!selectedWorkspaceId) return;
+    const controller = new AbortController();
+    const base = getRuntimeApiBase();
+    const token = localStorage.getItem('token');
+    fetch(`${base}/api/workspaces/${selectedWorkspaceId}/boards`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data)) setBoards(data);
       })
-        .then((r) => r.json())
-        .then((data) => setBoards(Array.isArray(data) ? data : []))
-        .catch(() => setBoards([]));
-    }
+      .catch(() => { /* Keep the menu empty on failure. */ });
+    return () => controller.abort();
   }, [selectedWorkspaceId]);
 
   useEffect(() => {
@@ -294,6 +302,7 @@ export default function Layout() {
           id: data.id,
           name: data.name,
           slug: data.slug,
+          canonicalPath: data.canonicalPath,
           type: data.type,
           lifecycleStatus: data.lifecycleStatus,
         });
@@ -320,15 +329,15 @@ export default function Layout() {
     if (!effectiveSelected) return [];
     return buildWorkspaceMenu({
       workspaceId: effectiveSelected.id,
-      workspaceType: routeWorkspaceDetail?.type || effectiveSelected.type,
+      workspacePath: effectiveSelected.canonicalPath,
+      workspaceType: effectiveSelected.type,
       caps: workspaceCaps,
-      boards,
+      boards: boards.filter((board) => !board.workspaceId || board.workspaceId === effectiveSelected.id),
       scrumActiveSprintMap,
       configurationRoutesEnabled: true,
     });
   }, [
     effectiveSelected,
-    routeWorkspaceDetail?.type,
     workspaceCaps,
     boards,
     scrumActiveSprintMap,
@@ -361,11 +370,11 @@ export default function Layout() {
     if (workspaceId) {
       if (isMobileShell) {
         const params = applyMobileOwnWorkAssignee(new URLSearchParams());
-        navigate(`/workspaces/${workspaceId}/activities?${params.toString()}`);
+        navigate(`${workspaceHref(workspaceId, workspaces.find((w) => w.id === workspaceId)?.canonicalPath)}/activities?${params.toString()}`);
       } else {
         const workspace = workspaces.find((entry) => entry.id === workspaceId)
           ?? (routeWorkspaceDetail?.id === workspaceId ? routeWorkspaceDetail : null);
-        navigate(workspaceLandingPath(workspaceId, workspace?.type));
+        navigate(workspaceLandingPath(workspaceId, workspace?.type, workspace?.canonicalPath));
       }
       return;
     }
@@ -440,7 +449,7 @@ export default function Layout() {
       : null;
     const workspaceId = effectiveSelected?.id ?? feedWorkspaceId;
     const path = workspaceId
-      ? `/workspaces/${workspaceId}/activities`
+      ? `${workspaceHref(workspaceId, effectiveSelected?.canonicalPath)}/activities`
       : '/home/search';
     const nextParams = location.pathname === path
       ? new URLSearchParams(location.search)
@@ -776,7 +785,7 @@ export default function Layout() {
           workspaceSlug={effectiveSelected.slug}
           workspaceType={effectiveSelected.type}
           onClose={() => setShowCreateBoardModal(false)}
-          onSuccess={(boardId) => {
+          onSuccess={(boardId, canonicalPath) => {
             // Fetch updated boards list
             const base = getRuntimeApiBase();
             const token = localStorage.getItem('token');
@@ -788,7 +797,7 @@ export default function Layout() {
               .catch(() => {});
             
             setShowCreateBoardModal(false);
-            navigate(`/workspaces/${effectiveSelected.id}/boards/${boardId}`);
+            navigate(readablePath(canonicalPath, `/workspaces/${effectiveSelected.id}/boards/${boardId}`));
           }}
         />
       )}

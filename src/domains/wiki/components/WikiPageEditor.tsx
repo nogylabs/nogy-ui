@@ -1,3 +1,5 @@
+import { activityHref } from '../../../shared/routing/readable-path';
+import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type WikiPage } from '../api/wiki-api';
 import { showToast } from '../../../shared/components/toast';
@@ -239,6 +241,7 @@ export default function WikiPageEditor({
   initialMode = 'view',
   onExitEdit,
 }: Props) {
+  const navigate = useNavigate();
   const [mode, setMode] = useState<'view' | 'edit'>(presentation === 'mobile' ? initialMode : 'view');
   const [editTab, setEditTab] = useState<WikiEditorTab>('editor');
   const [snapshot, setSnapshot] = useState<Snapshot>(() => buildSnapshot(page));
@@ -1165,7 +1168,7 @@ export default function WikiPageEditor({
                   }}
                   onDownloadAttachment={downloadAttachmentById}
                   onOpenActivity={(activityId, wsId) => {
-                    window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                    navigate(activityHref(wsId, activityId));
                   }}
                 />
               </>
@@ -1216,7 +1219,7 @@ export default function WikiPageEditor({
                       onNavigate={onNavigate}
                       onDownloadAttachment={downloadAttachmentById}
                       onOpenActivity={(activityId, wsId) => {
-                        window.location.href = `/workspaces/${wsId}/activities/${activityId}`;
+                        navigate(activityHref(wsId, activityId));
                       }}
                     />
                   </div>

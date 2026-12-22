@@ -138,10 +138,10 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
 
   const goToPage = useCallback((id: string) => {
     if (!workspaceId) return;
-    navigate(wikiPagePath(workspaceId, id), {
+    navigate(wikiPagePath(workspaceId, id, children.find((row) => row.id === id)?.canonicalPath ?? ancestors.find((row) => row.id === id)?.canonicalPath), {
       state: { wikiNav: true } satisfies WikiNavState,
     });
-  }, [navigate, workspaceId]);
+  }, [navigate, workspaceId, children, ancestors]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -302,7 +302,7 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
       setCreateOpen(false);
       const childBranch = await fetchWikiBranch(workspaceId, { parentId: page.id, limit: 50 });
       setChildren(childBranch.items.map(branchItemToTreeNode));
-      navigate(wikiPagePath(workspaceId, created.id), {
+      navigate(wikiPagePath(workspaceId, created.id, created.canonicalPath), {
         state: { wikiNav: true, startEditing: true } satisfies WikiNavState,
       });
     } catch (e: unknown) {
@@ -317,7 +317,7 @@ export default function MobileWikiPage({renderVisibility}:{renderVisibility?:(wi
     try {
       const created = await duplicateWikiPage(page.id);
       showToast({ variant: 'green', message: 'Page duplicated' });
-      navigate(wikiPagePath(workspaceId, created.id), {
+      navigate(wikiPagePath(workspaceId, created.id, created.canonicalPath), {
         state: { wikiNav: true, startEditing: true } satisfies WikiNavState,
       });
     } catch (e: unknown) {

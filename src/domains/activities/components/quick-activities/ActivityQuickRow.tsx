@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AssigneeAvatar, formatRelativeTime } from './activityQuickPresentation';
@@ -10,7 +11,7 @@ export default function ActivityQuickRow({ item }: { item: ActivityQuickItem }) 
 
   return (
     <div
-      onClick={() => navigate(item.activityId ? `/workspaces/${item.workspaceId}/activities/${item.activityId}` : `/activities/${item.activityKey}`)}
+      onClick={() => navigate(item.activityId ? activityHref(item.workspaceId, item.activityId, item.canonicalPath) : `/activities/${item.activityKey}`)}
       style={{
         display: 'flex',
         alignItems: 'flex-start',

@@ -21,6 +21,7 @@ export type RelationshipType =
   | 'REFERENCE';
 
 export type RelationshipTarget = {
+  canonicalPath?: string;
   id: string;
   type: RelationshipEndpointType;
   key?: string;
@@ -62,6 +63,7 @@ export type ActivityRelationships = {
 };
 
 export type RelationshipImpactActivity = {
+  canonicalPath?: string;
   id: string;
   key: string;
   title: string;
@@ -74,6 +76,7 @@ export type RelationshipImpact = {
 };
 
 export type RelationshipBacklinkItem = {
+  canonicalPath?: string;
   id: string;
   type: RelationshipEndpointType;
   key?: string;

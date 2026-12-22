@@ -1,3 +1,4 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,6 +25,7 @@ import { showToast } from '../../../shared/components/toast';
 import { workspaceLandingPath } from '../lib/workspaceLandingPath';
 
 type ApiWorkspaceRow = {
+  canonicalPath?: string;
   id: string;
   name: string;
   slug: string;
@@ -380,7 +382,7 @@ export default function Home() {
                     return (
                       <div
                         key={ws.id}
-                        onClick={() => navigate(workspaceLandingPath(ws.id, ws.type))}
+                        onClick={() => navigate(workspaceLandingPath(ws.id, ws.type, ws.canonicalPath))}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -495,7 +497,7 @@ export default function Home() {
             title: payload.key,
             message: payload.summary,
             reporter: payload.reporter,
-            navigateTo: `/workspaces/${payload.workspaceId}/activities/${payload.activityId}`,
+            navigateTo: activityHref(payload.workspaceId, payload.activityId, payload.canonicalPath),
           });
         }}
       />

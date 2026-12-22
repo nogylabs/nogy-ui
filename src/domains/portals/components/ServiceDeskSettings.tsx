@@ -1,3 +1,4 @@
+import { useWorkspaceHref } from '../../../shared/routing/workspace-route';
 import {settingsTableStyle,settingsHeaderCellStyle,settingsHeaderRowStyle,settingsCellStyle,settingsRowStyle} from '../../../shared/components/settings/settingsTableStyles';
 import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
 import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
@@ -21,6 +22,7 @@ type Settings={
 };
 type Props={saveError?:string;tab:string;path:string;workspaceId:string;portalId:string;revision:number;disabled:boolean;save:(input:unknown)=>Promise<unknown>};
 export default function ServiceDeskSettings({saveError,tab,path,workspaceId,portalId,revision,disabled,save}:Props){
+  const workspacePath = useWorkspaceHref(workspaceId);
   const [data,setData]=useState<Settings|null>(null),[message,setMessage]=useState('');
   const [directorySearch,setDirectorySearch]=useState('');
   const matchingOrganizations=useMemo(()=>data?.organizations.filter(o=>
@@ -42,7 +44,7 @@ export default function ServiceDeskSettings({saveError,tab,path,workspaceId,port
   const action=(caption:string)=><ActionButton type="submit" text={caption} enabled={!disabled} color="black"/>;
 
   return <section>
-    {tab==='Staff'&&<p><Link to={'/workspaces/'+workspaceId+'/portals/'+portalId+'/queue'}>Open agent queue</Link></p>}
+    {tab==='Staff'&&<p><Link to={workspacePath+'/portals/'+portalId+'/queue'}>Open agent queue</Link></p>}
     {message && <p role="alert">{message}</p>}{!data?<p>Loading service desk settings…</p>:<>
     {tab==='Access requests'&&<>
       <label className="inline"><input type="checkbox" role="switch" checked={data.requireCustomerApproval}
@@ -63,7 +65,7 @@ export default function ServiceDeskSettings({saveError,tab,path,workspaceId,port
       </div>}
     </>}
     {tab==='Staff' && <p>Internal staff access follows workspace membership. Add or remove people in workspace members.</p>}
-    {tab==='Organisations' && <><p>Choose organisations in <Link to={'/workspaces/'+workspaceId+'/settings?tab=products-services'}>Products &amp; Services</Link>. Catalogue administrators manage customers under Home → Products &amp; Services.</p>
+    {tab==='Organisations' && <><p>Choose organisations in <Link to={workspacePath+'/settings?tab=products-services'}>Products &amp; Services</Link>. Catalogue administrators manage customers under Home → Products &amp; Services.</p>
       <label>Find an organisation or customer<input type="search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)}/></label>
       <SettingsListControls {...directory} onPageSizeChange={directory.setPageSize} onPrev={directory.goPrev} onNext={directory.goNext}/>
       {directory.pageItems.map(o=><details key={o.id}><summary>{o.brandName} · {o.enabled?'Active':'Archived'}</summary><label>Default request visibility<select disabled={disabled} value={o.sharingDefault} onChange={e=>void save({action:'organisationAudience',audienceId:o.id,visibility:e.target.value})}><option value="OWN">Requester only</option><option value="ORGANIZATION">Organisation members</option></select></label><ul>{o.organization.members.map(m=><li key={m.contact.email}>{m.contact.email} · {m.revokedAt?'Revoked':'Member'}</li>)}</ul></details>)}</>}

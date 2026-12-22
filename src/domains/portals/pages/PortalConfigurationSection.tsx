@@ -20,7 +20,7 @@ import CustomersAccessSection from './sections/CustomersAccessSection';
 import PublishedContentSection from './sections/PublishedContentSection';
 import SlaRulesSection from './sections/SlaRulesSection';
 import './settings.css';
-import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
+import { useWorkspaceHref, useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 const WIKI_SECTIONS = ['general', 'published-content'] as const;
@@ -60,7 +60,7 @@ function sectionLabel(section: string): string {
 
 export default function PortalConfigurationSection() {
   const { kind, section } = useParams();
-  const { workspaceId } = useWorkspaceRouteIds();
+  const { workspaceId, workspacePath } = useWorkspaceRouteIds();
   const { caps } = useWorkspaceCapabilities(workspaceId);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -103,21 +103,21 @@ export default function PortalConfigurationSection() {
   }, [base, workspaceId, kind, kindOk, portalId, load]);
 
   if (!workspaceId || !kindOk) {
-    return <Navigate to={`/workspaces/${workspaceId || ''}/settings`} replace />;
+    return <Navigate to={`${workspacePath}/settings`} replace />;
   }
   if (caps && !caps.canViewPortalSettings && !(kind === 'support' && section==='general' && caps.canAccessDeskCustomers)) {
     return (
       <SettingsCardShell style={{ padding: 24 }}>
         <h2>Portal settings unavailable</h2>
         <p>You do not have access to this portal configuration.</p>
-        <Link to={`/workspaces/${workspaceId}/settings`}>Back to settings</Link>
+        <Link to={`${workspacePath}/settings`}>Back to settings</Link>
       </SettingsCardShell>
     );
   }
   if (!section) {
     return (
       <Navigate
-        to={`/workspaces/${workspaceId}/settings/configuration/${kind}/${defaultSection(kind)}${portalId ? `?portal=${portalId}` : ''}`}
+        to={`${workspacePath}/settings/configuration/${kind}/${defaultSection(kind)}${portalId ? `?portal=${portalId}` : ''}`}
         replace
       />
     );
@@ -125,20 +125,20 @@ export default function PortalConfigurationSection() {
   if (kind === 'support' && section === 'customers-access') {
     return (
       <Navigate
-        to={`/workspaces/${workspaceId}/settings/configuration/support/general${portalId ? `?portal=${portalId}` : ''}`}
+        to={`${workspacePath}/settings/configuration/support/general${portalId ? `?portal=${portalId}` : ''}`}
         replace
       />
     );
   }
   if(kind==='support'&&['transitions','customer-actions','forms','overview','offerings'].includes(section)){
-    return <Navigate to={`/workspaces/${workspaceId}/settings/configuration/support/request-types${portalId?'?portal='+portalId:''}`} replace/>;
+    return <Navigate to={`${workspacePath}/settings/configuration/support/request-types${portalId?'?portal='+portalId:''}`} replace/>;
   }
   if (!sectionOk) {
     return (
       <SettingsCardShell style={{ padding: 24 }}>
         <h2>Section unavailable</h2>
         <p>Unknown configuration section.</p>
-        <Link to={`/workspaces/${workspaceId}/settings/configuration`}>Back to configuration</Link>
+        <Link to={`${workspacePath}/settings/configuration`}>Back to configuration</Link>
       </SettingsCardShell>
     );
   }
@@ -149,20 +149,20 @@ export default function PortalConfigurationSection() {
       <section className="portal-settings">
         <p role="status">{message}</p>
         <ActionButton text="Retry" onClick={() => setLoad((n) => n + 1)} />
-        <Link to={`/workspaces/${workspaceId}/settings/configuration`}>Choose a portal</Link>
+        <Link to={`${workspacePath}/settings/configuration`}>Choose a portal</Link>
       </section>
     );
   }
 
   const list = sites || [];
   if (list.length === 0) {
-    return <Navigate to={`/workspaces/${workspaceId}/settings/configuration`} replace />;
+    return <Navigate to={`${workspacePath}/settings/configuration`} replace />;
   }
   if (!portalId) {
     if (list.length === 1) {
       return (
         <Navigate
-          to={`/workspaces/${workspaceId}/settings/configuration/${kind}/${section}?portal=${list[0].id}`}
+          to={`${workspacePath}/settings/configuration/${kind}/${section}?portal=${list[0].id}`}
           replace
         />
       );
@@ -182,7 +182,7 @@ export default function PortalConfigurationSection() {
       <SettingsCardShell style={{ padding: 24 }}>
         <h2>Portal unavailable</h2>
         <p>{message || 'This portal is not available in this workspace.'}</p>
-        <Link to={`/workspaces/${workspaceId}/settings/configuration`}>Choose a portal</Link>
+        <Link to={`${workspacePath}/settings/configuration`}>Choose a portal</Link>
       </SettingsCardShell>
     );
   }
@@ -308,6 +308,7 @@ function GeneralSection({
   saveDescriptions:(data:Record<string,string>)=>Promise<void>;
   saveAccess?: (portalAccess: 'PUBLIC' | 'OPEN' | 'RESTRICTED') => Promise<void>;
 }) {
+  const workspacePath = useWorkspaceHref(workspaceId);
   const access = portal.portalAccess ?? 'OPEN';
   const organisations = portal.organisations || [];
   const count = portal.organisationCount ?? organisations.length;
@@ -375,7 +376,7 @@ function GeneralSection({
                 <p role="alert">Select at least one organisation in Products &amp; Services. Restricted access stays closed until organisations are chosen. All organisations cannot open a Restricted portal.</p>
               )}
               <p>
-                <Link to={`/workspaces/${workspaceId}/settings?tab=products-services`}>Open Products &amp; Services</Link>
+                <Link to={`${workspacePath}/settings?tab=products-services`}>Open Products &amp; Services</Link>
               </p>
             </div>
           )}

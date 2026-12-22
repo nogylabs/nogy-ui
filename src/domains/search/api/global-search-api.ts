@@ -1,4 +1,6 @@
+import { activityHref } from '../../../shared/routing/readable-path';
 export type GlobalSearchActivityHit = {
+  canonicalPath?: string;
   id: string;
   key: string;
   summary: string;
@@ -9,6 +11,7 @@ export type GlobalSearchActivityHit = {
 };
 
 export type GlobalSearchWikiHit = {
+  canonicalPath?: string;
   pageId: string;
   title: string;
   slug: string;
@@ -44,8 +47,8 @@ export async function fetchGlobalSearch(q: string, signal?: AbortSignal): Promis
   };
 }
 
-export function activityDetailPath(workspaceId: string, activityId: string): string {
-  return `/workspaces/${workspaceId}/activities/${encodeURIComponent(activityId)}`;
+export function activityDetailPath(workspaceId: string, activityId: string, canonicalPath?: string): string {
+  return activityHref(workspaceId, activityId, canonicalPath);
 }
 
 export { wikiPagePath } from '../../wiki/utils/wiki-page-path';

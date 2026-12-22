@@ -1,3 +1,4 @@
+import { activityHref } from '../../../../shared/routing/readable-path';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
@@ -2327,7 +2328,7 @@ export default function WorkspacePlanView({
         <ActivityDetailOverlay
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}
@@ -2335,7 +2336,7 @@ export default function WorkspacePlanView({
         <ActivityDetailModal
           activityId={selectedId}
           onClose={closeDetail}
-          onExpand={(id) => navigate(`/workspaces/${workspaceId}/activities/${id}`)}
+          onExpand={(id, path) => navigate(activityHref(workspaceId!, id, path))}
           onOpenRelatedActivity={(target) => setSelectedId(target.id)}
         />
       ) : null}
