@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useMediaQuery from '../../../shared/hooks/useMediaQuery';
 import { MOBILE_SHELL_MEDIA_QUERY } from '../../../shared/lib/viewportBreakpoints';
 import MobileWikiPage from '../components/MobileWikiPage';
 import { BookOpen, ChevronLeft, Plus } from 'lucide-react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import ArchivedElementRestrictedView from '../../../shared/components/ArchivedElementRestrictedView';
 import { showToast } from '../../../shared/components/toast';
@@ -51,7 +51,7 @@ import type { WorkspaceSelectorOption } from '../../../shared/components/Workspa
 import type { WorkspaceCapabilities } from '../../../shared/capabilities/workspace-capabilities.types';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
-import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
+import { useResolvedWorkspaceRoute, useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 
 /** Parent id if found in loaded tree; `null` = root child; `undefined` = not loaded. */
 function findParentId(nodes: WikiTreeNode[], targetId: string): string | null | undefined {
@@ -70,6 +70,8 @@ type PublicationProps = { renderVisibility?: (workspaceId:string,pageId:string)=
 export default function WorkspaceWikiPage(props:PublicationProps) {
   const isMobileShell = useMediaQuery(MOBILE_SHELL_MEDIA_QUERY);
   const { workspaceId, pageId } = useWorkspaceRouteIds();
+  const pending = useResolvedWorkspaceRoute()?.contentReady === false;
+  if (isMobileShell && pending) return <NgLoading variant="skeleton" layout="wiki-page" label="Loading wiki…" />;
   if (isMobileShell && !pageId) {
     const target = workspaceId ? `/home/wiki?workspaceIds=${encodeURIComponent(workspaceId)}` : '/home/wiki';
     return <Navigate to={target} replace />;
@@ -80,6 +82,7 @@ export default function WorkspaceWikiPage(props:PublicationProps) {
 
 function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   const { workspaceId, pageId } = useWorkspaceRouteIds();
+  const pending = useResolvedWorkspaceRoute()?.contentReady === false;
   const navigate = useNavigate();
   const { preferences, setNamespace } = usePreferences();
   const {
@@ -123,7 +126,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   const [sidebarWidthPx, setSidebarWidthPx] = useState(WIKI_SIDEBAR_WIDTH_DEFAULT);
 
   // NG-748 / NGB-097: body must not wait on wiki tree (navLoading). Tree and content load independently.
-  const contentLoading = pageLoading;
+  const contentLoading = pending || pageLoading;
   const error = navError || pageError;
 
   const base = () => getRuntimeApiBase();
@@ -205,8 +208,19 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
     [persistTreeCollapsed],
   );
 
-  const loadPage = useCallback(async (id: string) => {
+  const selectedPage = useRef(pageId);
+  useLayoutEffect(() => {
+    selectedPage.current = pageId;
+    if (pageId) redirectedToRootRef.current = false;
+    setPage(null);
+    setRestrictedPage(null);
+    setPageError(null);
+    setPageLoading(Boolean(pageId));
+  }, [pageId]);
+
+  const loadPage = useCallback(async (id: string, signal?: AbortSignal) => {
     const result = await fetchWikiPage(id);
+    if (signal?.aborted || selectedPage.current !== id) return null;
     if (isWikiRestrictedAccess(result)) {
       setRestrictedPage(result);
       setPage(null);
@@ -227,27 +241,16 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   );
 
   useEffect(() => {
-    if (!workspaceId) return;
-    let cancelled = false;
-    (async () => {
-      setPageLoading(true);
-      setPageError(null);
-      try {
-        const pagePromise = pageId ? loadPage(pageId) : Promise.resolve(null).then(() => {
-          setPage(null);
-          return null;
-        });
-        await pagePromise;
-        if (cancelled) return;
-      } catch (e: unknown) {
-        if (!cancelled) setPageError((e as Error)?.message || 'Failed to load wiki');
-      } finally {
-        if (!cancelled) setPageLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    if (!workspaceId || !pageId) return;
+    const controller = new AbortController();
+    void loadPage(pageId, controller.signal)
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted) setPageError((e as Error)?.message || 'Failed to load wiki');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPageLoading(false);
+      });
+    return () => controller.abort();
   }, [workspaceId, pageId, loadPage]);
 
   // NG-773-P6 — remember last opened page for cross-browser restore.
@@ -259,7 +262,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   }, [workspaceId, pageId, page, preferences.wikiTree, patchWikiTreeWorkspace]);
 
   useEffect(() => {
-    if (pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
+    if (pending || pageId || navLoading || !firstRootId || !workspaceId || redirectedToRootRef.current) return;
     redirectedToRootRef.current = true;
     const lastId = preferences.wikiTree?.byWorkspace?.[workspaceId]?.lastOpenedPageId;
     const target =
@@ -267,6 +270,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
     navigate(wikiPagePath(workspaceId, target), { replace: true });
   }, [
     pageId,
+    pending,
     navLoading,
     firstRootId,
     workspaceId,
@@ -457,7 +461,7 @@ function DesktopWorkspaceWikiPage({renderVisibility}:PublicationProps) {
   }) => {
     if (!page) return;
     const updated = await updateWikiPage(page.id, payload);
-    setPage(updated);
+    if (selectedPage.current === page.id) setPage(updated);
     await invalidateAffectedParents([page.parentPageId]);
   };
 

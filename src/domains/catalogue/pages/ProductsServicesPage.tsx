@@ -1,6 +1,6 @@
 import {CatalogueSheet,tableCardStyle,thStyle,tdStyle,emptyCellStyle} from '../components/CatalogueSheet';
 import OrganisationDirectory from '../components/OrganisationDirectory';
-import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import { Archive, Edit3, GitBranch, List, Plus, RotateCcw, Search, Users, UsersRound, X } from 'lucide-react';
 import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
@@ -393,7 +393,7 @@ export default function ProductsServicesPage() {
               icon: catalogueKindMeta('component').icon,
               count: counts.component,
             },
-            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',leading:<OrganisationTypeIcon size={12} box={18} />,count:counts.organisation}]:[]),
+            ...(manageGlobal?[{value:'organisation' as const,label:'Organisations',icon:UsersRound,count:counts.organisation}]:[]),
           ]}
         />
         <SegmentedTabs

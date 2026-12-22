@@ -222,7 +222,6 @@ function Thread({item,base,refresh}:Selection&{refresh:()=>void}){
     <dt>Request type</dt><dd>{item.type}</dd>
     <dt>Created</dt><dd>{date(item.createdAt)}</dd><dt>Updated</dt><dd>{date(item.updatedAt)}</dd>
     <dt>Visible to</dt><dd>{item.visibility==='ORGANIZATION'?'Organisation and support staff':'Requester and support staff'}</dd>
-    {item.offering&&<><dt>Offering</dt><dd>{item.offering}</dd></>}
     {item.answers.filter(a=>a!==description&&a.role!=='SUMMARY'&&!(a.label==='Summary'&&a.value===item.title)).map((a,i)=>
       <div key={i}><dt>{a.label}</dt><dd><CommentMarkdown markdown={a.value}/></dd></div>)}
   </dl>

@@ -18,13 +18,13 @@ import AddressDomainsSection, {PortalAvailability} from './sections/AddressDomai
 import CustomerHomeSection from './sections/CustomerHomeSection';
 import CustomersAccessSection from './sections/CustomersAccessSection';
 import PublishedContentSection from './sections/PublishedContentSection';
-import SupportOverviewSection from './sections/SupportOverviewSection';
+import SlaRulesSection from './sections/SlaRulesSection';
 import './settings.css';
 import { useWorkspaceRouteIds } from '../../../shared/routing/workspace-route';
 import { useWorkspaceCapabilities } from '../../../shared/capabilities/useWorkspaceCapabilities';
 
 const WIKI_SECTIONS = ['general', 'published-content'] as const;
-const SUPPORT_SECTIONS = ['general', 'overview','request-types','offerings','published-content'] as const;
+const SUPPORT_SECTIONS = ['general', 'request-types','slas','published-content'] as const;
 
 type WikiSection = (typeof WIKI_SECTIONS)[number];
 type SupportSection = (typeof SUPPORT_SECTIONS)[number];
@@ -53,8 +53,7 @@ function sectionLabel(section: string): string {
     'address-domains': 'Address & domains',
     'customers-access': 'Customers & access',
     'customer-home': 'Customer home',
-    overview: 'Overview',
-    'request-types':'Request types', offerings:'Offerings',
+    'request-types':'Request types', slas:'SLAs',
   };
   return map[section] || section;
 }
@@ -131,7 +130,7 @@ export default function PortalConfigurationSection() {
       />
     );
   }
-  if(kind==='support'&&['transitions','customer-actions','forms'].includes(section)){
+  if(kind==='support'&&['transitions','customer-actions','forms','overview','offerings'].includes(section)){
     return <Navigate to={`/workspaces/${workspaceId}/settings/configuration/support/request-types${portalId?'?portal='+portalId:''}`} replace/>;
   }
   if (!sectionOk) {
@@ -235,7 +234,11 @@ export default function PortalConfigurationSection() {
         </SettingsHeader>
       )}
       {message && <p role="status">{message}</p>}
-      <SettingsCardShell key={portal.id + section} style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
+      {section==='slas' ? (
+        <SlaRulesSection key={path} path={`${path}/desk`} revision={portal.revision}
+          canManage={!!caps?.canManagePortals} busy={busy}
+          onSaved={revision=>setSites(rows=>rows?.map(p=>p.id===portal.id?{...p,revision}:p)??null)}/>
+      ) : <SettingsCardShell key={portal.id + section} style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
         {section === 'general' && (
           <>
           {kind==='wiki' && <PortalAvailability portal={portal} busy={busy || !caps?.canManagePortals} update={data=>change('',data,'PATCH')}/>}
@@ -271,18 +274,7 @@ export default function PortalConfigurationSection() {
           <RequestTypesSection key={path} path={path} revision={portal.revision}
             canManage={!!caps?.canManagePortals} busy={busy} save={data=>change('/desk',data,'POST',true)}/>
         </>}
-        {(section==='overview'||section==='offerings') && (
-          <SupportOverviewSection
-            workspaceId={workspaceId}
-            portalId={portal.id}
-            path={path}
-            revision={portal.revision}
-            disabled={busy}
-            save={(data) => change('/desk', data)}
-            saveError={message === 'Portal settings saved.' ? '' : message}
-          />
-        )}
-      </SettingsCardShell>
+      </SettingsCardShell>}
       {section === 'general' && (
         <SettingsCardShell style={{ padding: 'clamp(14px, 2vw, 24px)', marginTop: 16 }}>
           <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Customers &amp; access</h3>

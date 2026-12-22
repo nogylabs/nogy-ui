@@ -1,3 +1,5 @@
+import { subscribeActivityUpdated } from '../lib/activity-updated-bridge';
+import { getRuntimeApiBase } from '../../../shared/lib/runtime-api-base';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Pen, Plus, Replace, User } from 'lucide-react';
@@ -9,6 +11,7 @@ import ActivityFieldRenderer from './ActivityFieldRenderer';
 import {
   getAdditionalPropertyFields,
   getExtraPlanningDateFields,
+  getSlaPropertyFields,
   isPlanningDueField,
   isPlanningStartField,
   toDateInputValue,
@@ -437,6 +440,36 @@ export default function ActivityDetailExperience({
   }, []);
   const additionalPropertyFields = useMemo(() => getAdditionalPropertyFields(fields), [fields]);
   const extraPlanningDateFields = useMemo(() => getExtraPlanningDateFields(fields), [fields]);
+  const isServiceRequest = Boolean(activity.serviceDesk);
+  const [clockUpdate, setClockUpdate] = useState<{id:string; fields:DetailField[]}>();
+  useEffect(()=>{
+    if (!isServiceRequest || !activity.id) return;
+    const id=activity.id;
+    let pending:AbortController | undefined;
+    const refresh=async()=>{
+      if (document.hidden) return;
+      pending?.abort();
+      const controller=pending=new AbortController();
+      try {
+        const response=await fetch(getRuntimeApiBase()+'/api/activities/'+encodeURIComponent(id),{
+          headers:{ Authorization:'Bearer '+localStorage.getItem('token') }, signal:controller.signal,
+        });
+        if (!response.ok) return;
+        const next=await response.json();
+        if (!controller.signal.aborted) setClockUpdate({id,fields:getSlaPropertyFields<DetailField>(next.fields || [])});
+      } catch { /* Keep the last server baseline while offline. */ }
+    };
+    const off=subscribeActivityUpdated(event=>{if(event.activityId===id)void refresh()});
+    document.addEventListener('visibilitychange',refresh);
+    const daily=window.setInterval(refresh,86400000);
+    return ()=>{off();pending?.abort();document.removeEventListener('visibilitychange',refresh);window.clearInterval(daily)};
+  },[isServiceRequest,activity.id]);
+  const slaPropertyFields = useMemo(()=>{
+    const current=getSlaPropertyFields(fields);
+    const latest=clockUpdate && clockUpdate.id===activity.id ? clockUpdate.fields : [];
+    const stamp=(list:DetailField[])=>Math.max(0,...list.map(f=>f.value?.serverTime||0));
+    return (stamp(latest)>stamp(current)?latest:current).filter(f=>f.value?.state);
+  },[fields,clockUpdate,activity.id]);
   const statusHistory = getStatusHistory(activity, statusHistoryItems);
   const activityHistory = getActivityHistory(activity, assigneeLabel, reporterLabel, activityHistoryItems);
   const visibleHistory = activityHistory.slice(0, visibleHistoryCount);
@@ -952,7 +985,6 @@ export default function ActivityDetailExperience({
 
   const main = (
     <>
-      {conversation}
       {isArchived && workspaceIdForArchive ? (
         <ArchivedElementBanner workspaceId={workspaceIdForArchive} elementLabel={`Activity ${activity.key}`} />
       ) : null}
@@ -980,17 +1012,21 @@ export default function ActivityDetailExperience({
       <ActivityAttachmentsSection activityId={activity.id} allowUpload={perms.canAttach} />
       {activityHistorySection}
 
-      {!conversation&&<section style={detailSectionStyle}>
+      <section style={detailSectionStyle}>
         <label style={detailLabelStyle}>Comments</label>
-        {activity.serviceDesk && <a href={'/workspaces/'+activity.workspaceId+'/portals/'+activity.serviceDesk.portalId+'/queue?request='+activity.serviceDesk.ref}>Open customer conversation</a>}
         <ActivityCommentsSection
           activityId={activity.id}
           submitLabel="Add Comment"
           controller={sharedComments}
           highlightId={highlightedCommentId}
           canCompose={perms.canComment}
+          serviceDesk={activity.serviceDesk ? {
+            workspaceId: activity.workspaceId || activity.workspace?.id || '',
+            portalId: activity.serviceDesk.portalId,
+            ref: activity.serviceDesk.ref,
+          } : undefined}
         />
-      </section>}
+      </section>
       {worklogsSectionEarly}
     </>
   );
@@ -1006,6 +1042,22 @@ export default function ActivityDetailExperience({
             disabled={!onMoveStatus || movingStatus || statusOptions.length <= 1 || !perms.canTransition}
             onChange={(nextStatusId) => onMoveStatus?.(nextStatusId)}
           />
+          {slaPropertyFields.map((field) => (
+            <div key={field.fieldId}>
+              <PropertyLabel label={field.fieldName} />
+              <ActivityFieldRenderer
+                field={field as any}
+                editingField={null}
+                editValue={null}
+                users={selectorUsers}
+                onChange={() => undefined}
+                onCommit={() => undefined}
+                onKeyDown={() => undefined}
+                onStartEdit={() => undefined}
+                readOnly
+              />
+            </div>
+          ))}
           {activity.flow && onShowWorkflow && (
             <ActionButton
               text="View Flow"
@@ -1016,8 +1068,8 @@ export default function ActivityDetailExperience({
             />
           )}
 
-          {/* Parent must appear before Assignee */}
-          {fields.find((f) => f.fieldKey === 'PARENT') ? (
+          {/* Parent before Assignee — hidden on service-desk requests (G8). */}
+          {!isServiceRequest && fields.find((f) => f.fieldKey === 'PARENT') ? (
             <>
               <PropertyLabel label="Parent" />
               <ActivitySelector
@@ -1242,17 +1294,21 @@ export default function ActivityDetailExperience({
     </section>
   );
 
-  const commentsSection = !conversation && (
+  const commentsSection = (
     <section id="activity-comments" style={sectionStyle}>
       <label style={detailLabelStyle}>Comments</label>
-      {activity.serviceDesk && <a href={'/workspaces/'+activity.workspaceId+'/portals/'+activity.serviceDesk.portalId+'/queue?request='+activity.serviceDesk.ref}>Open customer conversation</a>}
-        <ActivityCommentsSection
+      <ActivityCommentsSection
         activityId={activity.id}
         submitLabel={presentation === 'mobile' ? 'Send' : 'Add Comment'}
         controller={sharedComments}
         highlightId={highlightedCommentId}
         canCompose={perms.canComment}
         onRequestCompose={presentation === 'mobile' ? () => setQuickCommentOpen(true) : undefined}
+        serviceDesk={activity.serviceDesk ? {
+          workspaceId: activity.workspaceId || activity.workspace?.id || '',
+          portalId: activity.serviceDesk.portalId,
+          ref: activity.serviceDesk.ref,
+        } : undefined}
       />
     </section>
   );
@@ -1265,7 +1321,6 @@ export default function ActivityDetailExperience({
 
   const mobileBody = (
     <>
-      {conversation}
       <div style={{ marginBottom: 24 }}>{summaryNode}</div>
       {descriptionSection}
       <section style={sectionStyle}>
@@ -1308,7 +1363,7 @@ export default function ActivityDetailExperience({
         main={presentation === 'mobile' ? mobileBody : main}
         rail={presentation === 'mobile' ? null : rail}
       />
-      {!conversation && presentation === 'mobile' && !isArchived && perms.canComment ? (
+      {presentation === 'mobile' && !isArchived && perms.canComment ? (
         <>
           <MobileActivityQuickCommentFab onClick={() => setQuickCommentOpen(true)} />
           <MobileActivityQuickCommentSheet

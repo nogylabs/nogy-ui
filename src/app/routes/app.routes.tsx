@@ -8,6 +8,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import Layout from '../../shared/components/Layout/Layout';
 import WorkspaceRouteResolver from './WorkspaceRouteResolver';
+import WorkspaceContentGate from './WorkspaceContentGate';
 import { useWorkspaceRouteIds } from '../../shared/routing/workspace-route';
 import SettingsLayout from '../../shared/components/Layout/SettingsLayout';
 import { NgLoading } from '../../shared/loading';
@@ -195,60 +196,62 @@ export default function AppRoutes() {
         </Route>
         <Route element={<WorkspaceRouteResolver />}>
           <Route element={<Layout />}>
-            <Route path="/workspaces/:workspaceId" element={<WorkspaceLandingRedirect />} />
-            <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
-            <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
-            <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
-            <Route
-              path="/workspaces/:workspaceId/insights"
-              element={
-                <LazyPageRoute label="Loading insights…">
-                  <WorkspaceInsightsShell />
-                </LazyPageRoute>
-              }
-            />
-            <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
-            <Route
-              path="/workspaces/:workspaceId/wiki"
-              element={
-                <LazyWikiRoute>
-                  <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
-                </LazyWikiRoute>
-              }
-            />
-            <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
-            <Route
-              path="/workspaces/:workspaceId/wiki/pages/:pageId"
-              element={<WikiLegacyPagesPathRedirect />}
-            />
-            <Route
-              path="/workspaces/:workspaceId/wiki/:pageId"
-              element={
-                <LazyWikiRoute>
-                  <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
-                </LazyWikiRoute>
-              }
-            />
-            <Route
-              path="/workspaces/:workspaceId/wiki/:pageId/:slug"
-              element={
-                <LazyWikiRoute>
-                  <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
-                </LazyWikiRoute>
-              }
-            />
-            <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
-            <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
-            <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
-            <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
-            <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue renderActivity={renderQueueActivity}/>}/>
-            <Route path="/workspaces/:workspaceId/settings/configuration/:kind/:section" element={<PortalConfigurationSection />} />
-            <Route path="/workspaces/:workspaceId/settings/configuration" element={<PortalConfigurationHub />} />
-            <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<LegacyPortalSettingsRedirect />} />
-            <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
-            <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
-            <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
-            <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
+            <Route element={<WorkspaceContentGate />}>
+              <Route path="/workspaces/:workspaceId" element={<WorkspaceLandingRedirect />} />
+              <Route path="/workspaces/:workspaceId/activities" element={<ActivitiesList />} />
+              <Route path="/workspaces/:workspaceId/activities/:key" element={<Browse />} />
+              <Route path="/workspaces/:workspaceId/boards/:boardId" element={<KanbanBoard renderQueue={(id,name,config)=><AgentQueue renderActivity={renderQueueActivity} key={id} board={{id,name,...config}}/>} />} />
+              <Route
+                path="/workspaces/:workspaceId/insights"
+                element={
+                  <LazyPageRoute label="Loading insights…">
+                    <WorkspaceInsightsShell />
+                  </LazyPageRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/plan" element={<WorkspacePlanShell />} />
+              <Route
+                path="/workspaces/:workspaceId/wiki"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/child-workspaces" element={<ChildWorkspaces />} />
+              <Route
+                path="/workspaces/:workspaceId/wiki/pages/:pageId"
+                element={<WikiLegacyPagesPathRedirect />}
+              />
+              <Route
+                path="/workspaces/:workspaceId/wiki/:pageId"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route
+                path="/workspaces/:workspaceId/wiki/:pageId/:slug"
+                element={
+                  <LazyWikiRoute>
+                    <WorkspaceWikiPage renderVisibility={(wid,pid)=><PagePublicationDialog key={pid} workspaceId={wid} pageId={pid}/>}/>
+                  </LazyWikiRoute>
+                }
+              />
+              <Route path="/workspaces/:workspaceId/whiteboards" element={<WhiteboardListPage />} />
+              <Route path="/workspaces/:workspaceId/whiteboards/:whiteboardId" element={<WhiteboardEditorPage />} />
+              <Route path="/workspaces/:workspaceId/report" element={<RedirectReportToInsights />} />
+              <Route path="/workspaces/:workspaceId/forms" element={<WorkspaceFormsPage />} />
+              <Route path="/workspaces/:workspaceId/portals/:portalId/queue" element={<AgentQueue renderActivity={renderQueueActivity}/>}/>
+              <Route path="/workspaces/:workspaceId/settings/configuration/:kind/:section" element={<PortalConfigurationSection />} />
+              <Route path="/workspaces/:workspaceId/settings/configuration" element={<PortalConfigurationHub />} />
+              <Route path="/workspaces/:workspaceId/settings/portals/:portalId?" element={<LegacyPortalSettingsRedirect />} />
+              <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
+              <Route path="/workspaces/:workspaceId/settings/defaults" element={<WorkspaceSettings renderPortal={type => <PortalConfigurationHub scope={type} />} />} />
+              <Route path="/workspaces/:workspaceId/settings/forms" element={<WorkspaceFormsRedirect />} />
+              <Route path="/workspaces/:workspaceId/archive" element={<WorkspaceArchive />} />
+            </Route>
           </Route>
         </Route>
       </Route>

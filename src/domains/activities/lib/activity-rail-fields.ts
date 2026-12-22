@@ -11,6 +11,11 @@ export type RailDetailField = {
 
 const RAIL_MANAGED_KEYS = new Set(['ASSIGNEE', 'REPORTER', 'PARENT', 'LABELS', 'PRIORITY']);
 
+/** Calculated SLA fields pinned under Status on service requests. */
+export function getSlaPropertyFields<T extends RailDetailField>(fields: T[]): T[] {
+  return fields.filter((field) => field.fieldType === 'SLA');
+}
+
 export function isRailManagedFieldKey(field: RailDetailField): boolean {
   const key = field.fieldKey?.toUpperCase();
   if (key && RAIL_MANAGED_KEYS.has(key)) return true;
@@ -43,6 +48,7 @@ export function getAdditionalPropertyFields<T extends RailDetailField>(fields: T
   return fields.filter(
     (field) =>
       !field.isSystem &&
+      field.fieldType !== 'SLA' &&
       field.fieldName !== 'Summary' &&
       field.fieldName !== 'Description' &&
       !isRailManagedFieldKey(field),

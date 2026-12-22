@@ -1,3 +1,4 @@
+import SlaIndicator, { type SlaClock } from '../../../shared/components/SlaIndicator';
 import React from 'react';
 import UserSelector from '../../../shared/components/UserSelector';
 import ActivitySelector, { ActivitySelectorItem } from '../../../shared/components/ActivitySelector';
@@ -93,8 +94,7 @@ export default function ActivityFieldRenderer({
   readOnly = false,
 }: ActivityFieldRendererProps) {
   if (field.fieldType === 'SLA') {
-    const clock = field.value as { state?: string; dueAt?: string; endedAt?: string } | null;
-    return <span>{clock?.state ? clock.state.toLowerCase() : '—'}{clock?.dueAt && <> · <time dateTime={clock.dueAt}>{new Date(clock.dueAt).toLocaleString()}</time></>}</span>;
+    return <SlaIndicator clock={field.value as SlaClock} />;
   }
   const fieldEditable = field.isEditable && !readOnly;
   const isEditing = editingField === field.fieldId;

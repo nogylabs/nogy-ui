@@ -5,6 +5,8 @@ export type ResolvedWorkspaceRoute = {
   workspaceId: string;
   resourceId: string | null;
   kind: 'workspace' | 'activity' | 'board' | 'wiki' | 'whiteboard';
+  contentReady?: boolean;
+  restricted?: boolean;
 };
 
 const WorkspaceRouteContext = createContext<ResolvedWorkspaceRoute | null>(null);
@@ -35,11 +37,11 @@ export function useWorkspaceRouteIds() {
   }>();
   return {
     workspaceId: resolved?.workspaceId ?? params.workspaceId,
-    key: resolved?.kind === 'activity' ? resolved.resourceId ?? params.key : params.key,
-    boardId: resolved?.kind === 'board' ? resolved.resourceId ?? params.boardId : params.boardId,
-    pageId: resolved?.kind === 'wiki' ? resolved.resourceId ?? params.pageId : params.pageId,
+    key: resolved?.kind === 'activity' ? resolved.resourceId ?? undefined : params.key,
+    boardId: resolved?.kind === 'board' ? resolved.resourceId ?? undefined : params.boardId,
+    pageId: resolved?.kind === 'wiki' ? resolved.resourceId ?? undefined : params.pageId,
     whiteboardId:
-      resolved?.kind === 'whiteboard' ? resolved.resourceId ?? params.whiteboardId : params.whiteboardId,
+      resolved?.kind === 'whiteboard' ? resolved.resourceId ?? undefined : params.whiteboardId,
   };
 }
 

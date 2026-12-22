@@ -1,0 +1,11 @@
+.sla-pill {
+  display:inline-flex; align-items:center; gap:6px; border:0; border-radius:8px;
+  padding:5px 9px; font:inherit; font-size:12px; font-weight:600; line-height:1.45;
+  font-variant-numeric:tabular-nums; background:#f2f4f7; color:#475467;
+}
+.sla-pill svg { flex:none }
+button.sla-pill { cursor:pointer; text-align:left; margin:3px 0; }
+.sla-pill[data-tone=running], .sla-pill[data-tone=met] { background:#ecfdf3; color:#067647 }
+.sla-pill[data-tone=risk] { background:#fffaeb; color:#93370d }
+.sla-pill[data-tone=breached] { background:#fef3f2; color:#b42318 }
+.sla-meta { font-size:12px; max-width:32ch; white-space:normal; line-height:1.5; color:var(--ng-fg-muted,#475467); }

@@ -93,21 +93,43 @@ dialog.page-publication::backdrop{background:rgb(15 23 42 / .45);backdrop-filter
 .queue-filters label:has(input[type=search]){flex:1 1 260px;padding:9px 12px;border:1px solid var(--ng-border,#d0d5dd);border-radius:8px;background:var(--ng-surface-panel,#fff)}
 .queue-filters label:focus-within{outline:2px solid var(--ng-primary,#111827)}
 .queue-filters input[type=search]{min-width:0;width:100%;font:inherit;background:none;border:0;outline:none}
-.agent-queue details{margin-bottom:16px}
-.agent-queue summary,.queue-thread summary{cursor:pointer;font-weight:500}
+.queue-thread summary{cursor:pointer;font-weight:500}
+.queue-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.queue-pager{display:flex;align-items:center;gap:16px}
+.queue-pager span{font-size:13px;color:#667085;font-weight:400}
+.queue-pager-btns{display:flex;gap:8px}
+.queue-pager-btns button{padding:6px 8px;background:var(--ng-surface-panel,#fff);border:1px solid #EAECF0;border-radius:6px;cursor:pointer;display:flex;align-items:center}
+.queue-pager-btns button:disabled{opacity:.5;cursor:not-allowed}
+.queue-sort{position:relative}
+.queue-type{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.queue-type svg{flex:none}
+.queue-columns{display:grid;gap:10px;padding:4px 0}
+.queue-columns label{display:flex;align-items:center;gap:8px}
 .agent-queue td{overflow-wrap:anywhere;max-width:240px}
-.agent-queue td>span{background:var(--ng-shell-selected,#f2f4f7);color:var(--ng-shell-selected-fg,#344054)}
 .agent-queue tbody tr:hover,.agent-queue [aria-selected=true]{background:var(--ng-surface-hover,#f8fafc)}
-.queue-key{background:none;border:0;padding:0;color:var(--ng-link,#175cd3);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.queue-key{background:none;border:0;padding:0;color:#111827;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;text-decoration:none}
 .queue-goal{font-size:12px;line-height:1.6}
-.queue-goal[data-breach=true]{color:#b42318}
+.queue-goal small {display:block; font-size:11px; color:var(--ng-fg-muted,#475467)}
 .queue-thread{min-width:0;overflow-wrap:anywhere;font-size:13px}
 .queue-thread>div[data-private]{padding:10px 12px;background:var(--ng-surface,#f8fafc);border-radius:8px;margin-block:10px}
 .queue-thread>div[data-private=true]{background:#fffaeb;color:#7a2e0e}
 .queue-thread p{white-space:pre-wrap;margin:8px 0}
 .queue-thread details{margin:10px 0}
 .queue-thread textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--ng-border,#d0d5dd);border-radius:8px;font:inherit;margin-bottom:10px}
-@media(max-width:700px){.agent-queue{padding:12px}.agent-queue td:nth-child(n+4):not(:nth-last-child(3)),.agent-queue th:nth-child(n+4):not(:nth-last-child(3)){display:none}.agent-queue td:nth-child(2){min-width:124px!important;max-width:155px}}
+@media(max-width:700px) {
+  .agent-queue { padding:12px }
+  .agent-queue table, .agent-queue tbody { display:block; width:100%!important }
+  .agent-queue thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .agent-queue tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; padding:12px }
+  .agent-queue tbody td { display:none; min-width:0!important; max-width:none!important; padding:0!important }
+  .agent-queue tbody td:nth-child(-n+4), .agent-queue tbody td.queue-status { display:block; grid-column:1/-1 }
+  .agent-queue tbody td:first-child { grid-column:1; align-self:center }
+  .agent-queue tbody td[colspan] { grid-column:1/-1 }
+  .agent-queue tbody td.queue-status { grid-column:2; grid-row:1 }
+  .agent-queue tbody td:nth-child(4) { color:var(--ng-fg-muted,#475467); font-size:12px }
+  .agent-queue tbody td.queue-slas { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(136px,1fr)); gap:6px }
+}
+
 
 @media(max-width: 640px) {
   .home-modules :is(tbody,tr,td) { display:block; width:100%; box-sizing:border-box; }
@@ -130,3 +152,60 @@ dialog.page-publication::backdrop{background:rgb(15 23 42 / .45);backdrop-filter
 .portal-settings .grant-form button {min-height:38px}
 
 .request-editor-edge {display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--ng-border);justify-content:space-between}
+
+.portal-settings .sla-layout {
+  display:grid; grid-template-columns:minmax(220px,33%) minmax(0,1fr); gap:20px;
+  align-items:start; font-size:13px;
+}
+.portal-settings .sla-layout.sla-indicators-test {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+.sla-layout > * { min-width:0 }
+.portal-settings .sla-layout h3 { font-size:16px; margin:0 0 12px }
+.portal-settings .sla-layout p, .sla-edit p { font-size:13px; margin:6px 0 14px; line-height:1.5; color:var(--ng-fg-muted,#667085) }
+.sla-legend { display:flex; flex-direction:column; gap:10px; margin:0 0 16px; padding:0; list-style:none }
+.sla-legend-row { display:flex; align-items:flex-start; gap:10px; min-width:0 }
+.sla-legend-row .sla-pill { flex:none; margin:0 }
+.sla-legend-help { flex:1; min-width:0; font-size:12px; line-height:1.45; color:var(--ng-fg-muted,#667085); padding-top:2px }
+.sla-test-actions { display:flex; justify-content:flex-end; margin:4px 0 0 }
+.sla-inputs, .sla-results { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:12px 0 16px }
+.sla-test-inputs { grid-template-columns:minmax(0,1fr); gap:14px }
+.sla-control, .sla-edit label { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-size:13px; font-weight:500; min-width:0 }
+.sla-results { grid-template-columns:1fr 1fr; margin:16px 0 0; line-height:1.65; overflow-wrap:anywhere; }
+.sla-heading, .sla-actions, .sla-field, .sla-duration { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sla-heading { justify-content:space-between }
+.portal-settings .sla-heading h3 { margin:0 }
+.sla-actions { justify-content:flex-end; gap:2px }
+.sla-field { width:100%; text-align:left; padding:13px; font:inherit; font-weight:600; color:inherit; border-radius:8px;
+  border:1px solid var(--ng-border,#eaecf0); background:transparent; margin:8px 0; cursor:pointer; }
+.sla-field span { margin-left:auto; font-weight:500; color:var(--ng-fg-muted,#667085) }
+.sla-field[aria-pressed=true],.sla-field:hover { border-color:currentColor; background:var(--ng-surface-subtle,#f8fafc) }
+.sla-table-wrap { overflow-x:auto }
+.sla-table { width:100%; text-align:left; font-size:13px; line-height:1.5; border-collapse:collapse }
+.sla-table td,.sla-table th { padding:12px 8px; border-bottom:1px solid var(--ng-border,#eaecf0); overflow-wrap:anywhere; }
+.sla-table th, .sla-table small,.sla-table td:first-child div { font-size:12px; color:var(--ng-fg-muted,#667085) }
+.sla-table small { display:block; margin:0 }
+.sla-table th:last-child {text-align:right}
+.sla-table td:last-child {width:116px}
+.sla-edit { padding:clamp(16px,2vw,24px); color:var(--ng-fg,#101828) }
+.sla-edit > label, .sla-edit > .sla-control { margin-bottom:16px }
+.sla-edit h3 { font-size:15px; margin:20px 0 6px }
+.sla-edit input:not([type=checkbox]):not([type=search]) { width:100%; box-sizing:border-box; padding:10px; font:inherit;
+  border:1px solid var(--ng-border,#d0d5dd); border-radius:6px; background:var(--ng-surface-panel,#fff); color:inherit; }
+.sla-duration input { flex:1; min-width:0 }
+.sla-duration span { min-width:72px }
+.sla-edit [role=alert], .sla-layout [role=alert] { color:#b42318 }
+@media(max-width:1100px) {
+  .portal-settings .sla-layout,
+  .portal-settings .sla-layout.sla-indicators-test { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:760px) {
+  .sla-inputs, .sla-results, .sla-test-inputs { grid-template-columns:minmax(0,1fr) }
+  .sla-table thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .sla-table,.sla-table tbody,.sla-table tr { display:block }
+  .sla-table tr { padding:10px 0; border-top:1px solid var(--ng-border,#eaecf0) }
+  .sla-table td,.sla-table td:last-child { display:grid; grid-template-columns:80px minmax(0,1fr); padding:5px 0; border:0; width:auto; align-items:center }
+  .sla-table td:before { content:attr(data-label); font-size:12px; color:var(--ng-fg-muted,#667085); grid-row:1 / span 3 }
+  .sla-table td > * { grid-column:2 }
+  .sla-table .sla-actions { justify-content:flex-start }
+}

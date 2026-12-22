@@ -7,15 +7,13 @@ import CommentRichTextComposer, {type CommentRichTextComposerHandle} from '../..
 
 type Org={id:string;brandName:string;sharingDefault:string};
 type Field={key:string;label:string;help:string|null;required:boolean;type:string;options:{key:string;label:string}[]};
-type Type={slug:string;name:string;icon:string;description:string;groups:{id:string;name:string;icon:string;description:string}[];offerings:{id:string;name:string;description:string;choices:{key:string;name:string;kind:string}[];help:{kind:string;title:string;slug:string}[]}[];fields:Field[];version:number;revision:number};
-export type Summary={ref:string;key:string;type:string;typeIcon?:string;title:string;visibility:string;status:string;statusCategory?:string;statusColor?:string|null;updatedAt:string;createdAt:string;offering:string|null;reporter?:{name:string;email:string}};
+type Type={slug:string;name:string;icon:string;description:string;groups:{id:string;name:string;icon:string;description:string}[];fields:Field[];version:number;revision:number};
+export type Summary={ref:string;key:string;type:string;typeIcon?:string;title:string;visibility:string;status:string;statusCategory?:string;statusColor?:string|null;updatedAt:string;createdAt:string;reporter?:{name:string;email:string}};
 type Desk={docsSlug?:string;organization:{id:string;name:string;sharingDefault:string;hasLogo:boolean};types:Type[];articles:{title:string;slug:string}[];requests:Summary[];counts:Record<string,number>;next:string|null};
 export type Detail=Summary&{transitions:{id:string;label:string}[];messages:{id:string;authorKind:string;body:string;createdAt:string}[];messagesNext?:string|null;answers:{role?:string;label:string;value:string}[]};
-function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:string;type:Type;base:string;back:()=>void;audience:string}){
+function RequestForm({type:initial,base,back,audience}:{type:Type;base:string;back:()=>void;audience:string}){
   const [type,setType]=useState(initial);
   const [unavailable,setUnavailable]=useState(false);
-  const [selection,setSelection]=useState('');
-  const offering=type.offerings.find(o=>o.id===selection);
   const [key]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [rich,setRich]=useState<Record<string,string>>({});
   const composers=useRef<Record<string,CommentRichTextComposerHandle|null>>({});
@@ -36,7 +34,7 @@ function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:
       else if(form.get(f.key)!=='')values[f.key]=form.get(f.key);
     }
     setBusy(true);setError('');
-    try{const r=await publicRequest<{ref:string}>(base+'/requests','POST',{typeSlug:type.slug,configVersion:type.version,bindingRevision:type.revision,values,visibility:form.get('audience'),offeringId:selection||undefined,choices:form.getAll('choice').filter(Boolean)},undefined,key);
+    try{const r=await publicRequest<{ref:string}>(base+'/requests','POST',{typeSlug:type.slug,configVersion:type.version,bindingRevision:type.revision,values,visibility:form.get('audience')},undefined,key);
       window.removeEventListener('beforeunload',warn); location.replace(basePath+'/requests/'+r.ref);}
     catch(e){
       if(e instanceof PublicError && e.status===409) {
@@ -51,7 +49,6 @@ function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:
               return JSON.stringify(before)!==JSON.stringify(after);
             });
             const labels=[...new Set(changed.map(f=>f.label))].join(', ');
-            if(!fresh.offerings.some(o=>o.id===selection))setSelection('');
             setType(fresh);
             setError((labels?'Updated fields include '+labels+'.':'The request settings changed.')+
               ' Review your answers and submit again to confirm.');
@@ -63,12 +60,6 @@ function RequestForm({type:initial,base,back,audience,articleBase}:{articleBase:
   return <form className="request-form" onChange={e=>{dirty.current=true;e.currentTarget.dataset.dirty='true'}} onSubmit={submit}>
     <button className="back-link" type="button" onClick={back}><ArrowLeft size={16}/>Back to request types</button>
     <h2><RequestIcon name={type.icon}/>{type.name}</h2>{type.description&&<p>{type.description}</p>}
-    {type.offerings.length>0 && <label>Offering<select name="offering" value={selection} onChange={e=>setSelection(e.target.value)}><option value="">General request</option>{type.offerings.map(o=><option key={o.id} value={o.id}>{o.name} — {o.description}</option>)}</select></label>}
-    {offering && <section key={offering.id}><p>{offering.description}</p>{['Version','Component'].map(kind=>{
-      const choices=offering.choices.filter(c=>c.kind===kind);
-      return !!choices.length && <label key={kind}>{kind}<select name="choice"><option value="">Unspecified</option>{choices.map(c=><option value={c.key} key={c.key}>{c.name}</option>)}</select></label>;
-    })}{offering.help.map(a=><p key={a.slug}>{a.kind==='KNOWN_ISSUE'?'Known issue':'Guide'} · <a href={articleBase+a.slug} target="_blank" rel="noreferrer">{a.title}</a></p>)}
-      {!!offering.help.length && <h2>Still need help?</h2>}</section>}
     {type.fields.map(f=>f.type==='TEXTAREA'?<div key={f.key+'-'+f.type} className="request-rich-field">
       <span>{f.label}{f.required?' *':''}</span>
       <CommentRichTextComposer ref={handle=>{composers.current[f.key]=handle}} initialMarkdown={rich[f.key]||''} onMarkdownChange={value=>{dirty.current=true;setRich(current=>({...current,[f.key]:value}))}}/>
@@ -150,7 +141,7 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
   const articleBase=desk.docsSlug?'/help/docs/'+desk.docsSlug+'/articles/':basePath+'/o/'+desk.organization.id+'/help/';
   const groups=Array.from(new Map(desk.types.flatMap(t=>t.groups.map(g=>[g.id,g] as const))).values());
   const items=desk.types.filter(t=>(!group||t.groups.some(g=>g.id===group))&&
-    [t.name,t.description,...t.groups.map(g=>g.name),...t.offerings.map(o=>o.name+' '+o.description)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    [t.name,t.description,...t.groups.map(g=>g.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const type=desk.types.find(t=>t.slug===path.split('/')[2]);
   const form=path.startsWith('/new/');
   function choose(id:string){
@@ -176,7 +167,7 @@ export default function Support({chart,welcome,sections=['welcome','help','repor
         <select aria-label="Request group" value={group} onChange={e=>choose(e.target.value)}><option value="">All groups</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
       </aside>
       <div className="catalogue-body" ref={panel} tabIndex={-1}>
-        {form?type?<RequestForm key={type.slug} type={type} base={base} back={back} audience={desk.organization.sharingDefault} articleBase={articleBase}/>:
+        {form?type?<RequestForm key={type.slug} type={type} base={base} back={back} audience={desk.organization.sharingDefault}/>:
         <><button onClick={back}>Back to request types</button><p role="alert">This request type is unavailable.</p></>:<>
           <SearchBox value={query} onChange={setQuery} label="Search request types"/>
           <div className="type-list">{items.map(t=><a key={t.slug} id={'type-'+t.slug} href={basePath+'/new/'+t.slug} onClick={e=>{

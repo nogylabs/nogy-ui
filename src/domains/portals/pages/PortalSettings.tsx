@@ -54,7 +54,7 @@ function Site({portal:p,path,edit,workspaceId,update,reload}:{portal:Portal;path
      update(result.portal);setMessage('Portal settings saved.');return result.txt;
    }catch(e){setMessage(errorMessage(e))}finally{setBusy(false)}
  }
- const tools=['Address','Invitations','Published content',...(p.type==='SERVICE_DESK'?['Staff','Organisations','Request types','Customer actions','Offerings','SLAs']:[])];
+ const tools=['Address','Invitations','Published content',...(p.type==='SERVICE_DESK'?['Staff','Organisations','Request types','Customer actions','SLAs']:[])];
  return <SettingsCardShell style={{padding:24,marginBottom:18,borderTop:'3px solid '+accents[p.branding.accent||'slate']}}>
    <div className="site-heading"><div><small>{typeLabel(p.type)} · {live?'Live':p.desiredEnabled?'Awaiting setup':'Draft'}</small><h2>{p.name}</h2></div>
     <div className="actions"><ActionButton text="Edit" onClick={edit}/><ActionButton text={p.desiredEnabled?'Disable portal':'Enable portal'} enabled={!busy} color={p.desiredEnabled?'danger':'black'} onClick={async()=>{if(!p.desiredEnabled||await showConfirm({title:'Disable portal?',message:'Visitors will lose access until you enable this portal again.',variant:'warning',confirmLabel:'Disable portal'}))void change('',{desiredEnabled:!p.desiredEnabled},'PATCH')}}/></div></div>

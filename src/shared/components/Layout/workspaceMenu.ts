@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  AlarmClock,
   Archive,
   BookOpen,
   Briefcase,
@@ -343,12 +344,10 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
       ...(canViewPortalSettings(args.caps)?[{
         kind:'link' as const,id:'request-types',label:'Request types',icon:ClipboardList,
         to:configPath(wid,'support','request-types'),matchPrefix:configPath(wid,'support','request-types'),
+      },{
+        kind:'link' as const,id:'desk-slas',label:'SLAs',icon:AlarmClock,
+        to:configPath(wid,'support','slas'),matchPrefix:configPath(wid,'support','slas'),
       }]:[]),
-    ]);
-    if(canViewPortalSettings(args.caps))appendSection(items,section('service-configuration','Service configuration'),[{
-        kind:'link',id:'desk-offerings',label:'Offerings',icon:Briefcase,
-        to:configPath(wid,'support','offerings'),matchPrefix:configPath(wid,'support','offerings'),
-      },
     ]);
   }
   appendSection(items, section('administration', 'Administration', true), administrationItems(args).filter(item=>item.id!=='forms'));

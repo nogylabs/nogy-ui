@@ -1,16 +1,29 @@
-import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { startTransition, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { getToken, IDENTITY_USER_UPDATED_EVENT } from '../../shared/lib/auth';
+import { getRuntimeApiBase } from '../../shared/lib/runtime-api-base';
 import { NgLoading } from '../../shared/loading';
 import {
   WorkspaceRouteProvider,
   type ResolvedWorkspaceRoute,
 } from '../../shared/routing/workspace-route';
 
-type GateState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'ready'; value: ResolvedWorkspaceRoute }
-  | { status: 'unavailable' };
+type Resolution = {
+  session: string | null;
+  pathname: string;
+  canonical: string | null;
+  workspaceKey: string | null;
+  route: ResolvedWorkspaceRoute | null;
+};
+
+function subscribeToSession(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(IDENTITY_USER_UPDATED_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(IDENTITY_USER_UPDATED_EVENT, onChange);
+  };
+}
 
 function routeKind(pathname: string): ResolvedWorkspaceRoute['kind'] | null {
   const parts = pathname.split('/').filter(Boolean);
@@ -37,74 +50,88 @@ function replacementEnabled(): boolean {
 }
 
 export default function WorkspaceRouteResolver() {
+  const session = useSyncExternalStore(subscribeToSession, getToken);
   const location = useLocation();
+  const { pathname } = location;
   const navigate = useNavigate();
-  const kind = routeKind(location.pathname);
-  const workspaceToken = location.pathname.split('/').filter(Boolean)[1] || '';
-  const [state, setState] = useState<GateState>({ status: kind ? 'loading' : 'idle' });
+  const navigationType = useNavigationType();
+  const latest = useRef({ location, navigate, navigationType });
+  const replacement = useRef<Resolution | null>(null);
+  const [result, setResult] = useState<Resolution | null>(null);
+  const kind = routeKind(pathname);
+  const workspaceToken = pathname.split('/').filter(Boolean)[1] || '';
 
-  useEffect(() => {
-    if (!kind || !workspaceToken) {
-      setState({ status: 'idle' });
-      return;
-    }
-    let cancelled = false;
-    setState({ status: 'loading' });
-    const base = (window as { _env_?: { REACT_APP_API_BASE_URL?: string } })._env_?.REACT_APP_API_BASE_URL || '';
-    const query = new URLSearchParams({
-      workspace: workspaceToken,
-      kind,
-      path: location.pathname,
-    });
-    const resource = resourceToken(location.pathname, kind);
+  // A filter edit while resolving must survive the replacement without restarting the lookup.
+  useLayoutEffect(() => {
+    latest.current = { location, navigate, navigationType };
+  }, [location, navigate, navigationType]);
+
+  useLayoutEffect(() => {
+    const expected = replacement.current;
+    replacement.current = null;
+    if (!kind || !workspaceToken) return;
+    if (expected?.canonical === pathname && expected.session === session &&
+        latest.current.navigationType === 'REPLACE') return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const query = new URLSearchParams({ workspace: workspaceToken, kind, path: pathname });
+    const resource = resourceToken(pathname, kind);
     if (resource) query.set('resource', resource);
 
-    fetch(`${base}/api/route-resolution?${query.toString()}`)
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (cancelled) return;
-        if (response.status === 403 && body?.workspaceId) {
-          setState({
-            status: 'ready',
-            value: {
-              workspaceId: body.workspaceId,
-              resourceId: body.resourceId ?? null,
-              kind,
-            },
-          });
+    async function resolve(targetKind: ResolvedWorkspaceRoute['kind']) {
+      // StrictMode can discard the first mount before any request is sent.
+      await Promise.resolve();
+      if (signal.aborted) return;
+      const unavailable = { session, pathname, canonical: null, workspaceKey: null, route: null };
+      try {
+        const response = await fetch(`${getRuntimeApiBase()}/api/route-resolution?${query}`, { signal });
+        const body = await response.json();
+        if (signal.aborted || session !== getToken()) return;
+        const restricted = response.status === 403 && body?.access === 'restricted';
+        if ((!restricted && (!response.ok || body?.access !== 'allowed')) ||
+            !body?.workspaceId || (resource && !body.resourceId)) {
+          setResult(unavailable);
           return;
         }
-        if (!response.ok || body?.access !== 'allowed' || !body.workspaceId) {
-          setState({ status: 'unavailable' });
-          return;
-        }
-        setState({
-          status: 'ready',
-          value: {
+        const canonical = !restricted && replacementEnabled() ? body.canonicalPath ?? null : null;
+        const next: Resolution = {
+          session, pathname, canonical,
+          workspaceKey: restricted ? null : body.workspaceKey,
+          route: {
             workspaceId: body.workspaceId,
             resourceId: body.resourceId ?? null,
-            kind,
+            kind: targetKind,
+            restricted,
           },
+        };
+        if (!canonical || canonical === pathname) {
+          setResult(next);
+          return;
+        }
+        // Commit identity and URL together. An intermediate render could run the
+        // legacy Wiki redirect or a landing page redirect against the old URL.
+        const { location: current, navigate: replace } = latest.current;
+        replacement.current = next;
+        startTransition(() => {
+          setResult(next);
+          replace(
+            { pathname: canonical, search: current.search, hash: current.hash },
+            { replace: true, state: current.state },
+          );
         });
-        if (!replacementEnabled() || !body.canonicalPath) return;
-        const next = `${body.canonicalPath}${location.search}${location.hash}`;
-        const current = `${location.pathname}${location.search}${location.hash}`;
-        if (next !== current) navigate(next, { replace: true });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'unavailable' });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, workspaceToken, location.pathname, location.search, location.hash, navigate]);
+      } catch {
+        if (!signal.aborted && session === getToken()) setResult(unavailable);
+      }
+    }
+    void resolve(kind);
+    return () => controller.abort();
+  }, [pathname, kind, workspaceToken, session]);
 
   if (!kind) return <Outlet />;
-  if (state.status === 'loading' || state.status === 'idle') {
-    return <NgLoading variant="page" label="Loading…" size="lg" />;
-  }
-  if (state.status === 'unavailable') {
+  const current = result?.session === session ? result : null;
+  const exact = current && (pathname === current.pathname || pathname === current.canonical);
+  if (exact && !current.route) {
     return (
       <div style={{ padding: 32 }}>
         <h1>Unavailable</h1>
@@ -112,9 +139,20 @@ export default function WorkspaceRouteResolver() {
       </div>
     );
   }
-  if (state.status !== 'ready') return null;
+
+  // Never carry a resource ID across paths. Only a verified workspace can keep its layout.
+  const previous = current?.route;
+  const sameWorkspace = previous && !previous.restricted &&
+    (workspaceToken === previous.workspaceId || workspaceToken === current.workspaceKey);
+  const route = exact ? current.route : sameWorkspace ? {
+    workspaceId: previous.workspaceId,
+    resourceId: null,
+    kind,
+    contentReady: kind === 'workspace',
+  } : null;
+  if (!route) return <NgLoading variant="page" label="Loading…" size="lg" />;
   return (
-    <WorkspaceRouteProvider value={state.value}>
+    <WorkspaceRouteProvider key={route.workspaceId} value={route}>
       <Outlet />
     </WorkspaceRouteProvider>
   );

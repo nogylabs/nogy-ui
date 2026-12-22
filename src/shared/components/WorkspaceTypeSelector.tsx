@@ -11,6 +11,7 @@ import {
   FolderKanban,
   FolderRoot,
   Megaphone,
+  type LucideIcon,
 } from 'lucide-react';
 
 export type WorkspaceTypeSelectorValue =
@@ -23,14 +24,14 @@ export type WorkspaceTypeSelectorValue =
   | 'BIZ_DEV'
   | 'MARKETING';
 
-type Option = {
+export type WorkspaceTypeOption = {
   value: WorkspaceTypeSelectorValue;
   label: string;
   description?: string;
-  icon: React.ComponentType<{ size?: number }>;
+  icon: LucideIcon;
 };
 
-const OPTIONS: Option[] = [
+export const WORKSPACE_TYPE_OPTIONS: WorkspaceTypeOption[] = [
   { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: FolderRoot },
   { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: FolderCode },
   {
@@ -75,13 +76,13 @@ export default function WorkspaceTypeSelector({
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const visibleOptions = useMemo(() => {
-    if (!allowedTypes?.length) return OPTIONS;
+    if (!allowedTypes?.length) return WORKSPACE_TYPE_OPTIONS;
     const allowed = new Set(allowedTypes);
-    return OPTIONS.filter((o) => allowed.has(o.value));
+    return WORKSPACE_TYPE_OPTIONS.filter((o) => allowed.has(o.value));
   }, [allowedTypes]);
 
   const selected = useMemo(
-    () => visibleOptions.find((o) => o.value === value) || visibleOptions[0] || OPTIONS[0],
+    () => visibleOptions.find((o) => o.value === value) || visibleOptions[0] || WORKSPACE_TYPE_OPTIONS[0],
     [value, visibleOptions]
   );
   const SelectedIcon = selected.icon || FolderClock;
