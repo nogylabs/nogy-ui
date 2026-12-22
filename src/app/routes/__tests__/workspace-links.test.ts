@@ -23,6 +23,12 @@ equal(getActiveWorkspaceMenuItem(menu, base + '/wiki/notes-0123456789ab')?.id, '
 equal(workspaceBoardNavPath('ws', { ...board, type: 'SCRUM' }, true), canonicalPath + '?tab=active-sprint');
 equal(workspaceBoardNavPath('ws', { ...board, type: 'KANBAN', defaultAssigneeFilterCurrentUser: true }),
   canonicalPath + '?assigneeIds=currentUser');
+const opsMenu = buildWorkspaceMenu({
+  workspaceId: 'ws', workspacePath: '/workspaces/OPS', workspaceType: 'OPS',
+  caps: undefined, boards: [], scrumActiveSprintMap: new Map(),
+});
+equal(String(opsMenu.filter((item) => item.kind === 'link' && item.id === 'insights').length), '1');
+equal(String(opsMenu.filter((item) => item.kind === 'link' && item.id === 'plan').length), '1');
 equal(workspaceLandingPath('ws', 'DOCUMENTATION', base), base + '/wiki');
 equal(workspaceLandingPath('ws', 'SERVICE_DESK', base), base);
 equal(workspaceLandingPath('ws', 'PORTFOLIO', base), base + '/plan');

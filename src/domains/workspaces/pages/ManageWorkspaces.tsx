@@ -7,11 +7,6 @@ import {
   Settings,
   Trash2,
   Plus,
-  FolderCode,
-  FolderGit2,
-  FolderRoot,
-  FolderDot,
-  FolderClock,
   Search,
   RotateCcw,
   UserCheck,
@@ -27,23 +22,9 @@ import { useClientTablePage } from '../../../shared/components/settings/useClien
 import { useSettingsListSelection } from '../../../shared/components/settings/useSettingsListSelection';
 import { showToast } from '../../../shared/components/toast';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
+import { WorkspaceTypeGlyph } from '../../../shared/lib/workspaceTypeIcon';
 
-const getWorkspaceIcon = (type: string) => {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={16} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={16} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={16} />;
-    case 'CUSTOM':
-      return <FolderDot size={16} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={16} />;
-    default:
-      return <FolderCode size={16} />;
-  }
-};
+const getWorkspaceIcon = (type: string) => <WorkspaceTypeGlyph type={type} size={16} />;
 
 type PurgePreviewDto = {
   eligible: boolean;

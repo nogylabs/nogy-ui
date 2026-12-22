@@ -7,11 +7,6 @@ import {
   Briefcase,
   ClipboardList,
   Filter,
-  FolderCode,
-  FolderClock,
-  FolderDot,
-  FolderGit2,
-  FolderRoot,
   Plus,
   Star,
   TrendingUp,
@@ -23,6 +18,7 @@ import QuickActivitiesPanel from '../../activities/components/quick-activities/Q
 import ActionButton from '../../../shared/components/ActionButton';
 import { showToast } from '../../../shared/components/toast';
 import { workspaceLandingPath } from '../lib/workspaceLandingPath';
+import { WorkspaceTypeGlyph } from '../../../shared/lib/workspaceTypeIcon';
 
 type ApiWorkspaceRow = {
   canonicalPath?: string;
@@ -72,20 +68,7 @@ type HomeSummary = {
 };
 
 function getWorkspaceIcon(type: string, size = 18) {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
+  return <WorkspaceTypeGlyph type={type} size={size} />;
 }
 
 function startOfWeekMondayLocal(d: Date) {

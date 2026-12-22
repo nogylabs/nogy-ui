@@ -2,7 +2,8 @@ import { workspaceHref, readablePath } from '../../routing/readable-path';
 import { Outlet, NavLink, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useWorkspaceRouteIds } from '../../routing/workspace-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, LayoutDashboard, Settings as SettingsIcon, LogOut, Star, Filter, Search, Menu, FolderCode, FolderGit2, FolderRoot, FolderDot, FolderKanban, ListTodo, Folders, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package, Headset } from 'lucide-react';
+import { Home, LayoutDashboard, Settings as SettingsIcon, LogOut, Star, Filter, Search, Menu, ListTodo, Briefcase, ClipboardList, LineChart, ChartGantt, PanelsTopLeft, BookOpen, Presentation, Archive, Circle, LoaderCircle, OctagonAlert, Clock3, CircleCheckBig, Gamepad2, Package } from 'lucide-react';
+import { WorkspaceTypeGlyph } from '../../lib/workspaceTypeIcon';
 import Topbar from './Topbar';
 import MobileAppBar from './MobileAppBar';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
@@ -75,30 +76,7 @@ const MOBILE_CATEGORIES: Array<{
   { key: 'DONE', icon: CircleCheckBig },
 ];
 
-const getWorkspaceIcon = (type: string, size = 16) => {
-  switch (type) {
-    case 'DOCUMENTATION':
-      return <BookOpen size={size} />;
-    case 'SERVICE_DESK':
-      return <Headset size={size} />;
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'OPS':
-      return <FolderKanban size={size} />;
-    case 'BIZ_DEV':
-      return <FolderGit2 size={size} />;
-    case 'MARKETING':
-      return <FolderDot size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
-};
+const getWorkspaceIcon = (type: string, size = 16) => <WorkspaceTypeGlyph type={type} size={size} />;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

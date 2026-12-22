@@ -1,14 +1,10 @@
 import { Activity, FileText, Presentation, Users } from 'lucide-react';
 import {
   FilePenLine,
-  FolderClock,
-  FolderCode,
-  FolderDot,
-  FolderGit2,
-  FolderRoot,
   Star,
   Trash2,
 } from 'lucide-react';
+import { WorkspaceTypeGlyph } from '../../../shared/lib/workspaceTypeIcon';
 import type { CSSProperties } from 'react';
 import EntityCard from '../../../shared/components/entity-card/EntityCard';
 
@@ -101,20 +97,7 @@ function workspaceTitleBlock(workspace: Workspace) {
 }
 
 function getWorkspaceIcon(type: string, size = 22) {
-  switch (type) {
-    case 'DEVELOPMENT':
-      return <FolderCode size={size} />;
-    case 'PROGRAM':
-      return <FolderGit2 size={size} />;
-    case 'PORTFOLIO':
-      return <FolderRoot size={size} />;
-    case 'CUSTOM':
-      return <FolderDot size={size} />;
-    case 'SERVICE_DESK':
-      return <FolderClock size={size} />;
-    default:
-      return <FolderCode size={size} />;
-  }
+  return <WorkspaceTypeGlyph type={type} size={size} />;
 }
 
 export default function WorkspaceEntityCard({

@@ -9,7 +9,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import ActionButton from '../../../shared/components/ActionButton';
-import OrganisationTypeIcon from '../../../shared/components/organisation/OrganisationTypeIcon';
 import type { CatalogueKind } from '../api/catalogue.api';
 
 type GraphKind = CatalogueKind | 'organisation';
@@ -282,7 +281,7 @@ export default function CatalogueRelationshipsGraph({ onOpenEntity }: Props) {
                   background: on ? '#fff' : '#f1f5f9',
                 }}
               >
-                {type === 'organisation' ? <OrganisationTypeIcon size={12} box={18} /> : <Icon size={14} />}
+                <Icon size={14} />
                 {type === 'organisation' ? 'Organisations' : type === 'product' ? 'Products' : type === 'service' ? 'Services' : 'Components'}
               </button>
             );

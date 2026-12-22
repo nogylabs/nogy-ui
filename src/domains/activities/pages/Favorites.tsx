@@ -1,5 +1,5 @@
 import { readablePath } from '../../../shared/routing/readable-path';
-import { Filter, FolderCode, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
+import { Filter, Folders, FolderRoot, Search, Star, PanelsTopLeft, Presentation } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkspaceEntityCard from '../../workspaces/components/WorkspaceEntityCard';
@@ -170,7 +170,7 @@ export default function Favorites() {
               onChange={setTypeFilter}
               items={[
                 { value: 'ALL', label: 'All', icon: Filter, count: tabCounts.ALL },
-                { value: 'WORKSPACE', label: 'Workspaces', icon: FolderCode, count: tabCounts.WORKSPACE },
+                { value: 'WORKSPACE', label: 'Workspaces', icon: Folders, count: tabCounts.WORKSPACE },
                 { value: 'SAVED_FILTER', label: 'Saved views', icon: FolderRoot, count: tabCounts.SAVED_FILTER },
                 { value: 'BOARD', label: 'Boards', icon: PanelsTopLeft, count: tabCounts.BOARD },
                 { value: 'WHITEBOARD', label: 'Whiteboards', icon: Presentation, count: tabCounts.WHITEBOARD },

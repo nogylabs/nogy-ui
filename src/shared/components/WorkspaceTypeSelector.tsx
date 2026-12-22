@@ -1,18 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
-  Headphones,
   Check,
   ChevronDown,
   FolderClock,
-  FolderCode,
-  FolderDot,
-  FolderGit2,
-  FolderKanban,
-  FolderRoot,
-  Megaphone,
   type LucideIcon,
 } from 'lucide-react';
+import { workspaceTypeIcon } from '../lib/workspaceTypeIcon';
 
 export type WorkspaceTypeSelectorValue =
   | 'PORTFOLIO'
@@ -32,32 +25,32 @@ export type WorkspaceTypeOption = {
 };
 
 export const WORKSPACE_TYPE_OPTIONS: WorkspaceTypeOption[] = [
-  { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: FolderRoot },
-  { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: FolderCode },
+  { value: 'PORTFOLIO', label: 'Portfolio', description: 'Strategic portfolio planning hierarchy.', icon: workspaceTypeIcon('PORTFOLIO') },
+  { value: 'DEVELOPMENT', label: 'Development', description: 'Software delivery (Feature → Story/Task/Bug).', icon: workspaceTypeIcon('DEVELOPMENT') },
   {
     value: 'OPS',
     label: 'Operations',
     description:
       'Day-to-day operations — requests, incidents, problems, and tasks. Entry-level ops template; richer ops templates may follow later.',
-    icon: FolderKanban,
+    icon: workspaceTypeIcon('OPS'),
   },
   {
     value: 'BIZ_DEV',
     label: 'Business Development',
     description:
       'Partners, opportunities, and follow-up. Entry-level BD template; richer CRM-style templates may follow later.',
-    icon: FolderGit2,
+    icon: workspaceTypeIcon('BIZ_DEV'),
   },
   {
     value: 'MARKETING',
     label: 'Marketing & Community',
     description:
       'Campaigns, content, events, and community work. Entry-level marketing template; richer templates may follow later.',
-    icon: Megaphone,
+    icon: workspaceTypeIcon('MARKETING'),
   },
-  { value: 'SERVICE_DESK', label: 'Service Management', description: 'Manage service requests, customers and SLAs.', icon: Headphones },
-  { value: 'DOCUMENTATION', label: 'Documentation', description: 'Write articles and publish a documentation portal.', icon: BookOpen },
-  { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: FolderDot },
+  { value: 'SERVICE_DESK', label: 'Service Management', description: 'Manage service requests, customers and SLAs.', icon: workspaceTypeIcon('SERVICE_DESK') },
+  { value: 'DOCUMENTATION', label: 'Documentation', description: 'Write articles and publish a documentation portal.', icon: workspaceTypeIcon('DOCUMENTATION') },
+  { value: 'CUSTOM', label: 'Custom', description: 'Blank workspace — configure schemes yourself.', icon: workspaceTypeIcon('CUSTOM') },
 ];
 
 export default function WorkspaceTypeSelector({

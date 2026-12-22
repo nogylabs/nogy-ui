@@ -361,7 +361,7 @@ function buildServiceDeskMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[]
 function buildDefaultMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
   const items: WorkspaceMenuItem[] = [];
   const boards = boardItems(args, true);
-  const operations = operationsItems(args, args.workspaceType !== 'PORTFOLIO' && args.workspaceType !== 'DEVELOPMENT');
+  const operations = operationsItems(args, false);
   const planning = planningItems(args);
   const admin = administrationItems(args);
   if (args.workspaceType === 'DEVELOPMENT') {
@@ -373,7 +373,7 @@ function buildDefaultMenu(args: BuildWorkspaceMenuArgs): WorkspaceMenuItem[] {
     appendSection(items, section('operations', 'Workspace Operations'), operations);
     appendSection(items, section('boards', 'Boards'), boards);
   } else {
-    appendSection(items, section('operations', 'Workspace Operations'), operationsItems(args, true));
+    appendSection(items, section('operations', 'Workspace Operations'), operationsItems(args, false));
     appendSection(items, section('boards', 'Boards'), boards);
     appendSection(items, section('planning', 'Planning & Insights'), planningItems(args));
   }
