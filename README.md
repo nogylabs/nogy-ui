@@ -46,3 +46,7 @@ docker run --rm -p 3000:3000 \
 ```
 
 At container start, `docker-entrypoint.d/30-inject-env-vars.sh` injects the `REACT_APP_*` values into the static bundle.
+
+## License
+
+See the [nogy Community License](LICENSE.md). For commercial licensing enquiries, email NogyLabs Ltd at [licensing@nogylabs.com](mailto:licensing@nogylabs.com).

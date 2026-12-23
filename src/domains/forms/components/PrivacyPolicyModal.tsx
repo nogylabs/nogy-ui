@@ -63,7 +63,7 @@ export default function PrivacyPolicyModal({
             <li><strong>Withdraw consent</strong> at any time without affecting prior processing</li>
           </ul>
           <h3>8. Contact &amp; Complaints</h3>
-          <p>To exercise your rights or raise a concern, contact our Data Protection Officer at <strong>privacy@nogy.app</strong>. You also have the right to lodge a complaint with your local supervisory authority (e.g. CNIL in France, ICO in the UK, or the relevant DPA in your country).</p>
+          <p>To exercise your rights or raise a concern, contact our Data Protection Officer at <strong>privacy@nogylabs.com</strong>. You also have the right to lodge a complaint with your local supervisory authority (e.g. CNIL in France, ICO in the UK, or the relevant DPA in your country).</p>
         </div>
         <div className="ng-public-form__dialog-foot">
           <button type="button" className="ng-public-form__dialog-action" onClick={onClose}>Close</button>
