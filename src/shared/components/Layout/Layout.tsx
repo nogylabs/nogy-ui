@@ -635,15 +635,6 @@ export default function Layout() {
               allOptionLabel="All spaces"
             />
           </div>
-          {effectiveSelected && (
-            <WorkspaceMenuSections
-              workspaceId={effectiveSelected.id}
-              items={workspaceMenuItems}
-              linkStyle={(active) => mobileDrawerItemStyle(active)}
-              onCreateBoard={() => setShowCreateBoardModal(true)}
-              compact
-            />
-          )}
         </div>
 
         <div role="separator" style={mobileDrawerDividerStyle} />

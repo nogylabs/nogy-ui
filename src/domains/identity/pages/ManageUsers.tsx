@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Edit, Filter, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
+import { Archive, Copy, Mail, RefreshCw, Edit, Filter, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import ActionIconButton from '../../../shared/components/ActionIconButton';
@@ -8,7 +8,6 @@ import ConfirmDeleteModal from '../../../shared/components/ConfirmDeleteModal';
 import SegmentedTabs from '../../../shared/components/SegmentedTabs';
 import SettingsListControls from '../../../shared/components/settings/SettingsListControls';
 import { useClientTablePage } from '../../../shared/components/settings/useClientTablePage';
-import { getCurrentUser } from '../../../shared/lib/auth';
 import { showToast } from '../../../shared/components/toast';
 import { userOriginLabel } from '../lib/user-origin-labels';
 import SettingsListCheckbox from '../../../shared/components/settings/SettingsListCheckbox';
@@ -34,6 +33,7 @@ type User = {
   lifecycleStatus?: 'ACTIVE' | 'ARCHIVED' | 'ANONYMIZED';
   origin?: string;
   isAccountEnabled?: boolean;
+  invitationAction?: 'copy' | 'renew' | 'resend';
   allowedActions?: AdminUserAllowedActions;
 };
 
@@ -99,7 +99,7 @@ export default function ManageUsers() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
 
-  const sessionUser = getCurrentUser();
+  const [inviting, setInviting] = useState<string | null>(null);
 
   const fetchPolicy = useCallback(async () => {
     try {
@@ -139,6 +139,40 @@ export default function ManageUsers() {
       setLoading(false);
     }
   }, []);
+
+  const handleInvitation = async (user: User) => {
+    const action = user.invitationAction;
+    if (!action || inviting) return;
+    setInviting(user.id);
+    try {
+      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const response = await fetch(`${base}/api/system/users/${user.id}/invitation-link`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        cache: 'no-store',
+        body: JSON.stringify({ action }),
+      });
+      if (!response.ok) {
+        if (response.status === 409 && action !== 'renew') void fetchUsers();
+        showToast({ variant: 'red', message: response.status === 409 ? 'Invitation changed. Please try again.' : 'Unable to process invitation.' });
+        return;
+      }
+      const result = await response.json();
+      if (action === 'resend') {
+        showToast({ variant: 'green', message: 'Invitation sent' });
+      } else {
+        if (!result.link || !navigator.clipboard) throw new Error();
+        await navigator.clipboard.writeText(result.link);
+        showToast({ variant: 'green', message: 'Invitation link copied' });
+      }
+    } catch {
+      showToast({ variant: 'red', message: action === 'resend' ? 'Invitation failed.' : 'Could not copy the link. Check clipboard access and retry.' });
+    } finally {
+      setInviting(null);
+      if (action === 'renew') void fetchUsers();
+    }
+  };
 
   useEffect(() => {
     void fetchPolicy();
@@ -608,6 +642,14 @@ export default function ManageUsers() {
                     <td style={cellStyle}>{new Date(user.createdAt).toLocaleDateString()}</td>
                     <td style={{ ...cellStyle, textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+                        {user.invitationAction && viewer.globalRole === 'SYSTEM_ADMIN' ? (
+                          <ActionIconButton
+                            icon={user.invitationAction === 'resend' ? Mail : user.invitationAction === 'renew' ? RefreshCw : Copy}
+                            title={user.invitationAction === 'resend' ? 'Resend invitation' : user.invitationAction === 'renew' ? 'Create and copy new invitation link' : 'Copy invitation link'}
+                            disabled={inviting !== null}
+                            onClick={() => void handleInvitation(user)}
+                          />
+                        ) : null}
                         {!archived && !anonymized ? (
                           <ActionIconButton
                             icon={Edit}
@@ -659,6 +701,7 @@ export default function ManageUsers() {
 
       <AddUserModal
         isOpen={addUserModalOpen}
+        manualInvitations={viewer.manualInvitations}
         onClose={() => setAddUserModalOpen(false)}
         creatableRoles={viewer.creatableRoles}
         onCreated={() => {

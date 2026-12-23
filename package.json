@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 3001",
     "build": "tsc -b && vite build && vite build --config vite.portal.config.ts",
-    "start": "serve -s dist -l ${PORT:-3001}",
+    "start": "serve --no-request-logging -s dist -l ${PORT:-3001}",
     "lint": "eslint src/ --ext .ts,.tsx --max-warnings 0",
     "test": "npm run test:capabilities && npm run test:wiki-blocks && npm run test:navigation",
     "test:navigation": "tsx src/app/routes/__tests__/workspace-links.test.ts",

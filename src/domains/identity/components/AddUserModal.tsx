@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 
 interface AddUserModalProps {
   isOpen: boolean;
+  manualInvitations: boolean;
   onClose: () => void;
   onCreated?: () => void;
   /** Roles the viewer may create (from GET /api/system/users viewer). */
@@ -16,12 +17,12 @@ const ROLE_LABELS: Record<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER', string
   SYSTEM_ADMIN: 'System Admin',
 };
 
-export default function AddUserModal({ isOpen, onClose, onCreated, creatableRoles }: AddUserModalProps) {
+export default function AddUserModal({ manualInvitations, isOpen, onClose, onCreated, creatableRoles }: AddUserModalProps) {
   const roleOptions = creatableRoles && creatableRoles.length > 0 ? creatableRoles : (['USER'] as const);
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
-  const [passwordOption, setPasswordOption] = useState<'password' | 'email'>('password');
+  const [passwordOption, setPasswordOption] = useState<'password' | 'email' | 'manual'>('password');
   const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER'>('USER');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,16 +30,17 @@ export default function AddUserModal({ isOpen, onClose, onCreated, creatableRole
 
   useEffect(() => {
     if (isOpen) {
-      fetchSmtpStatus();
+      setPasswordOption('password');
+      if (!manualInvitations) void fetchSmtpStatus();
     }
-  }, [isOpen]);
+  }, [isOpen, manualInvitations]);
 
   // Auto-select email option when SMTP is enabled and modal opens
   useEffect(() => {
-    if (isOpen && smtpEnabled) {
+    if (isOpen && smtpEnabled && !manualInvitations) {
       setPasswordOption('email');
     }
-  }, [isOpen, smtpEnabled]);
+  }, [isOpen, smtpEnabled, manualInvitations]);
 
   const fetchSmtpStatus = async () => {
     try {
@@ -73,9 +75,10 @@ export default function AddUserModal({ isOpen, onClose, onCreated, creatableRole
 
     try {
       const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+      const token = localStorage.getItem('token');
       const response = await fetch(`${base}/api/system/users`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         credentials: 'include',
         body: JSON.stringify({
           email,
@@ -83,6 +86,7 @@ export default function AddUserModal({ isOpen, onClose, onCreated, creatableRole
           password: passwordOption === 'password' ? password : null,
           globalRole: role,
           sendEmail: passwordOption === 'email',
+          manualInvitation: passwordOption === 'manual',
         }),
       });
 
@@ -179,19 +183,34 @@ export default function AddUserModal({ isOpen, onClose, onCreated, creatableRole
                   Set password now
                 </label>
               </div>
-              <div style={{ ...radioRowStyle, opacity: smtpEnabled ? 1 : 0.5 }}>
-                <input
-                  type="radio"
-                  checked={passwordOption === 'email'}
-                  onChange={() => setPasswordOption('email')}
-                  id="sendEmail"
-                  name="passwordOption"
-                  disabled={!smtpEnabled}
-                />
-                <label htmlFor="sendEmail" style={{ ...radioLabelStyle, cursor: smtpEnabled ? 'pointer' : 'not-allowed' }}>
-                  {smtpEnabled ? 'Send email invitation' : 'Send email invitation (SMTP not configured)'}
-                </label>
-              </div>
+              {manualInvitations ? (
+                <div style={radioRowStyle}>
+                  <input
+                    type="radio"
+                    checked={passwordOption === 'manual'}
+                    onChange={() => setPasswordOption('manual')}
+                    id="manualInvitation"
+                    name="passwordOption"
+                  />
+                  <label htmlFor="manualInvitation" style={radioLabelStyle}>
+                    Create invitation link to copy from Manage Users
+                  </label>
+                </div>
+              ) : (
+                <div style={{ ...radioRowStyle, opacity: smtpEnabled ? 1 : 0.5 }}>
+                  <input
+                    type="radio"
+                    checked={passwordOption === 'email'}
+                    onChange={() => setPasswordOption('email')}
+                    id="sendEmail"
+                    name="passwordOption"
+                    disabled={!smtpEnabled}
+                  />
+                  <label htmlFor="sendEmail" style={{ ...radioLabelStyle, cursor: smtpEnabled ? 'pointer' : 'not-allowed' }}>
+                    {smtpEnabled ? 'Send email invitation' : 'Send email invitation (SMTP not configured)'}
+                  </label>
+                </div>
+              )}
             </div>
           </div>
 

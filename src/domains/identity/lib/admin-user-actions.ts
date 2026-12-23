@@ -21,6 +21,7 @@ export type AdminUserAllowedActions = {
 export type AdminUsersViewer = {
   globalRole: string;
   canCreateUsers: boolean;
+  manualInvitations: boolean;
   /** Roles the viewer may create or assign (server-side policy). */
   creatableRoles: AdminUserRole[];
 };
@@ -44,6 +45,7 @@ export const NO_ACTIONS: AdminUserAllowedActions = {
 export const DEFAULT_VIEWER: AdminUsersViewer = {
   globalRole: 'USER',
   canCreateUsers: false,
+  manualInvitations: false,
   creatableRoles: [],
 };
 
@@ -75,6 +77,7 @@ export function parseSystemUsersResponse(data: unknown): {
       viewer: {
         globalRole: obj.viewer?.globalRole ?? DEFAULT_VIEWER.globalRole,
         canCreateUsers: Boolean(obj.viewer?.canCreateUsers),
+        manualInvitations: obj.viewer?.globalRole === 'SYSTEM_ADMIN' && obj.viewer.manualInvitations === true,
         creatableRoles: Array.isArray(obj.viewer?.creatableRoles)
           ? (obj.viewer!.creatableRoles as unknown[]).filter(
               (r): r is AdminUserRole => r === 'CUSTOMER' || r === 'USER' || r === 'ADMIN' || r === 'SYSTEM_ADMIN',
