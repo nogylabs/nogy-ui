@@ -194,7 +194,7 @@ export default function ActivityFieldRenderer({
     );
   }
 
-  if (field.fieldKey === 'LABELS' || field.uiHint === 'TAGS') {
+  if (field.fieldKey === 'LABELS') {
     const labels = normalizeLabelsValue(isEditing ? value : field.value);
     return (
       <LabelsSelector
@@ -208,6 +208,30 @@ export default function ActivityFieldRenderer({
         onChange={(next) => {
           onChange(next);
           onCommit(next);
+        }}
+      />
+    );
+  }
+
+  if (field.uiHint === 'TAGS') {
+    const options = field.options || [];
+    const selectedIds = optionIdsFromMultiSelectValue(isEditing ? value : field.value, options);
+    const labels = options.length
+      ? selectedIds.map((id) => options.find((option) => option.id === id)?.label || id)
+      : normalizeLabelsValue(isEditing ? value : field.value);
+    return (
+      <LabelsSelector
+        value={labels}
+        suggestions={options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          color: option.color,
+        }))}
+        disabled={!fieldEditable}
+        onChange={(next) => {
+          const committed = options.length ? labelsToOptionIds(next, options) : next;
+          onChange(committed);
+          onCommit(committed);
         }}
       />
     );
@@ -390,7 +414,7 @@ export default function ActivityFieldRenderer({
       );
 
     case 'MULTI_SELECT':
-      const multiValue = Array.isArray(value) ? value : (value ? [value].filter(Boolean) : []);
+      const multiValue = optionIdsFromMultiSelectValue(value, field.options || []);
       return (
         <div>
           <select
@@ -496,9 +520,11 @@ function formatDisplayValue(
   }
 
   if (field.fieldType === 'MULTI_SELECT') {
-    const values = Array.isArray(field.value) ? field.value : [field.value];
+    const options = field.options || [];
+    const values = optionIdsFromMultiSelectValue(field.value, options);
     const labels = values.map(
-      (value) => field.options?.find((option) => option.id === value)?.label || String(value),
+      (value) =>
+        options.find((option) => option.id === value || option.label === value)?.label || String(value),
     );
     return <ChipList values={labels} />;
   }
@@ -552,9 +578,82 @@ const readonlyStyle: React.CSSProperties = {
 function normalizeLabelsValue(raw: unknown): string[] {
   if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
   if (typeof raw === 'string' && raw.trim()) {
-    return raw.split(',').map((item) => item.trim()).filter(Boolean);
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+      } catch {
+        // Fall through to comma splitting for ordinary label strings.
+      }
+    }
+    return trimmed.split(',').map((item) => item.trim()).filter(Boolean);
   }
   return [];
+}
+
+function flattenMultiSelectTokens(raw: unknown): string[] {
+  if (raw == null || raw === '') return [];
+  if (Array.isArray(raw)) return raw.flatMap((item) => flattenMultiSelectTokens(item));
+  if (typeof raw !== 'string') return [String(raw)];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[') || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+    try {
+      return flattenMultiSelectTokens(JSON.parse(trimmed));
+    } catch {
+      // Keep the raw token so option matching can still recover labels or ids.
+    }
+  }
+  return [trimmed];
+}
+
+function matchOptionId(
+  token: string,
+  options: Array<{ id: string; label: string }>,
+): string | null {
+  const cleaned = token.trim().replace(/^"+|"+$/g, '');
+  const match = options.find(
+    (option) =>
+      option.id === token ||
+      option.id === cleaned ||
+      option.label.toLowerCase() === cleaned.toLowerCase(),
+  );
+  return match?.id ?? null;
+}
+
+function optionIdsFromMultiSelectValue(
+  raw: unknown,
+  options: Array<{ id: string; label: string }>,
+): string[] {
+  if (!options.length) return flattenMultiSelectTokens(raw);
+  const ids: string[] = [];
+  const add = (id: string | null) => {
+    if (id && !ids.includes(id)) ids.push(id);
+  };
+  for (const token of flattenMultiSelectTokens(raw)) {
+    add(matchOptionId(token, options));
+    for (const part of token.split(/[\[\]",\\]+/)) add(matchOptionId(part, options));
+  }
+  const haystack = typeof raw === 'string' ? raw.toLowerCase() : JSON.stringify(raw ?? '').toLowerCase();
+  for (const option of options) {
+    if (haystack.includes(option.id.toLowerCase()) || haystack.includes(option.label.toLowerCase())) {
+      add(option.id);
+    }
+  }
+  return ids.length > 0 ? ids : flattenMultiSelectTokens(raw);
+}
+
+function labelsToOptionIds(
+  labels: string[],
+  options: Array<{ id: string; label: string }>,
+): string[] {
+  const ids: string[] = [];
+  for (const label of labels) {
+    const id = matchOptionId(label, options);
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }
 
 const chipStyle: React.CSSProperties = {
