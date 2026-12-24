@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import {curatedIcons, curatedIcon} from './curatedIcons';
-const CURATED_ICONS=Object.keys(curatedIcons);
+import { useMemo, useState } from 'react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { curatedIcons } from './curatedIcons';
+import { getIconPage, type IconPickerCatalog } from './iconPickerCatalog';
 
 type IconPickerModalProps = {
   selectedIcon: string;
   onSelect: (iconName: string) => void;
   onClose: () => void;
+  catalog?: IconPickerCatalog;
 };
 
-export default function IconPickerModal({ selectedIcon, onSelect, onClose }: IconPickerModalProps) {
+export default function IconPickerModal({
+  selectedIcon,
+  onSelect,
+  onClose,
+  catalog = curatedIcons,
+}: IconPickerModalProps) {
   const [iconSearch, setIconSearch] = useState('');
   const [iconPage, setIconPage] = useState(0);
 
-  const filteredIcons = CURATED_ICONS.filter(iconName =>
-    iconName.toLowerCase().includes(iconSearch.toLowerCase())
-  );
-  const ICONS_PER_PAGE = 25;
-  const totalPages = Math.ceil(filteredIcons.length / ICONS_PER_PAGE);
-  const paginatedIcons = filteredIcons.slice(
-    iconPage * ICONS_PER_PAGE,
-    (iconPage + 1) * ICONS_PER_PAGE
+  const { entries, totalPages } = useMemo(
+    () => getIconPage(catalog, iconSearch, iconPage),
+    [catalog, iconSearch, iconPage],
   );
 
   return (
@@ -28,7 +29,7 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
       <div style={iconPickerModalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <h4 style={{ fontSize: 16, fontWeight: 600 }}>Select Icon</h4>
-          <button type="button" onClick={onClose} style={closeBtnStyle}>
+          <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close icon picker">
             <X size={18} />
           </button>
         </div>
@@ -38,14 +39,14 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
           value={iconSearch}
           onChange={(e) => { setIconSearch(e.target.value); setIconPage(0); }}
           placeholder="Search icons..."
+          aria-label="Search icons"
           style={{ ...inputStyle, marginBottom: 12 }}
           autoFocus
         />
 
         <div style={iconGridStyle}>
-          {paginatedIcons.map((iconName) => {
-            const IconComponent = curatedIcon(iconName);
-            const isSelected = selectedIcon === iconName;
+          {entries.map(([iconName, IconComponent]) => {
+            const isSelected = selectedIcon === iconName || selectedIcon === IconComponent.displayName;
             return (
               <button
                 key={iconName}
@@ -57,8 +58,10 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
                   background: isSelected ? '#F3F4F6' : '#fff',
                 }}
                 title={iconName}
+                aria-label={iconName}
+                aria-pressed={isSelected}
               >
-                {IconComponent && <IconComponent size={24} />}
+                <IconComponent size={24} aria-hidden="true" />
               </button>
             );
           })}
@@ -70,6 +73,7 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
               type="button"
               onClick={() => setIconPage(Math.max(0, iconPage - 1))}
               disabled={iconPage === 0}
+              aria-label="Previous icon page"
               style={paginationBtnStyle}
             >
               <ChevronLeft size={16} />
@@ -81,6 +85,7 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
               type="button"
               onClick={() => setIconPage(Math.min(totalPages - 1, iconPage + 1))}
               disabled={iconPage >= totalPages - 1}
+              aria-label="Next icon page"
               style={paginationBtnStyle}
             >
               <ChevronRight size={16} />
@@ -88,7 +93,7 @@ export default function IconPickerModal({ selectedIcon, onSelect, onClose }: Ico
           </div>
         )}
 
-        {filteredIcons.length === 0 && (
+        {totalPages === 0 && (
           <div style={{ textAlign: 'center', padding: 20, color: '#667085', fontSize: 13 }}>
             No icons found
           </div>
