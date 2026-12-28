@@ -84,6 +84,7 @@ export default function ManageUsers() {
     allowUserAnonymization: true,
   });
   const [addUserModalOpen, setAddUserModalOpen] = useState(false);
+  const closeAddUserModal = useCallback(() => setAddUserModalOpen(false), []);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [archiveUser, setArchiveUser] = useState<User | null>(null);
   const [restoreUser, setRestoreUser] = useState<User | null>(null);
@@ -699,16 +700,14 @@ export default function ManageUsers() {
         </div>
       )}
 
-      <AddUserModal
-        isOpen={addUserModalOpen}
-        manualInvitations={viewer.manualInvitations}
-        onClose={() => setAddUserModalOpen(false)}
-        creatableRoles={viewer.creatableRoles}
-        onCreated={() => {
-          void fetchUsers();
-          setAddUserModalOpen(false);
-        }}
-      />
+      {addUserModalOpen && (
+        <AddUserModal
+          manualInvitations={viewer.manualInvitations}
+          onClose={closeAddUserModal}
+          creatableRoles={viewer.creatableRoles}
+          onCreated={fetchUsers}
+        />
+      )}
 
       <EditUserModal
         isOpen={!!editUser}

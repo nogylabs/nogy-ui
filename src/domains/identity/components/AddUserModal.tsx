@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useCancelOnEscape } from '../../../shared/hooks/useCancelOnEscape';
 
 interface AddUserModalProps {
-  isOpen: boolean;
   manualInvitations: boolean;
   onClose: () => void;
   onCreated?: () => void;
@@ -17,7 +17,14 @@ const ROLE_LABELS: Record<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER', string
   SYSTEM_ADMIN: 'System Admin',
 };
 
-export default function AddUserModal({ manualInvitations, isOpen, onClose, onCreated, creatableRoles }: AddUserModalProps) {
+const EMAIL_LABELS = {
+  checking: 'Checking email configuration…',
+  enabled: 'Send email invitation',
+  disabled: 'Send email invitation (SMTP not configured)',
+  unavailable: 'Could not check email configuration',
+};
+
+export default function AddUserModal({ manualInvitations, onClose, onCreated, creatableRoles }: AddUserModalProps) {
   const roleOptions = creatableRoles && creatableRoles.length > 0 ? creatableRoles : (['USER'] as const);
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -26,36 +33,29 @@ export default function AddUserModal({ manualInvitations, isOpen, onClose, onCre
   const [role, setRole] = useState<'USER' | 'ADMIN' | 'SYSTEM_ADMIN' | 'CUSTOMER'>('USER');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [smtpEnabled, setSmtpEnabled] = useState(false);
+  const [smtpStatus, setSmtpStatus] = useState<keyof typeof EMAIL_LABELS>('checking');
+  const smtpEnabled = smtpStatus === 'enabled';
+  useCancelOnEscape(!loading, onClose);
 
+  // Settings control availability only. The administrator chooses the setup method.
   useEffect(() => {
-    if (isOpen) {
-      setPasswordOption('password');
-      if (!manualInvitations) void fetchSmtpStatus();
-    }
-  }, [isOpen, manualInvitations]);
-
-  // Auto-select email option when SMTP is enabled and modal opens
-  useEffect(() => {
-    if (isOpen && smtpEnabled && !manualInvitations) {
-      setPasswordOption('email');
-    }
-  }, [isOpen, smtpEnabled, manualInvitations]);
-
-  const fetchSmtpStatus = async () => {
-    try {
-      const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
-      const response = await fetch(`${base}/api/system/settings`, {
-        credentials: 'include',
-      });
-      if (response.ok) {
+    if (manualInvitations) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function checkSmtp() {
+      try {
+        const base = (window as any)._env_?.REACT_APP_API_BASE_URL;
+        const response = await fetch(`${base}/api/system/settings`, { credentials: 'include', signal });
+        if (!response.ok) throw new Error('Settings unavailable');
         const data = await response.json();
-        setSmtpEnabled(data?.smtpEnabled || false);
+        if (!signal.aborted) setSmtpStatus(data?.smtpEnabled === true ? 'enabled' : 'disabled');
+      } catch {
+        if (!signal.aborted) setSmtpStatus('unavailable');
       }
-    } catch (err) {
-      console.error('Failed to fetch SMTP status:', err);
     }
-  };
+    void checkSmtp();
+    return () => controller.abort();
+  }, [manualInvitations]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,13 +97,6 @@ export default function AddUserModal({ manualInvitations, isOpen, onClose, onCre
         return;
       }
 
-      // Success
-      setEmail('');
-      setFullName('');
-      setPassword('');
-      setPasswordOption('password');
-      setRole('USER');
-      setLoading(false);
       onCreated?.();
       onClose();
     } catch (err) {
@@ -112,14 +105,12 @@ export default function AddUserModal({ manualInvitations, isOpen, onClose, onCre
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+    <div style={overlayStyle} onClick={loading ? undefined : onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="add-user-title" style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
-          <h3 style={{ fontSize: 18, fontWeight: 600 }}>Add User</h3>
-          <button onClick={onClose} style={closeBtnStyle}>
+          <h3 id="add-user-title" style={{ fontSize: 18, fontWeight: 600 }}>Add User</h3>
+          <button aria-label="Close" disabled={loading} onClick={onClose} style={closeBtnStyle}>
             <X size={20} />
           </button>
         </div>
@@ -207,7 +198,7 @@ export default function AddUserModal({ manualInvitations, isOpen, onClose, onCre
                     disabled={!smtpEnabled}
                   />
                   <label htmlFor="sendEmail" style={{ ...radioLabelStyle, cursor: smtpEnabled ? 'pointer' : 'not-allowed' }}>
-                    {smtpEnabled ? 'Send email invitation' : 'Send email invitation (SMTP not configured)'}
+                    <span aria-live="polite">{EMAIL_LABELS[smtpStatus]}</span>
                   </label>
                 </div>
               )}
