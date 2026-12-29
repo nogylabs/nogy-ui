@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import StatusLabel from './StatusLabel';
+import { portalMenuPosition, type PortalMenuPosition } from '../lib/portalMenuPosition';
 
 type StatusOption = {
   id: string;
@@ -21,8 +22,6 @@ type Props = {
   onChange: (nextStatusId: string) => void;
 };
 
-type MenuPos = { top: number; left: number; width: number; maxHeight: number };
-
 export default function StatusSelector({
   currentStatusId,
   allStatuses,
@@ -33,7 +32,7 @@ export default function StatusSelector({
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
+  const [menuPos, setMenuPos] = useState<PortalMenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -80,18 +79,16 @@ export default function StatusSelector({
     const el = rootRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const gap = 6;
-    const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
-    const spaceAbove = rect.top - gap - 8;
-    const preferBelow = spaceBelow >= 160 || spaceBelow >= spaceAbove;
-    const maxHeight = Math.max(120, Math.min(280, preferBelow ? spaceBelow : spaceAbove));
-    const top = preferBelow ? rect.bottom + gap : Math.max(8, rect.top - gap - maxHeight);
-    setMenuPos({
-      top,
-      left: rect.left,
-      width: Math.max(rect.width, 180),
-      maxHeight,
-    });
+    setMenuPos(
+      portalMenuPosition(rect, {
+        viewportHeight: window.innerHeight,
+        gap: 6,
+        minSpace: 160,
+        maxMenuHeight: 280,
+        minMenuHeight: 120,
+        minWidth: 180,
+      }),
+    );
   };
 
   useLayoutEffect(() => {
@@ -130,6 +127,7 @@ export default function StatusSelector({
             style={{
               position: 'fixed',
               top: menuPos.top,
+              bottom: menuPos.bottom,
               left: menuPos.left,
               width: menuPos.width,
               maxHeight: menuPos.maxHeight,

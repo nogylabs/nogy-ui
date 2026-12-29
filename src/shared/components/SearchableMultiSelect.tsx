@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { optionLabelForId } from '../lib/multiSelectOptionIds';
+import { portalMenuPosition, type PortalMenuPosition } from '../lib/portalMenuPosition';
 
 export type SearchableMultiSelectOption = {
   id: string;
@@ -19,8 +20,6 @@ type Props = {
   emptyLabel?: string;
 };
 
-type MenuPos = { top: number; left: number; width: number; maxHeight: number };
-
 export default function SearchableMultiSelect({
   options,
   value,
@@ -33,7 +32,7 @@ export default function SearchableMultiSelect({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
+  const [menuPos, setMenuPos] = useState<PortalMenuPosition | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const selectedIds = Array.isArray(value) ? value.filter(Boolean) : [];
@@ -48,18 +47,7 @@ export default function SearchableMultiSelect({
     const el = wrapperRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const gap = 4;
-    const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
-    const spaceAbove = rect.top - gap - 8;
-    const preferBelow = spaceBelow >= 180 || spaceBelow >= spaceAbove;
-    const maxHeight = Math.max(140, Math.min(320, preferBelow ? spaceBelow : spaceAbove));
-    const top = preferBelow ? rect.bottom + gap : Math.max(8, rect.top - gap - maxHeight);
-    setMenuPos({
-      top,
-      left: rect.left,
-      width: Math.max(rect.width, 220),
-      maxHeight,
-    });
+    setMenuPos(portalMenuPosition(rect, { viewportHeight: window.innerHeight, minWidth: 220 }));
   };
 
   useLayoutEffect(() => {
@@ -136,6 +124,7 @@ export default function SearchableMultiSelect({
             style={{
               position: 'fixed',
               top: menuPos.top,
+              bottom: menuPos.bottom,
               left: menuPos.left,
               width: menuPos.width,
               maxHeight: menuPos.maxHeight,

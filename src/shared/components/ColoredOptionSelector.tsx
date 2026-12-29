@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import PriorityOptionLabel from './PriorityOptionLabel';
+import { portalMenuPosition, type PortalMenuPosition } from '../lib/portalMenuPosition';
 
 export type ColoredOption = {
   id: string;
@@ -17,8 +18,6 @@ type Props = {
   onChange: (optionId: string) => void;
 };
 
-type MenuPos = { top: number; left: number; width: number; maxHeight: number };
-
 export default function ColoredOptionSelector({
   value,
   options,
@@ -27,7 +26,7 @@ export default function ColoredOptionSelector({
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
+  const [menuPos, setMenuPos] = useState<PortalMenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -40,18 +39,13 @@ export default function ColoredOptionSelector({
     const el = rootRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const gap = 4;
-    const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
-    const spaceAbove = rect.top - gap - 8;
-    const preferBelow = spaceBelow >= 180 || spaceBelow >= spaceAbove;
-    const maxHeight = Math.max(140, Math.min(280, preferBelow ? spaceBelow : spaceAbove));
-    const top = preferBelow ? rect.bottom + gap : Math.max(8, rect.top - gap - maxHeight);
-    setMenuPos({
-      top,
-      left: rect.left,
-      width: Math.max(rect.width, 180),
-      maxHeight,
-    });
+    setMenuPos(
+      portalMenuPosition(rect, {
+        viewportHeight: window.innerHeight,
+        maxMenuHeight: 280,
+        minWidth: 180,
+      }),
+    );
   };
 
   useLayoutEffect(() => {
@@ -90,6 +84,7 @@ export default function ColoredOptionSelector({
             style={{
               position: 'fixed',
               top: menuPos.top,
+              bottom: menuPos.bottom,
               left: menuPos.left,
               width: menuPos.width,
               background: 'var(--ng-surface-panel, #fff)',
