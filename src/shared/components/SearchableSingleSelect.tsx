@@ -87,6 +87,7 @@ export default function SearchableSingleSelect({
     () => options.find((o) => o.id === value) || null,
     [options, value]
   );
+  const unknownValue = Boolean(value && !selected);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -152,12 +153,14 @@ export default function SearchableSingleSelect({
     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       {selected.leading}
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <span style={{ color: '#111827', fontWeight: 500 }}>{selected.label}</span>
+        <span style={{ color: '#111827', fontWeight: 500, fontSize: 14 }}>{selected.label}</span>
         {selectedShared ? <SharedUsageHint usage={selectedShared} /> : null}
       </span>
     </span>
+  ) : unknownValue ? (
+    <span style={{ color: '#111827', fontWeight: 500, fontSize: 14 }}>{value}</span>
   ) : (
-    <span style={{ color: '#98A2B3' }}>{placeholder}</span>
+    <span style={{ color: '#98A2B3', fontSize: 14 }}>{placeholder}</span>
   );
 
   const menu =
@@ -247,7 +250,7 @@ export default function SearchableSingleSelect({
         }}
       >
         <span style={{ flex: 1, minWidth: 0 }}>{closedLabel}</span>
-        {allowClear && selected && !disabled ? (
+        {allowClear && (selected || unknownValue) && !disabled ? (
           <button
             type="button"
             aria-label="Clear"
@@ -274,12 +277,13 @@ const controlStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '10px 12px',
+  padding: '8px 12px',
   border: '1px solid #EAECF0',
-  borderRadius: 8,
+  borderRadius: 6,
   background: 'var(--ng-surface-panel, #fff)',
   cursor: 'pointer',
-  minHeight: 42,
+  minHeight: 38,
+  fontSize: 14,
 };
 
 const disabledControlStyle: CSSProperties = {

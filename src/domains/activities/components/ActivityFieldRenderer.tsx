@@ -6,6 +6,10 @@ import PriorityOptionSelector from '../../../shared/components/PriorityOptionSel
 import PriorityOptionLabel from '../../../shared/components/PriorityOptionLabel';
 import ColoredOptionSelector from '../../../shared/components/ColoredOptionSelector';
 import LabelsSelector from '../../../shared/components/LabelsSelector';
+import FieldValueControl from '../../../shared/components/FieldValueControl';
+import UrlFieldValue, { UrlFieldInput } from '../../../shared/components/UrlFieldValue';
+import { optionIdsFromMultiSelectValue } from '../../../shared/lib/multiSelectOptionIds';
+import { applyUrlHttpsPrefix } from '../../../shared/lib/urlFieldValue';
 import CatalogueFieldSelector from '../../catalogue/components/CatalogueFieldSelector';
 import SprintFieldSelector, {
   type SprintFieldChangePayload,
@@ -70,16 +74,6 @@ const textareaStyle: React.CSSProperties = {
   outline: 'none', 
   fontFamily: 'inherit', 
   resize: 'vertical' 
-};
-
-const selectStyle: React.CSSProperties = { 
-  width: '100%', 
-  padding: '8px 12px', 
-  border: '1px solid #EAECF0', 
-  borderRadius: 6, 
-  fontSize: 14, 
-  outline: 'none', 
-  background: 'var(--ng-surface-panel, #fff)' 
 };
 
 export default function ActivityFieldRenderer({
@@ -213,26 +207,12 @@ export default function ActivityFieldRenderer({
     );
   }
 
-  if (field.uiHint === 'TAGS') {
-    const options = field.options || [];
-    const selectedIds = optionIdsFromMultiSelectValue(isEditing ? value : field.value, options);
-    const labels = options.length
-      ? selectedIds.map((id) => options.find((option) => option.id === id)?.label || id)
-      : normalizeLabelsValue(isEditing ? value : field.value);
+  if (field.fieldType === 'URL' && !isEditing) {
     return (
-      <LabelsSelector
-        value={labels}
-        suggestions={options.map((option) => ({
-          id: option.id,
-          label: option.label,
-          color: option.color,
-        }))}
-        disabled={!fieldEditable}
-        onChange={(next) => {
-          const committed = options.length ? labelsToOptionIds(next, options) : next;
-          onChange(committed);
-          onCommit(committed);
-        }}
+      <UrlFieldValue
+        value={typeof field.value === 'string' ? field.value : ''}
+        canEdit={fieldEditable}
+        onEdit={() => onStartEdit(field.fieldId, field.value || '')}
       />
     );
   }
@@ -301,7 +281,6 @@ export default function ActivityFieldRenderer({
 
   switch (field.fieldType) {
     case 'TEXT':
-    case 'URL':
       return (
         <input
           type="text"
@@ -312,6 +291,17 @@ export default function ActivityFieldRenderer({
           style={inputStyle}
           autoFocus
           placeholder={`Enter ${field.fieldName.toLowerCase()}`}
+        />
+      );
+
+    case 'URL':
+      return (
+        <UrlFieldInput
+          value={typeof value === 'string' ? value : ''}
+          autoFocus
+          onChange={onChange}
+          onBlur={(next) => onCommit(applyUrlHttpsPrefix(next))}
+          onKeyDown={onKeyDown}
         />
       );
 
@@ -395,48 +385,32 @@ export default function ActivityFieldRenderer({
 
     case 'SINGLE_SELECT':
       return (
-        <select
+        <FieldValueControl
+          fieldType="SINGLE_SELECT"
+          uiHint={field.uiHint}
+          fieldName={field.fieldName}
+          options={field.options}
           value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-            onCommit(e.target.value);
-          }}
-          style={selectStyle}
-          autoFocus
-        >
-          <option value="">Select {field.fieldName}</option>
-          {(field.options || []).map(option => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          required={field.required}
+          mode="edit"
+          onChange={onChange}
+          onCommit={onCommit}
+        />
       );
 
     case 'MULTI_SELECT':
-      const multiValue = optionIdsFromMultiSelectValue(value, field.options || []);
       return (
-        <div>
-          <select
-            multiple
-            value={multiValue}
-            onChange={(e) => {
-              const selected = Array.from(e.target.selectedOptions, option => option.value);
-              onChange(selected);
-              onCommit(selected);
-            }}
-            style={{ ...selectStyle, height: 100 }}
-          >
-            {(field.options || []).map(option => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
-            Hold Ctrl/Cmd to select multiple
-          </div>
-        </div>
+        <FieldValueControl
+          fieldType="MULTI_SELECT"
+          uiHint={field.uiHint}
+          fieldName={field.fieldName}
+          options={field.options}
+          value={value}
+          required={field.required}
+          mode="edit"
+          onChange={onChange}
+          onCommit={onCommit}
+        />
       );
 
     case 'USER_SINGLE':
@@ -513,10 +487,11 @@ function formatDisplayValue(
 
   if (field.fieldType === 'SINGLE_SELECT') {
     const option = field.options?.find((opt) => opt.id === field.value);
-    if (option) {
+    if (!option) return String(field.value);
+    if (field.uiHint === 'COLOR_DROPDOWN' || field.fieldKey === 'ENVIRONMENT') {
       return <PriorityOptionLabel label={option.label} color={option.color} size={16} />;
     }
-    return String(field.value);
+    return option.label;
   }
 
   if (field.fieldType === 'MULTI_SELECT') {
@@ -590,70 +565,6 @@ function normalizeLabelsValue(raw: unknown): string[] {
     return trimmed.split(',').map((item) => item.trim()).filter(Boolean);
   }
   return [];
-}
-
-function flattenMultiSelectTokens(raw: unknown): string[] {
-  if (raw == null || raw === '') return [];
-  if (Array.isArray(raw)) return raw.flatMap((item) => flattenMultiSelectTokens(item));
-  if (typeof raw !== 'string') return [String(raw)];
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-  if (trimmed.startsWith('[') || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
-    try {
-      return flattenMultiSelectTokens(JSON.parse(trimmed));
-    } catch {
-      // Keep the raw token so option matching can still recover labels or ids.
-    }
-  }
-  return [trimmed];
-}
-
-function matchOptionId(
-  token: string,
-  options: Array<{ id: string; label: string }>,
-): string | null {
-  const cleaned = token.trim().replace(/^"+|"+$/g, '');
-  const match = options.find(
-    (option) =>
-      option.id === token ||
-      option.id === cleaned ||
-      option.label.toLowerCase() === cleaned.toLowerCase(),
-  );
-  return match?.id ?? null;
-}
-
-function optionIdsFromMultiSelectValue(
-  raw: unknown,
-  options: Array<{ id: string; label: string }>,
-): string[] {
-  if (!options.length) return flattenMultiSelectTokens(raw);
-  const ids: string[] = [];
-  const add = (id: string | null) => {
-    if (id && !ids.includes(id)) ids.push(id);
-  };
-  for (const token of flattenMultiSelectTokens(raw)) {
-    add(matchOptionId(token, options));
-    for (const part of token.split(/[\[\]",\\]+/)) add(matchOptionId(part, options));
-  }
-  const haystack = typeof raw === 'string' ? raw.toLowerCase() : JSON.stringify(raw ?? '').toLowerCase();
-  for (const option of options) {
-    if (haystack.includes(option.id.toLowerCase()) || haystack.includes(option.label.toLowerCase())) {
-      add(option.id);
-    }
-  }
-  return ids.length > 0 ? ids : flattenMultiSelectTokens(raw);
-}
-
-function labelsToOptionIds(
-  labels: string[],
-  options: Array<{ id: string; label: string }>,
-): string[] {
-  const ids: string[] = [];
-  for (const label of labels) {
-    const id = matchOptionId(label, options);
-    if (id && !ids.includes(id)) ids.push(id);
-  }
-  return ids;
 }
 
 const chipStyle: React.CSSProperties = {
