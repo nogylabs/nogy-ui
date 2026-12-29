@@ -10,6 +10,7 @@ import ActivityTypeSelector from './ActivityTypeSelector';
 import SprintFieldSelector from './SprintFieldSelector';
 import ActionButton from '../../../shared/components/ActionButton';
 import UserSelector from '../../../shared/components/UserSelector';
+import FieldValueControl from '../../../shared/components/FieldValueControl';
 import ActivityRichTextComposer, {
   type ActivityRichTextComposerHandle,
 } from './ActivityRichTextComposer';
@@ -162,7 +163,6 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
 
     switch (field.type) {
       case 'TEXT':
-      case 'URL':
         return (
           <div key={sf.fieldId} style={fieldStyle}>
             <label style={labelStyle}>
@@ -174,6 +174,23 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
               onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
               placeholder={`Enter ${field.name.toLowerCase()}`}
               style={inputStyle}
+            />
+          </div>
+        );
+
+      case 'URL':
+        return (
+          <div key={sf.fieldId} style={fieldStyle}>
+            <label style={labelStyle}>
+              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
+            </label>
+            <FieldValueControl
+              fieldType="URL"
+              fieldName={field.name}
+              value={value}
+              required={sf.required}
+              mode="edit"
+              onChange={(next) => form.handleCustomFieldChange(sf.fieldId, next)}
             />
           </div>
         );
@@ -259,50 +276,22 @@ export default function CreateActivityModal({ open, onClose, onSuccess, defaultW
         );
 
       case 'SINGLE_SELECT':
-        return (
-          <div key={sf.fieldId} style={fieldStyle}>
-            <label style={labelStyle}>
-              {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
-            </label>
-            <select
-              value={value}
-              onChange={(e) => form.handleCustomFieldChange(sf.fieldId, e.target.value)}
-              style={selectStyle}
-            >
-              <option value="">Select {field.name}</option>
-              {field.options?.map(option => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        );
-
       case 'MULTI_SELECT':
         return (
           <div key={sf.fieldId} style={fieldStyle}>
             <label style={labelStyle}>
               {field.name} {sf.required && <span style={{ color: '#B42318' }}>*</span>}
             </label>
-            <select
-              multiple
-              value={value || []}
-              onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, option => option.value);
-                form.handleCustomFieldChange(sf.fieldId, selected);
-              }}
-              style={{ ...selectStyle, height: 100 }}
-            >
-              {field.options?.map(option => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <div style={{ fontSize: 11, color: '#667085', marginTop: 4 }}>
-              Hold Ctrl/Cmd to select multiple
-            </div>
+            <FieldValueControl
+              fieldType={field.type}
+              uiHint={field.uiHint}
+              fieldName={field.name}
+              options={field.options}
+              value={field.type === 'MULTI_SELECT' ? value || [] : value}
+              required={sf.required}
+              mode="edit"
+              onChange={(next) => form.handleCustomFieldChange(sf.fieldId, next)}
+            />
           </div>
         );
 
@@ -556,7 +545,4 @@ const fieldStyle: React.CSSProperties = { marginBottom: 16 };
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 500, color: '#344054', marginBottom: 6 };
 const inputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none' };
 const textareaStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'vertical' };
-const selectStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #EAECF0', borderRadius: 6, fontSize: 14, outline: 'none', background: 'var(--ng-surface-panel, #fff)' };
 const dividerStyle: React.CSSProperties = { height: 1, background: '#EAECF0', margin: '20px 0' };
-const cancelBtnStyle: React.CSSProperties = { padding: '8px 16px', border: '1px solid #EAECF0', borderRadius: 6, background: 'var(--ng-surface-panel, #fff)', fontSize: 14, cursor: 'pointer' };
-const saveBtnStyle: React.CSSProperties = { padding: '8px 16px', border: 'none', borderRadius: 6, background: '#111827', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' };

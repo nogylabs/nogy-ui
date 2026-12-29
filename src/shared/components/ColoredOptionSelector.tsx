@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import PriorityOptionLabel from './PriorityOptionLabel';
+import { portalMenuPosition, type PortalMenuPosition } from '../lib/portalMenuPosition';
 
 export type ColoredOption = {
   id: string;
@@ -24,21 +26,112 @@ export default function ColoredOptionSelector({
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<PortalMenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const current = useMemo(
     () => options.find((option) => option.id === value) || null,
     [options, value],
   );
 
+  const updateMenuPos = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setMenuPos(
+      portalMenuPosition(rect, {
+        viewportHeight: window.innerHeight,
+        maxMenuHeight: 280,
+        minWidth: 180,
+      }),
+    );
+  };
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPos();
+    const onReposition = () => updateMenuPos();
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+    return () => {
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    const onDocMouseDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    const onDocMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDocMouseDown);
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, [open]);
+
+  const menu =
+    open && !disabled && menuPos
+      ? createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            style={{
+              position: 'fixed',
+              top: menuPos.top,
+              bottom: menuPos.bottom,
+              left: menuPos.left,
+              width: menuPos.width,
+              background: 'var(--ng-surface-panel, #fff)',
+              border: '1px solid #EAECF0',
+              borderRadius: 10,
+              boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
+              overflow: 'hidden',
+              zIndex: 10050,
+              maxHeight: menuPos.maxHeight,
+              overflowY: 'auto',
+            }}
+          >
+            {options.map((option) => {
+              const selected = option.id === value;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setOpen(false);
+                    onChange(option.id);
+                  }}
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    background: selected ? '#F9FAFB' : '#fff',
+                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <PriorityOptionLabel label={option.label} color={option.color} />
+                  {selected ? <span style={{ fontSize: 12, color: '#667085' }}>selected</span> : null}
+                </button>
+              );
+            })}
+            {options.length === 0 && (
+              <div style={{ padding: '12px', fontSize: 13, color: '#667085' }}>No options</div>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div ref={rootRef} style={{ position: 'relative', width: '100%' }}>
@@ -71,58 +164,7 @@ export default function ColoredOptionSelector({
         </div>
         <ChevronDown size={16} color="#667085" />
       </button>
-
-      {open && !disabled && (
-        <div
-          role="listbox"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: 0,
-            right: 0,
-            background: 'var(--ng-surface-panel, #fff)',
-            border: '1px solid #EAECF0',
-            borderRadius: 10,
-            boxShadow: '0 10px 25px rgba(0,0,0,0.10)',
-            overflow: 'hidden',
-            zIndex: 50,
-            maxHeight: 280,
-            overflowY: 'auto',
-          }}
-        >
-          {options.map((option) => {
-            const selected = option.id === value;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(option.id);
-                }}
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  background: selected ? '#F9FAFB' : '#fff',
-                  padding: '10px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                }}
-              >
-                <PriorityOptionLabel label={option.label} color={option.color} />
-                {selected ? <span style={{ fontSize: 12, color: '#667085' }}>selected</span> : null}
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <div style={{ padding: '12px', fontSize: 13, color: '#667085' }}>No options</div>
-          )}
-        </div>
-      )}
+      {menu}
     </div>
   );
 }
